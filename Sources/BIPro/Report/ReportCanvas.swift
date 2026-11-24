@@ -24,7 +24,7 @@ struct ReportPageView: View {
     var onExportCSV: ((ReportVisual, DataView) -> Void)? = nil
 
     /// Khung tạm của các visual đang bị kéo (chỉ chế độ Sửa).
-    @State private var preview: [String: Frame] = [:]
+    @State private var preview = CanvasPreview()
     @FocusState private var canvasFocused: Bool
 
     private var isEditing: Bool { editMode && editor != nil }
@@ -125,48 +125,50 @@ struct ReportPageView: View {
 
     private func isHidden(_ visual: ReportVisual) -> Bool { interaction?.isHidden(visual) ?? visual.isHidden }
 
+    @ViewBuilder private func visualsLayer(scale: Double) -> some View {
+        pageBackground
+            .onTapGesture { deselect() }
+        ForEach(page.visuals.filter { !isHidden($0) }) { visual in
+            let a11y = VisualAccessibilitySummary.describe(
+                visual: visual,
+                data: interaction?.loadedDataViews[visual.id],
+                slicerSelectedCount: interaction?.state(for: page).slicers[visual.id]?.selection.paths.count ?? 0,
+                language: AppPreferences.shared.effectiveLanguage
+            )
+            // Container dựng một lần ở đây; `PositionedVisual` chỉ đọc khung tạm nên kéo/đổi cỡ không dựng lại các visual khác.
+            let container = VisualContainerView(workspace: workspace, page: page, visual: visual, interaction: interaction,
+                                                navigate: navigate, onExportCSV: onExportCSV.map { handler in { view in handler(visual, view) } })
+            PositionedVisual(
+                preview: preview, id: visual.id, base: CGRect(x: visual.x, y: visual.y, width: visual.width, height: visual.height),
+                blocksHits: isEditing && editor?.isFormatPainterActive == true, isEditing: isEditing,
+                showHandles: !isEditing && selectedVisual == visual.id, scale: scale,
+                label: a11y.label, value: a11y.value, hint: a11y.hint,
+                onTap: {
+                    if isEditing, let editor {
+                        let extend = NSEvent.modifierFlags.contains(.shift)
+                        editor.select(visual.id, extend: extend)
+                        selectedVisual = editor.primary
+                        canvasFocused = true
+                    } else {
+                        selectedVisual = visual.id
+                    }
+                },
+                container: container
+            )
+        }
+    }
+
     private func canvas(scale: Double) -> some View {
         ZStack(alignment: .topLeading) {
-            pageBackground
-                .onTapGesture { deselect() }
-            ForEach(page.visuals.filter { !isHidden($0) }) { visual in
-                let frame = preview[visual.id]
-                let a11y = VisualAccessibilitySummary.describe(
-                    visual: visual,
-                    data: interaction?.loadedDataViews[visual.id],
-                    slicerSelectedCount: interaction?.state(for: page).slicers[visual.id]?.selection.paths.count ?? 0,
-                    language: AppPreferences.shared.effectiveLanguage
-                )
-                VisualContainerView(workspace: workspace, page: page, visual: visual, interaction: interaction,
-                                    navigate: navigate, onExportCSV: onExportCSV.map { handler in { view in handler(visual, view) } })
-                    .frame(width: frame.map { CGFloat($0.width) } ?? visual.width, height: frame.map { CGFloat($0.height) } ?? visual.height)
-                    .allowsHitTesting(!(isEditing && (editor?.isFormatPainterActive == true || !preview.isEmpty)))
-                    .overlay {
-                        if !isEditing, selectedVisual == visual.id { SelectionHandles(scale: scale) }
-                    }
-                    .contentShape(Rectangle())
-                    .simultaneousGesture(
-                        TapGesture().onEnded {
-                            if isEditing, let editor {
-                                let extend = NSEvent.modifierFlags.contains(.shift)
-                                editor.select(visual.id, extend: extend)
-                                selectedVisual = editor.primary
-                                canvasFocused = true
-                            } else {
-                                selectedVisual = visual.id
-                            }
-                        }
-                    )
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(a11y.label)
-                    .accessibilityValue(a11y.value)
-                    .accessibilityHint(a11y.hint)
-                    .offset(x: frame.map { CGFloat($0.x) } ?? visual.x, y: frame.map { CGFloat($0.y) } ?? visual.y)
-            }
             if isEditing, let editor {
-                EditCanvasOverlay(editor: editor, page: page, scale: scale, isHidden: isHidden, preview: $preview,
+                // Lớp sửa bao các visual: cử chỉ kéo phải nằm trên cha của chúng mới nhận cú kéo thân visual.
+                EditCanvasOverlay(editor: editor, page: page, scale: scale, isHidden: isHidden, preview: preview,
                                   onSelectionChange: { selectedVisual = editor.primary },
-                                  onInteract: { canvasFocused = true })
+                                  onInteract: { canvasFocused = true }) {
+                    visualsLayer(scale: scale)
+                }
+            } else {
+                visualsLayer(scale: scale)
             }
         }
         .frame(width: page.width, height: page.height, alignment: .topLeading)
@@ -609,5 +611,40 @@ struct SelectionHandles: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+
+/// Đặt một visual theo khung của nó hoặc khung tạm (kéo/đổi cỡ). View này là chỗ duy nhất của mỗi visual đọc
+/// `CanvasPreview`, nên mỗi sự kiện chuột chỉ cập nhật phần khung/vị trí, không dựng lại nội dung các visual.
+private struct PositionedVisual: View {
+    let preview: CanvasPreview
+    let id: String
+    let base: CGRect
+    let blocksHits: Bool
+    let isEditing: Bool
+    let showHandles: Bool
+    let scale: Double
+    let label: String
+    let value: String
+    let hint: String
+    let onTap: () -> Void
+    let container: VisualContainerView
+
+    var body: some View {
+        let frame = preview.frames[id]
+        container
+            .frame(width: frame.map { CGFloat($0.width) } ?? base.width, height: frame.map { CGFloat($0.height) } ?? base.height)
+            .allowsHitTesting(!(isEditing && (blocksHits || !preview.frames.isEmpty)))
+            .overlay {
+                if showHandles { SelectionHandles(scale: scale) }
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded(onTap))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityHint(hint)
+            .offset(x: frame.map { CGFloat($0.x) } ?? base.minX, y: frame.map { CGFloat($0.y) } ?? base.minY)
     }
 }

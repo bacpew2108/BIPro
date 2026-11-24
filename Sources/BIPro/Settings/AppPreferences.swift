@@ -33,7 +33,7 @@ public enum ResolvedLanguage: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class AppPreferences {
-    static let shared = AppPreferences()
+    static let shared = AppPreferences(observesSystemTheme: true)
 
     enum Keys {
         static let appearance = "bipro.appearance"
@@ -51,6 +51,19 @@ final class AppPreferences {
 
     private let defaults: UserDefaults
     private let preferredLanguagesProvider: () -> [String]
+    @ObservationIgnored private let systemIsDarkProvider: () -> Bool
+    @ObservationIgnored private var themeObserver: NSObjectProtocol?
+
+    /// Hệ thống đang ở Dark (cập nhật khi macOS đổi giao diện). Chỉ dùng cho `.system`.
+    private(set) var systemIsDark: Bool
+
+    /// Đọc chế độ giao diện hệ thống, không phụ thuộc `NSApp.appearance` (có thể đang bị ép Light/Dark).
+    nonisolated static func readSystemIsDark() -> Bool {
+        CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+        let style = CFPreferencesCopyValue("AppleInterfaceStyle" as CFString, kCFPreferencesAnyApplication,
+                                           kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+        return style?.lowercased() == "dark"
+    }
 
     var appearance: AppAppearance {
         didSet {
@@ -117,10 +130,14 @@ final class AppPreferences {
 
     init(
         defaults: UserDefaults = .standard,
-        preferredLanguagesProvider: @escaping () -> [String] = { Locale.preferredLanguages }
+        preferredLanguagesProvider: @escaping () -> [String] = { Locale.preferredLanguages },
+        systemIsDarkProvider: @escaping () -> Bool = { AppPreferences.readSystemIsDark() },
+        observesSystemTheme: Bool = false
     ) {
         self.defaults = defaults
         self.preferredLanguagesProvider = preferredLanguagesProvider
+        self.systemIsDarkProvider = systemIsDarkProvider
+        self.systemIsDark = systemIsDarkProvider()
 
         if let raw = defaults.string(forKey: Keys.appearance), let parsed = AppAppearance(rawValue: raw) {
             self.appearance = parsed
@@ -148,6 +165,23 @@ final class AppPreferences {
         self.viewOnlyDefault = defaults.bool(forKey: Keys.viewOnlyDefault)
         self.tmdlIntroSeen = defaults.bool(forKey: Keys.tmdlIntroSeen)
         self.sqliteOdbcDriver = SQLiteODBC.savedDriver(in: defaults)
+
+        if observesSystemTheme {
+            themeObserver = DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
+            ) { [weak self] _ in
+                // Giá trị `AppleInterfaceStyle` cập nhật chậm hơn thông báo một chút.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    MainActor.assumeIsolated { self?.refreshSystemTheme() }
+                }
+            }
+        }
+    }
+
+    /// Đọc lại chế độ giao diện hệ thống (gọi khi macOS đổi Light/Dark).
+    func refreshSystemTheme() {
+        let dark = systemIsDarkProvider()
+        if dark != systemIsDark { systemIsDark = dark }
     }
 
     /// Ngôn ngữ hiệu lực cho toàn bộ UI (`.vi` hoặc `.en`).
@@ -161,9 +195,11 @@ final class AppPreferences {
         }
     }
 
+    /// Với `.system` trả về Light/Dark cụ thể theo hệ thống chứ không phải `nil`: SwiftUI không gỡ appearance đã ép
+    /// trước đó khi nhận `nil` nên giao diện chỉ đổi khi cửa sổ vẽ lại (BUG-04: Light → System phải đóng Settings mới đổi).
     var preferredColorScheme: ColorScheme? {
         switch appearance {
-        case .system: nil
+        case .system: systemIsDark ? .dark : .light
         case .light: .light
         case .dark: .dark
         }

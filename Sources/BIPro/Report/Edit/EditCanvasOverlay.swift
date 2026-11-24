@@ -51,35 +51,56 @@ enum EditClickPolicy {
     }
 }
 
+private let editCanvasSpace = "editPage"
+
+/// Khung tạm của các visual đang bị kéo/đổi cỡ. Là đối tượng quan sát riêng để chỉ những view đọc nó (từng visual
+/// và lớp viền chọn) được vẽ lại mỗi sự kiện chuột, không dựng lại cả trang.
+@MainActor @Observable
+final class CanvasPreview {
+    var frames: [String: Frame] = [:]
+}
+
+private enum EditDrag {
+    /// `select`: bấm vào con khi nhóm đang chọn: nếu không kéo thì khi thả chọn con (như Desktop, D7).
+    case move(startFrames: [(id: String, frame: Frame)], select: String?)
+    case marquee(origin: CGPoint, base: Set<String>, extend: Bool)
+    case ignored
+}
+
+/// Trạng thái cử chỉ của lớp sửa. Chỉ `marquee` được quan sát (lớp viền vẽ nó); phần còn lại chỉ cử chỉ đọc.
+@MainActor @Observable
+private final class EditCanvasModel {
+    @ObservationIgnored var drag: EditDrag?
+    var marquee: Frame?
+    @ObservationIgnored var customCursorActive = false
+}
+
+/// View chạy `build` trong thân của chính nó: view cha không đăng ký phụ thuộc vào các thuộc tính quan sát được đọc
+/// trong `build`, nên cha (chứa lớp visual) không bị dựng lại mỗi khung hình kéo.
+private struct ObservingBuilder<V: View>: View {
+    @ViewBuilder let build: () -> V
+    var body: some View { build() }
+}
+
 /// Lớp phủ chế độ Sửa trên một trang: chọn, kéo di chuyển, khung chọn, và tám tay nắm đổi cỡ.
 ///
 /// Mọi toạ độ là điểm của trang (chưa nhân tỷ lệ). Trong lúc kéo chỉ đổi `preview` (khung tạm); thả chuột thì
 /// `LayoutEditor.apply(frames:)` ghi đúng một bước hoàn tác.
-struct EditCanvasOverlay: View {
+struct EditCanvasOverlay<Content: View>: View {
     let editor: LayoutEditor
     let page: ReportPage
     let scale: Double
     let isHidden: (ReportVisual) -> Bool
-    @Binding var preview: [String: Frame]
+    let preview: CanvasPreview
     /// Gọi sau mỗi thay đổi vùng chọn (để đồng bộ `DocumentState.visualID`).
     var onSelectionChange: () -> Void = {}
     /// Gọi khi người dùng bấm vào canvas (để canvas nhận phím).
     var onInteract: () -> Void = {}
+    /// Lớp visual của trang. Cử chỉ kéo phải nằm trên cha của các visual: lớp phủ trong suốt không có vùng bấm
+    /// nên cử chỉ gắn riêng trên nó không bao giờ nhận cú kéo thân visual (lỗi BUG-05, 2026-11-24).
+    @ViewBuilder let content: () -> Content
 
-    static let space = "editPage"
-
-    private enum Drag {
-        /// `select`: bấm vào con khi nhóm đang chọn: nếu không kéo thì khi thả chọn con (như Desktop, D7).
-        case move(startFrames: [(id: String, frame: Frame)], select: String?)
-        case marquee(origin: CGPoint, base: Set<String>, extend: Bool)
-        case ignored
-    }
-
-    @State private var drag: Drag?
-    @State private var marquee: Frame?
-    /// Khung bóng khi đổi cỡ: visual giữ cỡ cũ (không dựng lại biểu đồ mỗi khung hình, đo ở T020: dựng lại sống
-    /// mất 124–134 ms mỗi khung trên biểu đồ combo, sát ngưỡng 150 ms), thả chuột mới áp.
-    @State private var ghost: [String: Frame] = [:]
+    @State private var model = EditCanvasModel()
 
     private var bounds: PageBounds { PageBounds(page) }
     private var snapEnabled: Bool { AppPreferences.shared.snapToGrid && !NSEvent.modifierFlags.contains(.option) }
@@ -87,37 +108,38 @@ struct EditCanvasOverlay: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            content()
             if editor.isFormatPainterActive {
                 Color.clear
                     .contentShape(Rectangle())
                     .gesture(canvasGesture)
             }
-            chrome
-            ForEach(Array(ghost.keys), id: \.self) { id in
-                if let f = ghost[id] {
-                    Rectangle()
-                        .fill(DS.Palette.accent.opacity(0.12))
-                        .overlay(Rectangle().strokeBorder(DS.Palette.accent, style: StrokeStyle(lineWidth: 1.5 / scale, dash: [5 / scale, 3 / scale])))
-                        .frame(width: CGFloat(f.width), height: CGFloat(f.height))
-                        .offset(x: CGFloat(f.x), y: CGFloat(f.y))
-                        .allowsHitTesting(false)
+            ObservingBuilder {
+                ZStack(alignment: .topLeading) {
+                    chrome
+                    if let marquee = model.marquee {
+                        Rectangle()
+                            .fill(DS.Palette.accent.opacity(0.10))
+                            .overlay(Rectangle().strokeBorder(DS.Palette.accent, lineWidth: 1 / scale))
+                            .frame(width: CGFloat(marquee.width), height: CGFloat(marquee.height))
+                            .offset(x: CGFloat(marquee.x), y: CGFloat(marquee.y))
+                            .allowsHitTesting(false)
+                    }
+                    if editor.isEditingInteractions {
+                        interactionBadges
+                    }
                 }
-            }
-            if let marquee {
-                Rectangle()
-                    .fill(DS.Palette.accent.opacity(0.10))
-                    .overlay(Rectangle().strokeBorder(DS.Palette.accent, lineWidth: 1 / scale))
-                    .frame(width: CGFloat(marquee.width), height: CGFloat(marquee.height))
-                    .offset(x: CGFloat(marquee.x), y: CGFloat(marquee.y))
-                    .allowsHitTesting(false)
-            }
-            if editor.isEditingInteractions {
-                interactionBadges
             }
         }
         .frame(width: page.width, height: page.height, alignment: .topLeading)
-        .coordinateSpace(name: Self.space)
+        .coordinateSpace(name: editCanvasSpace)
         .simultaneousGesture(editor.isFormatPainterActive ? nil : dragOnlyGesture)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let point): updateCursor(at: point)
+            case .ended: resetCursor()
+            }
+        }
         .contextMenu { arrangeMenu }
     }
 
@@ -144,7 +166,7 @@ struct EditCanvasOverlay: View {
 
     // MARK: Khung chọn và tay nắm
 
-    private func frame(of visual: ReportVisual) -> Frame { ghost[visual.id] ?? preview[visual.id] ?? Frame(visual) }
+    private func frame(of visual: ReportVisual) -> Frame { preview.frames[visual.id] ?? Frame(visual) }
 
     /// Visual và nhóm của trang (D7): nhóm không vẽ nhưng chọn được, có khung chọn.
     private var items: [ReportVisual] { page.visuals + page.groups }
@@ -258,9 +280,9 @@ struct EditCanvasOverlay: View {
     /// Cử chỉ kéo ≥ 4 pt màn hình (R-02): không nuốt cú bấm ngắn (< 4 pt) để visual bên dưới nhận lọc chéo.
     private var dragOnlyGesture: some Gesture {
         let minDist = EditClickPolicy.dragThreshold / CGFloat(max(scale, 0.1))
-        return DragGesture(minimumDistance: minDist, coordinateSpace: .named(Self.space))
+        return DragGesture(minimumDistance: minDist, coordinateSpace: .named(editCanvasSpace))
             .onChanged { value in
-                if drag == nil { begin(at: value.startLocation) }
+                if model.drag == nil { begin(at: value.startLocation) }
                 update(to: value.location, from: value.startLocation)
             }
             .onEnded { value in
@@ -270,9 +292,9 @@ struct EditCanvasOverlay: View {
     }
 
     private var canvasGesture: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(editCanvasSpace))
             .onChanged { value in
-                if drag == nil { begin(at: value.startLocation) }
+                if model.drag == nil { begin(at: value.startLocation) }
                 update(to: value.location, from: value.startLocation)
             }
             .onEnded { value in
@@ -281,8 +303,37 @@ struct EditCanvasOverlay: View {
             }
     }
 
+    /// Tay nắm đổi cỡ (nếu có) tại điểm này của trang: vùng bấm 15 pt màn hình quanh mỗi tay nắm.
+    private func handle(at point: CGPoint) -> ResizeHandle? {
+        let selected = selectedVisuals
+        guard selected.count == 1, let visual = selected.first, !editor.isLockedByGroup(visual.id) else { return nil }
+        let f = frame(of: visual)
+        let reach = 7.5 / CGFloat(max(scale, 0.05))
+        return ResizeHandle.allCases.first { handle in
+            let a = Self.anchor(handle, in: f)
+            return abs(point.x - CGFloat(a.x)) <= reach && abs(point.y - CGFloat(a.y)) <= reach
+        }
+    }
+
+    // MARK: Con trỏ chỉ hướng (UX-01)
+
+    private func updateCursor(at point: CGPoint) {
+        guard !editor.isFormatPainterActive else { return }
+        if let handle = handle(at: point) {
+            EditCursors.resize(handle).set(); model.customCursorActive = true
+        } else {
+            resetCursor()
+        }
+    }
+
+    private func resetCursor() {
+        guard model.customCursorActive else { return }
+        NSCursor.arrow.set(); model.customCursorActive = false
+    }
+
     private func begin(at point: CGPoint) {
         onInteract()
+        if handle(at: point) != nil { model.drag = .ignored; return }
         let extend = NSEvent.modifierFlags.contains(.shift)
         let hit = editor.hitTarget(x: Int(point.x), y: Int(point.y), isHidden: isHidden)
         if editor.isFormatPainterActive {
@@ -293,7 +344,7 @@ struct EditCanvasOverlay: View {
             } else {
                 editor.cancelFormatPainter()
             }
-            drag = .ignored
+            model.drag = .ignored
             return
         }
         if var hit {
@@ -311,14 +362,14 @@ struct EditCanvasOverlay: View {
             }
             onSelectionChange()
             if editor.selection.contains(hit) {
-                drag = .move(startFrames: dragStart(), select: deferred)
+                model.drag = .move(startFrames: dragStart(), select: deferred)
             } else {
-                drag = .ignored
+                model.drag = .ignored
             }
         } else {
             let base = extend ? editor.selection : []
             if !extend { editor.clearSelection(); onSelectionChange() }
-            drag = .marquee(origin: point, base: base, extend: extend)
+            model.drag = .marquee(origin: point, base: base, extend: extend)
         }
     }
 
@@ -337,21 +388,21 @@ struct EditCanvasOverlay: View {
     }
 
     private func update(to point: CGPoint, from start: CGPoint) {
-        switch drag {
+        switch model.drag {
         case .move(let frames, _)?:
             let dx = Int((point.x - start.x).rounded()), dy = Int((point.y - start.y).rounded())
             // Chưa kéo đủ ngưỡng 4 pt màn hình (R-02) thì chưa tạo khung tạm.
-            guard EditClickPolicy.classify(start: start, end: point, scale: scale) == .drag || !preview.isEmpty else { return }
+            guard EditClickPolicy.classify(start: start, end: point, scale: scale) == .drag || !preview.frames.isEmpty else { return }
             let movable = frames.filter { !editor.isLockedByGroup($0.id) }
             guard !movable.isEmpty else { return }
             let moved = LayoutGeometry.move(movable.map(\.frame), dx: dx, dy: dy, page: bounds, snap: snapEnabled, grid: gridSize)
             var next: [String: Frame] = [:]
             for (item, frame) in zip(movable, moved) { next[item.id] = frame }
-            preview = next
+            preview.frames = next
         case .marquee(let origin, let base, let extend)?:
             let rect = Frame(x: Int(min(origin.x, point.x).rounded()), y: Int(min(origin.y, point.y).rounded()),
                              width: Int(abs(point.x - origin.x).rounded()), height: Int(abs(point.y - origin.y).rounded()))
-            marquee = rect
+            model.marquee = rect
             let known = Set(page.groups.map(\.id))
             // Khung chọn chỉ lấy phần tử cấp ngoài cùng: visual ngoài nhóm và nhóm không nằm trong nhóm khác.
             let top = (page.visuals + page.groups).filter { $0.parentGroup.map { !known.contains($0) } ?? true }
@@ -365,31 +416,57 @@ struct EditCanvasOverlay: View {
     }
 
     private func finish() {
-        if case .move(_, let deferred)? = drag {
-            if !preview.isEmpty {
-                editor.apply(frames: preview)
+        // Cú kéo tay nắm (`.ignored`) do `resizeGesture` tự kết thúc: không được xoá khung tạm của nó ở đây,
+        // vì cử chỉ ở lớp cha kết thúc trước và sẽ làm mất kết quả đổi cỡ.
+        switch model.drag {
+        case .move(_, let deferred)?:
+            if !preview.frames.isEmpty {
+                editor.apply(frames: preview.frames)
             } else if let deferred {
                 editor.select(deferred)
             }
+            preview.frames = [:]
+        case .marquee?:
+            model.marquee = nil
+        case .ignored?, nil:
+            break
         }
-        preview = [:]
-        marquee = nil
-        drag = nil
+        model.drag = nil
         onSelectionChange()
     }
 
+    /// Đổi cỡ trực tiếp: khung tạm đi thẳng vào `preview` nên nội dung visual co giãn theo từng bước kéo.
     private func resizeGesture(visual: ReportVisual, handle: ResizeHandle) -> some Gesture {
         let start = Frame(visual)
-        return DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+        return DragGesture(minimumDistance: 0, coordinateSpace: .named(editCanvasSpace))
             .onChanged { value in
                 onInteract()
                 let dx = Int((value.location.x - value.startLocation.x).rounded())
                 let dy = Int((value.location.y - value.startLocation.y).rounded())
-                ghost = [visual.id: LayoutGeometry.resize(start, handle: handle, dx: dx, dy: dy, page: bounds, snap: snapEnabled, grid: gridSize)]
+                let next = LayoutGeometry.resize(start, handle: handle, dx: dx, dy: dy, page: bounds, snap: snapEnabled, grid: gridSize)
+                if preview.frames[visual.id] != next { preview.frames = [visual.id: next] }
             }
             .onEnded { _ in
-                if !ghost.isEmpty { editor.apply(frames: ghost) }
-                ghost = [:]
+                if !preview.frames.isEmpty { editor.apply(frames: preview.frames) }
+                preview.frames = [:]
             }
+    }
+}
+
+/// Con trỏ chuột chỉ hướng đổi cỡ khi rê lên tay nắm của visual đang chọn (không đổi con trỏ khi rê lên thân visual).
+@MainActor
+enum EditCursors {
+    static func resize(_ handle: ResizeHandle) -> NSCursor {
+        let position: NSCursor.FrameResizePosition = switch handle {
+        case .n: .top
+        case .s: .bottom
+        case .e: .right
+        case .w: .left
+        case .ne: .topRight
+        case .nw: .topLeft
+        case .se: .bottomRight
+        case .sw: .bottomLeft
+        }
+        return NSCursor.frameResize(position: position, directions: .all)
     }
 }

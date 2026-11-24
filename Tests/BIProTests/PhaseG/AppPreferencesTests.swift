@@ -16,7 +16,7 @@ struct AppPreferencesTests {
     @Test("Giá trị mặc định khi UserDefaults sạch")
     func defaultsOnFreshSuite() {
         let defaults = makeIsolatedDefaults()
-        let prefs = AppPreferences(defaults: defaults, preferredLanguagesProvider: { ["vi-VN"] })
+        let prefs = AppPreferences(defaults: defaults, preferredLanguagesProvider: { ["vi-VN"] }, systemIsDarkProvider: { false })
         #expect(prefs.appearance == .system)
         #expect(prefs.language == .vi)
         #expect(prefs.effectiveLanguage == .vi)
@@ -24,8 +24,28 @@ struct AppPreferencesTests {
         #expect(prefs.gridSize == 8)
         #expect(prefs.onboardingSeen == false)
         #expect(prefs.sqliteOdbcDriver == SQLiteODBC.defaultDriver)
-        #expect(prefs.preferredColorScheme == nil)
+        #expect(prefs.preferredColorScheme == .light)   // System theo hệ thống (giả lập Light)
         #expect(prefs.nsAppearance == nil)
+    }
+
+    @Test("System trả về Light/Dark theo hệ thống và đổi ngay khi hệ thống đổi (BUG-04: Light → System không đổi ngay)")
+    func systemAppearanceFollowsSystemTheme() {
+        var systemDark = true
+        let prefs = AppPreferences(defaults: makeIsolatedDefaults(), preferredLanguagesProvider: { ["vi-VN"] },
+                                   systemIsDarkProvider: { systemDark })
+        prefs.appearance = .light
+        #expect(prefs.preferredColorScheme == .light)
+
+        prefs.appearance = .system
+        #expect(prefs.preferredColorScheme == .dark)      // trước đây nil nên SwiftUI giữ Light đã ép
+        #expect(prefs.nsAppearance == nil)
+
+        systemDark = false
+        prefs.refreshSystemTheme()
+        #expect(prefs.preferredColorScheme == .light)
+
+        prefs.appearance = .dark
+        #expect(prefs.preferredColorScheme == .dark)
     }
 
     @Test("Lưu bền vững mọi tuỳ chọn qua UserDefaults và đồng bộ SQLiteODBC")
