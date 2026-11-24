@@ -44,6 +44,7 @@ struct TitleBar: View {
         ) {
             _ = state.save()
         }
+        .axID(AXID.titlebarSave)
         titleIconButton(
             symbol: "arrow.uturn.backward",
             tip: bi("Hoàn tác (⌘Z)", "Undo (⌘Z)"),
@@ -52,6 +53,7 @@ struct TitleBar: View {
             state.layout.undo()
             state.visualID = state.layout.primary
         }
+        .axID(AXID.titlebarUndo)
         titleIconButton(
             symbol: "arrow.uturn.forward",
             tip: bi("Làm lại (⇧⌘Z)", "Redo (⇧⌘Z)"),
@@ -60,6 +62,7 @@ struct TitleBar: View {
             state.layout.redo()
             state.visualID = state.layout.primary
         }
+        .axID(AXID.titlebarRedo)
         fileMenuButton
     }
 
@@ -114,8 +117,10 @@ struct TitleBar: View {
             openSettings()
         }
         .accessibilityLabel(tr(.a11yRailSettings))
+        .axID(AXID.titlebarSettings)
 
         themeMenuButton
+            .axID(AXID.titlebarTheme)
     }
 
     @ViewBuilder private var themeMenuButton: some View {

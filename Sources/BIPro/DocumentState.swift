@@ -110,7 +110,7 @@ final class DocumentState {
         didSet {
             let resolved = RibbonCatalog.resolvedTab(ribbonTab.tabID, mode: mode, visualSelected: visual != nil)
             ribbonTab = RibbonTab(tabID: resolved)
-            UserDefaults.standard.set(mode.rawValue, forKey: "lastWorkspace")
+            AppDefaults.store.set(mode.rawValue, forKey: "lastWorkspace")
         }
     }
     var ribbonTab: RibbonTab = .home
@@ -350,7 +350,7 @@ final class DocumentState {
             modelZoom = min(2, max(0.3, zoom / 100))
         }
         // Reopen the last workspace (also settable with `--args -lastWorkspace table`).
-        if let saved = UserDefaults.standard.string(forKey: "lastWorkspace").flatMap(WorkspaceMode.init(rawValue:)),
+        if let saved = AppDefaults.store.string(forKey: "lastWorkspace").flatMap(WorkspaceMode.init(rawValue:)),
            saved == .report || workspace.metadata != nil {
             mode = saved
         }

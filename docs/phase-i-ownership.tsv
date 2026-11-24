@@ -1,0 +1,18 @@
+# Phân khu sở hữu tệp — Phase I (UI test bằng Xcode, phủ toàn bộ chức năng)
+# Format: area<TAB>glob<TAB>owner<TAB>notes   (owner = tác vụ/phase trong specs/017-i-ui-test-xcode/tasks.md; lead làm tuần tự, bảng này để rà diff và để chia worker agy theo thư mục nếu người dùng cho phép)
+Project	UITests/BIProUITests.xcodeproj/*	T002	project Xcode viết tay, chỉ lead sửa
+Support	UITests/BIProUITests/Support/*	Phase2	khung dùng chung (AppLauncher, Waits, EventDriver...), chỉ lead
+Flows	UITests/BIProUITests/Flows/*	Phase3,Phase7	6 luồng chính (US1, US4)
+Regression	UITests/BIProUITests/Regression/*	Phase4	6 lỗi đã biết (US2)
+Sweeps	UITests/BIProUITests/Sweeps/*	Phase8,Phase9,Phase10	quét phím, Ribbon, visual (US5-US7); mỗi vòng quét một worker nếu giao
+Areas	UITests/BIProUITests/Areas/*	Phase11	khu vực còn lại (US8); mỗi tệp một chủ
+Performance	UITests/BIProUITests/Performance/*	Phase12	đo hiệu năng (US9)
+Runner	scripts/ui-test.sh	T021	lệnh chạy UI test
+Coverage-tool	scripts/ui-coverage.sh	T041	vỏ lệnh kiểm sổ phủ
+Coverage-tool	scripts/ui_coverage.py	T041	cài đặt kiểm sổ phủ (python3 chuẩn)
+Coverage-ledger	docs/ui-test/COVERAGE.tsv	lead	sổ phủ: CHỈ lead sửa, tuần tự (không giao song song)
+Perf-doc	docs/ui-test/PERFORMANCE.md	T100	quy trình đo và số đo nền
+AppDefaults	Sources/BIPro/Settings/AppDefaults.swift	T008	điểm chọn UserDefaults
+AXID	Sources/BIPro/DesignSystem/AccessibilityID.swift	T014	mã định danh trung tâm
+App-ids	Sources/BIPro/*	Phase3-Phase11	chỉ thêm .accessibilityIdentifier / os_signpost / AppDefaults, sửa BUG-01/02/03; không đổi hành vi
+Unit-tests	Tests/BIProTests/PhaseI/*	Phase2,Phase5	test đơn vị (AppDefaults, catalog dump, ledger)

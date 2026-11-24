@@ -1,0 +1,44 @@
+import AppKit
+import Vision
+import XCTest
+
+extension BIProTestCase {
+    /// Chữ của tooltip (nhãn `help`) của một phần tử, hoặc `nil` nếu tooltip không hiện.
+    ///
+    /// - XCUITest chỉ cho thấy tooltip là phần tử `HelpTag` có khung, **không có `label`/`value`/`title`** (đã đo
+    ///   2026-11-24, `research.md` R14), nên chữ được nhận dạng từ ảnh chụp tooltip bằng Vision (framework của Apple).
+    /// - Tooltip của macOS cần vài sự kiện di chuột *bên trong* phần tử và một khoảng chờ; vì vậy rời khỏi phần tử
+    ///   trước, rồi vào hai điểm khác nhau trong phần tử.
+    /// - Kết quả là chữ nhận dạng được: so khớp bằng `TooltipText.matches`, không so bằng `==`.
+    func tooltip(of element: XCUIElement, timeout: TimeInterval = Timeouts.dialog) -> String? {
+        let window = app.windows.firstMatch
+        // Rời hẳn khỏi cửa sổ để macOS reset trạng thái tooltip (rời sang một phần tử khác trong cửa sổ thì tooltip thứ hai
+        // không hiện: đã đo 2026-11-24).
+        window.coordinate(withNormalizedOffset: CGVector(dx: -0.15, dy: 0.5)).hover()
+        _ = app.helpTags.firstMatch.waitUntilGone(Timeouts.quick)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).hover()
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).hover()
+        let tip = app.helpTags.firstMatch
+        guard tip.waitForExistence(timeout: timeout) else { return nil }
+        return TooltipText.recognize(tip.screenshot().image)
+    }
+}
+
+enum TooltipText {
+    /// Nhận dạng chữ trong ảnh tooltip.
+    static func recognize(_ image: NSImage) -> String {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return "" }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    }
+
+    /// So khớp mờ: bỏ khoảng trắng, dấu câu và phân biệt hoa/thường, vì chữ nhận dạng có thể lệch ký tự nhỏ.
+    static func matches(_ recognized: String, _ phrase: String) -> Bool {
+        func norm(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        return norm(recognized).contains(norm(phrase))
+    }
+}

@@ -13,10 +13,16 @@ struct RecentFileEntry: Identifiable, Hashable {
     var canOpen: Bool { exists }
 
     static func load() -> [RecentFileEntry] {
+        // Chế độ test (Phase I): không đọc Recent hệ thống, trừ ca BUG-01 bật cờ `-bipro.uitest.recentSystem YES`.
+        let system = AppDefaults.recentSystemEnabled ? NSDocumentController.shared.recentDocumentURLs : []
+        return merge(system: system, app: RecentFiles.urls, includeSystem: true)
+    }
+
+    /// Gộp Recent hệ thống và Recent của app, khử trùng theo đường dẫn chuẩn, hệ thống trước rồi tới app.
+    static func merge(system: [URL], app: [URL], includeSystem: Bool) -> [RecentFileEntry] {
         var seen = Set<String>()
         var urls: [URL] = []
-        let sources = NSDocumentController.shared.recentDocumentURLs + RecentFiles.urls
-        for url in sources {
+        for url in (includeSystem ? system : []) + app {
             let path = url.standardizedFileURL.path
             if seen.insert(path).inserted {
                 urls.append(url)
@@ -33,12 +39,17 @@ struct RecentFileEntry: Identifiable, Hashable {
 /// Bảng tệp gần đây chuẩn Power BI Desktop (`f_file.png`): Recent / Shared with me, Filter by keyword, bảng Name / Location / Opened.
 struct RecentFilesList: View {
     let entries: [RecentFileEntry]
+    /// Nơi đặt danh sách (`start` hoặc `backstage`), dùng cho mã định danh UI test.
+    var area: String = "start"
     var onOpen: (URL) -> Void = { url in
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
     }
 
     @Environment(\.isSnapshotRender) private var isSnapshotRender
     @State private var keyword = ""
+
+    private var listID: String { "bipro.\(area).recent.list" }
+    private func itemID(_ index: Int) -> String { "bipro.\(area).recent.item.\(index)" }
 
     private var filtered: [RecentFileEntry] {
         let q = keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -99,6 +110,7 @@ struct RecentFilesList: View {
             .padding(.vertical, 6)
             .hairline(.bottom)
 
+            Group {
             if filtered.isEmpty {
                 Text(keyword.isEmpty
                      ? bi("Chưa có tệp .pbix mở gần đây.", "No recently opened .pbix files yet.")
@@ -108,19 +120,21 @@ struct RecentFilesList: View {
                     .padding(14)
             } else if isSnapshotRender {
                 VStack(spacing: 0) {
-                    ForEach(filtered.prefix(6)) { entry in
-                        recentRow(entry)
+                    ForEach(Array(filtered.prefix(6).enumerated()), id: \.element.id) { index, entry in
+                        recentRow(entry, index: index)
                     }
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(filtered) { entry in
-                            recentRow(entry)
+                        ForEach(Array(filtered.enumerated()), id: \.element.id) { index, entry in
+                            recentRow(entry, index: index)
                         }
                     }
                 }
             }
+            }
+            .axContainerID(listID)
         }
     }
 
@@ -151,7 +165,7 @@ struct RecentFilesList: View {
         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator))
     }
 
-    private func recentRow(_ entry: RecentFileEntry) -> some View {
+    private func recentRow(_ entry: RecentFileEntry, index: Int) -> some View {
         Button {
             if entry.canOpen { onOpen(entry.url) }
         } label: {
@@ -189,6 +203,7 @@ struct RecentFilesList: View {
         .disabled(!entry.canOpen)
         .help(entry.exists ? entry.url.path : bi("Tệp không còn tồn tại trên đĩa.", "File no longer exists on disk."))
         .accessibilityLabel(entry.name)
+        .axID(itemID(index))
     }
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {

@@ -76,7 +76,7 @@ func appResolvedLanguage() -> ResolvedLanguage { appPrefersEnglish() ? .en : .vi
 
 /// `true` khi cài đặt ngôn ngữ của ứng dụng (hoặc ngôn ngữ hệ thống nếu để "Theo hệ thống") là tiếng Anh.
 func appPrefersEnglish() -> Bool {
-    switch UserDefaults.standard.string(forKey: "bipro.language") {
+    switch AppDefaults.store.string(forKey: "bipro.language") {
     case "en": return true
     case "vi": return false
     default: return Locale.preferredLanguages.first?.lowercased().hasPrefix("en") ?? false

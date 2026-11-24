@@ -390,16 +390,16 @@ enum RecentFiles {
     private static let limit = 10
 
     static var urls: [URL] {
-        (UserDefaults.standard.stringArray(forKey: key) ?? [])
+        (AppDefaults.store.stringArray(forKey: key) ?? [])
             .filter { FileManager.default.fileExists(atPath: $0) }
             .map { URL(fileURLWithPath: $0) }
     }
 
     static func record(_ url: URL) {
-        var paths = (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { $0 != url.path }
+        var paths = (AppDefaults.store.stringArray(forKey: key) ?? []).filter { $0 != url.path }
         paths.insert(url.path, at: 0)
-        UserDefaults.standard.set(Array(paths.prefix(limit)), forKey: key)
+        AppDefaults.store.set(Array(paths.prefix(limit)), forKey: key)
     }
 
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    static func clear() { AppDefaults.store.removeObject(forKey: key) }
 }

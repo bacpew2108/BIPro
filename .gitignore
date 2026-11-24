@@ -9,3 +9,9 @@ docs/phase-*-evidence/**/*.pbix
 
 # Tệp báo cáo mẫu/bằng chứng lớn (đã từng làm phình lịch sử, xem docs/STATE.md)
 *.pbix
+
+# UI test (Phase I): trạng thái Xcode cục bộ
+UITests/**/xcuserdata/
+UITests/**/*.xcuserstate
+UITests/**/DerivedData/
+UITests/**/*.xcresult

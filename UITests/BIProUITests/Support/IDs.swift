@@ -1,0 +1,67 @@
+import Foundation
+
+/// Mã định danh phần tử, bản sao phía UI test của `Sources/BIPro/DesignSystem/AccessibilityID.swift` (test không import được app).
+/// Nguồn sự thật: `specs/017-i-ui-test-xcode/contracts/accessibility-identifiers.md`.
+/// `Tests/BIProTests/PhaseI/AXIDContractTests` kiểm hai tệp này có cùng tập mã; sửa cả hai cùng lúc.
+enum IDs {
+    // MARK: Cửa sổ và thanh tiêu đề
+    static let windowMain = "bipro.window.main"
+    static let titlebarSave = "bipro.titlebar.save"
+    static let titlebarUndo = "bipro.titlebar.undo"
+    static let titlebarRedo = "bipro.titlebar.redo"
+    static let titlebarSettings = "bipro.titlebar.settings"
+    static let titlebarTheme = "bipro.titlebar.theme"
+
+    // MARK: Ribbon, Rail
+    static func ribbonTab(_ tab: String) -> String { "bipro.ribbon.tab.\(tab)" }
+    static func ribbonCommand(_ commandID: String) -> String { "bipro.ribbon.cmd.\(commandID)" }
+    static func rail(_ workspace: String) -> String { "bipro.rail.\(workspace)" }
+
+    // MARK: Màn hình Khởi động, Backstage, Options
+    static func startCard(_ card: String) -> String { "bipro.start.card.\(card)" }
+    static let startRecentList = "bipro.start.recent.list"
+    static func startRecentItem(_ index: Int) -> String { "bipro.start.recent.item.\(index)" }
+    static func backstageItem(_ item: String) -> String { "bipro.backstage.item.\(item)" }
+    static let backstageRecentList = "bipro.backstage.recent.list"
+    static func backstageRecentItem(_ index: Int) -> String { "bipro.backstage.recent.item.\(index)" }
+    static func optionsSection(_ section: String) -> String { "bipro.options.section.\(section)" }
+
+    // MARK: Cài đặt
+    static let settingsWindow = "bipro.settings.window"
+    static func settingsAppearance(_ value: String) -> String { "bipro.settings.appearance.\(value)" }
+    static func settingsLanguage(_ value: String) -> String { "bipro.settings.language.\(value)" }
+
+    // MARK: Canvas, trang
+    static let canvasPage = "bipro.canvas.page"
+    static func canvasVisual(_ visualID: String) -> String { "bipro.canvas.visual.\(visualID)" }
+    static func canvasHandle(_ handle: String) -> String { "bipro.canvas.handle.\(handle)" }
+    static func pageTab(_ pageID: String) -> String { "bipro.pages.tab.\(pageID)" }
+
+    // MARK: Pane
+    static func dataPaneTable(_ table: String) -> String { "bipro.datapane.table.\(table)" }
+    static func dataPaneField(table: String, column: String) -> String { "bipro.datapane.field.\(table).\(column)" }
+    static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
+    static let filtersPane = "bipro.filters.pane"
+    static func visualGallery(_ type: String) -> String { "bipro.vis.gallery.\(type)" }
+    static func formatCard(_ name: String) -> String { "bipro.format.card.\(name)" }
+    static let formatSearch = "bipro.format.search"
+    static func analytics(_ item: String) -> String { "bipro.analytics.\(item)" }
+
+    // MARK: DAX, Model, Table, Power Query, Get Data, Export
+    static let daxEditor = "bipro.dax.editor"
+    static let daxRun = "bipro.dax.run"
+    static let daxResults = "bipro.dax.results"
+    static func modelRelationship(_ id: String) -> String { "bipro.model.relationship.\(id)" }
+    static func modelTable(_ table: String) -> String { "bipro.model.table.\(table)" }
+    static let tableCell = "bipro.table.cell"
+    static func tableHeader(_ column: String) -> String { "bipro.table.header.\(column)" }
+    static func pqStep(_ n: Int) -> String { "bipro.pq.step.\(n)" }
+    static func pqAdvanced(_ part: String) -> String { "bipro.pq.advanced.\(part)" }
+    static func getDataConnector(_ kind: String) -> String { "bipro.getdata.connector.\(kind)" }
+    static func export(_ format: String) -> String { "bipro.export.\(format)" }
+
+    // MARK: Thẻ trạng thái trống, hộp thoại
+    static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
+    /// `kind`: `default`, `cancel` hoặc `close`.
+    static func dialog(_ name: String, _ kind: String) -> String { "bipro.dialog.\(name).\(kind)" }
+}

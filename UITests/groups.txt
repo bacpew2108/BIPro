@@ -1,0 +1,2 @@
+# group<TAB>lớp test (trong BIProUITests/)
+# perf = nhóm hiệu năng (chỉ chạy khi --perf)

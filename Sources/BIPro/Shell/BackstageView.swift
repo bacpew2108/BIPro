@@ -211,7 +211,7 @@ struct BackstageView: View {
                 .buttonStyle(.plain)
             }
 
-            RecentFilesList(entries: recentEntries ?? RecentFileEntry.load()) { url in
+            RecentFilesList(entries: recentEntries ?? RecentFileEntry.load(), area: "backstage") { url in
                 state.showBackstage = false
                 NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
             }

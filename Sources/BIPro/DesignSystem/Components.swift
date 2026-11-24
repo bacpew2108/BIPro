@@ -129,6 +129,8 @@ struct SegmentedPill<Value: Hashable>: View {
         let value: Value
         let title: String
         var symbol: String?
+        /// Mã định danh UI test của lựa chọn (xem `AXID`); `nil` thì không gắn.
+        var axID: String?
         var id: Value { value }
     }
 
@@ -159,6 +161,7 @@ struct SegmentedPill<Value: Hashable>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(option.axID ?? "")
             }
         }
         .padding(2)

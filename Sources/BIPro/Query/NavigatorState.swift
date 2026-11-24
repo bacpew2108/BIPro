@@ -88,7 +88,8 @@ public final class NavigatorState {
     @ObservationIgnored private let odbcDefaults: UserDefaults
 
     public init(makeSource: ((SourceKind, String) throws -> any DataSource)? = nil, credentials: CredentialVault = .shared,
-                odbcDefaults: UserDefaults = .standard) {
+                odbcDefaults: UserDefaults? = nil) {
+        let odbcDefaults = odbcDefaults ?? AppDefaults.store   // kho cài đặt (cô lập khi UI test chạy)
         self.credentials = credentials
         self.odbcDefaults = odbcDefaults
         self.odbcDriver = SQLiteODBC.savedDriver(in: odbcDefaults)

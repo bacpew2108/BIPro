@@ -53,6 +53,7 @@ struct SettingsView: View {
         }
         .frame(width: 540, height: 370)
         .preferredColorScheme(preferences.preferredColorScheme)
+        .axContainerID(AXID.settingsWindow)
     }
 
     // MARK: - Card container
@@ -78,9 +79,9 @@ struct SettingsView: View {
                     .foregroundStyle(DS.Palette.label)
                 Spacer()
                 SegmentedPill(selection: $preferences.appearance, options: [
-                    .init(value: .system, title: L10n.string(.settingsAppearanceSystem, language: lang)),
-                    .init(value: .light, title: L10n.string(.settingsAppearanceLight, language: lang)),
-                    .init(value: .dark, title: L10n.string(.settingsAppearanceDark, language: lang)),
+                    .init(value: .system, title: L10n.string(.settingsAppearanceSystem, language: lang), axID: AXID.settingsAppearance("system")),
+                    .init(value: .light, title: L10n.string(.settingsAppearanceLight, language: lang), axID: AXID.settingsAppearance("light")),
+                    .init(value: .dark, title: L10n.string(.settingsAppearanceDark, language: lang), axID: AXID.settingsAppearance("dark")),
                 ])
             }
 
@@ -92,9 +93,9 @@ struct SettingsView: View {
                     .foregroundStyle(DS.Palette.label)
                 Spacer()
                 SegmentedPill(selection: $preferences.language, options: [
-                    .init(value: .system, title: L10n.string(.settingsLanguageSystem, language: lang)),
-                    .init(value: .vi, title: L10n.string(.settingsLanguageVi, language: lang)),
-                    .init(value: .en, title: L10n.string(.settingsLanguageEn, language: lang)),
+                    .init(value: .system, title: L10n.string(.settingsLanguageSystem, language: lang), axID: AXID.settingsLanguage("system")),
+                    .init(value: .vi, title: L10n.string(.settingsLanguageVi, language: lang), axID: AXID.settingsLanguage("vi")),
+                    .init(value: .en, title: L10n.string(.settingsLanguageEn, language: lang), axID: AXID.settingsLanguage("en")),
                 ])
             }
 

@@ -13,6 +13,8 @@ struct BIProApp: App {
     init() {
         // Thông báo của engine (DAX, M, kết nối, ghi file) theo ngôn ngữ giao diện; mặc định engine là tiếng Việt cho test và CLI.
         EngineLanguage.isEnglish = { appPrefersEnglish() }
+        // Chế độ UI test: không ghi tài liệu vào Recent hệ thống (không đổi gì khi chạy bình thường).
+        UITestRecentGuard.installIfNeeded()
     }
 
     var body: some Scene {

@@ -30,6 +30,7 @@ struct ShellView: View {
         .background(DS.Palette.chrome)
         .background { DocumentWindowBridge(state: state, isDirty: state.layout.isDirty) }
         .focusedSceneValue(\.documentState, state)
+        .axContainerID(AXID.windowMain)
         .ignoresSafeArea(.container, edges: .top)
         .preferredColorScheme(preferences.preferredColorScheme)
         .tint(DS.Palette.accent)

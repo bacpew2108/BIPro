@@ -47,12 +47,12 @@ enum SQLiteODBC {
     /// Gợi ý trong ô chọn (vẫn nhập tự do được). `[SUY ĐOÁN]` tên thường gặp của các driver SQLite trên Windows.
     static let commonDrivers = [defaultDriver, "SQLite3 ODBC Driver", "SQLite ODBC Driver", "CData ODBC Driver for SQLite"]
 
-    static func savedDriver(in defaults: UserDefaults = .standard) -> String {
+    static func savedDriver(in defaults: UserDefaults = AppDefaults.store) -> String {
         let value = defaults.string(forKey: defaultsKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         return value.isEmpty ? defaultDriver : value
     }
 
-    static func save(driver: String, in defaults: UserDefaults = .standard) {
+    static func save(driver: String, in defaults: UserDefaults = AppDefaults.store) {
         let value = driver.trimmingCharacters(in: .whitespaces)
         if value.isEmpty { defaults.removeObject(forKey: defaultsKey) } else { defaults.set(value, forKey: defaultsKey) }
     }

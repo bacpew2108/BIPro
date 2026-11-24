@@ -1,0 +1,4 @@
+# Danh sách ca của bộ khói: một lớp (hoặc lớp/hàm) mỗi dòng, tính từ BIProUITests/
+SupportSmokeTests
+BootTests
+IsolationTests

@@ -129,7 +129,7 @@ final class AppPreferences {
     var onboardingRequestToken: Int = 0
 
     init(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppDefaults.store,
         preferredLanguagesProvider: @escaping () -> [String] = { Locale.preferredLanguages },
         systemIsDarkProvider: @escaping () -> Bool = { AppPreferences.readSystemIsDark() },
         observesSystemTheme: Bool = false

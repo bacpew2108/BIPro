@@ -3,6 +3,18 @@ import SwiftUI
 
 /// Thẻ khởi tạo trên màn hình khởi động Power BI Desktop 2.159 (6 thẻ).
 struct StartEntry: Identifiable, Equatable {
+    /// Tên trong mã định danh UI test (`bipro.start.card.<tên>`).
+    var axName: String {
+        switch id {
+        case "blankReport": "blank"
+        case "oneLake": "onelake"
+        case "excel": "excel"
+        case "sqlServer": "sql"
+        case "sampleData": "sample"
+        default: "other"
+        }
+    }
+
     let id: String
     let title: Bilingual
     let symbol: String
@@ -284,5 +296,6 @@ struct StartScreen: View {
         .disabled(!entry.isSupported)
         .help(entry.disabledReason?.localized ?? entry.title.localized)
         .accessibilityLabel(entry.title.localized)
+        .axID(AXID.startCard(entry.axName))
     }
 }

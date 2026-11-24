@@ -1,0 +1,57 @@
+# Hợp đồng: Mã định danh phần tử (`accessibilityIdentifier`)
+
+Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đây trước, rồi mới đổi ở code và test.
+
+## Quy ước đặt tên
+
+- Dạng: `bipro.<khu-vực>.<đối-tượng>[.<biến-thể>]`, chữ thường, tiếng Anh không dấu, dấu chấm ngăn cấp, gạch ngang trong từ ghép.
+- **Không phụ thuộc ngôn ngữ giao diện** (Việt/Anh) và không phụ thuộc nhãn hiển thị.
+- Gắn bằng `.accessibilityIdentifier(_:)`; **không đổi** `accessibilityLabel`/`Value`/`Hint` đang có cho VoiceOver, không đổi bố cục hay hành vi.
+- Phần tử lặp theo dữ liệu mang mã ổn định lấy từ dữ liệu, không lấy chỉ số vị trí: visual dùng `id` trong `visual.json`, trường dùng `<bảng>.<cột>`.
+- Mỗi mã chỉ gắn **một** phần tử trong một màn hình tại một thời điểm.
+- **Container và phần tử lá khác nhau (đã đo 2026-11-24):** mã đặt bằng `.axID` trên một *container* (cửa sổ, danh sách, nhóm) **ghi đè mã của mọi phần tử con** (mọi nút trong Settings mang mã của cửa sổ). Container (cửa sổ, `bipro.*.list`, `bipro.filters.pane`, `bipro.canvas.page`…) phải dùng `.axContainerID` (`accessibilityElement(children: .contain)`); `.axID` chỉ cho phần tử lá (nút, ô, chữ).
+
+## Danh mục đợt đầu
+
+| Mã | Phần tử | Dùng bởi |
+|---|---|---|
+| `bipro.window.main` | Cửa sổ tài liệu | mọi ca |
+| `bipro.titlebar.save` / `.undo` / `.redo` | Nút trên thanh tiêu đề | CANVAS |
+| `bipro.titlebar.settings` | Bánh răng Cài đặt | SETTINGS |
+| `bipro.titlebar.theme` | Menu Sáng/Tối/Theo hệ thống | SETTINGS |
+| `bipro.ribbon.tab.<file\|home\|insert\|modeling\|design\|view\|optimize\|help>` | Tab Ribbon | SHELL |
+| `bipro.ribbon.cmd.<commandID>` | Nút Ribbon, `commandID` = `RibbonCommandID` (`newVisual`, `getData`, `refresh`…) | SHELL |
+| `bipro.rail.<report\|table\|model\|dax\|tmdl>` | Nút workspace ở Rail | SHELL |
+| `bipro.start.card.<blank\|onelake\|excel\|sql\|sample\|other>` | 6 thẻ Màn hình Khởi động (`onelake` và `sample` vô hiệu) | BOOT |
+| `bipro.start.recent.list` / `bipro.start.recent.item.<n>` | Danh sách gần đây | REG (BUG-01) |
+| `bipro.backstage.item.<home\|open\|save\|saveas\|getdata\|export\|options\|about>` | Mục File Backstage | SHELL |
+| `bipro.backstage.recent.list` / `bipro.backstage.recent.item.<n>` | Danh sách Recent trong Backstage | REG (BUG-01) |
+| `bipro.options.section.<datalod\|regional\|report>` | Mục trong hộp Options | SETTINGS |
+| `bipro.settings.window` | Cửa sổ Cài đặt `⌘,` | SETTINGS |
+| `bipro.settings.appearance.<system\|light\|dark>` | Lựa chọn giao diện | SETTINGS, REG (BUG-04) |
+| `bipro.settings.language.<system\|vi\|en>` | Lựa chọn ngôn ngữ | SETTINGS, REG (BUG-02/03) |
+| `bipro.canvas.page` | Vùng trang báo cáo | CANVAS |
+| `bipro.canvas.visual.<visualID>` | Từng visual | CANVAS, REG (BUG-05/06) |
+| `bipro.canvas.handle.<n\|s\|e\|w\|ne\|nw\|se\|sw>` | Tay nắm đổi cỡ của visual đang chọn | REG (BUG-06) |
+| `bipro.pages.tab.<pageID>` | Tab trang | CANVAS |
+| `bipro.datapane.table.<bảng>` | Hàng bảng | DATA |
+| `bipro.datapane.field.<bảng>.<cột>` | Hàng trường (gồm ô tích; xem R5 trong `research.md`) | DATA |
+| `bipro.buildpane.well.<tên-well>` | Ô Fields/Axis/Values của visual đang chọn | REG (BUG-03), DATA |
+| `bipro.filters.pane` | Pane Filters | CANVAS |
+| `bipro.dax.editor` / `.run` / `.results` | Trình soạn, nút Run, bảng kết quả DAX | DAX |
+| `bipro.empty.card.<excel\|sql\|paste\|sample>` | Thẻ trạng thái trống "Add data" | REG (BUG-02) |
+| `bipro.vis.gallery.<loại>` | Ô loại visual trong Visualizations (`loại` = tên loại ở `VisualTypes`, ví dụ `clusteredColumnChart`) | VIS (40 loại) |
+| `bipro.format.card.<tên>` / `bipro.format.search` | Thẻ và ô tìm của Format pane | FMT |
+| `bipro.analytics.<đường>` | Mục trong Analytics pane | FMT |
+| `bipro.model.relationship.<id>` / `bipro.model.table.<bảng>` | Quan hệ và bảng trên sơ đồ Model | MODEL |
+| `bipro.dialog.<tên>.<default\|cancel\|close>` | Nút mặc định/huỷ/đóng của từng hộp thoại và sheet | KEY (Enter/Esc), mọi hộp |
+| `bipro.table.cell` / `bipro.table.header.<cột>` | Lưới Table view | TABLE |
+| `bipro.pq.step.<n>` / `bipro.pq.advanced.<done\|editor>` | Bước áp dụng và Advanced Editor | PQ |
+| `bipro.getdata.connector.<csv\|excel\|json\|sqlite\|parquet\|postgres>` | Thẻ connector Get Data | GETDATA |
+| `bipro.export.<pdf\|png\|csv>` | Lựa chọn trong hộp Export | EXPORT |
+
+## Quy tắc thay đổi
+
+- Thêm mã: thêm dòng vào bảng này trong cùng lát việc.
+- Đổi hoặc bỏ mã: cập nhật bảng, code app và mọi test dùng mã đó trong cùng lát việc; `scripts/ui-test.sh --check-ids` (nếu có ở plan) kiểm mọi mã trong bảng đều được code gắn.
+- Cấm: mã chứa dữ liệu người dùng nhạy cảm, mã dựa vào thứ tự phần tử.

@@ -1,0 +1,98 @@
+import SwiftUI
+
+/// Mã định danh phần tử (`accessibilityIdentifier`) cho UI test (Phase I).
+/// Nguồn sự thật là `specs/017-i-ui-test-xcode/contracts/accessibility-identifiers.md`; đổi ở hợp đồng trước, rồi mới đổi ở đây.
+///
+/// Quy ước: `bipro.<khu-vực>.<tên>`, chữ thường, tiếng Anh không dấu, **không phụ thuộc ngôn ngữ giao diện**. Chỉ gắn
+/// bằng `.axID(_:)`: không đổi `accessibilityLabel/Value/Hint` (VoiceOver), bố cục hay hành vi.
+enum AXID {
+    // MARK: Cửa sổ và thanh tiêu đề
+    static let windowMain = "bipro.window.main"
+    static let titlebarSave = "bipro.titlebar.save"
+    static let titlebarUndo = "bipro.titlebar.undo"
+    static let titlebarRedo = "bipro.titlebar.redo"
+    static let titlebarSettings = "bipro.titlebar.settings"
+    static let titlebarTheme = "bipro.titlebar.theme"
+
+    // MARK: Ribbon, Rail
+    static func ribbonTab(_ tab: String) -> String { "bipro.ribbon.tab.\(tab)" }
+    static func ribbonCommand(_ commandID: String) -> String { "bipro.ribbon.cmd.\(commandID)" }
+    static func rail(_ workspace: String) -> String { "bipro.rail.\(workspace)" }
+
+    // MARK: Màn hình Khởi động, Backstage, Options
+    static func startCard(_ card: String) -> String { "bipro.start.card.\(card)" }
+    static let startRecentList = "bipro.start.recent.list"
+    static func startRecentItem(_ index: Int) -> String { "bipro.start.recent.item.\(index)" }
+    static func backstageItem(_ item: String) -> String { "bipro.backstage.item.\(item)" }
+    static let backstageRecentList = "bipro.backstage.recent.list"
+    static func backstageRecentItem(_ index: Int) -> String { "bipro.backstage.recent.item.\(index)" }
+    static func optionsSection(_ section: String) -> String { "bipro.options.section.\(section)" }
+
+    // MARK: Cài đặt
+    static let settingsWindow = "bipro.settings.window"
+    static func settingsAppearance(_ value: String) -> String { "bipro.settings.appearance.\(value)" }
+    static func settingsLanguage(_ value: String) -> String { "bipro.settings.language.\(value)" }
+
+    // MARK: Canvas, trang
+    static let canvasPage = "bipro.canvas.page"
+    static func canvasVisual(_ visualID: String) -> String { "bipro.canvas.visual.\(visualID)" }
+    static func canvasHandle(_ handle: String) -> String { "bipro.canvas.handle.\(handle)" }
+    static func pageTab(_ pageID: String) -> String { "bipro.pages.tab.\(pageID)" }
+
+    // MARK: Pane
+    static func dataPaneTable(_ table: String) -> String { "bipro.datapane.table.\(table)" }
+    static func dataPaneField(table: String, column: String) -> String { "bipro.datapane.field.\(table).\(column)" }
+    static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
+    static let filtersPane = "bipro.filters.pane"
+    static func visualGallery(_ type: String) -> String { "bipro.vis.gallery.\(type)" }
+    static func formatCard(_ name: String) -> String { "bipro.format.card.\(name)" }
+    static let formatSearch = "bipro.format.search"
+    static func analytics(_ item: String) -> String { "bipro.analytics.\(item)" }
+
+    // MARK: DAX, Model, Table, Power Query, Get Data, Export
+    static let daxEditor = "bipro.dax.editor"
+    static let daxRun = "bipro.dax.run"
+    static let daxResults = "bipro.dax.results"
+    static func modelRelationship(_ id: String) -> String { "bipro.model.relationship.\(id)" }
+    static func modelTable(_ table: String) -> String { "bipro.model.table.\(table)" }
+    static let tableCell = "bipro.table.cell"
+    static func tableHeader(_ column: String) -> String { "bipro.table.header.\(column)" }
+    static func pqStep(_ n: Int) -> String { "bipro.pq.step.\(n)" }
+    static func pqAdvanced(_ part: String) -> String { "bipro.pq.advanced.\(part)" }
+    static func getDataConnector(_ kind: String) -> String { "bipro.getdata.connector.\(kind)" }
+    static func export(_ format: String) -> String { "bipro.export.\(format)" }
+
+    // MARK: Thẻ trạng thái trống, hộp thoại
+    static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
+    /// `kind`: `default`, `cancel` hoặc `close`.
+    static func dialog(_ name: String, _ kind: String) -> String { "bipro.dialog.\(name).\(kind)" }
+
+    /// Một ví dụ cho mỗi dạng mã, để test hợp đồng đối chiếu với `accessibility-identifiers.md`.
+    static var examples: [String] {
+        [windowMain, titlebarSave, titlebarUndo, titlebarRedo, titlebarSettings, titlebarTheme,
+         ribbonTab("home"), ribbonCommand("newVisual"), rail("report"),
+         startCard("blank"), startRecentList, startRecentItem(0), backstageItem("open"), backstageRecentList, backstageRecentItem(0),
+         optionsSection("regional"), settingsWindow, settingsAppearance("dark"), settingsLanguage("en"),
+         canvasPage, canvasVisual("abc123"), canvasHandle("se"), pageTab("p1"),
+         dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"),
+         buildWell("values"), filtersPane, visualGallery("clusteredColumnChart"), formatCard("title"), formatSearch,
+         analytics("constantLine"), daxEditor, daxRun, daxResults, modelRelationship("r1"), modelTable("Dim_Date"),
+         tableCell, tableHeader("amount"), pqStep(1), pqAdvanced("done"), getDataConnector("csv"), export("pdf"),
+         emptyCard("excel"), dialog("options", "cancel")]
+    }
+}
+
+extension View {
+    /// Gắn mã định danh cho UI test lên **một phần tử lá** (nút, ô, chữ); chỉ thêm thuộc tính trợ năng, không đổi hành vi hay bố cục.
+    ///
+    /// **Không dùng cho container** (cửa sổ, danh sách, nhóm): đã đo ngày 2026-11-24, mã đặt trên container ghi đè mã của
+    /// *mọi* phần tử con, nên UI test không tìm thấy con nữa. Container dùng `axContainerID(_:)`.
+    func axID(_ id: String) -> some View {
+        accessibilityIdentifier(id)
+    }
+
+    /// Gắn mã định danh cho một **container** mà vẫn giữ nguyên mã của các phần tử con (`children: .contain`).
+    func axContainerID(_ id: String) -> some View {
+        accessibilityElement(children: .contain).accessibilityIdentifier(id)
+    }
+}
