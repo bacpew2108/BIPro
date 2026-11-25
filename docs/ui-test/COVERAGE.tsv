@@ -387,10 +387,10 @@ area	theme	app	covered	manual	UI-FMT-010	state:theme preset applied; undo
 area	conditional-formatting	app	pending	manual			
 area	export-pdf	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 area	export-png	app	covered	manual	UI-EXPORT-002	state:PNG written	
-area	export-csv	app	pending	manual			
-area	save	app	pending	manual			
-area	save-as	app	pending	manual			
-area	reopen	app	pending	manual			
+area	export-csv	app	covered	manual	UI-EXPORT-005	state:CSV written with header + rows	
+area	save	app	covered	manual	UI-FILE-001	state:⌘S rewrites the open file	
+area	save-as	app	covered	manual	UI-FILE-002	state:Save As copy; original SHA unchanged; reopened with same visuals	
+area	reopen	app	covered	manual	UI-FILE-002	state:Save As copy; original SHA unchanged; reopened with same visuals	
 area	quick-look	app	pending	manual			
 area	data-pane-fields	app	covered	manual	UI-DATA-001	state:tích thêm/bỏ tích gỡ trường ở ô Category	
 area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm ô treemap	
