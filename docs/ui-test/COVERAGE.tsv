@@ -369,7 +369,7 @@ area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 r
 area	power-query	app	pending	manual			
 area	advanced-editor	app	pending	manual			
 area	close-and-apply	app	pending	manual			
-area	refresh	app	pending	manual			
+area	refresh	app	covered	manual	UI-REFRESH-001	state:⇧⌘R re-reads changed CSV (105 rows); Enter closes	
 area	format-pane	app	covered	manual	UI-FMT-001	state:format cards filter by search	
 area	analytics-pane	app	covered	manual	UI-FMT-003	state:constant line added; undo	
 area	filters-pane	app	covered	manual	UI-FILTER-001	state:add page filter via menu; card; remove (NB-006: remove leaves effect)	
@@ -410,9 +410,9 @@ shortcut	cancelAction	dialog:viewAsRole	covered	manual	UI-MODEL-041	key:Esc canc
 dialog	renameConfirmation	app	pending	manual			
 shortcut	defaultAction	dialog:renameConfirmation	pending	manual			
 shortcut	cancelAction	dialog:renameConfirmation	pending	manual			
-dialog	refreshProgress	app	pending	manual			
-shortcut	defaultAction	dialog:refreshProgress	pending	manual			
-shortcut	cancelAction	dialog:refreshProgress	pending	manual			
+dialog	refreshProgress	app	covered	manual	UI-REFRESH-001	state:⇧⌘R re-reads changed CSV (105 rows); Enter closes	
+shortcut	defaultAction	dialog:refreshProgress	covered	manual	UI-REFRESH-001	state:⇧⌘R re-reads changed CSV (105 rows); Enter closes	
+shortcut	cancelAction	dialog:refreshProgress	exempt	manual			RefreshProgressSheet không khai báo keyboardShortcut(.cancelAction): nút Huỷ chỉ hiện khi đang chạy và không có phím tắt; chỉ Đóng có defaultAction
 dialog	quickMeasure	app	covered	manual	UI-MODEL-022	key:Enter creates	
 shortcut	defaultAction	dialog:quickMeasure	covered	manual	UI-MODEL-022	key:Enter creates	
 shortcut	cancelAction	dialog:quickMeasure	covered	manual	UI-MODEL-021	key:Esc cancels	
