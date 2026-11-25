@@ -95,15 +95,15 @@ ribbon	sendBackward	report/format	quarantined	code	UI-RIB-report-format		Bấm �
 ribbon	selectionPane	report/format	covered	code	UI-RIB-report-format	state:toggle	
 ribbon	align	report/format	pending	code			
 ribbon	group	report/format	pending	code			
-ribbon	visualTable	report/dataDrill	pending	code			
-ribbon	dataPointTable	report/dataDrill	pending	code			
+ribbon	visualTable	report/dataDrill	covered	code	UI-DRILL-001	opens:sheet visual data table; Esc	
+ribbon	dataPointTable	report/dataDrill	covered	code	UI-DRILL-002	opens:sheet data point table; Esc	
 ribbon	applyDrillFiltersTo	report/dataDrill	quarantined	code	UI-RIB-report-dataDrill		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
 container	drillActionsStackLeft	report/dataDrill	pending	code			
 ribbon	switchToNextLevel	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:Switch to next level is not yet implemented in BI Pro (use Expand next level)	
-ribbon	expandNextLevel	report/dataDrill	pending	code			
+ribbon	expandNextLevel	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
 container	drillActionsStackRight	report/dataDrill	pending	code			
-ribbon	drillUp	report/dataDrill	pending	code			
-ribbon	drillDown	report/dataDrill	pending	code			
+ribbon	drillUp	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
+ribbon	drillDown	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
 ribbon	drillThrough	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:Right-click a data point on the visual to drill through	
 ribbon	groups	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:Data groups / binning is not yet implemented in BI Pro	
 ribbon	findAnomalies	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:BI Pro doesn't support AI anomaly detection (Find anomalies)	
@@ -397,7 +397,7 @@ area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm 
 area	clear-cross-filter	app	covered	manual	UI-CANVAS-002	content:bấm lại ô trả KPI về số cũ	
 area	visual-gallery	app	covered	manual	UI-VIS-charts	opens:gallery inserts visuals	
 area	visual-selection-format	app	covered	manual	UI-FMT-001	state:format cards filter by search	
-area	drill-down	app	pending	manual			
+area	drill-down	app	quarantined	manual	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
 dialog	options	app	covered	manual	UI-SHELL-002	opens:options	
 shortcut	defaultAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Enter chạy nút OK và đóng hộp	
 shortcut	cancelAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Esc đóng hộp	
