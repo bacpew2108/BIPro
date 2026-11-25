@@ -374,7 +374,7 @@ area	format-pane	app	covered	manual	UI-FMT-001	state:format cards filter by sear
 area	analytics-pane	app	covered	manual	UI-FMT-003	state:constant line added; undo	
 area	filters-pane	app	pending	manual			
 area	bookmarks	app	covered	manual	UI-BOOKMARK-001	state:bookmark added/renamed/deleted; undo	
-area	edit-interactions	app	pending	manual			
+area	edit-interactions	app	covered	manual	UI-INTERACT-001	state:pills show/hide; set None; undo	
 area	pages-add	app	covered	manual	UI-PAGE-001	state:page count +1; undo	
 area	pages-rename	app	covered	manual	UI-PAGE-002	dialog:rename; Enter commits	
 area	pages-duplicate	app	covered	manual	UI-PAGE-004	state:page count +1; undo	

@@ -43,6 +43,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.empty.card.<excel\|sql\|paste\|sample>` | Thẻ trạng thái trống "Add data" | REG (BUG-02) |
 | `bipro.vis.gallery.<loại>` | Ô loại visual trong Visualizations (`loại` = tên loại ở `VisualTypes`, ví dụ `clusteredColumnChart`) | VIS (40 loại) |
 | `bipro.vis.more.<loại>` | Ô trong popover More visuals (Insert) cho loại không có ô ở Visualizations (`textbox`, `image`, `slicer` dạng khác…) | VIS |
+| `bipro.canvas.interaction.<visualId>.<filter\|highlight\|none>` | Nút Filter/Highlight/None trên visual đích khi bật Edit interactions | INTERACT |
 | `bipro.bookmarks.add` / `bipro.bookmarks.row.<id>` | Nút + và từng hàng trong Bookmarks pane | BOOKMARK |
 | `bipro.format.card.<tên>` / `bipro.format.search` | Thẻ và ô tìm của Format pane | FMT |
 | `bipro.analytics.<đường>` | Mục trong Analytics pane | FMT |

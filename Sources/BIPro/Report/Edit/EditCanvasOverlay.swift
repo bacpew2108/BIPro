@@ -219,17 +219,17 @@ struct EditCanvasOverlay<Content: View>: View {
                 let canHighlight = InteractionRules.supportsHighlight(visualType: target.type)
                 HStack(spacing: 3 / scale) {
                     interactionPill(symbol: "line.3.horizontal.decrease.circle", active: current == .filter,
-                                    tip: bi("Lọc (Filter)", "Filter")) {
+                                    tip: bi("Lọc (Filter)", "Filter"), id: AXID.canvasInteraction(target: target.id, effect: "filter")) {
                         editor.setVisualInteraction(source: source.id, target: target.id, type: .dataFilter, on: page.id)
                     }
                     if canHighlight {
                         interactionPill(symbol: "chart.pie", active: current == .highlight,
-                                        tip: bi("Tô sáng (Highlight)", "Highlight")) {
+                                        tip: bi("Tô sáng (Highlight)", "Highlight"), id: AXID.canvasInteraction(target: target.id, effect: "highlight")) {
                             editor.setVisualInteraction(source: source.id, target: target.id, type: .highlightFilter, on: page.id)
                         }
                     }
                     interactionPill(symbol: "nosign", active: current == .none,
-                                    tip: bi("Không tương tác (None)", "None")) {
+                                    tip: bi("Không tương tác (None)", "None"), id: AXID.canvasInteraction(target: target.id, effect: "none")) {
                         editor.setVisualInteraction(source: source.id, target: target.id, type: .noFilter, on: page.id)
                     }
                 }
@@ -242,7 +242,7 @@ struct EditCanvasOverlay<Content: View>: View {
         }
     }
 
-    private func interactionPill(symbol: String, active: Bool, tip: String, action: @escaping () -> Void) -> some View {
+    private func interactionPill(symbol: String, active: Bool, tip: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: CGFloat(11 / scale), weight: active ? .bold : .regular))
@@ -252,6 +252,9 @@ struct EditCanvasOverlay<Content: View>: View {
         }
         .buttonStyle(.plain)
         .help(tip)
+        .accessibilityLabel(tip)
+        .accessibilityValue(active ? tr(.a11ySelected) : "")
+        .axID(id)
     }
 
     private func handles(for visual: ReportVisual) -> some View {

@@ -35,6 +35,7 @@ enum IDs {
     // MARK: Canvas, trang
     static let canvasPage = "bipro.canvas.page"
     static func canvasVisual(_ visualID: String) -> String { "bipro.canvas.visual.\(visualID)" }
+    static func canvasInteraction(target: String, effect: String) -> String { "bipro.canvas.interaction.\(target).\(effect)" }
     static func canvasHandle(_ handle: String) -> String { "bipro.canvas.handle.\(handle)" }
     static func pageTab(_ pageID: String) -> String { "bipro.pages.tab.\(pageID)" }
 

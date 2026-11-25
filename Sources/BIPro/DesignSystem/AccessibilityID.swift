@@ -38,6 +38,8 @@ enum AXID {
     // MARK: Canvas, trang
     static let canvasPage = "bipro.canvas.page"
     static func canvasVisual(_ visualID: String) -> String { "bipro.canvas.visual.\(visualID)" }
+    /// Nút Filter/Highlight/None trên visual đích khi bật Edit interactions (`effect`: `filter`, `highlight`, `none`).
+    static func canvasInteraction(target: String, effect: String) -> String { "bipro.canvas.interaction.\(target).\(effect)" }
     static func canvasHandle(_ handle: String) -> String { "bipro.canvas.handle.\(handle)" }
     static func pageTab(_ pageID: String) -> String { "bipro.pages.tab.\(pageID)" }
 
@@ -79,7 +81,7 @@ enum AXID {
          ribbonTab("home"), ribbonCommand("newVisual"), rail("report"), ribbonPanel,
          startCard("blank"), startRecentList, startRecentItem(0), backstageItem("open"), backstageRecentList, backstageRecentItem(0),
          optionsSection("regional"), settingsWindow, settingsAppearance("dark"), settingsLanguage("en"),
-         canvasPage, canvasVisual("abc123"), canvasHandle("se"), pageTab("p1"),
+         canvasPage, canvasVisual("abc123"), canvasHandle("se"), canvasInteraction(target: "abc123", effect: "filter"), pageTab("p1"),
          dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"),
          buildWell("values"), filtersPane, visualGallery("clusteredColumnChart"), visualMore("textbox"), bookmarkRow("b1"), formatCard("title"), formatSearch,
          analytics("constantLine"), daxEditor, daxRun, daxResults, modelRelationship("r1"), modelTable("Dim_Date"),
