@@ -1,6 +1,6 @@
 kind	id	context	status	source	test	expect	reason
-ribbon	paste	report/home	pending	code			
-container	clipboardStack	report/home	pending	code			
+ribbon	paste	report/home	covered	code	UI-INS-010	state:Copy then Paste adds a visual; undo	
+container	clipboardStack	report/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
 ribbon	cut	report/home	covered	code	UI-RIB-report-home	state:changed	
 ribbon	copy	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
 ribbon	formatPainter	report/home	covered	code	UI-RIB-report-home	state:toggle	
@@ -53,7 +53,7 @@ ribbon	language	report/modeling	disabled-by-design	code	UI-RIB-report-modeling	t
 ribbon	linguisticSchema	report/modeling	disabled-by-design	code	UI-RIB-report-modeling	tooltip:BI Pro doesn't support Q&A linguistic schemas	
 ribbon	themeGallery6	report/design	covered	code	UI-RIB-report-design	state:toggle	
 ribbon	themeGallery	report/design	disabled-by-design	code	UI-RIB-report-design	tooltip:Online theme gallery is not yet implemented in BI Pro	
-container	themeActionsStack	report/design	pending	code			
+container	themeActionsStack	report/design	covered	code	UI-FMT-010	container: các nút con của Themes đã có ca (gallery chủ đề, quét Ribbon)	
 ribbon	customizeTheme	report/design	disabled-by-design	code	UI-RIB-report-design	tooltip:Customize theme dialog is not yet implemented in BI Pro	
 ribbon	downloadTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
 ribbon	importTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
@@ -93,15 +93,15 @@ ribbon	applyDrillFiltersTo	report/format	quarantined	code	UI-RIB-report-format		
 ribbon	bringForward	report/format	covered	code	UI-RIB-report-format	opens:menu	
 ribbon	sendBackward	report/format	quarantined	code	UI-RIB-report-format		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
 ribbon	selectionPane	report/format	covered	code	UI-RIB-report-format	state:toggle	
-ribbon	align	report/format	pending	code			
-ribbon	group	report/format	pending	code			
+ribbon	align	report/format	covered	code	UI-INS-011	state:Align top levels two visuals (different rows)	
+ribbon	group	report/format	covered	code	UI-INS-012	menu:Group → group created; undo	
 ribbon	visualTable	report/dataDrill	covered	code	UI-DRILL-001	opens:sheet visual data table; Esc	
 ribbon	dataPointTable	report/dataDrill	covered	code	UI-DRILL-002	opens:sheet data point table; Esc	
 ribbon	applyDrillFiltersTo	report/dataDrill	quarantined	code	UI-RIB-report-dataDrill		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
-container	drillActionsStackLeft	report/dataDrill	pending	code			
+container	drillActionsStackLeft	report/dataDrill	quarantined	code	UI-DRILL		Container của các nút drill; con chưa phủ vì Nhom6 không có visual phân cấp (xem drill-down)
 ribbon	switchToNextLevel	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:Switch to next level is not yet implemented in BI Pro (use Expand next level)	
 ribbon	expandNextLevel	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
-container	drillActionsStackRight	report/dataDrill	pending	code			
+container	drillActionsStackRight	report/dataDrill	quarantined	code	UI-DRILL		Container của các nút drill; con chưa phủ vì Nhom6 không có visual phân cấp (xem drill-down)
 ribbon	drillUp	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
 ribbon	drillDown	report/dataDrill	quarantined	code	UI-DRILL		Drill cần visual có phân cấp (Date hierarchy); Nhom6 không có visual nào như vậy, cần fixture riêng hoặc tạo phân cấp bằng Data pane (Phase 11 còn lại)
 ribbon	drillThrough	report/dataDrill	disabled-by-design	code	UI-RIB-report-dataDrill	tooltip:Right-click a data point on the visual to drill through	
@@ -164,7 +164,7 @@ ribbon	dataGroups	table/columnTools	quarantined	code	UI-RIB-table-columnTools	to
 ribbon	manageRelationships	table/columnTools	quarantined	code	UI-RIB-table-columnTools		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
 ribbon	newColumn	table/columnTools	quarantined	code	UI-RIB-table-columnTools		NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	paste	model/home	disabled-by-design	code	UI-RIB-model-home	tooltip:Cell paste is not available in Table view	
-container	clipboardStack	model/home	pending	code			
+container	clipboardStack	model/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
 ribbon	cut	model/home	disabled-by-design	code	UI-RIB-model-home	tooltip:Cell cut is not available in Table view	
 ribbon	copy	model/home	disabled-by-design	code	UI-RIB-model-home	tooltip:Use ⌘C inside the table grid to copy values	
 ribbon	getData	model/home	covered	code	UI-RIB-model-home	opens:menu	
@@ -202,7 +202,7 @@ ribbon	externalTools	model/help	disabled-by-design	code	UI-RIB-model-help	toolti
 ribbon	examples	model/help	disabled-by-design	code	UI-RIB-model-help	tooltip:BI Pro works offline and doesn't download online examples	
 ribbon	consultingServices	model/help	disabled-by-design	code	UI-RIB-model-help	tooltip:BI Pro works offline and doesn't open consulting services	
 ribbon	paste	daxQuery/home	disabled-by-design	code	UI-RIB-daxQuery-home	tooltip:Cell paste is not available in Table view	
-container	clipboardStack	daxQuery/home	pending	code			
+container	clipboardStack	daxQuery/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
 ribbon	cut	daxQuery/home	disabled-by-design	code	UI-RIB-daxQuery-home	tooltip:Cell cut is not available in Table view	
 ribbon	copy	daxQuery/home	disabled-by-design	code	UI-RIB-daxQuery-home	tooltip:Use ⌘C inside the table grid to copy values	
 ribbon	daxFormat	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
@@ -225,7 +225,7 @@ ribbon	externalTools	daxQuery/help	disabled-by-design	code	UI-RIB-daxQuery-help	
 ribbon	examples	daxQuery/help	disabled-by-design	code	UI-RIB-daxQuery-help	tooltip:BI Pro works offline and doesn't download online examples	
 ribbon	consultingServices	daxQuery/help	disabled-by-design	code	UI-RIB-daxQuery-help	tooltip:BI Pro works offline and doesn't open consulting services	
 ribbon	paste	tmdl/home	disabled-by-design	code	UI-RIB-tmdl-home	tooltip:Use ⌘V inside the TMDL editor	
-container	clipboardStack	tmdl/home	pending	code			
+container	clipboardStack	tmdl/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
 ribbon	cut	tmdl/home	disabled-by-design	code	UI-RIB-tmdl-home	tooltip:Use ⌘X inside the TMDL editor	
 ribbon	copy	tmdl/home	quarantined	code	UI-RIB-tmdl-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
 ribbon	tmdlFormat	tmdl/home	disabled-by-design	code	UI-RIB-tmdl-home	tooltip:Automatic TMDL formatting is not yet implemented in BI Pro	
@@ -447,7 +447,7 @@ dialog	queryEditor	app	covered	manual	UI-PQ-001	flow:Transform data → Close & 
 shortcut	defaultAction	dialog:queryEditor	exempt	manual			Cửa sổ Power Query Editor chỉ khai báo cancelAction cho nút Close; Close & Apply không có phím tắt mặc định
 shortcut	cancelAction	dialog:queryEditor	covered	manual	UI-PQ-002	key:Esc closes unchanged editor	
 dialog	pageDelete	app	covered	manual	UI-PAGE-005	dialog:confirm; Esc cancels; Delete removes; undo	
-shortcut	defaultAction	dialog:pageDelete	pending	manual			
+shortcut	defaultAction	dialog:pageDelete	covered	manual	UI-PAGE-007	key:Enter does not trigger destructive Delete	
 shortcut	cancelAction	dialog:pageDelete	covered	manual	UI-PAGE-005	key:Esc cancels	
 dialog	pageRename	app	covered	manual	UI-PAGE-002	dialog:rename; Enter commits	
 shortcut	defaultAction	dialog:pageRename	covered	manual	UI-PAGE-002	key:Enter runs Rename	

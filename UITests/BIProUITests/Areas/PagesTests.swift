@@ -100,4 +100,20 @@ final class PagesTests: BIProTestCase {
         XCTAssertFalse(item.isEnabled, "Trang duy nhất mà vẫn xoá được")
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
     }
+
+    /// UI-PAGE-007: Enter ở hộp xác nhận xoá trang KHÔNG xoá (hành động huỷ diệt không phải nút mặc định): trang còn, hộp còn; Esc đóng.
+    func testDeletePageEnterDoesNotDelete() {
+        openBlankReport()
+        addPage()
+        let count = pageTabCount()
+        tab(count - 1).rightClick()
+        app.menuItems["Delete…"].firstMatch.click()
+        XCTAssertTrue(sheet.waitUntilExists(Timeouts.dialog))
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        _ = waitFor(Timeouts.quick) { false }
+        XCTAssertEqual(pageTabCount(), count, "Enter đã xoá trang (nút huỷ diệt không được là mặc định)")
+        XCTAssertTrue(sheet.exists, "Enter đóng hộp xoá trang")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(sheet.waitUntilGone(Timeouts.dialog))
+    }
 }
