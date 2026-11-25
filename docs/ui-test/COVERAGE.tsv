@@ -385,8 +385,8 @@ area	insert-button	app	covered	manual	UI-INS-003	state:visual count +1 (Blank, P
 area	insert-image	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 area	theme	app	covered	manual	UI-FMT-010	state:theme preset applied; undo	
 area	conditional-formatting	app	pending	manual			
-area	export-pdf	app	pending	manual			
-area	export-png	app	pending	manual			
+area	export-pdf	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
+area	export-png	app	covered	manual	UI-EXPORT-002	state:PNG written	
 area	export-csv	app	pending	manual			
 area	save	app	pending	manual			
 area	save-as	app	pending	manual			
@@ -431,9 +431,9 @@ shortcut	cancelAction	dialog:manageRelationships	covered	manual	UI-MODEL-002	dia
 dialog	getData	app	covered	manual	UI-KEY-DLG-003	opens:hộp getData	
 shortcut	defaultAction	dialog:getData	pending	manual			
 shortcut	cancelAction	dialog:getData	covered	manual	UI-KEY-DLG-003	state:Esc đóng hộp	
-dialog	export	app	pending	manual			
-shortcut	defaultAction	dialog:export	pending	manual			
-shortcut	cancelAction	dialog:export	pending	manual			
+dialog	export	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
+shortcut	defaultAction	dialog:export	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
+shortcut	cancelAction	dialog:export	covered	manual	UI-EXPORT-003	key:Esc cancels	
 dialog	daxUpdateModel	app	pending	manual			
 shortcut	defaultAction	dialog:daxUpdateModel	pending	manual			
 shortcut	cancelAction	dialog:daxUpdateModel	pending	manual			
@@ -458,9 +458,9 @@ shortcut	cancelAction	dialog:fieldRename	pending	manual
 dialog	systemOpenPanel	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 shortcut	defaultAction	dialog:systemOpenPanel	pending	manual			
 shortcut	cancelAction	dialog:systemOpenPanel	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
-dialog	systemSavePanel	app	pending	manual			
-shortcut	defaultAction	dialog:systemSavePanel	pending	manual			
-shortcut	cancelAction	dialog:systemSavePanel	pending	manual			
+dialog	systemSavePanel	app	covered	manual	UI-EXPORT-004	key:Esc cancels system save panel	
+shortcut	defaultAction	dialog:systemSavePanel	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
+shortcut	cancelAction	dialog:systemSavePanel	covered	manual	UI-EXPORT-004	key:Esc cancels system save panel	
 shortcut	cmd+,	app	covered	manual	UI-SHELL-003	opens:Settings	
 area	settings-window	app	covered	manual	UI-SHELL-003	opens:Settings bằng ⌘,	
 area	menu-bar	app	covered	manual	UI-SHELL-005	content:menu File/Edit/View/Window/Help, File có New/Open/Save	
