@@ -35,6 +35,21 @@ def parse(paths):
     return seen
 
 
+reasons = {}
+
+
+def parse_tooltips(paths):
+    """Dòng `TOOLTIP|ws|tab|id|ok|mismatch|…`: kết quả kiểm tooltip của nút vô hiệu có chủ ý."""
+    result = {}
+    for path in paths:
+        for line in open(path, encoding="utf-8", errors="replace").read().splitlines():
+            parts = line.strip().split("|")
+            if len(parts) >= 5 and parts[0] == "TOOLTIP":
+                result[(parts[1], parts[2], parts[3])] = (parts[4], parts[5] if len(parts) > 5 else "")
+                reasons[(parts[1], parts[2], parts[3])] = parts[6] if len(parts) > 6 else ""
+    return result
+
+
 def best(entries):
     kinds = [k for (_, k) in entries.values() if k in PRIORITY]
     if kinds:
@@ -79,7 +94,23 @@ def main(argv):
     print(f"\nKhông thấy nút (missing): {len(missing)}")
     for key in missing:
         print("  -", u.fmt(key))
+    tooltips = parse_tooltips([a for a in argv[1:] if not a.startswith("--")])
+    def norm(text):
+        return "".join("i" if c in "l1|" else ("o" if c == "0" else c) for c in text.lower() if c.isalnum())
+
+    # Nhận dạng chữ đọc sai ký hiệu ⌘ (thành "HC", "2F"…): so lại bằng phần đuôi của lý do (không chứa ký hiệu).
+    for key, (status, text) in list(tooltips.items()):
+        if status != "ok" and text and norm(reasons.get(key, "")[-24:]) and norm(reasons[key][-24:]) in norm(text):
+            tooltips[key] = ("ok", text)
+    bad = [(k, v) for k, v in tooltips.items() if v[0] != "ok"]
+    print(f"\nTooltip nút vô hiệu: {len(tooltips) - len(bad)} đạt, {len(bad)} lệch")
+    for (ws, tab, ident), (_, text) in bad:
+        print(f"  - ribbon:{ident} [{ws}/{tab}]: đọc được \"{text}\"")
     if apply:
+        for (ws, tab, ident), (status, _) in tooltips.items():
+            key = ("ribbon", ident, f"{ws}/{tab}")
+            if status == "ok" and key in rows:
+                rows[key].update(status="disabled-by-design", test=f"UI-RIB-{ws}-{tab}")
         u.write_ledger(rows)
         print("\n✓ Đã ghi sổ phủ")
     return 0

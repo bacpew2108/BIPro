@@ -196,6 +196,7 @@ struct RibbonView: View {
                 }
             }
             .frame(height: UIMetrics.ribbonPanel)
+            .axContainerID(AXID.ribbonPanel)
         } else {
             EmptyView()
                 .frame(height: UIMetrics.ribbonPanel)

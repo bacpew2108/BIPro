@@ -20,6 +20,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.titlebar.settings` | Bánh răng Cài đặt | SETTINGS |
 | `bipro.titlebar.theme` | Menu Sáng/Tối/Theo hệ thống | SETTINGS |
 | `bipro.ribbon.tab.<file\|home\|insert\|modeling\|design\|view\|optimize\|help>` | Tab Ribbon | SHELL |
+| `bipro.ribbon.panel` | Container vùng nội dung Ribbon (UI test tìm nút trong riêng vùng này) | SHELL |
 | `bipro.ribbon.cmd.<commandID>` | Nút Ribbon, `commandID` = `RibbonCommandID` (`newVisual`, `getData`, `refresh`…) | SHELL |
 | `bipro.rail.<report\|table\|model\|dax\|tmdl>` | Nút workspace ở Rail | SHELL |
 | `bipro.start.card.<blank\|onelake\|excel\|sql\|sample\|other>` | 6 thẻ Màn hình Khởi động (`onelake` và `sample` vô hiệu) | BOOT |

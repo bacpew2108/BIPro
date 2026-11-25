@@ -16,6 +16,7 @@ enum IDs {
     static func ribbonTab(_ tab: String) -> String { "bipro.ribbon.tab.\(tab)" }
     static func ribbonCommand(_ commandID: String) -> String { "bipro.ribbon.cmd.\(commandID)" }
     static func rail(_ workspace: String) -> String { "bipro.rail.\(workspace)" }
+    static let ribbonPanel = "bipro.ribbon.panel"
 
     // MARK: Màn hình Khởi động, Backstage, Options
     static func startCard(_ card: String) -> String { "bipro.start.card.\(card)" }

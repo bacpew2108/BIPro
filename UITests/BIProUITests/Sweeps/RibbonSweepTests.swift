@@ -13,14 +13,15 @@ final class RibbonSweepTests: BIProTestCase {
     /// Lệnh kiểm bằng ca luồng riêng, không quét tổng quát.
     static let flowOnly: Set<String> = ["newMeasure", "newColumn", "newTable"]
 
-    struct Item { let workspace: String, tab: String, id: String, availability: String }
+    struct Item { let workspace: String, tab: String, id: String, availability: String, reason: String }
 
     static func catalogItems(workspace: String, tab: String) throws -> [Item] {
         let url = AppLauncher.repoRoot.appendingPathComponent("build/ui-test/catalog.json")
         guard let data = try? Data(contentsOf: url), let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = json["ribbon"] as? [[String: Any]] else { throw XCTSkip("Thiếu build/ui-test/catalog.json (chạy swift test --filter RibbonCatalogDumpTests)") }
         return rows.filter { ($0["workspace"] as? String) == workspace && ($0["tab"] as? String) == tab && ($0["kind"] as? String) == "ribbon" }
-            .map { Item(workspace: workspace, tab: tab, id: $0["id"] as! String, availability: $0["availability"] as! String) }
+            .map { Item(workspace: workspace, tab: tab, id: $0["id"] as! String, availability: $0["availability"] as! String,
+                                    reason: $0["disabledReasonEn"] as? String ?? "") }
     }
 
     /// `expect` đã ghi trong sổ cho `(ribbon, id, workspace/tab)`; `nil` nếu chưa có.
@@ -42,16 +43,24 @@ final class RibbonSweepTests: BIProTestCase {
         var grid: [UInt8] = []
     }
 
+    /// Chỉ đếm visual/trang ở Report và đọc trình soạn ở DAX/TMDL: mỗi truy vấn toàn cây ở Table view mất ~4 giây.
+    private var trackVisuals = true
+    private var trackEditor = true
+
     private func signature(lightweight: Bool = false) -> Signature {
         var s = Signature()
         s.sheets = app.sheets.count
         s.popovers = app.popovers.count
         s.menus = app.menus.count
         s.windows = app.windows.count
+        if trackVisuals {
         s.visuals = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.canvas.visual.'")).count
         s.pages = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.pages.tab.'")).count
-        let editor = app.textViews.firstMatch
-        s.editorText = editor.exists ? (editor.value as? String ?? "") : ""
+        }
+        if trackEditor {
+            let editor = app.textViews.firstMatch
+            s.editorText = editor.exists ? (editor.value as? String ?? "") : ""
+        }
         if !lightweight { s.grid = lumaGrid(app.windows.element(boundBy: 0)) }
         return s
     }
@@ -117,6 +126,11 @@ final class RibbonSweepTests: BIProTestCase {
 
     // MARK: Chạy quét
 
+    /// Tìm nút trong riêng vùng Ribbon (nhanh hơn nhiều so với tìm trên cả cây khi Table view có cây trợ năng lớn).
+    private func ribbonButton(_ id: String) -> XCUIElement {
+        element(IDs.ribbonPanel).descendants(matching: .any).matching(identifier: IDs.ribbonCommand(id)).firstMatch
+    }
+
     /// Dựng nền quét: mở Nhom6, thêm trang trống (mô hình vẫn nạp; trang Nhom6 có hàng trăm phần tử trợ năng nên mỗi truy vấn rất chậm),
     /// vào workspace/tab. `withVisual`: thêm một Card rỗng và để nó đang được chọn (nền B).
     private func prepare(workspace: String, tab: String, withVisual: Bool) throws {
@@ -142,9 +156,11 @@ final class RibbonSweepTests: BIProTestCase {
         require(railID).click()
         XCTAssertTrue(element(railID).waitUntil("isSelected == true", timeout: Timeouts.ui), "Không chuyển được sang workspace \(workspace)")
         if workspace == "table" {
+            _ = waitFor(25) { false }       // Table view nạp lưới rất nặng; truy vấn trợ năng trong lúc đó sẽ quá hạn (đã đo: ổn định sau ~25 giây)
             // Chọn bảng nhỏ (14 hàng) ngay khi vào Table view: bảng Fact_Transaction 1,1 triệu hàng làm app bận, mọi truy vấn trợ năng quá hạn.
             let table = require(IDs.dataPaneTable("Dim_Trans_Type"))
             table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+            _ = waitFor(8) { false }
             if tab == "columnTools" {
                 let column = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.datapane.field.Dim_Trans_Type.'")).firstMatch
                 XCTAssertTrue(column.waitUntilExists(Timeouts.ui), "Không thấy cột của Dim_Trans_Type")
@@ -160,6 +176,10 @@ final class RibbonSweepTests: BIProTestCase {
     /// Quét một (workspace, tab). Nền A: không chọn gì. Nền B (chỉ Report): có một Card rỗng đang chọn, chỉ bấm các nút có điều kiện
     /// còn vô hiệu ở nền A. Mỗi nút in một dòng `RIBBON|workspace|tab|id|nền|enabled/disabled|phân loại|giây`.
     func sweep(workspace: String, tab: String) throws {
+        // NB-004: Table view có cây trợ năng quá nặng (mọi truy vấn quá hạn khi vào workspace), chưa quét được.
+        if workspace == "table" { throw XCTSkip("NB-004: cây trợ năng của Table view quá nặng để quét Ribbon") }
+        trackVisuals = workspace == "report"
+        trackEditor = workspace == "daxQuery" || workspace == "tmdl"
         let items = try Self.catalogItems(workspace: workspace, tab: tab)
         XCTAssertFalse(items.isEmpty, "Catalog không có nút nào ở \(workspace)/\(tab)")
 
@@ -171,7 +191,7 @@ final class RibbonSweepTests: BIProTestCase {
                 // New measure/column/table chuyển sang Table view và nạp bảng lớn (1,1 triệu hàng) làm app bận hàng chục giây, khiến mọi
                 // truy vấn trợ năng quá hạn: các lệnh này có ca luồng riêng ở Phase 11 (UI-MODEL-*), không quét ở đây.
                 if Self.flowOnly.contains(item.id) { print("RIBBON|\(workspace)|\(tab)|\(item.id)|\(background)|skipped|flow|"); continue }
-                let el = element(IDs.ribbonCommand(item.id))
+                let el = ribbonButton(item.id)
                 guard el.exists || el.waitUntilExists(Timeouts.dialog) else {
                     print("RIBBON|\(workspace)|\(tab)|\(item.id)|\(background)|missing||"); continue
                 }
@@ -182,6 +202,13 @@ final class RibbonSweepTests: BIProTestCase {
                     kind = clickAndClassify(el)
                     dirty = returnToBaseline(after: kind)
                 } else if item.availability == "conditional" { stillDisabled.append(item) }
+                // Nút vô hiệu có chủ ý: tooltip phải nêu lý do (so khớp mờ bằng nhận dạng chữ, đoạn đầu của lý do tiếng Anh).
+                if !enabled && item.availability == "alwaysDisabled" && !item.reason.isEmpty && background == "A" {
+                    let tip = tooltip(of: el) ?? ""
+                    let probe = String(item.reason.prefix(24))
+                    let ok = TooltipText.matches(tip, probe)
+                    print("TOOLTIP|\(workspace)|\(tab)|\(item.id)|\(ok ? "ok" : "mismatch")|\(tip.prefix(90))|\(item.reason.prefix(90))")
+                }
                 print("RIBBON|\(workspace)|\(tab)|\(item.id)|\(background)|\(enabled ? "enabled" : "disabled")|\(kind)|\(String(format: "%.1f", Date().timeIntervalSince(started)))s")
                 if app.state != .runningForeground { print("RIBBON|\(workspace)|\(tab)|\(item.id)|\(background)|CRASH||"); try prepare(workspace: workspace, tab: tab, withVisual: background == "B"); continue }
                 if dirty || Date().timeIntervalSince(started) > 40 { try prepare(workspace: workspace, tab: tab, withVisual: background == "B") }

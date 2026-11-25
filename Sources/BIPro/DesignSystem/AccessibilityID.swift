@@ -18,6 +18,8 @@ enum AXID {
     static func ribbonTab(_ tab: String) -> String { "bipro.ribbon.tab.\(tab)" }
     static func ribbonCommand(_ commandID: String) -> String { "bipro.ribbon.cmd.\(commandID)" }
     static func rail(_ workspace: String) -> String { "bipro.rail.\(workspace)" }
+    /// Container của vùng nội dung Ribbon: UI test tìm nút trong riêng vùng này nên nhanh hơn nhiều khi cây trợ năng lớn (Table view).
+    static let ribbonPanel = "bipro.ribbon.panel"
 
     // MARK: Màn hình Khởi động, Backstage, Options
     static func startCard(_ card: String) -> String { "bipro.start.card.\(card)" }
@@ -70,7 +72,7 @@ enum AXID {
     /// Một ví dụ cho mỗi dạng mã, để test hợp đồng đối chiếu với `accessibility-identifiers.md`.
     static var examples: [String] {
         [windowMain, titlebarSave, titlebarUndo, titlebarRedo, titlebarSettings, titlebarTheme,
-         ribbonTab("home"), ribbonCommand("newVisual"), rail("report"),
+         ribbonTab("home"), ribbonCommand("newVisual"), rail("report"), ribbonPanel,
          startCard("blank"), startRecentList, startRecentItem(0), backstageItem("open"), backstageRecentList, backstageRecentItem(0),
          optionsSection("regional"), settingsWindow, settingsAppearance("dark"), settingsLanguage("en"),
          canvasPage, canvasVisual("abc123"), canvasHandle("se"), pageTab("p1"),

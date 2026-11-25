@@ -38,7 +38,10 @@ enum TooltipText {
 
     /// So khớp mờ: bỏ khoảng trắng, dấu câu và phân biệt hoa/thường, vì chữ nhận dạng có thể lệch ký tự nhỏ.
     static func matches(_ recognized: String, _ phrase: String) -> Bool {
-        func norm(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        // Nhận dạng chữ hay lẫn `I`/`l`/`1` ("BI" → "Bl") và `O`/`0`: gộp các nhóm này khi so.
+        func norm(_ s: String) -> String {
+            String(s.lowercased().filter { $0.isLetter || $0.isNumber }.map { "l1|".contains($0) ? "i" : ($0 == "0" ? "o" : $0) })
+        }
         return norm(recognized).contains(norm(phrase))
     }
 }
