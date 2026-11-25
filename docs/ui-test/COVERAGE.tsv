@@ -384,7 +384,7 @@ area	insert-shape	app	covered	manual	UI-INS-002	state:visual count +1 (Rectangle
 area	insert-button	app	covered	manual	UI-INS-003	state:visual count +1 (Blank, Page navigator)	
 area	insert-image	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 area	theme	app	covered	manual	UI-FMT-010	state:theme preset applied; undo	
-area	conditional-formatting	app	pending	manual			
+area	conditional-formatting	app	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
 area	export-pdf	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 area	export-png	app	covered	manual	UI-EXPORT-002	state:PNG written	
 area	export-csv	app	covered	manual	UI-EXPORT-005	state:CSV written with header + rows	
@@ -437,9 +437,9 @@ shortcut	cancelAction	dialog:export	covered	manual	UI-EXPORT-003	key:Esc cancels
 dialog	daxUpdateModel	app	pending	manual			
 shortcut	defaultAction	dialog:daxUpdateModel	pending	manual			
 shortcut	cancelAction	dialog:daxUpdateModel	pending	manual			
-dialog	conditionalFormatting	app	pending	manual			
-shortcut	defaultAction	dialog:conditionalFormatting	pending	manual			
-shortcut	cancelAction	dialog:conditionalFormatting	pending	manual			
+dialog	conditionalFormatting	app	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
+shortcut	defaultAction	dialog:conditionalFormatting	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
+shortcut	cancelAction	dialog:conditionalFormatting	covered	manual	UI-FMT-021	key:Esc cancels	
 dialog	advancedEditor	app	pending	manual			
 shortcut	defaultAction	dialog:advancedEditor	pending	manual			
 shortcut	cancelAction	dialog:advancedEditor	pending	manual			

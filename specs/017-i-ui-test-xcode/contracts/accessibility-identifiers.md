@@ -37,6 +37,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.pages.tab.<pageID>` | Tab trang | CANVAS |
 | `bipro.datapane.table.<bảng>` | Hàng bảng | DATA |
 | `bipro.datapane.field.<bảng>.<cột>` | Hàng trường (gồm ô tích; xem R5 trong `research.md`) | DATA |
+| `bipro.datapane.search` | Ô tìm trong Data pane (tìm thì các bảng và thư mục tự mở) | DATA |
 | `bipro.datapane.measure.<bảng>.<tên>` | Dòng measure trong Data pane | DATA, MODEL |
 | `bipro.buildpane.well.<tên-well>` | Ô Fields/Axis/Values của visual đang chọn | REG (BUG-03), DATA |
 | `bipro.filters.pane` | Pane Filters | CANVAS |

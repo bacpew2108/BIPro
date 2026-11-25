@@ -42,6 +42,7 @@ enum IDs {
     // MARK: Pane
     static func dataPaneTable(_ table: String) -> String { "bipro.datapane.table.\(table)" }
     static func dataPaneField(table: String, column: String) -> String { "bipro.datapane.field.\(table).\(column)" }
+    static let dataPaneSearch = "bipro.datapane.search"
     static func dataPaneMeasure(table: String, name: String) -> String { "bipro.datapane.measure.\(table).\(name)" }
     static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
     static let filtersPane = "bipro.filters.pane"

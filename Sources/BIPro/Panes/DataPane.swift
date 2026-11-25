@@ -55,6 +55,7 @@ struct DataPane: View {
                 tabBar(activeTab: activeTab)
             }
             SearchField(text: $search, prompt: bi("Tìm kiếm", "Search"))
+                .axID(AXID.dataPaneSearch)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 6)
 
