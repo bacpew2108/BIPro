@@ -366,9 +366,9 @@ area	tmdl-view	app	pending	manual
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
 area	get-data	app	covered	manual	UI-GETDATA-001	flow:Get data → pick file → Navigator → Load	
 area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	
-area	power-query	app	pending	manual			
-area	advanced-editor	app	pending	manual			
-area	close-and-apply	app	pending	manual			
+area	power-query	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
+area	advanced-editor	app	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	
+area	close-and-apply	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
 area	refresh	app	covered	manual	UI-REFRESH-001	state:⇧⌘R re-reads changed CSV (105 rows); Enter closes	
 area	format-pane	app	covered	manual	UI-FMT-001	state:format cards filter by search	
 area	analytics-pane	app	covered	manual	UI-FMT-003	state:constant line added; undo	
@@ -440,12 +440,12 @@ shortcut	cancelAction	dialog:daxUpdateModel	pending	manual
 dialog	conditionalFormatting	app	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
 shortcut	defaultAction	dialog:conditionalFormatting	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
 shortcut	cancelAction	dialog:conditionalFormatting	covered	manual	UI-FMT-021	key:Esc cancels	
-dialog	advancedEditor	app	pending	manual			
-shortcut	defaultAction	dialog:advancedEditor	pending	manual			
-shortcut	cancelAction	dialog:advancedEditor	pending	manual			
-dialog	queryEditor	app	pending	manual			
-shortcut	defaultAction	dialog:queryEditor	pending	manual			
-shortcut	cancelAction	dialog:queryEditor	pending	manual			
+dialog	advancedEditor	app	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	
+shortcut	defaultAction	dialog:advancedEditor	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	
+shortcut	cancelAction	dialog:advancedEditor	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	
+dialog	queryEditor	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
+shortcut	defaultAction	dialog:queryEditor	exempt	manual			Cửa sổ Power Query Editor chỉ khai báo cancelAction cho nút Close; Close & Apply không có phím tắt mặc định
+shortcut	cancelAction	dialog:queryEditor	covered	manual	UI-PQ-002	key:Esc closes unchanged editor	
 dialog	pageDelete	app	covered	manual	UI-PAGE-005	dialog:confirm; Esc cancels; Delete removes; undo	
 shortcut	defaultAction	dialog:pageDelete	pending	manual			
 shortcut	cancelAction	dialog:pageDelete	covered	manual	UI-PAGE-005	key:Esc cancels	
