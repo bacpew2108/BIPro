@@ -253,6 +253,22 @@ struct TableGridView: View {
     }
 }
 
+/// `NSTableView` của lưới Table view. Lưới kiểu cell mặc định dựng phần tử trợ năng cho **mọi** dòng mỗi khi có ai hỏi danh sách
+/// con/dòng (bảng 1,1 triệu dòng → mỗi truy vấn của XCUITest hay VoiceOver mất nhiều giây rồi quá hạn, NB-004). Chỉ lộ các dòng
+/// đang hiện (`accessibilityVisibleRows`) cùng cột và tiêu đề; cuộn thì tập dòng đổi theo.
+final class GridTableView: NSTableView {
+    override func accessibilityRows() -> [any NSAccessibilityRow]? { accessibilityVisibleRows() }
+
+    /// Lấy qua API thuộc tính cũ (trả `NSArray` thô): đi qua `accessibilityVisibleRows()` có kiểu `[NSAccessibilityRow]` thì Swift
+    /// kiểm tra từng phần tử và sập vì lớp dòng nội bộ của AppKit không khai báo giao thức.
+    override func accessibilityChildren() -> [Any]? {
+        var children = (accessibilityAttributeValue(.visibleRows) as? [AnyObject]) ?? []
+        children += (accessibilityAttributeValue(.columns) as? [AnyObject]) ?? []
+        if let header = accessibilityAttributeValue(.header) as AnyObject? { children.append(header) }
+        return children
+    }
+}
+
 /// NSTableView grid: SwiftUI's Table is too slow for a million rows.
 struct DataGrid: NSViewRepresentable {
     let columns: [DecodedColumn]
@@ -268,7 +284,7 @@ struct DataGrid: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(columns: columns, titles: titles, onSelect: onSelectColumn, onRowsChanged: onRowsChanged) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let tableView = NSTableView()
+        let tableView = GridTableView()
         tableView.usesAlternatingRowBackgroundColors = false
         tableView.gridStyleMask = [.solidHorizontalGridLineMask]
         tableView.gridColor = .separatorColor

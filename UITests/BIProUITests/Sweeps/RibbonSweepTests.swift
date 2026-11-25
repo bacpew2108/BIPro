@@ -156,8 +156,8 @@ final class RibbonSweepTests: BIProTestCase {
         require(railID).click()
         XCTAssertTrue(element(railID).waitUntil("isSelected == true", timeout: Timeouts.ui), "Không chuyển được sang workspace \(workspace)")
         if workspace == "table" {
-            _ = waitFor(25) { false }       // Table view nạp lưới rất nặng; truy vấn trợ năng trong lúc đó sẽ quá hạn (đã đo: ổn định sau ~25 giây)
-            // Chọn bảng nhỏ (14 hàng) ngay khi vào Table view: bảng Fact_Transaction 1,1 triệu hàng làm app bận, mọi truy vấn trợ năng quá hạn.
+            _ = waitFor(5) { false }        // NB-004 đã sửa (GridTableView chỉ lộ dòng đang hiện): Table view không còn làm cây trợ năng nặng
+            // Chọn bảng nhỏ (14 hàng): bảng mặc định của Table view rất lớn, không cần cho quét Ribbon.
             let table = require(IDs.dataPaneTable("Dim_Trans_Type"))
             table.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
             _ = waitFor(8) { false }
@@ -176,8 +176,6 @@ final class RibbonSweepTests: BIProTestCase {
     /// Quét một (workspace, tab). Nền A: không chọn gì. Nền B (chỉ Report): có một Card rỗng đang chọn, chỉ bấm các nút có điều kiện
     /// còn vô hiệu ở nền A. Mỗi nút in một dòng `RIBBON|workspace|tab|id|nền|enabled/disabled|phân loại|giây`.
     func sweep(workspace: String, tab: String) throws {
-        // NB-004: Table view có cây trợ năng quá nặng (mọi truy vấn quá hạn khi vào workspace), chưa quét được.
-        if workspace == "table" { throw XCTSkip("NB-004: cây trợ năng của Table view quá nặng để quét Ribbon") }
         trackVisuals = workspace == "report"
         trackEditor = workspace == "daxQuery" || workspace == "tmdl"
         let items = try Self.catalogItems(workspace: workspace, tab: tab)
