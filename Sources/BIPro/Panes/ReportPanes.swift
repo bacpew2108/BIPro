@@ -113,6 +113,7 @@ struct FiltersPane: View {
             }
             AddFieldMenu(interaction: state.interaction, level: level, scope: scope)
                 .disabled(state.reportEditingBlocker != nil)
+                .axID(AXID.filterAdd(level == .visual ? "visual" : (level == .page ? "page" : "report")))
         }
         .padding(.horizontal, 10)
     }
@@ -175,6 +176,7 @@ struct FilterCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { if editable != nil { open.toggle() } } label: { header(active: grey) }
                 .buttonStyle(.plain)
+                .axID(AXID.filterCard(title ?? filter.field?.label ?? filter.id))
             if open, let column = editable {
                 FilterEditorBody(interaction: interaction, key: key, filter: filter, column: column, measure: filter.field?.kind == .measure)
                     .disabled(blocker != nil)
@@ -214,6 +216,8 @@ struct FilterCard: View {
             if removable {
                 Button { interaction.removeFilter(key) } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain).help(bi("Bỏ bộ lọc này", "Remove this filter")).disabled(interaction.editing?.blocker() != nil)
+                    .accessibilityLabel(bi("Bỏ bộ lọc này", "Remove this filter"))
+                    .axID(AXID.filterRemove(title ?? filter.field?.label ?? filter.id))
             }
             if filter.isHidden { Image(systemName: "eye.slash").help(bi("Ẩn khi xem báo cáo", "Hidden in report view")) }
             if filter.isLocked { Image(systemName: "lock").help(bi("Bị khoá khi xem báo cáo", "Locked in report view")) }

@@ -45,7 +45,7 @@ final class DataPaneTests: BIProTestCase {
         _ = require(IDs.buildWell("data"))
         expandFactTransaction()
         tickField("Fact_Transaction", "amount")
-        let refusal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'no well that accepts' OR value CONTAINS 'no well that accepts'")).firstMatch
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'no well that accepts' OR value CONTAINS 'no well that accepts'")).firstMatch
         XCTAssertTrue(refusal.waitUntilExists(Timeouts.ui), "Không thấy thông báo từ chối khi tích cột vào Card")
         XCTAssertTrue(element(IDs.buildWell("data")).exists, "Ô Data của Card không được nhận cột")
     }

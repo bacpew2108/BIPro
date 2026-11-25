@@ -51,6 +51,10 @@ enum AXID {
     static func visualGallery(_ type: String) -> String { "bipro.vis.gallery.\(type)" }
     /// Ô của popover `More visuals` (Insert): chèn các loại không có ô trong Visualizations pane.
     static func visualMore(_ type: String) -> String { "bipro.vis.more.\(type)" }
+    /// Bộ lọc: nút thêm (`level`: `visual`, `page`, `report`), thẻ (`title` = nhãn thẻ), nút bỏ thẻ.
+    static func filterAdd(_ level: String) -> String { "bipro.filters.add.\(level)" }
+    static func filterCard(_ title: String) -> String { "bipro.filters.card.\(title)" }
+    static func filterRemove(_ title: String) -> String { "bipro.filters.remove.\(title)" }
     static let bookmarksAdd = "bipro.bookmarks.add"
     static func bookmarkRow(_ id: String) -> String { "bipro.bookmarks.row.\(id)" }
     static func formatCard(_ name: String) -> String { "bipro.format.card.\(name)" }
@@ -83,7 +87,7 @@ enum AXID {
          optionsSection("regional"), settingsWindow, settingsAppearance("dark"), settingsLanguage("en"),
          canvasPage, canvasVisual("abc123"), canvasHandle("se"), canvasInteraction(target: "abc123", effect: "filter"), pageTab("p1"),
          dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"),
-         buildWell("values"), filtersPane, visualGallery("clusteredColumnChart"), visualMore("textbox"), bookmarkRow("b1"), formatCard("title"), formatSearch,
+         buildWell("values"), filtersPane, visualGallery("clusteredColumnChart"), visualMore("textbox"), bookmarkRow("b1"), filterAdd("page"), filterCard("product"), filterRemove("product"), formatCard("title"), formatSearch,
          analytics("constantLine"), daxEditor, daxRun, daxResults, modelRelationship("r1"), modelTable("Dim_Date"),
          tableCell, tableHeader("amount"), pqStep(1), pqAdvanced("done"), getDataConnector("csv"), export("pdf"),
          emptyCard("excel"), dialog("options", "cancel")]
