@@ -352,13 +352,13 @@ area	language-wells	app	covered	manual	UI-REG-003	content:nhãn well đúng ngô
 area	backstage	app	covered	manual	UI-SHELL-001	state:11 mục, Share/Import/Publish vô hiệu	
 area	options-dialog	app	covered	manual	UI-SHELL-002	opens:options, mục chưa hỗ trợ vô hiệu	
 area	table-view	app	covered	manual	UI-TABLE-001	state:grid shows 14 rows; select column → Column tools; filter narrows	
-area	model-view	app	pending	manual			
+area	model-view	app	covered	manual	UI-MODEL-001	state:model view shows table cards	
 area	model-measure	app	pending	manual			
 area	model-calculated-column	app	pending	manual			
 area	model-calculated-table	app	pending	manual			
 area	model-quick-measure	app	pending	manual			
-area	model-relationships	app	pending	manual			
-area	model-manage-relationships	app	pending	manual			
+area	model-relationships	app	covered	manual	UI-MODEL-003	state:relationship properties panel	
+area	model-manage-relationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
 area	model-mark-date-table	app	pending	manual			
 area	model-manage-roles	app	pending	manual			
 area	model-view-as	app	pending	manual			
@@ -425,9 +425,9 @@ shortcut	cancelAction	dialog:markAsDateTable	pending	manual
 dialog	manageRoles	app	covered	manual	UI-KEY-DLG-006	opens:hộp manageRoles	
 shortcut	defaultAction	dialog:manageRoles	pending	manual			
 shortcut	cancelAction	dialog:manageRoles	covered	manual	UI-KEY-DLG-006	state:Esc đóng hộp	
-dialog	manageRelationships	app	covered	manual	UI-KEY-DLG-005	opens:hộp manageRelationships	
-shortcut	defaultAction	dialog:manageRelationships	pending	manual			
-shortcut	cancelAction	dialog:manageRelationships	covered	manual	UI-KEY-DLG-005	state:Esc đóng hộp	
+dialog	manageRelationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
+shortcut	defaultAction	dialog:manageRelationships	exempt	manual			Hộp Manage relationships chỉ có nút Đóng (cancelAction), không khai báo defaultAction trong mã
+shortcut	cancelAction	dialog:manageRelationships	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
 dialog	getData	app	covered	manual	UI-KEY-DLG-003	opens:hộp getData	
 shortcut	defaultAction	dialog:getData	pending	manual			
 shortcut	cancelAction	dialog:getData	covered	manual	UI-KEY-DLG-003	state:Esc đóng hộp	

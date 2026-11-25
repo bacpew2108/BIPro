@@ -313,6 +313,7 @@ struct TableCard: View {
                 Image(systemName: table.name.lowercased().hasPrefix("fact") ? "tablecells.fill" : "tablecells")
                     .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.table)
                 Text(table.name).font(DS.Typeface.headlineSmall).lineLimit(1)
+                    .axID(AXID.modelTable(table.name))
                 Spacer()
                 Menu {
                     Button(table.isHidden ? bi("Hiện bảng trong chế độ báo cáo", "Unhide in report view") : bi("Ẩn bảng trong chế độ báo cáo", "Hide in report view")) {

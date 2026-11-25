@@ -106,7 +106,9 @@ struct ManageRelationshipsSheet: View {
         .background(isSel ? DS.Palette.selectionSoft : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture { selected = key(r) }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSel ? .isSelected : [])
+        .axID(AXID.modelRelationship(key(r)))
     }
 
     private func cell(_ text: String, flex: CGFloat) -> some View {
