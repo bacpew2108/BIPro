@@ -359,9 +359,9 @@ area	model-calculated-table	app	covered	manual	UI-MODEL-012	state:calculated tab
 area	model-quick-measure	app	covered	manual	UI-MODEL-020	state:5/8 templates create a measure; NB-007/NB-008 for the rest	
 area	model-relationships	app	covered	manual	UI-MODEL-003	state:relationship properties panel	
 area	model-manage-relationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
-area	model-mark-date-table	app	pending	manual			
-area	model-manage-roles	app	pending	manual			
-area	model-view-as	app	pending	manual			
+area	model-mark-date-table	app	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
+area	model-manage-roles	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
+area	model-view-as	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
 area	tmdl-view	app	pending	manual			
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
 area	get-data	app	pending	manual			
@@ -404,9 +404,9 @@ shortcut	cancelAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Esc đ�
 dialog	enterData	app	covered	manual	UI-KEY-DLG-001	opens:hộp enterData	
 shortcut	defaultAction	dialog:enterData	pending	manual			
 shortcut	cancelAction	dialog:enterData	covered	manual	UI-KEY-DLG-001	state:Esc đóng hộp	
-dialog	viewAsRole	app	pending	manual			
-shortcut	defaultAction	dialog:viewAsRole	pending	manual			
-shortcut	cancelAction	dialog:viewAsRole	pending	manual			
+dialog	viewAsRole	app	covered	manual	UI-MODEL-042	key:Enter runs default (Save Roles / Apply)	
+shortcut	defaultAction	dialog:viewAsRole	covered	manual	UI-MODEL-042	key:Enter runs default (Save Roles / Apply)	
+shortcut	cancelAction	dialog:viewAsRole	covered	manual	UI-MODEL-041	key:Esc cancels	
 dialog	renameConfirmation	app	pending	manual			
 shortcut	defaultAction	dialog:renameConfirmation	pending	manual			
 shortcut	cancelAction	dialog:renameConfirmation	pending	manual			
@@ -419,11 +419,11 @@ shortcut	cancelAction	dialog:quickMeasure	covered	manual	UI-MODEL-021	key:Esc ca
 dialog	onboarding	app	covered	manual	UI-KEY-DLG-007	opens:hộp onboarding	
 shortcut	defaultAction	dialog:onboarding	pending	manual			
 shortcut	cancelAction	dialog:onboarding	covered	manual	UI-KEY-DLG-007	state:Esc đóng hộp	
-dialog	markAsDateTable	app	pending	manual			
-shortcut	defaultAction	dialog:markAsDateTable	pending	manual			
-shortcut	cancelAction	dialog:markAsDateTable	pending	manual			
-dialog	manageRoles	app	covered	manual	UI-KEY-DLG-006	opens:hộp manageRoles	
-shortcut	defaultAction	dialog:manageRoles	pending	manual			
+dialog	markAsDateTable	app	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
+shortcut	defaultAction	dialog:markAsDateTable	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
+shortcut	cancelAction	dialog:markAsDateTable	covered	manual	UI-MODEL-031	key:Esc cancels; duplicate dates rejected	
+dialog	manageRoles	app	covered	manual	UI-MODEL-041	key:Esc cancels	
+shortcut	defaultAction	dialog:manageRoles	covered	manual	UI-MODEL-042	key:Enter runs default (Save Roles / Apply)	
 shortcut	cancelAction	dialog:manageRoles	covered	manual	UI-KEY-DLG-006	state:Esc đóng hộp	
 dialog	manageRelationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
 shortcut	defaultAction	dialog:manageRelationships	exempt	manual			Hộp Manage relationships chỉ có nút Đóng (cancelAction), không khai báo defaultAction trong mã
