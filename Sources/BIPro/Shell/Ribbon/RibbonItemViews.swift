@@ -586,6 +586,7 @@ struct MoreVisualsPopoverView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(entry.name)
+                        .axID(AXID.visualMore(entry.type))
                     }
                 }
             }

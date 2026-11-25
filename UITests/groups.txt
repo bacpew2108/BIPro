@@ -4,3 +4,4 @@ shortcut	ShortcutTests
 shortcut	AppShortcutTests
 shortcut	KeyContextTests
 shortcut	DialogKeyTests
+visual	VisualSweepTests

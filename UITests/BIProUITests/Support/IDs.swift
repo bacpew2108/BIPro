@@ -44,6 +44,7 @@ enum IDs {
     static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
     static let filtersPane = "bipro.filters.pane"
     static func visualGallery(_ type: String) -> String { "bipro.vis.gallery.\(type)" }
+    static func visualMore(_ type: String) -> String { "bipro.vis.more.\(type)" }
     static func formatCard(_ name: String) -> String { "bipro.format.card.\(name)" }
     static let formatSearch = "bipro.format.search"
     static func analytics(_ item: String) -> String { "bipro.analytics.\(item)" }

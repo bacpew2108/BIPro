@@ -244,58 +244,58 @@ ribbon	submitAnIdea	tmdl/help	disabled-by-design	code	UI-RIB-tmdl-help	tooltip:B
 ribbon	externalTools	tmdl/help	disabled-by-design	code	UI-RIB-tmdl-help	tooltip:BI Pro doesn't support Windows External tools integration	
 ribbon	examples	tmdl/help	disabled-by-design	code	UI-RIB-tmdl-help	tooltip:BI Pro works offline and doesn't download online examples	
 ribbon	consultingServices	tmdl/help	disabled-by-design	code	UI-RIB-tmdl-help	tooltip:BI Pro works offline and doesn't open consulting services	
-visual	card	gallery	pending	code			
-visual	cardVisual	gallery	pending	code			
-visual	multiRowCard	gallery	pending	code			
-visual	gauge	gallery	pending	code			
-visual	kpi	gallery	pending	code			
-visual	slicer	gallery	pending	code			
-visual	advancedSlicerVisual	gallery	pending	code			
-visual	listSlicer	gallery	pending	code			
-visual	textSlicer	gallery	pending	code			
-visual	barChart	gallery	pending	code			
-visual	stackedBarChart	gallery	pending	code			
-visual	clusteredBarChart	gallery	pending	code			
-visual	hundredPercentStackedBarChart	gallery	pending	code			
-visual	clusteredColumnChart	gallery	pending	code			
-visual	columnChart	gallery	pending	code			
-visual	hundredPercentStackedColumnChart	gallery	pending	code			
-visual	lineChart	gallery	pending	code			
-visual	lineClusteredColumnComboChart	gallery	pending	code			
-visual	lineStackedColumnComboChart	gallery	pending	code			
-visual	areaChart	gallery	pending	code			
-visual	stackedAreaChart	gallery	pending	code			
-visual	hundredPercentStackedAreaChart	gallery	pending	code			
-visual	ribbonChart	gallery	pending	code			
-visual	waterfallChart	gallery	pending	code			
-visual	funnel	gallery	pending	code			
-visual	scatterChart	gallery	pending	code			
-visual	pieChart	gallery	pending	code			
-visual	donutChart	gallery	pending	code			
-visual	treemap	gallery	pending	code			
-visual	tableEx	gallery	pending	code			
-visual	pivotTable	gallery	pending	code			
-visual	shapeMap	gallery	pending	code			
-visual	map	gallery	pending	code			
-visual	filledMap	gallery	pending	code			
-visual	textbox	gallery	pending	code			
-visual	shape	gallery	pending	code			
-visual	actionButton	gallery	pending	code			
-visual	pageNavigator	gallery	pending	code			
-visual	bookmarkNavigator	gallery	pending	code			
-visual	image	gallery	pending	code			
-visual	azureMap	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	rScript	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	pythonScript	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	keyInfluencers	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	decompositionTree	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	qa	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	smartNarrative	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	paginatedReport	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	powerApps	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	powerAutomate	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	arcGIS	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
-visual	moreVisuals	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	card	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	cardVisual	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:no|changeType:yes|delete+undo	
+visual	multiRowCard	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	gauge	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:no|changeType:yes|delete+undo	
+visual	kpi	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	slicer	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	advancedSlicerVisual	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	listSlicer	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	textSlicer	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	barChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	stackedBarChart	gallery	covered	code	UI-VIS-charts	alias:barChart (cùng ô Visualizations; barChart đã quét)	
+visual	clusteredBarChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	hundredPercentStackedBarChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	clusteredColumnChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	columnChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	hundredPercentStackedColumnChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	lineChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	lineClusteredColumnComboChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	lineStackedColumnComboChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	areaChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	stackedAreaChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	hundredPercentStackedAreaChart	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	ribbonChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	waterfallChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	funnel	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	scatterChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	pieChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	donutChart	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	treemap	gallery	covered	code	UI-VIS-charts	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	tableEx	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	pivotTable	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	shapeMap	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	map	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	filledMap	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	textbox	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	shape	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	actionButton	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	pageNavigator	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	bookmarkNavigator	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	image	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
+visual	azureMap	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	rScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	pythonScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	keyInfluencers	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	decompositionTree	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	qa	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	smartNarrative	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	paginatedReport	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	powerApps	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	powerAutomate	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	arcGIS	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	moreVisuals	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 workspace	report	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 workspace	table	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 workspace	model	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	

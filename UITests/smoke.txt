@@ -15,3 +15,4 @@ DAXQueryTests/testRunWithButtonShowsResult
 ShortcutTests/testUndoRedoOfMove
 ShortcutTests/testCommandEToggleEditMode
 DialogKeyTests/testEnterDataEsc
+VisualSweepTests/testSmokeOnePerFamily

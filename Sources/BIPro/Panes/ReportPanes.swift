@@ -431,6 +431,7 @@ struct VisualizationsPane: View {
         .help(help)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .axID(AXID.visualGallery(slot.id))
     }
 
     private var build: some View {

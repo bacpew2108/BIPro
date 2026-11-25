@@ -13,5 +13,5 @@ Bộ quét `Sweeps/RibbonSweepTests` bấm từng nút bật được và phân 
 | `snapToGrid` | report/view | **đáng nghi**: nút bật/tắt mà trạng thái chọn không đổi sau khi bấm (`isOnState` đọc `AppPreferences` không quan sát được?) |
 | `guidedLearning` | report/help | mở trình duyệt/liên kết ngoài |
 
-Chưa quét được: 4 tab của Table view (54 mục): Table view làm cây trợ năng quá nặng (lưới dữ liệu), mọi truy vấn quá hạn ngay khi vào workspace; cần cách giảm tải cây trợ năng của lưới hoặc fixture không có bảng lớn. `newMeasure`, `newColumn`, `newTable` (chuyển sang Table view) đánh dấu `flow`, kiểm bằng ca luồng riêng ở Phase 11.
-Nút vô hiệu có chủ ý đã được quét ở trạng thái vô hiệu; kiểm chuỗi tooltip (`disabled-by-design`) chưa làm.
+Table view: đã quét được sau khi sửa NB-004 (lưới chỉ lộ dòng đang hiện); 10 nút `none` ở Table (ô nhập/dropdown `tableName`, `columnName`, `dataType`, `format`, `summarization`, `dataCategory`, `enterData`, `excelWorkbook`, `manageRelationships`) cần ca nhập liệu ở Phase 11. `newMeasure`, `newColumn`, `newTable` (chuyển sang Table view) đánh dấu `flow`, kiểm bằng ca luồng riêng ở Phase 11.
+Nút vô hiệu có chủ ý đã được quét ở trạng thái vô hiệu; kiểm tooltip đã làm (disabled-by-design).
