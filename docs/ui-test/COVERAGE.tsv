@@ -417,7 +417,7 @@ dialog	quickMeasure	app	covered	manual	UI-MODEL-022	key:Enter creates
 shortcut	defaultAction	dialog:quickMeasure	covered	manual	UI-MODEL-022	key:Enter creates	
 shortcut	cancelAction	dialog:quickMeasure	covered	manual	UI-MODEL-021	key:Esc cancels	
 dialog	onboarding	app	covered	manual	UI-KEY-DLG-007	opens:hộp onboarding	
-shortcut	defaultAction	dialog:onboarding	pending	manual			
+shortcut	defaultAction	dialog:onboarding	covered	manual	UI-ONB-001	key:Enter = Next … Get started closes	
 shortcut	cancelAction	dialog:onboarding	covered	manual	UI-KEY-DLG-007	state:Esc đóng hộp	
 dialog	markAsDateTable	app	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
 shortcut	defaultAction	dialog:markAsDateTable	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
@@ -434,9 +434,9 @@ shortcut	cancelAction	dialog:getData	covered	manual	UI-KEY-DLG-003	state:Esc đ�
 dialog	export	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 shortcut	defaultAction	dialog:export	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 shortcut	cancelAction	dialog:export	covered	manual	UI-EXPORT-003	key:Esc cancels	
-dialog	daxUpdateModel	app	pending	manual			
-shortcut	defaultAction	dialog:daxUpdateModel	pending	manual			
-shortcut	cancelAction	dialog:daxUpdateModel	pending	manual			
+dialog	daxUpdateModel	app	covered	manual	UI-MODEL-071	dialog:Update model from DAX query; Enter updates	
+shortcut	defaultAction	dialog:daxUpdateModel	covered	manual	UI-MODEL-071	dialog:Update model from DAX query; Enter updates	
+shortcut	cancelAction	dialog:daxUpdateModel	covered	manual	UI-MODEL-070	key:Esc closes	
 dialog	conditionalFormatting	app	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
 shortcut	defaultAction	dialog:conditionalFormatting	covered	manual	UI-FMT-020	dialog:conditional formatting with a measure; Enter applies; Undo enabled	
 shortcut	cancelAction	dialog:conditionalFormatting	covered	manual	UI-FMT-021	key:Esc cancels	
