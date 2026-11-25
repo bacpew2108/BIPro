@@ -370,8 +370,8 @@ area	power-query	app	pending	manual
 area	advanced-editor	app	pending	manual			
 area	close-and-apply	app	pending	manual			
 area	refresh	app	pending	manual			
-area	format-pane	app	pending	manual			
-area	analytics-pane	app	pending	manual			
+area	format-pane	app	covered	manual	UI-FMT-001	state:format cards filter by search	
+area	analytics-pane	app	covered	manual	UI-FMT-003	state:constant line added; undo	
 area	filters-pane	app	pending	manual			
 area	bookmarks	app	pending	manual			
 area	edit-interactions	app	pending	manual			
@@ -396,7 +396,7 @@ area	data-pane-fields	app	covered	manual	UI-DATA-001	state:tích thêm/bỏ tíc
 area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm ô treemap	
 area	clear-cross-filter	app	covered	manual	UI-CANVAS-002	content:bấm lại ô trả KPI về số cũ	
 area	visual-gallery	app	covered	manual	UI-VIS-charts	opens:gallery inserts visuals	
-area	visual-selection-format	app	pending	manual			
+area	visual-selection-format	app	covered	manual	UI-FMT-001	state:format cards filter by search	
 area	drill-down	app	pending	manual			
 dialog	options	app	covered	manual	UI-SHELL-002	opens:options	
 shortcut	defaultAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Enter chạy nút OK và đóng hộp	

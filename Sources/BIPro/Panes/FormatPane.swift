@@ -92,6 +92,7 @@ struct FormatPane: View {
                 TextField(bi("Tìm kiếm", "Search"), text: $search)
                     .textFieldStyle(.plain)
                     .font(.system(size: 11.5))
+                    .axID(AXID.formatSearch)
                 if !search.isEmpty {
                     Button { search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 10)) }
                         .buttonStyle(.plain)
@@ -163,6 +164,7 @@ private struct FormatCardView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .axID(AXID.formatCard(card.objectKey))
                 if let toggle = card.cardSwitch { switchView(toggle) }
             }
             .padding(.horizontal, 10)
