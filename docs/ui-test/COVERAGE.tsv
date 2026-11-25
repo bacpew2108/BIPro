@@ -39,10 +39,10 @@ ribbon	image	report/insert	covered	code	UI-RIB-report-insert	state:changed
 ribbon	addSparkline	report/insert	disabled-by-design	code	UI-RIB-report-insert	tooltip:Sparklines are not yet implemented in BI Pro	
 ribbon	manageRelationships	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	newVisualCalculation	report/modeling	disabled-by-design	code	UI-RIB-report-modeling	tooltip:Visual calculations are not yet implemented in BI Pro	
-ribbon	newMeasure	report/modeling	pending	code			
+ribbon	newMeasure	report/modeling	covered	code	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
 ribbon	quickMeasure	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
-ribbon	newColumn	report/modeling	pending	code			
-ribbon	newTable	report/modeling	pending	code			
+ribbon	newColumn	report/modeling	covered	code	UI-MODEL-011	state:calculated column in Data pane	
+ribbon	newTable	report/modeling	covered	code	UI-MODEL-012	state:calculated table in Data pane	
 ribbon	markAsDateTable	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	changeDetection	report/modeling	disabled-by-design	code	UI-RIB-report-modeling	tooltip:BI Pro doesn't support Change detection (DirectQuery automatic page refresh)	
 ribbon	newParameter	report/modeling	disabled-by-design	code	UI-RIB-report-modeling	tooltip:Parameters are not yet implemented in BI Pro	
@@ -337,7 +337,7 @@ shortcut	cmd+shift+r	Report/Edit/EditCommands.swift	covered	code	UI-KEY-011	stat
 shortcut	cmd+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:hoàn tác lần kéo	
 shortcut	cmd+shift+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:làm lại lần kéo	
 shortcut	k	Shell/TitleBar.swift	covered	code	UI-KEY-010	state:ô tìm kiếm nhận chữ gõ	
-shortcut	cmd+return	Table/TableWorkspace.swift	pending	code			
+shortcut	cmd+return	Table/TableWorkspace.swift	covered	code	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
 area	start-screen	app	covered	manual	UI-BOOT-001	state:6 thẻ, 4 bật 2 vô hiệu	
 area	start-disabled-tooltip	app	covered	manual	UI-BOOT-002	tooltip:giải thích thẻ vô hiệu	
 area	blank-report	app	covered	manual	UI-BOOT-003	state:mở tài liệu Untitled trống	
@@ -353,9 +353,9 @@ area	backstage	app	covered	manual	UI-SHELL-001	state:11 mục, Share/Import/Publ
 area	options-dialog	app	covered	manual	UI-SHELL-002	opens:options, mục chưa hỗ trợ vô hiệu	
 area	table-view	app	covered	manual	UI-TABLE-001	state:grid shows 14 rows; select column → Column tools; filter narrows	
 area	model-view	app	covered	manual	UI-MODEL-001	state:model view shows table cards	
-area	model-measure	app	pending	manual			
-area	model-calculated-column	app	pending	manual			
-area	model-calculated-table	app	pending	manual			
+area	model-measure	app	covered	manual	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
+area	model-calculated-column	app	covered	manual	UI-MODEL-011	state:calculated column in Data pane	
+area	model-calculated-table	app	covered	manual	UI-MODEL-012	state:calculated table in Data pane	
 area	model-quick-measure	app	pending	manual			
 area	model-relationships	app	covered	manual	UI-MODEL-003	state:relationship properties panel	
 area	model-manage-relationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	

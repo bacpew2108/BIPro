@@ -305,7 +305,8 @@ struct DataPane: View {
                                    help: m.expression.trimmingCharacters(in: .whitespacesAndNewlines),
                                    dragField: purpose == .report && !m.isHidden ? FieldRef(measure: m) : nil,
                                    onCheck: purpose == .report ? { toggleUsage(FieldRef(measure: m)) } : nil,
-                                   accessibilityKind: .measure) {
+                                   accessibilityKind: .measure,
+                                   axIdentifier: AXID.dataPaneMeasure(table: table, name: m.name)) {
                 if purpose == .query {
                     state.daxQueries[state.daxSelection].text = DAXSnippets.defineAndEvaluate(m)
                 }
