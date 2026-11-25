@@ -375,14 +375,14 @@ area	analytics-pane	app	pending	manual
 area	filters-pane	app	pending	manual			
 area	bookmarks	app	pending	manual			
 area	edit-interactions	app	pending	manual			
-area	pages-add	app	pending	manual			
-area	pages-rename	app	pending	manual			
-area	pages-duplicate	app	pending	manual			
-area	pages-delete	app	pending	manual			
-area	insert-textbox	app	pending	manual			
-area	insert-shape	app	pending	manual			
-area	insert-button	app	pending	manual			
-area	insert-image	app	pending	manual			
+area	pages-add	app	covered	manual	UI-PAGE-001	state:page count +1; undo	
+area	pages-rename	app	covered	manual	UI-PAGE-002	dialog:rename; Enter commits	
+area	pages-duplicate	app	covered	manual	UI-PAGE-004	state:page count +1; undo	
+area	pages-delete	app	covered	manual	UI-PAGE-005	dialog:confirm; Esc cancels; Delete removes; undo	
+area	insert-textbox	app	covered	manual	UI-INS-001	state:visual count +1; undo	
+area	insert-shape	app	covered	manual	UI-INS-002	state:visual count +1 (Rectangle/Oval/Line)	
+area	insert-button	app	covered	manual	UI-INS-003	state:visual count +1 (Blank, Page navigator)	
+area	insert-image	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 area	theme	app	pending	manual			
 area	conditional-formatting	app	pending	manual			
 area	export-pdf	app	pending	manual			
@@ -395,7 +395,7 @@ area	quick-look	app	pending	manual
 area	data-pane-fields	app	covered	manual	UI-DATA-001	state:tích thêm/bỏ tích gỡ trường ở ô Category	
 area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm ô treemap	
 area	clear-cross-filter	app	covered	manual	UI-CANVAS-002	content:bấm lại ô trả KPI về số cũ	
-area	visual-gallery	app	pending	manual			
+area	visual-gallery	app	covered	manual	UI-VIS-charts	opens:gallery inserts visuals	
 area	visual-selection-format	app	pending	manual			
 area	drill-down	app	pending	manual			
 dialog	options	app	covered	manual	UI-SHELL-002	opens:options	
@@ -446,18 +446,18 @@ shortcut	cancelAction	dialog:advancedEditor	pending	manual
 dialog	queryEditor	app	pending	manual			
 shortcut	defaultAction	dialog:queryEditor	pending	manual			
 shortcut	cancelAction	dialog:queryEditor	pending	manual			
-dialog	pageDelete	app	pending	manual			
+dialog	pageDelete	app	covered	manual	UI-PAGE-005	dialog:confirm; Esc cancels; Delete removes; undo	
 shortcut	defaultAction	dialog:pageDelete	pending	manual			
-shortcut	cancelAction	dialog:pageDelete	pending	manual			
-dialog	pageRename	app	pending	manual			
-shortcut	defaultAction	dialog:pageRename	pending	manual			
-shortcut	cancelAction	dialog:pageRename	pending	manual			
+shortcut	cancelAction	dialog:pageDelete	covered	manual	UI-PAGE-005	key:Esc cancels	
+dialog	pageRename	app	covered	manual	UI-PAGE-002	dialog:rename; Enter commits	
+shortcut	defaultAction	dialog:pageRename	covered	manual	UI-PAGE-002	key:Enter runs Rename	
+shortcut	cancelAction	dialog:pageRename	covered	manual	UI-PAGE-003	key:Esc cancels	
 dialog	fieldRename	app	pending	manual			
 shortcut	defaultAction	dialog:fieldRename	pending	manual			
 shortcut	cancelAction	dialog:fieldRename	pending	manual			
-dialog	systemOpenPanel	app	pending	manual			
+dialog	systemOpenPanel	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 shortcut	defaultAction	dialog:systemOpenPanel	pending	manual			
-shortcut	cancelAction	dialog:systemOpenPanel	pending	manual			
+shortcut	cancelAction	dialog:systemOpenPanel	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
 dialog	systemSavePanel	app	pending	manual			
 shortcut	defaultAction	dialog:systemSavePanel	pending	manual			
 shortcut	cancelAction	dialog:systemSavePanel	pending	manual			
