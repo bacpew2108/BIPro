@@ -1,7 +1,8 @@
 import XCTest
 
 /// Get Data: 5 connector tệp (CSV, Excel, JSON, SQLite, Parquet), hộp chọn tệp điền bằng ⇧⌘G (R12), Load đưa bảng vào Data pane;
-/// tệp sai định dạng báo lỗi (Phase I, US8, T086). Mã ca: UI-GETDATA-001…007 (ledger: connector *, get-data, dialog getData).
+/// Mã ca: UI-GETDATA-001 (CSV), UI-GETDATA-002 (Excel), UI-GETDATA-003 (JSON, NB-010), UI-GETDATA-004 (SQLite), UI-GETDATA-005 (Parquet),
+/// UI-GETDATA-006 (Enter/Esc) (ledger: connector *, get-data, dialog getData). Phase I, US8, T086.
 final class GetDataTests: BIProTestCase {
     private var sheet: XCUIElement { app.sheets.firstMatch }
 
