@@ -365,7 +365,7 @@ area	model-view-as	app	covered	manual	UI-MODEL-040	state:role created; View as c
 area	tmdl-view	app	pending	manual			
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
 area	get-data	app	covered	manual	UI-GETDATA-001	flow:Get data → pick file → Navigator → Load	
-area	enter-data	app	pending	manual			
+area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	
 area	power-query	app	pending	manual			
 area	advanced-editor	app	pending	manual			
 area	close-and-apply	app	pending	manual			
@@ -402,7 +402,7 @@ dialog	options	app	covered	manual	UI-SHELL-002	opens:options
 shortcut	defaultAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Enter chạy nút OK và đóng hộp	
 shortcut	cancelAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Esc đóng hộp	
 dialog	enterData	app	covered	manual	UI-KEY-DLG-001	opens:hộp enterData	
-shortcut	defaultAction	dialog:enterData	pending	manual			
+shortcut	defaultAction	dialog:enterData	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	
 shortcut	cancelAction	dialog:enterData	covered	manual	UI-KEY-DLG-001	state:Esc đóng hộp	
 dialog	viewAsRole	app	covered	manual	UI-MODEL-042	key:Enter runs default (Save Roles / Apply)	
 shortcut	defaultAction	dialog:viewAsRole	covered	manual	UI-MODEL-042	key:Enter runs default (Save Roles / Apply)	
