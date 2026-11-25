@@ -17,7 +17,7 @@ ribbon	newVisual	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ
 ribbon	textBox	report/home	covered	code	UI-RIB-report-home	state:changed	
 ribbon	moreVisuals	report/home	covered	code	UI-RIB-report-home	opens:popover	
 ribbon	newVisualCalculation	report/home	disabled-by-design	code	UI-RIB-report-home	tooltip:Visual calculations are not yet implemented in BI Pro	
-ribbon	newMeasure	report/home	pending	code			
+ribbon	newMeasure	report/home	covered	code	UI-MODEL-014	flow:Home New measure → Table view formula bar	
 ribbon	quickMeasure	report/home	covered	code	UI-RIB-report-home	opens:sheet	
 ribbon	sensitivity	report/home	disabled-by-design	code	UI-RIB-report-home	tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
 ribbon	publish	report/home	disabled-by-design	code	UI-RIB-report-home	tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
@@ -177,9 +177,9 @@ ribbon	recentSources	model/home	disabled-by-design	code	UI-RIB-model-home	toolti
 ribbon	transformData	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	refresh	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	manageRelationships	model/home	quarantined	code	UI-RIB-model-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
-ribbon	newMeasure	model/home	pending	code			
-ribbon	newColumn	model/home	pending	code			
-ribbon	newTable	model/home	pending	code			
+ribbon	newMeasure	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
+ribbon	newColumn	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
+ribbon	newTable	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
 ribbon	calculationGroup	model/home	disabled-by-design	code	UI-RIB-model-home	tooltip:Calculation groups are not yet implemented in BI Pro	
 ribbon	newParameter	model/home	disabled-by-design	code	UI-RIB-model-home	tooltip:Parameters are not yet implemented in BI Pro	
 ribbon	manageRoles	model/home	covered	code	UI-RIB-model-home	opens:sheet	
@@ -307,7 +307,7 @@ connector	json	getdata	quarantined	code	UI-GETDATA-003		NB-010: Get data ▸ JSO
 connector	sqlite	getdata	covered	code	UI-GETDATA-004	state:SQLite Sales 1,000 rows (tick table)	
 connector	parquet	getdata	covered	code	UI-GETDATA-005	state:Parquet 10,000 rows	
 connector	postgres	getdata	exempt	code			PostgreSQL cần máy chủ cục bộ (scripts/f2-samples/pg_seed.sh); không có máy chủ trong môi trường chạy. Kiểm tay: Get data ▸ PostgreSQL, nhập máy chủ/CSDL/tài khoản, thấy danh sách bảng
-shortcut	escape	Model/ModelWorkspace.swift	pending	code			
+shortcut	escape	Model/ModelWorkspace.swift	covered	code	UI-MODEL-050	key:Esc cancels layout rename; Enter commits	
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
 shortcut	cmd+.	Query/QueryResultsView.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
@@ -362,7 +362,7 @@ area	model-manage-relationships	app	covered	manual	UI-MODEL-002	dialog:manage re
 area	model-mark-date-table	app	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
 area	model-manage-roles	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
 area	model-view-as	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
-area	tmdl-view	app	pending	manual			
+area	tmdl-view	app	covered	manual	UI-TMDL-001	state:TMDL code shown; edit enables Apply TMDL (UI-TMDL-002)	
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
 area	get-data	app	covered	manual	UI-GETDATA-001	flow:Get data → pick file → Navigator → Load	
 area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	

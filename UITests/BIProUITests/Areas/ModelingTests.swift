@@ -60,4 +60,38 @@ final class ModelingTests: BIProTestCase {
         XCTAssertTrue(red.waitUntilExists(Timeouts.ui), "Công thức sai mà không có thông báo lỗi (missing ')')")
         XCTAssertEqual(fieldCount(containing: "ModBadMeasure"), 0, "Công thức sai mà measure vẫn được tạo")
     }
+
+    /// UI-MODEL-014: New measure từ tab Home của Report view chuyển sang Table view và mở thanh công thức.
+    func testNewMeasureFromReportHome() throws {
+        try openNhom6()
+        let tab = require(IDs.ribbonTab("home"))
+        if !tab.isSelected { tab.click() }
+        require(IDs.ribbonCommand("newMeasure")).click()
+        XCTAssertTrue(element(IDs.rail("table")).waitUntil("isSelected == true", timeout: Timeouts.ui), "New measure (Home) không chuyển sang Table view")
+        XCTAssertTrue(app.textViews.firstMatch.waitUntilExists(Timeouts.ui), "Không mở thanh công thức")
+    }
+
+    /// UI-MODEL-015: ở Model view, tab Home: New measure / New column / New table phải cho người dùng thấy thanh công thức (ở Model view
+    /// hoặc sau khi chuyển sang Table view). Đo: ghi `PROBE|model home id: rail=… textView=…`.
+    func testNewCommandsFromModelHome() throws {
+        try openNhom6()
+        require(IDs.rail("model")).click()
+        XCTAssertTrue(element(IDs.rail("model")).waitUntil("isSelected == true", timeout: Timeouts.ui))
+        let tab = require(IDs.ribbonTab("home"))
+        if !tab.isSelected { tab.click() }
+        for id in ["newMeasure", "newColumn", "newTable"] {
+            let command = element(IDs.ribbonCommand(id))
+            XCTAssertTrue(command.waitUntilExists(Timeouts.ui), "Model view ▸ Home không có \(id)")
+            command.click()
+            _ = waitFor(Timeouts.quick) { false }
+            let tableSelected = element(IDs.rail("table")).isSelected
+            let editor = app.textViews.firstMatch.exists
+            print("PROBE|model home \(id): chuyển sang Table view=\(tableSelected) thanh công thức=\(editor)")
+            // NB-011: ở Model view lệnh chỉ đặt bản nháp, không có thanh công thức nào để thấy. Bỏ XCTExpectFailure khi sửa xong.
+            XCTExpectFailure("NB-011: New \(id) ở Model view không có tác dụng nhìn thấy") {
+                XCTAssertTrue(tableSelected || editor, "\(id) ở Model view không hiện thanh công thức và không chuyển sang Table view")
+            }
+            if tableSelected { require(IDs.rail("model")).click() }
+        }
+    }
 }
