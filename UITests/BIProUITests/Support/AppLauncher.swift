@@ -10,6 +10,8 @@ struct LaunchOptions {
     var openFile: URL?
     /// Bật lại ghi/đọc Recent của hệ thống (`-bipro.uitest.recentSystem YES`), chỉ cho ca BUG-01.
     var recentSystem = false
+    /// `false` khi mở lại app trên cùng suite để kiểm cài đặt đã lưu (không gieo lại ngôn ngữ/giao diện, vì gieo sẽ ghi đè).
+    var seedSettings = true
     /// Tham số dòng lệnh thêm (ví dụ `-bipro.onboarding.seen NO`).
     var extraArguments: [String] = []
 }
@@ -58,9 +60,15 @@ final class AppLauncher {
     func launch(_ options: LaunchOptions = LaunchOptions()) -> XCUIApplication {
         let app = XCUIApplication(url: Self.appURL)
         app.launchEnvironment[AppLauncherKeys.suiteEnv] = suiteName
-        var args = ["-ApplePersistenceIgnoreState", "YES",
-                    "-bipro.language", options.language,
-                    "-bipro.appearance", options.appearance]
+        // Bản app cũ (chạy bằng `BIPRO_APP_PATH`, ví dụ `94fb75b`) chưa biết tiền tố gieo: dùng tham số thẳng (`BIPRO_LEGACY_ARGS=1`).
+        let legacy = ProcessInfo.processInfo.environment["BIPRO_LEGACY_ARGS"] == "1"
+        let seed = legacy ? "-" : "-bipro.uitest.seed."
+        var args = ["-ApplePersistenceIgnoreState", "YES"]
+        if options.seedSettings { args += [
+                    // Gieo qua tiền tố `bipro.uitest.seed.` (không truyền thẳng `-bipro.language`): tham số thẳng đè giá trị đọc
+                    // ra của mọi UserDefaults nên đổi ngôn ngữ lúc đang chạy sẽ không có hiệu lực. Xem `AppDefaults.seedPrefix`.
+                    "\(seed)bipro.language", options.language,
+                    "\(seed)bipro.appearance", options.appearance] }
         if options.recentSystem { args += ["-bipro.uitest.recentSystem", "YES"] }
         args += options.extraArguments
         if let file = options.openFile { args.append(file.path) }

@@ -59,6 +59,7 @@ struct RibbonView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.localizedTitle)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .axID(AXID.ribbonTab(tab.rawValue))
             }
 
             Spacer(minLength: 8)

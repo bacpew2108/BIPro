@@ -266,6 +266,7 @@ struct EditCanvasOverlay<Content: View>: View {
                 .contentShape(Rectangle())
                 .position(x: CGFloat(p.x), y: CGFloat(p.y))
                 .gesture(resizeGesture(visual: visual, handle: handle))
+                .axID(AXID.canvasHandle(String(describing: handle)))
         }
     }
 

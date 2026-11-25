@@ -1,0 +1,3 @@
+# BUG-06 đỏ trên bản cũ 94fb75b (2026-11-25): trong lúc giữ chuột khung visual không co lại
+/Users/macprom114/Desktop/PowerBINative/UITests/BIProUITests/Regression/Bug06LiveResizeTests.swift:21: error: -[BIProUITests.Bug06LiveResizeTests testResizeIsLiveWhileMouseIsHeld] : XCTAssertLessThan failed: ("154.61770833333333") is not less than ("124.61770833333333") - Trong lúc giữ chuột visual chưa co lại (rộng trước 154.61770833333333, đọc được [154.61770833333333, 154.61770833333333, 154.61770833333333])
+Test Case '-[BIProUITests.Bug06LiveResizeTests testResizeIsLiveWhileMouseIsHeld]' failed (30.508 seconds).

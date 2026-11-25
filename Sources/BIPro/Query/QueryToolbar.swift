@@ -23,6 +23,7 @@ struct QueryToolbar: View {
                     .disabled(!state.canRunDAX)
                     .opacity(state.canRunDAX ? 1 : 0.5)
                     .help(state.workspace.metadata == nil ? bi("File không có mô hình dữ liệu", "No data model in file") : bi("Chạy truy vấn (⌘↵)", "Run query (⌘↵)"))
+                    .axID(AXID.daxRun)
             }
             Button {} label: { Label(bi("Định dạng", "Format"), systemImage: "text.alignleft") }
                 .buttonStyle(SecondaryButtonStyle()).disabled(true).opacity(0.6)

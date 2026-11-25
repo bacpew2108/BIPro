@@ -143,6 +143,7 @@ struct BackstageView: View {
         .help(item.disabledReason?.localized ?? item.title.localized)
         .accessibilityLabel(item.title.localized)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .axID(AXID.backstageItem(item.id == "optionsAndSettings" ? "options" : item.id.lowercased()))
     }
 
     private func handleSelect(_ item: BackstageItem) {

@@ -32,9 +32,11 @@ struct FileOptionsView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
+                .axID(AXID.dialog("fileoptions", "default"))
                 Button(tr(.cancel), role: .cancel) { onCancel() }
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
+                    .axID(AXID.dialog("fileoptions", "cancel"))
             }
         }
         .padding(24)

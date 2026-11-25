@@ -249,7 +249,8 @@ struct DataPane: View {
                 isHidden: table.isHidden,
                 isSelected: purpose == .table && state.table == table.name && state.column == nil,
                 trailing: purpose == .report ? nil : state.workspace.rowCount(table.name).formatted(.number.notation(.compactName)),
-                accessibilityKind: .table
+                accessibilityKind: .table,
+                axIdentifier: AXID.dataPaneTable(table.name)
             ) {
                 toggle(table.name)
                 if purpose == .table { state.select(table: table.name) }
@@ -379,7 +380,8 @@ struct DataPane: View {
                               help: c.expression,
                               dragField: purpose == .report ? ref : nil,
                               onCheck: purpose == .report ? { toggleUsage(ref) } : nil,
-                              accessibilityKind: .column) {
+                              accessibilityKind: .column,
+                              axIdentifier: AXID.dataPaneField(table: table, column: c.name)) {
                 if dateHierarchy != nil { toggle(dateKey) }
                 if purpose == .table { state.select(table: table, column: c.name) }
             }
@@ -573,6 +575,8 @@ struct TreeRow: View {
     var onCheck: (() -> Void)?
     /// Loại mục trong cây dữ liệu để VoiceOver đọc rõ vai trò (Bảng / Thư mục / Cột / Measure / Phân cấp).
     var accessibilityKind: DataTreeAccessibility.Kind? = nil
+    /// Mã định danh cho UI test (`bipro.datapane.table.<bảng>` / `bipro.datapane.field.<bảng>.<cột>`).
+    var axIdentifier: String? = nil
     var action: () -> Void
 
     @State private var hovering = false
@@ -613,6 +617,7 @@ struct TreeRow: View {
         .accessibilityLabel(accessibilityLabelText)
         .accessibilityValue(accessibilityValueText)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(axIdentifier ?? "")
     }
 
     private var row: some View {

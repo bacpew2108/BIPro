@@ -22,4 +22,26 @@ enum EventDriver {
     static func dragAndHold(from start: XCUICoordinate, to end: XCUICoordinate, holdAfter: TimeInterval) {
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .default, thenHoldForDuration: holdAfter)
     }
+
+    /// Như `dragAndHold`, nhưng trong lúc chuột còn giữ thì đọc `sample()` từ một luồng nền ở các mốc `sampleAt`
+    /// (giây kể từ lúc bắt đầu bấm) và trả về các giá trị đọc được. `press(...thenHoldForDuration:)` chặn luồng gọi
+    /// nên phải đọc từ luồng khác (Phase I, T031, BUG-06).
+    static func dragAndSample<T: Sendable>(from start: XCUICoordinate, to end: XCUICoordinate, holdAfter: TimeInterval,
+                                           sampleAt: [TimeInterval], sample: @escaping @Sendable () -> T) -> [T] {
+        let box = SampleBox<T>()
+        let begin = Date()
+        for offset in sampleAt {
+            DispatchQueue.global().asyncAfter(deadline: .now() + offset) { box.append(sample()) }
+        }
+        dragAndHold(from: start, to: end, holdAfter: holdAfter)
+        _ = begin
+        return box.values
+    }
+}
+
+private final class SampleBox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [T] = []
+    func append(_ v: T) { lock.lock(); storage.append(v); lock.unlock() }
+    var values: [T] { lock.lock(); defer { lock.unlock() }; return storage }
 }

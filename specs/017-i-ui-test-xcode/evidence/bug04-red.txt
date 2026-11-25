@@ -1,0 +1,3 @@
+# BUG-04 đỏ trên bản cũ 94fb75b (2026-11-25): Settings còn mở mà cửa sổ chính chưa đổi giao diện
+/Users/macprom114/Desktop/PowerBINative/UITests/BIProUITests/Regression/Bug04AppearanceSystemTests.swift:33: error: -[BIProUITests.Bug04AppearanceSystemTests testSwitchingToSystemAppliesWhileSettingsIsOpen] : XCTAssertTrue failed - Chọn System khi hệ thống là Dark nhưng cửa sổ chính còn sáng sau 2 s (Settings vẫn mở)
+Test Case '-[BIProUITests.Bug04AppearanceSystemTests testSwitchingToSystemAppliesWhileSettingsIsOpen]' failed (10.440 seconds).

@@ -1,1 +1,473 @@
 kind	id	context	status	source	test	expect	reason
+ribbon	paste	report/home	pending	code			
+container	clipboardStack	report/home	pending	code			
+ribbon	cut	report/home	covered	code	UI-RIB-report-home	state:changed	
+ribbon	copy	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	formatPainter	report/home	covered	code	UI-RIB-report-home	state:toggle	
+ribbon	getData	report/home	covered	code	UI-RIB-report-home	opens:menu	
+ribbon	excelWorkbook	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	oneLakeCatalog	report/home	pending	code		tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	
+ribbon	sqlServer	report/home	covered	code	UI-RIB-report-home	opens:menu	
+ribbon	enterData	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	dataverse	report/home	pending	code		tooltip:BI Pro doesn't support Microsoft Dataverse	
+ribbon	recentSources	report/home	pending	code		tooltip:Recent sources is not yet implemented in BI Pro	
+ribbon	transformData	report/home	covered	code	UI-RIB-report-home	opens:sheet	
+ribbon	refresh	report/home	covered	code	UI-RIB-report-home	opens:menu	
+ribbon	newVisual	report/home	quarantined	code	UI-RIB-report-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	textBox	report/home	covered	code	UI-RIB-report-home	state:changed	
+ribbon	moreVisuals	report/home	covered	code	UI-RIB-report-home	opens:popover	
+ribbon	newVisualCalculation	report/home	pending	code		tooltip:Visual calculations are not yet implemented in BI Pro	
+ribbon	newMeasure	report/home	pending	code			
+ribbon	quickMeasure	report/home	covered	code	UI-RIB-report-home	opens:sheet	
+ribbon	sensitivity	report/home	pending	code		tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
+ribbon	publish	report/home	pending	code		tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
+ribbon	prepDataForAI	report/home	pending	code		tooltip:BI Pro doesn't support Prep data for AI (Microsoft Fabric)	
+ribbon	copilot	report/home	pending	code		tooltip:BI Pro doesn't support Copilot	
+ribbon	newPage	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
+ribbon	newVisual	report/insert	quarantined	code	UI-RIB-report-insert		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	moreVisuals	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
+ribbon	keyInfluencers	report/insert	pending	code		tooltip:Key influencers visual is not yet implemented in BI Pro	
+ribbon	decompositionTree	report/insert	pending	code		tooltip:Decomposition tree visual is not yet implemented in BI Pro	
+ribbon	narrative	report/insert	pending	code		tooltip:Narrative visual is not yet implemented in BI Pro	
+ribbon	paginatedReport	report/insert	pending	code		tooltip:BI Pro doesn't support Paginated reports (Power BI Service)	
+ribbon	powerApps	report/insert	pending	code		tooltip:BI Pro doesn't support Power Apps (Microsoft Power Platform)	
+ribbon	powerAutomate	report/insert	pending	code		tooltip:BI Pro doesn't support Power Automate (Microsoft Power Platform)	
+ribbon	textBox	report/insert	covered	code	UI-RIB-report-insert	state:changed	
+ribbon	buttons	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
+ribbon	shapes	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
+ribbon	image	report/insert	covered	code	UI-RIB-report-insert	state:changed	
+ribbon	addSparkline	report/insert	pending	code		tooltip:Sparklines are not yet implemented in BI Pro	
+ribbon	manageRelationships	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
+ribbon	newVisualCalculation	report/modeling	pending	code		tooltip:Visual calculations are not yet implemented in BI Pro	
+ribbon	newMeasure	report/modeling	pending	code			
+ribbon	quickMeasure	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
+ribbon	newColumn	report/modeling	pending	code			
+ribbon	newTable	report/modeling	pending	code			
+ribbon	markAsDateTable	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
+ribbon	changeDetection	report/modeling	pending	code		tooltip:BI Pro doesn't support Change detection (DirectQuery automatic page refresh)	
+ribbon	newParameter	report/modeling	pending	code		tooltip:Parameters are not yet implemented in BI Pro	
+ribbon	manageRoles	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
+ribbon	viewAs	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
+ribbon	qnaSetup	report/modeling	pending	code		tooltip:BI Pro doesn't support natural-language Q&A	
+ribbon	language	report/modeling	pending	code		tooltip:BI Pro doesn't support Q&A language settings	
+ribbon	linguisticSchema	report/modeling	pending	code		tooltip:BI Pro doesn't support Q&A linguistic schemas	
+ribbon	themeGallery6	report/design	covered	code	UI-RIB-report-design	state:toggle	
+ribbon	themeGallery	report/design	pending	code		tooltip:Online theme gallery is not yet implemented in BI Pro	
+container	themeActionsStack	report/design	pending	code			
+ribbon	customizeTheme	report/design	pending	code		tooltip:Customize theme dialog is not yet implemented in BI Pro	
+ribbon	downloadTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
+ribbon	importTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
+ribbon	pageSize	report/design	pending	code		tooltip:Page size customization from the Ribbon is not yet implemented in BI Pro	
+ribbon	pageBackground	report/design	pending	code		tooltip:Page background customization is not yet implemented in BI Pro	
+ribbon	wallpaper	report/design	pending	code		tooltip:Wallpaper customization is not yet implemented in BI Pro	
+ribbon	howToCreateTheme	report/design	pending	code		tooltip:BI Pro works offline and doesn't open external Microsoft documentation	
+ribbon	pageView	report/view	covered	code	UI-RIB-report-view	opens:menu	
+ribbon	mobileLayout	report/view	pending	code		tooltip:BI Pro doesn't support Mobile layout	
+ribbon	gridlines	report/view	pending	code		tooltip:Gridlines display is not yet implemented in BI Pro	
+ribbon	snapToGrid	report/view	quarantined	code	UI-RIB-report-view		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	lockObjects	report/view	pending	code		tooltip:Lock objects is not yet implemented in BI Pro	
+ribbon	showFilters	report/view	covered	code	UI-RIB-report-view	state:toggle	
+ribbon	showBookmarks	report/view	covered	code	UI-RIB-report-view	state:toggle	
+ribbon	showSelection	report/view	covered	code	UI-RIB-report-view	state:toggle	
+ribbon	performanceAnalyzer	report/view	covered	code	UI-RIB-report-view	state:toggle	
+ribbon	syncSlicers	report/view	pending	code		tooltip:Sync slicers pane is not yet implemented in BI Pro	
+ribbon	pauseVisuals	report/optimize	pending	code		tooltip:Pause visuals is not yet implemented in BI Pro	
+ribbon	refreshVisuals	report/optimize	quarantined	code	UI-RIB-report-optimize		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	optimizationPresets	report/optimize	pending	code		tooltip:Optimization presets are not yet implemented in BI Pro	
+ribbon	performanceAnalyzer	report/optimize	covered	code	UI-RIB-report-optimize	state:changed	
+ribbon	applyAllSlicers	report/optimize	pending	code		tooltip:Apply all slicers button is not yet implemented in BI Pro	
+ribbon	about	report/help	covered	code	UI-RIB-report-help	opens:popover	
+ribbon	guidedLearning	report/help	quarantined	code	UI-RIB-report-help		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	trainingVideos	report/help	pending	code		tooltip:BI Pro works offline and doesn't open online training videos	
+ribbon	documentation	report/help	pending	code		tooltip:BI Pro works offline and doesn't open external documentation	
+ribbon	support	report/help	pending	code		tooltip:BI Pro works offline and doesn't open Microsoft Support	
+ribbon	powerBIBlog	report/help	pending	code		tooltip:BI Pro works offline and doesn't open external links	
+ribbon	community	report/help	pending	code		tooltip:BI Pro works offline and doesn't open external community forums	
+ribbon	powerBIForDevelopers	report/help	pending	code		tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
+ribbon	submitAnIdea	report/help	pending	code		tooltip:BI Pro works offline and doesn't submit online ideas	
+ribbon	externalTools	report/help	pending	code		tooltip:BI Pro doesn't support Windows External tools integration	
+ribbon	examples	report/help	pending	code		tooltip:BI Pro works offline and doesn't download online examples	
+ribbon	consultingServices	report/help	pending	code		tooltip:BI Pro works offline and doesn't open consulting services	
+ribbon	editInteractions	report/format	covered	code	UI-RIB-report-format	state:toggle	
+ribbon	applyDrillFiltersTo	report/format	quarantined	code	UI-RIB-report-format		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	bringForward	report/format	covered	code	UI-RIB-report-format	opens:menu	
+ribbon	sendBackward	report/format	quarantined	code	UI-RIB-report-format		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	selectionPane	report/format	covered	code	UI-RIB-report-format	state:toggle	
+ribbon	align	report/format	pending	code			
+ribbon	group	report/format	pending	code			
+ribbon	visualTable	report/dataDrill	pending	code			
+ribbon	dataPointTable	report/dataDrill	pending	code			
+ribbon	applyDrillFiltersTo	report/dataDrill	quarantined	code	UI-RIB-report-dataDrill		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+container	drillActionsStackLeft	report/dataDrill	pending	code			
+ribbon	switchToNextLevel	report/dataDrill	pending	code		tooltip:Switch to next level is not yet implemented in BI Pro (use Expand next level)	
+ribbon	expandNextLevel	report/dataDrill	pending	code			
+container	drillActionsStackRight	report/dataDrill	pending	code			
+ribbon	drillUp	report/dataDrill	pending	code			
+ribbon	drillDown	report/dataDrill	pending	code			
+ribbon	drillThrough	report/dataDrill	pending	code		tooltip:Right-click a data point on the visual to drill through	
+ribbon	groups	report/dataDrill	pending	code		tooltip:Data groups / binning is not yet implemented in BI Pro	
+ribbon	findAnomalies	report/dataDrill	pending	code		tooltip:BI Pro doesn't support AI anomaly detection (Find anomalies)	
+ribbon	paste	table/home	pending	code		tooltip:Cell paste is not available in Table view	
+container	clipboardStack	table/home	pending	code			
+ribbon	cut	table/home	pending	code		tooltip:Cell cut is not available in Table view	
+ribbon	copy	table/home	pending	code		tooltip:Use ⌘C inside the table grid to copy values	
+ribbon	getData	table/home	pending	code			
+ribbon	excelWorkbook	table/home	pending	code			
+ribbon	oneLakeCatalog	table/home	pending	code		tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	
+ribbon	sqlServer	table/home	pending	code			
+ribbon	enterData	table/home	pending	code			
+ribbon	dataverse	table/home	pending	code		tooltip:BI Pro doesn't support Microsoft Dataverse	
+ribbon	recentSources	table/home	pending	code		tooltip:Recent sources is not yet implemented in BI Pro	
+ribbon	transformData	table/home	pending	code			
+ribbon	refresh	table/home	pending	code			
+ribbon	manageRelationships	table/home	pending	code			
+ribbon	newMeasure	table/home	pending	code			
+ribbon	quickMeasure	table/home	pending	code			
+ribbon	newColumn	table/home	pending	code			
+ribbon	newTable	table/home	pending	code			
+ribbon	manageRoles	table/home	pending	code			
+ribbon	viewAs	table/home	pending	code			
+ribbon	sensitivity	table/home	pending	code		tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
+ribbon	publish	table/home	pending	code		tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
+ribbon	about	table/help	pending	code			
+ribbon	guidedLearning	table/help	pending	code			
+ribbon	trainingVideos	table/help	pending	code		tooltip:BI Pro works offline and doesn't open online training videos	
+ribbon	documentation	table/help	pending	code		tooltip:BI Pro works offline and doesn't open external documentation	
+ribbon	support	table/help	pending	code		tooltip:BI Pro works offline and doesn't open Microsoft Support	
+ribbon	powerBIBlog	table/help	pending	code		tooltip:BI Pro works offline and doesn't open external links	
+ribbon	community	table/help	pending	code		tooltip:BI Pro works offline and doesn't open external community forums	
+ribbon	powerBIForDevelopers	table/help	pending	code		tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
+ribbon	submitAnIdea	table/help	pending	code		tooltip:BI Pro works offline and doesn't submit online ideas	
+ribbon	externalTools	table/help	pending	code		tooltip:BI Pro doesn't support Windows External tools integration	
+ribbon	examples	table/help	pending	code		tooltip:BI Pro works offline and doesn't download online examples	
+ribbon	consultingServices	table/help	pending	code		tooltip:BI Pro works offline and doesn't open consulting services	
+ribbon	tableName	table/tableTools	pending	code			
+ribbon	manageRelationships	table/tableTools	pending	code			
+ribbon	newMeasure	table/tableTools	pending	code			
+ribbon	quickMeasure	table/tableTools	pending	code			
+ribbon	newColumn	table/tableTools	pending	code			
+ribbon	newTable	table/tableTools	pending	code			
+ribbon	markAsDateTable	table/tableTools	pending	code			
+ribbon	columnName	table/columnTools	pending	code			
+ribbon	dataType	table/columnTools	pending	code			
+ribbon	format	table/columnTools	pending	code			
+container	formattingQuickRow	table/columnTools	pending	code			
+ribbon	currencyFormat	table/columnTools	pending	code			
+ribbon	percentFormat	table/columnTools	pending	code			
+ribbon	thousandsFormat	table/columnTools	pending	code			
+ribbon	decimalFormat	table/columnTools	pending	code			
+ribbon	decimalPlaces	table/columnTools	pending	code		tooltip:Use .00 or the Format dropdown to change decimal places	
+ribbon	summarization	table/columnTools	pending	code			
+ribbon	dataCategory	table/columnTools	pending	code			
+ribbon	sortByColumn	table/columnTools	pending	code			
+ribbon	dataGroups	table/columnTools	pending	code		tooltip:Data groups are not yet implemented in BI Pro	
+ribbon	manageRelationships	table/columnTools	pending	code			
+ribbon	newColumn	table/columnTools	pending	code			
+ribbon	paste	model/home	pending	code		tooltip:Cell paste is not available in Table view	
+container	clipboardStack	model/home	pending	code			
+ribbon	cut	model/home	pending	code		tooltip:Cell cut is not available in Table view	
+ribbon	copy	model/home	pending	code		tooltip:Use ⌘C inside the table grid to copy values	
+ribbon	getData	model/home	covered	code	UI-RIB-model-home	opens:menu	
+ribbon	excelWorkbook	model/home	quarantined	code	UI-RIB-model-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	oneLakeCatalog	model/home	pending	code		tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	
+ribbon	sqlServer	model/home	covered	code	UI-RIB-model-home	opens:menu	
+ribbon	enterData	model/home	quarantined	code	UI-RIB-model-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	dataverse	model/home	pending	code		tooltip:BI Pro doesn't support Microsoft Dataverse	
+ribbon	recentSources	model/home	pending	code		tooltip:Recent sources is not yet implemented in BI Pro	
+ribbon	transformData	model/home	covered	code	UI-RIB-model-home	opens:sheet	
+ribbon	refresh	model/home	covered	code	UI-RIB-model-home	opens:menu	
+ribbon	manageRelationships	model/home	quarantined	code	UI-RIB-model-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	newMeasure	model/home	pending	code			
+ribbon	newColumn	model/home	pending	code			
+ribbon	newTable	model/home	pending	code			
+ribbon	calculationGroup	model/home	pending	code		tooltip:Calculation groups are not yet implemented in BI Pro	
+ribbon	newParameter	model/home	pending	code		tooltip:Parameters are not yet implemented in BI Pro	
+ribbon	manageRoles	model/home	covered	code	UI-RIB-model-home	opens:sheet	
+ribbon	viewAs	model/home	covered	code	UI-RIB-model-home	opens:sheet	
+ribbon	qnaSetup	model/home	pending	code		tooltip:BI Pro doesn't support natural-language Q&A	
+ribbon	language	model/home	pending	code		tooltip:BI Pro doesn't support Q&A language settings	
+ribbon	linguisticSchema	model/home	pending	code		tooltip:BI Pro doesn't support Q&A linguistic schemas	
+ribbon	sensitivity	model/home	pending	code		tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
+ribbon	publish	model/home	pending	code		tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
+ribbon	about	model/help	covered	code	UI-RIB-model-help	opens:popover	
+ribbon	guidedLearning	model/help	covered	code	UI-RIB-model-help	opens:sheet	
+ribbon	trainingVideos	model/help	pending	code		tooltip:BI Pro works offline and doesn't open online training videos	
+ribbon	documentation	model/help	pending	code		tooltip:BI Pro works offline and doesn't open external documentation	
+ribbon	support	model/help	pending	code		tooltip:BI Pro works offline and doesn't open Microsoft Support	
+ribbon	powerBIBlog	model/help	pending	code		tooltip:BI Pro works offline and doesn't open external links	
+ribbon	community	model/help	pending	code		tooltip:BI Pro works offline and doesn't open external community forums	
+ribbon	powerBIForDevelopers	model/help	pending	code		tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
+ribbon	submitAnIdea	model/help	pending	code		tooltip:BI Pro works offline and doesn't submit online ideas	
+ribbon	externalTools	model/help	pending	code		tooltip:BI Pro doesn't support Windows External tools integration	
+ribbon	examples	model/help	pending	code		tooltip:BI Pro works offline and doesn't download online examples	
+ribbon	consultingServices	model/help	pending	code		tooltip:BI Pro works offline and doesn't open consulting services	
+ribbon	paste	daxQuery/home	pending	code		tooltip:Cell paste is not available in Table view	
+container	clipboardStack	daxQuery/home	pending	code			
+ribbon	cut	daxQuery/home	pending	code		tooltip:Cell cut is not available in Table view	
+ribbon	copy	daxQuery/home	pending	code		tooltip:Use ⌘C inside the table grid to copy values	
+ribbon	daxFormat	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
+ribbon	comment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
+ribbon	uncomment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
+ribbon	find	daxQuery/home	pending	code		tooltip:Use ⌘F inside the editor to find text	
+ribbon	replace	daxQuery/home	pending	code		tooltip:Find & replace from the Ribbon is not yet implemented in BI Pro	
+ribbon	commandPalette	daxQuery/home	pending	code		tooltip:Use the title bar Search box (⌘K)	
+ribbon	copilot	daxQuery/home	pending	code		tooltip:BI Pro doesn't support Copilot	
+ribbon	about	daxQuery/help	covered	code	UI-RIB-daxQuery-help	opens:popover	
+ribbon	guidedLearning	daxQuery/help	covered	code	UI-RIB-daxQuery-help	opens:sheet	
+ribbon	trainingVideos	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open online training videos	
+ribbon	documentation	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open external documentation	
+ribbon	support	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open Microsoft Support	
+ribbon	powerBIBlog	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open external links	
+ribbon	community	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open external community forums	
+ribbon	powerBIForDevelopers	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
+ribbon	submitAnIdea	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't submit online ideas	
+ribbon	externalTools	daxQuery/help	pending	code		tooltip:BI Pro doesn't support Windows External tools integration	
+ribbon	examples	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't download online examples	
+ribbon	consultingServices	daxQuery/help	pending	code		tooltip:BI Pro works offline and doesn't open consulting services	
+ribbon	paste	tmdl/home	pending	code		tooltip:Use ⌘V inside the TMDL editor	
+container	clipboardStack	tmdl/home	pending	code			
+ribbon	cut	tmdl/home	pending	code		tooltip:Use ⌘X inside the TMDL editor	
+ribbon	copy	tmdl/home	quarantined	code	UI-RIB-tmdl-home		Bấm ở bộ quét mà không thấy phản hồi nhìn thấy được (hộp/menu/cửa sổ/đổi ảnh/đổi số visual); cần xem tay xem là lỗi hay hiệu ứng vô hình (xem evidence/ribbon-noresponse.md)
+ribbon	tmdlFormat	tmdl/home	pending	code		tooltip:Automatic TMDL formatting is not yet implemented in BI Pro	
+ribbon	find	tmdl/home	pending	code		tooltip:Use ⌘F inside the editor to find text	
+ribbon	replace	tmdl/home	pending	code		tooltip:Find & replace from the Ribbon is not yet implemented in BI Pro	
+ribbon	commandPalette	tmdl/home	pending	code		tooltip:Use the title bar Search box (⌘K)	
+ribbon	about	tmdl/help	covered	code	UI-RIB-tmdl-help	opens:popover	
+ribbon	guidedLearning	tmdl/help	covered	code	UI-RIB-tmdl-help	opens:sheet	
+ribbon	trainingVideos	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open online training videos	
+ribbon	documentation	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open external documentation	
+ribbon	support	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open Microsoft Support	
+ribbon	powerBIBlog	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open external links	
+ribbon	community	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open external community forums	
+ribbon	powerBIForDevelopers	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
+ribbon	submitAnIdea	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't submit online ideas	
+ribbon	externalTools	tmdl/help	pending	code		tooltip:BI Pro doesn't support Windows External tools integration	
+ribbon	examples	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't download online examples	
+ribbon	consultingServices	tmdl/help	pending	code		tooltip:BI Pro works offline and doesn't open consulting services	
+visual	card	gallery	pending	code			
+visual	cardVisual	gallery	pending	code			
+visual	multiRowCard	gallery	pending	code			
+visual	gauge	gallery	pending	code			
+visual	kpi	gallery	pending	code			
+visual	slicer	gallery	pending	code			
+visual	advancedSlicerVisual	gallery	pending	code			
+visual	listSlicer	gallery	pending	code			
+visual	textSlicer	gallery	pending	code			
+visual	barChart	gallery	pending	code			
+visual	stackedBarChart	gallery	pending	code			
+visual	clusteredBarChart	gallery	pending	code			
+visual	hundredPercentStackedBarChart	gallery	pending	code			
+visual	clusteredColumnChart	gallery	pending	code			
+visual	columnChart	gallery	pending	code			
+visual	hundredPercentStackedColumnChart	gallery	pending	code			
+visual	lineChart	gallery	pending	code			
+visual	lineClusteredColumnComboChart	gallery	pending	code			
+visual	lineStackedColumnComboChart	gallery	pending	code			
+visual	areaChart	gallery	pending	code			
+visual	stackedAreaChart	gallery	pending	code			
+visual	hundredPercentStackedAreaChart	gallery	pending	code			
+visual	ribbonChart	gallery	pending	code			
+visual	waterfallChart	gallery	pending	code			
+visual	funnel	gallery	pending	code			
+visual	scatterChart	gallery	pending	code			
+visual	pieChart	gallery	pending	code			
+visual	donutChart	gallery	pending	code			
+visual	treemap	gallery	pending	code			
+visual	tableEx	gallery	pending	code			
+visual	pivotTable	gallery	pending	code			
+visual	shapeMap	gallery	pending	code			
+visual	map	gallery	pending	code			
+visual	filledMap	gallery	pending	code			
+visual	textbox	gallery	pending	code			
+visual	shape	gallery	pending	code			
+visual	actionButton	gallery	pending	code			
+visual	pageNavigator	gallery	pending	code			
+visual	bookmarkNavigator	gallery	pending	code			
+visual	image	gallery	pending	code			
+visual	azureMap	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	rScript	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	pythonScript	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	keyInfluencers	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	decompositionTree	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	qa	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	smartNarrative	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	paginatedReport	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	powerApps	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	powerAutomate	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	arcGIS	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+visual	moreVisuals	gallery	pending	code		tooltip:BI Pro doesn't support this visual yet	
+workspace	report	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
+workspace	table	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
+workspace	model	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
+workspace	daxQuery	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
+workspace	tmdl	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
+connector	csv	getdata	pending	code			
+connector	excel	getdata	pending	code			
+connector	json	getdata	pending	code			
+connector	sqlite	getdata	pending	code			
+connector	parquet	getdata	pending	code			
+connector	postgres	getdata	pending	code			
+shortcut	escape	Model/ModelWorkspace.swift	pending	code			
+shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
+shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
+shortcut	cmd+.	Query/QueryResultsView.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
+shortcut	cmd+.	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
+shortcut	cmd+return	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
+shortcut	cmd+z	Query/Editor/AppliedStepsView.swift	pending	code			
+shortcut	cmd+shift+z	Query/Editor/AppliedStepsView.swift	pending	code			
+shortcut	leftArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích visual sang trái	
+shortcut	rightArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích sang phải; ⇧ nhích bước lớn	
+shortcut	upArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích lên	
+shortcut	downArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích xuống	
+shortcut	escape	Report/ReportCanvas.swift	covered	code	UI-KEY-008	state:bỏ chọn visual	
+shortcut	delete	Report/ReportCanvas.swift	covered	code	UI-KEY-007	state:xoá visual đang chọn	
+shortcut	cmd+e	Report/ReportWorkspace.swift	covered	code	UI-KEY-001	state:bật/tắt chế độ Sửa (tay nắm hiện/ẩn)	
+shortcut	cmd+n	Report/Edit/DocumentActions.swift	covered	code	UI-KEY-012	state:thêm cửa sổ tài liệu mới	
+shortcut	cmd+o	Report/Edit/DocumentActions.swift	covered	code	UI-KEY-014	opens:hộp Open của hệ thống, Esc đóng	
+shortcut	cmd+w	Report/Edit/DocumentActions.swift	covered	code	UI-KEY-013	state:đóng cửa sổ hiện tại	
+shortcut	cmd+s	Report/Edit/DocumentActions.swift	covered	code	UI-KEY-015	opens:hộp Save cho tài liệu chưa lưu	
+shortcut	cmd+shift+s	Report/Edit/DocumentActions.swift	covered	code	UI-KEY-016	opens:hộp Save As	
+shortcut	cmd+x	Report/Edit/EditCommands.swift	covered	code	UI-KEY-004	state:cắt visual, ⌘Z đưa lại	
+shortcut	cmd+c	Report/Edit/EditCommands.swift	covered	code	UI-KEY-003	state:sao chép (cùng ⌘V thêm 1 visual)	
+shortcut	cmd+v	Report/Edit/EditCommands.swift	covered	code	UI-KEY-003	state:dán thêm 1 visual	
+shortcut	cmd+d	Report/Edit/EditCommands.swift	covered	code	UI-KEY-002	state:nhân bản thêm 1 visual	
+shortcut	cmd+g	Report/Edit/EditCommands.swift	covered	code	UI-KEY-009	state:nhóm 2 visual (Ungroup bật)	
+shortcut	cmd+shift+g	Report/Edit/EditCommands.swift	covered	code	UI-KEY-009	state:bỏ nhóm	
+shortcut	cmd+shift+r	Report/Edit/EditCommands.swift	covered	code	UI-KEY-011	state:làm mới chạy, app còn chạy, báo cáo còn	
+shortcut	cmd+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:hoàn tác lần kéo	
+shortcut	cmd+shift+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:làm lại lần kéo	
+shortcut	k	Shell/TitleBar.swift	covered	code	UI-KEY-010	state:ô tìm kiếm nhận chữ gõ	
+shortcut	cmd+return	Table/TableWorkspace.swift	pending	code			
+area	start-screen	app	covered	manual	UI-BOOT-001	state:6 thẻ, 4 bật 2 vô hiệu	
+area	start-disabled-tooltip	app	covered	manual	UI-BOOT-002	tooltip:giải thích thẻ vô hiệu	
+area	blank-report	app	covered	manual	UI-BOOT-003	state:mở tài liệu Untitled trống	
+area	open-file	app	covered	manual	UI-BOOT-004	state:mở Nhom6, ≥4 thẻ KPI	
+area	settings-isolation	app	covered	manual	UI-BOOT-010	state:cài đặt thật không đổi	
+area	settings-appearance	app	covered	manual	UI-REG-004	state:System áp dụng ngay	
+area	settings-language	app	covered	manual	UI-REG-002	content:đổi ngôn ngữ lúc chạy	
+area	recent-list	app	covered	manual	UI-REG-001	content:Recent không có Untitled	
+area	canvas-move	app	covered	manual	UI-REG-005	state:visual dời và hoàn tác 1 bước	
+area	canvas-resize-live	app	covered	manual	UI-REG-006	state:co trực tiếp khi giữ chuột	
+area	language-wells	app	covered	manual	UI-REG-003	content:nhãn well đúng ngôn ngữ	
+area	backstage	app	covered	manual	UI-SHELL-001	state:11 mục, Share/Import/Publish vô hiệu	
+area	options-dialog	app	covered	manual	UI-SHELL-002	opens:options, mục chưa hỗ trợ vô hiệu	
+area	table-view	app	pending	manual			
+area	model-view	app	pending	manual			
+area	model-measure	app	pending	manual			
+area	model-calculated-column	app	pending	manual			
+area	model-calculated-table	app	pending	manual			
+area	model-quick-measure	app	pending	manual			
+area	model-relationships	app	pending	manual			
+area	model-manage-relationships	app	pending	manual			
+area	model-mark-date-table	app	pending	manual			
+area	model-manage-roles	app	pending	manual			
+area	model-view-as	app	pending	manual			
+area	tmdl-view	app	pending	manual			
+area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
+area	get-data	app	pending	manual			
+area	enter-data	app	pending	manual			
+area	power-query	app	pending	manual			
+area	advanced-editor	app	pending	manual			
+area	close-and-apply	app	pending	manual			
+area	refresh	app	pending	manual			
+area	format-pane	app	pending	manual			
+area	analytics-pane	app	pending	manual			
+area	filters-pane	app	pending	manual			
+area	bookmarks	app	pending	manual			
+area	edit-interactions	app	pending	manual			
+area	pages-add	app	pending	manual			
+area	pages-rename	app	pending	manual			
+area	pages-duplicate	app	pending	manual			
+area	pages-delete	app	pending	manual			
+area	insert-textbox	app	pending	manual			
+area	insert-shape	app	pending	manual			
+area	insert-button	app	pending	manual			
+area	insert-image	app	pending	manual			
+area	theme	app	pending	manual			
+area	conditional-formatting	app	pending	manual			
+area	export-pdf	app	pending	manual			
+area	export-png	app	pending	manual			
+area	export-csv	app	pending	manual			
+area	save	app	pending	manual			
+area	save-as	app	pending	manual			
+area	reopen	app	pending	manual			
+area	quick-look	app	pending	manual			
+area	data-pane-fields	app	covered	manual	UI-DATA-001	state:tích thêm/bỏ tích gỡ trường ở ô Category	
+area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm ô treemap	
+area	clear-cross-filter	app	covered	manual	UI-CANVAS-002	content:bấm lại ô trả KPI về số cũ	
+area	visual-gallery	app	pending	manual			
+area	visual-selection-format	app	pending	manual			
+area	drill-down	app	pending	manual			
+dialog	options	app	covered	manual	UI-SHELL-002	opens:options	
+shortcut	defaultAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Enter chạy nút OK và đóng hộp	
+shortcut	cancelAction	dialog:options	covered	manual	UI-KEY-DLG-004	state:Esc đóng hộp	
+dialog	enterData	app	covered	manual	UI-KEY-DLG-001	opens:hộp enterData	
+shortcut	defaultAction	dialog:enterData	pending	manual			
+shortcut	cancelAction	dialog:enterData	covered	manual	UI-KEY-DLG-001	state:Esc đóng hộp	
+dialog	viewAsRole	app	pending	manual			
+shortcut	defaultAction	dialog:viewAsRole	pending	manual			
+shortcut	cancelAction	dialog:viewAsRole	pending	manual			
+dialog	renameConfirmation	app	pending	manual			
+shortcut	defaultAction	dialog:renameConfirmation	pending	manual			
+shortcut	cancelAction	dialog:renameConfirmation	pending	manual			
+dialog	refreshProgress	app	pending	manual			
+shortcut	defaultAction	dialog:refreshProgress	pending	manual			
+shortcut	cancelAction	dialog:refreshProgress	pending	manual			
+dialog	quickMeasure	app	covered	manual	UI-KEY-DLG-002	opens:hộp quickMeasure	
+shortcut	defaultAction	dialog:quickMeasure	pending	manual			
+shortcut	cancelAction	dialog:quickMeasure	covered	manual	UI-KEY-DLG-002	state:Esc đóng hộp	
+dialog	onboarding	app	covered	manual	UI-KEY-DLG-007	opens:hộp onboarding	
+shortcut	defaultAction	dialog:onboarding	pending	manual			
+shortcut	cancelAction	dialog:onboarding	covered	manual	UI-KEY-DLG-007	state:Esc đóng hộp	
+dialog	markAsDateTable	app	pending	manual			
+shortcut	defaultAction	dialog:markAsDateTable	pending	manual			
+shortcut	cancelAction	dialog:markAsDateTable	pending	manual			
+dialog	manageRoles	app	covered	manual	UI-KEY-DLG-006	opens:hộp manageRoles	
+shortcut	defaultAction	dialog:manageRoles	pending	manual			
+shortcut	cancelAction	dialog:manageRoles	covered	manual	UI-KEY-DLG-006	state:Esc đóng hộp	
+dialog	manageRelationships	app	covered	manual	UI-KEY-DLG-005	opens:hộp manageRelationships	
+shortcut	defaultAction	dialog:manageRelationships	pending	manual			
+shortcut	cancelAction	dialog:manageRelationships	covered	manual	UI-KEY-DLG-005	state:Esc đóng hộp	
+dialog	getData	app	covered	manual	UI-KEY-DLG-003	opens:hộp getData	
+shortcut	defaultAction	dialog:getData	pending	manual			
+shortcut	cancelAction	dialog:getData	covered	manual	UI-KEY-DLG-003	state:Esc đóng hộp	
+dialog	export	app	pending	manual			
+shortcut	defaultAction	dialog:export	pending	manual			
+shortcut	cancelAction	dialog:export	pending	manual			
+dialog	daxUpdateModel	app	pending	manual			
+shortcut	defaultAction	dialog:daxUpdateModel	pending	manual			
+shortcut	cancelAction	dialog:daxUpdateModel	pending	manual			
+dialog	conditionalFormatting	app	pending	manual			
+shortcut	defaultAction	dialog:conditionalFormatting	pending	manual			
+shortcut	cancelAction	dialog:conditionalFormatting	pending	manual			
+dialog	advancedEditor	app	pending	manual			
+shortcut	defaultAction	dialog:advancedEditor	pending	manual			
+shortcut	cancelAction	dialog:advancedEditor	pending	manual			
+dialog	queryEditor	app	pending	manual			
+shortcut	defaultAction	dialog:queryEditor	pending	manual			
+shortcut	cancelAction	dialog:queryEditor	pending	manual			
+dialog	pageDelete	app	pending	manual			
+shortcut	defaultAction	dialog:pageDelete	pending	manual			
+shortcut	cancelAction	dialog:pageDelete	pending	manual			
+dialog	pageRename	app	pending	manual			
+shortcut	defaultAction	dialog:pageRename	pending	manual			
+shortcut	cancelAction	dialog:pageRename	pending	manual			
+dialog	fieldRename	app	pending	manual			
+shortcut	defaultAction	dialog:fieldRename	pending	manual			
+shortcut	cancelAction	dialog:fieldRename	pending	manual			
+dialog	systemOpenPanel	app	pending	manual			
+shortcut	defaultAction	dialog:systemOpenPanel	pending	manual			
+shortcut	cancelAction	dialog:systemOpenPanel	pending	manual			
+dialog	systemSavePanel	app	pending	manual			
+shortcut	defaultAction	dialog:systemSavePanel	pending	manual			
+shortcut	cancelAction	dialog:systemSavePanel	pending	manual			
+shortcut	cmd+,	app	covered	manual	UI-SHELL-003	opens:Settings	
+area	settings-window	app	covered	manual	UI-SHELL-003	opens:Settings bằng ⌘,	
+area	menu-bar	app	covered	manual	UI-SHELL-005	content:menu File/Edit/View/Window/Help, File có New/Open/Save	
+area	page-tabs	app	covered	manual	UI-CANVAS-003	state:bấm tab trang thì tab được chọn	
+area	data-pane-refusal	app	covered	manual	UI-DATA-002	content:Card từ chối cột, có thông báo	
+area	appearance-live	app	covered	manual	UI-SETTINGS-001	state:Light/Dark/System áp dụng ngay	
+area	language-live	app	covered	manual	UI-SETTINGS-002	content:Việt/Anh cập nhật Ribbon ngay	
+area	settings-persist	app	covered	manual	UI-SETTINGS-003	state:Dark + Việt được nhớ sau khi mở lại	
+area	dax-run-shortcut	app	covered	manual	UI-DAX-002	content:⌘↩ chạy truy vấn	
+area	dax-error	app	covered	manual	UI-DAX-003	content:truy vấn sai báo lỗi, giữ trình soạn	

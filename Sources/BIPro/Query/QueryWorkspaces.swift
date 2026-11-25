@@ -46,6 +46,7 @@ struct DAXQueryWorkspace: View {
                                     selection: $state.daxEditorSelection,
                                     cursorRequest: $state.daxCursorRequest
                                 )
+                                .axID(AXID.daxEditor)
                                 .frame(maxHeight: .infinity)
                                 .hairline(.bottom)
                                 .transition(.opacity)

@@ -151,6 +151,7 @@ struct DAXCodeActionBar: View {
                 .opacity(state.canRunDAX ? 1 : 0.45)
                 .help(state.workspace.metadata == nil ? bi("File không có mô hình dữ liệu", "No data model in file") : bi("Chạy truy vấn (⌘↵)", "Run query (⌘↵)"))
                 .accessibilityLabel(bi("Chạy truy vấn DAX", "Run DAX query"))
+                .axID(AXID.daxRun)
             }
 
             Button {

@@ -15,6 +15,7 @@ struct BIProApp: App {
         EngineLanguage.isEnglish = { appPrefersEnglish() }
         // Chế độ UI test: không ghi tài liệu vào Recent hệ thống (không đổi gì khi chạy bình thường).
         UITestRecentGuard.installIfNeeded()
+        UntitledRecentGuard.installIfNeeded()
     }
 
     var body: some Scene {

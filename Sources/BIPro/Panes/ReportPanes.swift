@@ -16,6 +16,7 @@ struct FiltersPane: View {
         let w = state.workspace
         VStack(spacing: 0) {
             PaneHeader(title: tr(.paneFilters), symbol: "line.3.horizontal.decrease", collapse: collapse)
+                .axID(AXID.filtersPane)
             SearchField(text: $search, prompt: bi("Tìm bộ lọc", "Search")).padding(.horizontal, 8).padding(.bottom, 6)
             if let reason = state.reportEditingBlocker {
                 Text(reason).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.tertiaryLabel)

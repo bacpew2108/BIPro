@@ -15,3 +15,5 @@ UITests/**/xcuserdata/
 UITests/**/*.xcuserstate
 UITests/**/DerivedData/
 UITests/**/*.xcresult
+UITests/signing.local.env
+scripts/__pycache__/

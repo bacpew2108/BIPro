@@ -93,4 +93,14 @@ struct AppDefaultsTests {
         #expect(store.object(forKey: "bipro.onboarding.seen") == nil)
         #expect(store.object(forKey: "bipro.tmdl.introSeen") == nil)
     }
+
+    @Test("Tiền tố gieo `bipro.uitest.seed.` ghi khoá thật vào suite và không để lại khoá có tiền tố")
+    func seedPrefixWritesRealKey() {
+        let name = "bipro.uitest.seed.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        let store = AppDefaults.makeStore(environment: [AppDefaults.suiteEnvKey: name], standard: isolated(),
+                                          argumentDomain: ["bipro.uitest.seed.bipro.language": "en"])
+        #expect(store.string(forKey: "bipro.language") == "en")
+        #expect(store.object(forKey: "bipro.uitest.seed.bipro.language") == nil)
+    }
 }

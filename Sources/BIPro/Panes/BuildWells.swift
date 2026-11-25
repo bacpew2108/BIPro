@@ -84,6 +84,7 @@ struct BuildWells: View {
         case "Tối đa": return "Maximum value"
         case "Tâm": return "Small multiples"
         case "Danh mục": return "Category"
+        case "Dữ liệu": return "Data"
         default: return rule.label
         }
     }
@@ -122,6 +123,7 @@ struct BuildWells: View {
             if canAdd { addMenu(rule) { text.frame(maxWidth: .infinity) } } else { text }
         }
         .frame(maxWidth: .infinity).frame(height: 28)
+        .axID(AXID.buildWell(rule.role.lowercased()))
         .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas.opacity(0.6)))
         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(DS.Palette.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         .contentShape(Rectangle())
@@ -206,7 +208,12 @@ struct BuildWells: View {
         }
         if index > 0 { Button(bi("Lên", "Move up")) { layout.reorderField(role: rule.role, from: index, to: index - 1, visual: visual.id) } }
         if index < count - 1 { Button(bi("Xuống", "Move down")) { layout.reorderField(role: rule.role, from: index, to: index + 1, visual: visual.id) } }
-        let targets = rules.filter { $0.role != rule.role && $0.status == .observed && WellKind(field.kind).map($0.accepts.contains) == true }
+        // NB-001: không dùng `map($0.accepts.contains)` (tham chiếu phương thức lồng `$0`): bản release sập SIGSEGV khi dựng menu này.
+        let fieldKind = WellKind(field.kind)
+        let targets = rules.filter { candidate in
+            guard candidate.role != rule.role, candidate.status == .observed, let fieldKind else { return false }
+            return candidate.accepts.contains(fieldKind)
+        }
         if !targets.isEmpty {
             Menu(bi("Chuyển sang ô", "Move to well")) {
                 ForEach(targets, id: \.role) { target in

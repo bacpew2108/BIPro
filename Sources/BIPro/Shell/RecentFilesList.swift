@@ -23,6 +23,8 @@ struct RecentFileEntry: Identifiable, Hashable {
         var seen = Set<String>()
         var urls: [URL] = []
         for url in (includeSystem ? system : []) + app {
+            // BUG-01: tài liệu tạm chưa lưu (thư mục `BIPro-TaiLieuMoi`) không phải tệp người dùng mở, không đưa vào Recent.
+            if UntitledDocuments.isUntitled(url) { continue }
             let path = url.standardizedFileURL.path
             if seen.insert(path).inserted {
                 urls.append(url)

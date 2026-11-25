@@ -17,14 +17,15 @@ struct AddDataPanel: View {
         let disabledReason: String?
     }
 
-    static let tiles: [Tile] = [
+    /// Tính lại mỗi lần đọc (không `static let`): tiêu đề phụ thuộc ngôn ngữ, đổi ngôn ngữ khi đang chạy phải thấy ngay (BUG-02).
+    static var tiles: [Tile] { [
         Tile(action: .excel, title: biN("Nhập dữ liệu từ Excel", "Import data from Excel"), symbol: "tablecells", tint: DS.Palette.success, disabledReason: nil),
         Tile(action: .sqlServer, title: biN("Nhập dữ liệu từ SQL Server", "Import data from SQL Server"), symbol: "server.rack", tint: DS.Palette.accent,
              disabledReason: biN("BI Pro chưa hỗ trợ SQL Server", "BI Pro doesn't support SQL Server yet")),
         Tile(action: .paste, title: biN("Dán dữ liệu vào bảng trống", "Paste data into a blank table"), symbol: "doc.on.clipboard", tint: DS.Palette.warning, disabledReason: nil),
         Tile(action: .sample, title: biN("Dùng dữ liệu mẫu", "Try a sample dataset"), symbol: "cylinder", tint: DS.Palette.paperSecondaryLabel,
              disabledReason: biN("BI Pro chưa có dữ liệu mẫu", "BI Pro has no sample data yet")),
-    ]
+    ] }
 
     /// Hiện khi mô hình nạp được bảng mà chưa có bảng người dùng nào.
     static func isShown(for state: DocumentState) -> Bool {
@@ -100,6 +101,13 @@ struct AddDataPanel: View {
         case .sample: tile.disabledReason.map { bi($0, "Sample dataset is not yet included in BI Pro") }
         default: tile.disabledReason
         }
+        let cardKind: String = switch tile.action {
+        case .excel: "excel"
+        case .sqlServer: "sql"
+        case .paste: "paste"
+        case .sample: "sample"
+        case .otherSource: "other"
+        }
         return Button { Self.perform(tile.action, on: state) } label: {
             VStack(spacing: 0) {
                 Image(systemName: tile.symbol)
@@ -123,5 +131,6 @@ struct AddDataPanel: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .help(displayDisabled ?? displayTitle)
+        .axID(AXID.emptyCard(cardKind))
     }
 }

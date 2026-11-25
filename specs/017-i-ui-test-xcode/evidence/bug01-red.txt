@@ -1,0 +1,3 @@
+# BUG-01 đỏ trên mã hiện tại trước khi sửa (2026-11-25), cờ -bipro.uitest.recentSystem YES
+/Users/macprom114/Desktop/PowerBINative/UITests/BIProUITests/Regression/Bug01RecentTests.swift:19: error: -[BIProUITests.Bug01RecentTests testUnsavedUntitledIsNotListedInBackstageRecent] : XCTAssertFalse failed - Recent còn liệt kê tài liệu tạm chưa lưu: ["Untitled.pbix"]
+Test Case '-[BIProUITests.Bug01RecentTests testUnsavedUntitledIsNotListedInBackstageRecent]' failed (8.841 seconds).

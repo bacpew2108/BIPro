@@ -61,7 +61,17 @@ struct RibbonItemView: View {
     @State private var showShapesPopover = false
     @State private var showThemePopover = false
 
+    /// Mã định danh `bipro.ribbon.cmd.<mã lệnh>` cho UI test. Mục `smallStack` là container nên mã gắn lên từng nút con
+    /// (ở `smallControl`), không gắn lên cả ngăn xếp (mã trên container sẽ ghi đè mã của con).
     var body: some View {
+        if case .smallStack = item.kind {
+            content
+        } else {
+            content.axID(AXID.ribbonCommand(item.id.rawValue))
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch item.kind {
         case .large:
             largeControl(isToggle: false)
@@ -463,6 +473,7 @@ struct RibbonItemView: View {
         .help(tip)
         .accessibilityLabel(child.title.localized)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .axID(AXID.ribbonCommand(child.id.rawValue))
     }
 
     // MARK: - Checkbox

@@ -66,6 +66,7 @@ struct OptionsDialog: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr(.cancel))
+                .axID(AXID.dialog("options", "close"))
             }
             .padding(.horizontal, 18)
             .frame(height: 44)
@@ -96,10 +97,12 @@ struct OptionsDialog: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
+                .axID(AXID.dialog("options", "default"))
 
                 Button(tr(.cancel), role: .cancel, action: onCancel)
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
+                    .axID(AXID.dialog("options", "cancel"))
             }
             .padding(.horizontal, 18)
             .frame(height: 48)
@@ -169,6 +172,7 @@ struct OptionsDialog: View {
         .opacity(section.available ? 1 : 0.55)
         .help(section.available ? section.title.localized : bi("Mục này chưa hỗ trợ trên BI Pro.", "Not supported in BI Pro yet."))
         .accessibilityLabel(section.title.localized)
+        .axID(AXID.optionsSection(section.id))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

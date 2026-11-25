@@ -11,6 +11,12 @@ enum AppDefaults {
     /// Cờ launch argument bật lại việc ghi/đọc danh sách Recent của hệ thống, chỉ cho ca BUG-01.
     static let recentSystemArgKey = "bipro.uitest.recentSystem"
 
+    /// Tiền tố gieo giá trị đầu vào suite: `-bipro.uitest.seed.bipro.language en` ghi `bipro.language = en` vào suite.
+    /// Khác với truyền thẳng `-bipro.language en`: tham số dòng lệnh nằm trong *argument domain*, domain này đè giá trị đọc ra của
+    /// mọi `UserDefaults` (kể cả suite) nên sau khi người dùng đổi ngôn ngữ trong Settings, `biN` vẫn đọc thấy giá trị cũ. Gieo
+    /// qua tiền tố thì giá trị chỉ là giá trị khởi đầu và đổi được lúc đang chạy (cần cho test đổi ngôn ngữ/giao diện).
+    static let seedPrefix = "bipro.uitest.seed."
+
     /// Khoá được chép từ argument domain vào suite khi khởi động ở chế độ test.
     private static func isSeedable(_ key: String) -> Bool { key.hasPrefix("bipro.") || key == "lastWorkspace" }
 
@@ -51,10 +57,14 @@ enum AppDefaults {
     /// Dựng kho theo môi trường. Tách tham số để kiểm thử không phụ thuộc môi trường thật.
     static func makeStore(environment: [String: String], standard: UserDefaults, argumentDomain: [String: Any]) -> UserDefaults {
         guard let name = suiteName(in: environment), let suite = UserDefaults(suiteName: name) else { return standard }
-        for (key, value) in argumentDomain where isSeedable(key) {
-            suite.set(value, forKey: key)
+        for (key, value) in argumentDomain {
+            if key.hasPrefix(seedPrefix) {
+                suite.set(value, forKey: String(key.dropFirst(seedPrefix.count)))
+            } else if isSeedable(key) {
+                suite.set(value, forKey: key)
+            }
         }
-        for key in introSeenKeys where argumentDomain[key] == nil {
+        for key in introSeenKeys where argumentDomain[key] == nil && argumentDomain[seedPrefix + key] == nil {
             suite.set(true, forKey: key)
         }
         return suite

@@ -1,0 +1,4 @@
+# BUG-02/03 đỏ trên mã trước khi sửa (2026-11-25), gieo ngôn ngữ qua tiền tố seed (không bị arg domain đè)
+/Users/macprom114/Desktop/PowerBINative/UITests/BIProUITests/Regression/Bug02Bug03LanguageTests.swift:65: error: -[BIProUITests.Bug02Bug03LanguageTests testSwitchingToVietnameseAtRuntimeUpdatesAddDataCards] : XCTAssertFalse failed - Add data (đổi sang vi khi đang chạy): còn chuỗi tiếng Anh "Import data from Excel"
+Test Case '-[BIProUITests.Bug02Bug03LanguageTests testSwitchingToVietnameseAtRuntimeUpdatesAddDataCards]' failed (75.980 seconds).
+# BUG-03 đỏ trước khi sửa (cùng ngày): testEnglishEmptyVisualWellsHaveNoVietnamese — "Giao diện English nhưng còn chữ tiếng Việt: [\"DỮ LIỆU\"]"

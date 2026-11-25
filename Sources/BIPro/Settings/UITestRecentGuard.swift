@@ -21,3 +21,34 @@ enum UITestRecentGuard {
         method_setImplementation(method, imp)
     }
 }
+
+/// BUG-01: `NSDocumentController` tự ghi mọi tài liệu mở qua nó vào "Open Recent" của hệ thống, kể cả tài liệu tạm chưa lưu
+/// (`UntitledDocuments`). Bọc hai phương thức ghi để bỏ qua riêng tài liệu tạm, giữ nguyên hành vi với mọi tệp khác.
+/// Cài ở chế độ thường và ở ca BUG-01 (cờ `recentSystem`); chế độ test mặc định đã chặn hẳn bằng `UITestRecentGuard`.
+enum UntitledRecentGuard {
+    static func installIfNeeded() {
+        if AppDefaults.isUITestMode, !AppDefaults.recentSystemEnabled { return }
+
+        let urlSelector = #selector(NSDocumentController.noteNewRecentDocumentURL(_:))
+        if let method = class_getInstanceMethod(NSDocumentController.self, urlSelector) {
+            typealias Original = @convention(c) (AnyObject, Selector, URL) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+            let block: @convention(block) (AnyObject, URL) -> Void = { controller, url in
+                if UntitledDocuments.isUntitled(url) { return }
+                original(controller, urlSelector, url)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+
+        let documentSelector = #selector(NSDocumentController.noteNewRecentDocument(_:))
+        if let method = class_getInstanceMethod(NSDocumentController.self, documentSelector) {
+            typealias Original = @convention(c) (AnyObject, Selector, NSDocument) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
+            let block: @convention(block) (AnyObject, NSDocument) -> Void = { controller, document in
+                if UntitledDocuments.isUntitled(document.fileURL) { return }
+                original(controller, documentSelector, document)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+    }
+}

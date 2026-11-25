@@ -53,6 +53,7 @@ struct Rail: View {
                 .help(tip)
                 .accessibilityLabel(tip)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .axID(AXID.rail(mode == .daxQuery ? "dax" : mode.rawValue))
             }
             Spacer()
         }

@@ -33,6 +33,7 @@ struct QueryResultsView: View {
             }
         }
         .background(DS.Palette.canvas)
+        .axContainerID(AXID.daxResults)
     }
 
     // MARK: Thanh tiêu đề

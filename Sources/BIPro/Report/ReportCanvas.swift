@@ -67,6 +67,13 @@ struct ReportPageView: View {
             editor.delete(editor.selection)
             selectedVisual = editor.primary
         }
+        // NB-003: thiếu `onCutCommand` thì ⌘X bị mục Cut chuẩn (đang vô hiệu vì không có `NSText`) chiếm trước nút ⌘X của `EditCommands`.
+        .onCutCommand {
+            guard isEditing, let editor, !editor.selection.isEmpty else { return [] }
+            editor.cut()
+            selectedVisual = editor.primary
+            return [NSItemProvider(object: "BI Pro: visual" as NSString)]
+        }
         .onCopyCommand {
             guard isEditing, let editor, !editor.selection.isEmpty else { return [] }
             editor.copy()
@@ -127,6 +134,7 @@ struct ReportPageView: View {
 
     @ViewBuilder private func visualsLayer(scale: Double) -> some View {
         pageBackground
+            .axID(AXID.canvasPage)
             .onTapGesture { deselect() }
         ForEach(page.visuals.filter { !isHidden($0) }) { visual in
             let a11y = VisualAccessibilitySummary.describe(
@@ -645,6 +653,7 @@ private struct PositionedVisual: View {
             .accessibilityLabel(label)
             .accessibilityValue(value)
             .accessibilityHint(hint)
+            .axID(AXID.canvasVisual(id))
             .offset(x: frame.map { CGFloat($0.x) } ?? base.minX, y: frame.map { CGFloat($0.y) } ?? base.minY)
     }
 }

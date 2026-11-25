@@ -120,7 +120,14 @@ fi
 # ---- Chạy ------------------------------------------------------------------
 echo "→ Chạy UI test ($MODE${GROUP:+, nhóm $GROUP}${ONLY:+, $ONLY})…"
 START=$(date +%s)
-xcodebuild test -project "$PROJECT" -scheme BIProUITests -destination 'platform=macOS' \
+# Ký bằng chứng chỉ Apple Development thật (nếu có `UITests/signing.local.env`, không commit) để macOS nhớ quyền "Allow"
+# của runner (Desktop…) thay vì hỏi lại sau mỗi lần dựng. Không có tệp → ký tạm `-`, hộp cấp quyền hiện lại mỗi lần.
+SIGN=()
+if [[ -f "$ROOT/UITests/signing.local.env" ]]; then
+  source "$ROOT/UITests/signing.local.env"
+  SIGN=(-allowProvisioningUpdates DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development")
+fi
+xcodebuild test -project "$PROJECT" -scheme BIProUITests -destination 'platform=macOS' "${SIGN[@]}" \
   -parallel-testing-enabled NO -derivedDataPath "$OUT/dd" -resultBundlePath "$RESULT" \
   "${SELECT[@]}" >"$LOG" 2>&1
 XC=$?

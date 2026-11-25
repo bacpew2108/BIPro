@@ -349,6 +349,7 @@ struct PageTabs: View {
             .accessibilityLabel(trf(.a11yPageTabFormat, page.displayName))
             .accessibilityValue(page.isHidden ? tr(.a11yHidden) : (state.pageID == page.id ? tr(.a11ySelected) : ""))
             .accessibilityAddTraits(state.pageID == page.id ? [.isButton, .isSelected] : .isButton)
+            .axID(AXID.pageTab(page.id))
             .contextMenu {
                 Button(bi("Đổi tên…", "Rename…")) { startRename(page) }.disabled(blocker != nil)
                 Button(bi("Nhân bản", "Duplicate")) { state.duplicatePage(page.id) }.disabled(blocker != nil)
