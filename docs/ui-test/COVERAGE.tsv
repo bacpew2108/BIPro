@@ -373,7 +373,7 @@ area	refresh	app	pending	manual
 area	format-pane	app	covered	manual	UI-FMT-001	state:format cards filter by search	
 area	analytics-pane	app	covered	manual	UI-FMT-003	state:constant line added; undo	
 area	filters-pane	app	pending	manual			
-area	bookmarks	app	pending	manual			
+area	bookmarks	app	covered	manual	UI-BOOKMARK-001	state:bookmark added/renamed/deleted; undo	
 area	edit-interactions	app	pending	manual			
 area	pages-add	app	covered	manual	UI-PAGE-001	state:page count +1; undo	
 area	pages-rename	app	covered	manual	UI-PAGE-002	dialog:rename; Enter commits	
@@ -383,7 +383,7 @@ area	insert-textbox	app	covered	manual	UI-INS-001	state:visual count +1; undo
 area	insert-shape	app	covered	manual	UI-INS-002	state:visual count +1 (Rectangle/Oval/Line)	
 area	insert-button	app	covered	manual	UI-INS-003	state:visual count +1 (Blank, Page navigator)	
 area	insert-image	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
-area	theme	app	pending	manual			
+area	theme	app	covered	manual	UI-FMT-010	state:theme preset applied; undo	
 area	conditional-formatting	app	pending	manual			
 area	export-pdf	app	pending	manual			
 area	export-png	app	pending	manual			

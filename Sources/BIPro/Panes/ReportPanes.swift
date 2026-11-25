@@ -648,6 +648,7 @@ struct BookmarksPane: View {
                     .buttonStyle(GhostIconButtonStyle())
                     .disabled(state.reportEditingBlocker != nil)
                     .help(state.reportEditingBlocker ?? bi("Thêm bookmark từ trạng thái hiện tại", "Add bookmark from current state"))
+                    .axID(AXID.bookmarksAdd)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -713,6 +714,7 @@ struct BookmarksPane: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .axID(AXID.bookmarkRow(row.id))
         .help(row.suppressData ? bi("Áp dụng bookmark (không đổi bộ lọc, slicer)", "Apply bookmark (keep filters & slicers)") : bi("Áp dụng bookmark", "Apply bookmark"))
         .contextMenu {
             Button(bi("Cập nhật", "Update")) { state.updateBookmark(id: row.id) }.disabled(blocker != nil)
