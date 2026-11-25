@@ -211,6 +211,7 @@ struct TableGridView: View {
                     TextField(state.column.map { bi("Lọc cột \($0)…", "Filter \($0)…") } ?? bi("Chọn cột để lọc", "Select a column to filter"), text: $filterText)
                         .textFieldStyle(.roundedBorder).font(DS.Typeface.bodySmall).frame(width: 190)
                         .disabled(state.column == nil)
+                        .axID(AXID.tableFilter)
                         .help(bi("Lọc và sắp xếp lưới chỉ để xem, không đổi mô hình và không cần lưu", "Grid filtering and sorting are view-only and do not modify the model"))
                 }
                 if let elapsed {
@@ -285,6 +286,7 @@ struct DataGrid: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let tableView = GridTableView()
+        tableView.setAccessibilityIdentifier(AXID.tableGrid)
         tableView.usesAlternatingRowBackgroundColors = false
         tableView.gridStyleMask = [.solidHorizontalGridLineMask]
         tableView.gridColor = .separatorColor

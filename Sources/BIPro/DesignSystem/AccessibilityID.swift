@@ -68,6 +68,9 @@ enum AXID {
     static func modelRelationship(_ id: String) -> String { "bipro.model.relationship.\(id)" }
     static func modelTable(_ table: String) -> String { "bipro.model.table.\(table)" }
     static let tableCell = "bipro.table.cell"
+    /// Lưới dữ liệu và ô lọc theo cột của Table view.
+    static let tableGrid = "bipro.table.grid"
+    static let tableFilter = "bipro.table.filter"
     static func tableHeader(_ column: String) -> String { "bipro.table.header.\(column)" }
     static func pqStep(_ n: Int) -> String { "bipro.pq.step.\(n)" }
     static func pqAdvanced(_ part: String) -> String { "bipro.pq.advanced.\(part)" }
@@ -89,7 +92,7 @@ enum AXID {
          dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"),
          buildWell("values"), filtersPane, visualGallery("clusteredColumnChart"), visualMore("textbox"), bookmarkRow("b1"), filterAdd("page"), filterCard("product"), filterRemove("product"), formatCard("title"), formatSearch,
          analytics("constantLine"), daxEditor, daxRun, daxResults, modelRelationship("r1"), modelTable("Dim_Date"),
-         tableCell, tableHeader("amount"), pqStep(1), pqAdvanced("done"), getDataConnector("csv"), export("pdf"),
+         tableCell, tableGrid, tableFilter, tableHeader("amount"), pqStep(1), pqAdvanced("done"), getDataConnector("csv"), export("pdf"),
          emptyCard("excel"), dialog("options", "cancel")]
     }
 }

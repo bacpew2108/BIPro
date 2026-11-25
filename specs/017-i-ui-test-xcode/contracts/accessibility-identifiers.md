@@ -46,6 +46,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.canvas.interaction.<visualId>.<filter\|highlight\|none>` | Nút Filter/Highlight/None trên visual đích khi bật Edit interactions | INTERACT |
 | `bipro.filters.add.<visual\|page\|report>` / `bipro.filters.card.<nhãn>` / `bipro.filters.remove.<nhãn>` | Nút thêm bộ lọc, thẻ bộ lọc, nút bỏ thẻ | FILTER |
 | `bipro.bookmarks.add` / `bipro.bookmarks.row.<id>` | Nút + và từng hàng trong Bookmarks pane | BOOKMARK |
+| `bipro.table.grid` / `bipro.table.filter` | Lưới dữ liệu và ô lọc theo cột của Table view | TABLE |
 | `bipro.format.card.<tên>` / `bipro.format.search` | Thẻ và ô tìm của Format pane | FMT |
 | `bipro.analytics.<đường>` | Mục trong Analytics pane | FMT |
 | `bipro.model.relationship.<id>` / `bipro.model.table.<bảng>` | Quan hệ và bảng trên sơ đồ Model | MODEL |

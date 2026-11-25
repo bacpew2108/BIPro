@@ -61,6 +61,8 @@ enum IDs {
     static let daxResults = "bipro.dax.results"
     static func modelRelationship(_ id: String) -> String { "bipro.model.relationship.\(id)" }
     static func modelTable(_ table: String) -> String { "bipro.model.table.\(table)" }
+    static let tableGrid = "bipro.table.grid"
+    static let tableFilter = "bipro.table.filter"
     static let tableCell = "bipro.table.cell"
     static func tableHeader(_ column: String) -> String { "bipro.table.header.\(column)" }
     static func pqStep(_ n: Int) -> String { "bipro.pq.step.\(n)" }

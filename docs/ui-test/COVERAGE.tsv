@@ -351,7 +351,7 @@ area	canvas-resize-live	app	covered	manual	UI-REG-006	state:co trực tiếp khi
 area	language-wells	app	covered	manual	UI-REG-003	content:nhãn well đúng ngôn ngữ	
 area	backstage	app	covered	manual	UI-SHELL-001	state:11 mục, Share/Import/Publish vô hiệu	
 area	options-dialog	app	covered	manual	UI-SHELL-002	opens:options, mục chưa hỗ trợ vô hiệu	
-area	table-view	app	pending	manual			
+area	table-view	app	covered	manual	UI-TABLE-001	state:grid shows 14 rows; select column → Column tools; filter narrows	
 area	model-view	app	pending	manual			
 area	model-measure	app	pending	manual			
 area	model-calculated-column	app	pending	manual			
