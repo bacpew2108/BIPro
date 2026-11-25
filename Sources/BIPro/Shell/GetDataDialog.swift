@@ -323,6 +323,9 @@ struct GetDataDialogView: View {
                 selectedKind = entry.kind
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .axID(AXID.getDataConnector(entry.kind.rawValue))
     }
 
     @ViewBuilder

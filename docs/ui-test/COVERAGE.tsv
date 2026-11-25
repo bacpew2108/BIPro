@@ -301,12 +301,12 @@ workspace	table	app	covered	code	UI-SHELL-004	state:Rail chọn workspace
 workspace	model	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 workspace	daxQuery	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 workspace	tmdl	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
-connector	csv	getdata	pending	code			
-connector	excel	getdata	pending	code			
-connector	json	getdata	pending	code			
-connector	sqlite	getdata	pending	code			
-connector	parquet	getdata	pending	code			
-connector	postgres	getdata	pending	code			
+connector	csv	getdata	covered	code	UI-GETDATA-001	state:CSV 10,000 rows loaded to Data pane	
+connector	excel	getdata	covered	code	UI-GETDATA-002	state:Excel Sales sheet 500 rows (tick sheet)	
+connector	json	getdata	quarantined	code	UI-GETDATA-003		NB-010: Get data ▸ JSON kẹt ở 'Reading orders.json…' (app rảnh), không tới Navigator
+connector	sqlite	getdata	covered	code	UI-GETDATA-004	state:SQLite Sales 1,000 rows (tick table)	
+connector	parquet	getdata	covered	code	UI-GETDATA-005	state:Parquet 10,000 rows	
+connector	postgres	getdata	exempt	code			PostgreSQL cần máy chủ cục bộ (scripts/f2-samples/pg_seed.sh); không có máy chủ trong môi trường chạy. Kiểm tay: Get data ▸ PostgreSQL, nhập máy chủ/CSDL/tài khoản, thấy danh sách bảng
 shortcut	escape	Model/ModelWorkspace.swift	pending	code			
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
@@ -364,7 +364,7 @@ area	model-manage-roles	app	covered	manual	UI-MODEL-040	state:role created; View
 area	model-view-as	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
 area	tmdl-view	app	pending	manual			
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
-area	get-data	app	pending	manual			
+area	get-data	app	covered	manual	UI-GETDATA-001	flow:Get data → pick file → Navigator → Load	
 area	enter-data	app	pending	manual			
 area	power-query	app	pending	manual			
 area	advanced-editor	app	pending	manual			
@@ -391,7 +391,7 @@ area	export-csv	app	covered	manual	UI-EXPORT-005	state:CSV written with header +
 area	save	app	covered	manual	UI-FILE-001	state:⌘S rewrites the open file	
 area	save-as	app	covered	manual	UI-FILE-002	state:Save As copy; original SHA unchanged; reopened with same visuals	
 area	reopen	app	covered	manual	UI-FILE-002	state:Save As copy; original SHA unchanged; reopened with same visuals	
-area	quick-look	app	pending	manual			
+area	quick-look	app	exempt	manual			qlmanage -t trên .pbix không trả ảnh trong runner (status 255) và treo >2 phút khi chạy ngoài runner: phụ thuộc dịch vụ Quick Look của hệ thống. Kiểm tay: chọn một .pbix trong Finder, bấm Space, thấy xem trước; cột Preview trong Finder hiện ảnh thu nhỏ
 area	data-pane-fields	app	covered	manual	UI-DATA-001	state:tích thêm/bỏ tích gỡ trường ở ô Category	
 area	cross-filter	app	covered	manual	UI-CANVAS-001	content:KPI đổi khi bấm ô treemap	
 area	clear-cross-filter	app	covered	manual	UI-CANVAS-002	content:bấm lại ô trả KPI về số cũ	
@@ -429,7 +429,7 @@ dialog	manageRelationships	app	covered	manual	UI-MODEL-002	dialog:manage relatio
 shortcut	defaultAction	dialog:manageRelationships	exempt	manual			Hộp Manage relationships chỉ có nút Đóng (cancelAction), không khai báo defaultAction trong mã
 shortcut	cancelAction	dialog:manageRelationships	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
 dialog	getData	app	covered	manual	UI-KEY-DLG-003	opens:hộp getData	
-shortcut	defaultAction	dialog:getData	pending	manual			
+shortcut	defaultAction	dialog:getData	covered	manual	UI-GETDATA-006	key:Enter runs Connect; open panel Esc cancels	
 shortcut	cancelAction	dialog:getData	covered	manual	UI-KEY-DLG-003	state:Esc đóng hộp	
 dialog	export	app	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 shortcut	defaultAction	dialog:export	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
@@ -456,8 +456,8 @@ dialog	fieldRename	app	pending	manual
 shortcut	defaultAction	dialog:fieldRename	pending	manual			
 shortcut	cancelAction	dialog:fieldRename	pending	manual			
 dialog	systemOpenPanel	app	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
-shortcut	defaultAction	dialog:systemOpenPanel	pending	manual			
-shortcut	cancelAction	dialog:systemOpenPanel	covered	manual	UI-INS-004	dialog:system open panel; Esc cancels	
+shortcut	defaultAction	dialog:systemOpenPanel	covered	manual	UI-GETDATA-006	key:Enter runs Connect; open panel Esc cancels	
+shortcut	cancelAction	dialog:systemOpenPanel	covered	manual	UI-GETDATA-006	key:Enter runs Connect; open panel Esc cancels	
 dialog	systemSavePanel	app	covered	manual	UI-EXPORT-004	key:Esc cancels system save panel	
 shortcut	defaultAction	dialog:systemSavePanel	covered	manual	UI-EXPORT-001	state:PDF written (%PDF); save panel via ⇧⌘G	
 shortcut	cancelAction	dialog:systemSavePanel	covered	manual	UI-EXPORT-004	key:Esc cancels system save panel	
