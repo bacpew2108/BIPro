@@ -125,6 +125,8 @@ public final class QueryEditorState {
     /// Bảng xem trước tại bước đang chọn (tối đa 1000 dòng).
     public var preview: TableData?
     public var profiles: [ColumnProfile] = []
+    /// Lúc tính xong bản xem trước đang hiện (thanh trạng thái "PREVIEW DOWNLOADED AT", Phase J).
+    public private(set) var previewDate: Date?
     /// Lỗi của bước đang chọn (hiện ở lưới); `nil` khi bước tính được.
     public var errorMessage: String?
     /// Tên bước → thông điệp lỗi của lần xem trước gần nhất (dấu cảnh báo cạnh bước).
@@ -441,6 +443,7 @@ public final class QueryEditorState {
                 return
             }
             preview = table
+            previewDate = Date()
             profiles = ColumnProfiler.profile(table).map(Self.profile)
             errorMessage = nil
             stepErrors[name] = nil

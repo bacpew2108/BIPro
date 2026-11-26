@@ -157,7 +157,7 @@ struct FunnelChartView: View {
         .contentShape(Rectangle())
         if interactive {
             content
-                .onTapGesture { location in
+                .onTapGesture { location in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                     let hit = rows.first { $0.rect.contains(location) }
                     context.actions.select(hit?.id, NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control))
                 }

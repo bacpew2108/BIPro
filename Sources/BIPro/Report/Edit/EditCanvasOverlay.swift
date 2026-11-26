@@ -250,7 +250,7 @@ struct EditCanvasOverlay<Content: View>: View {
                 .frame(width: CGFloat(18 / scale), height: CGFloat(18 / scale))
                 .background(Circle().fill(active ? DS.Palette.accent : Color.clear))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .help(tip)
         .accessibilityLabel(tip)
         .accessibilityValue(active ? tr(.a11ySelected) : "")

@@ -302,7 +302,7 @@ struct ColumnFilterPopoverView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .padding(.vertical, 3)
                 .padding(.horizontal, 6)
 
@@ -317,7 +317,7 @@ struct ColumnFilterPopoverView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .padding(.vertical, 3)
                 .padding(.horizontal, 6)
 
@@ -332,7 +332,7 @@ struct ColumnFilterPopoverView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(!isSorted)
                 .opacity(isSorted ? 1.0 : 0.45)
                 .padding(.vertical, 3)
@@ -354,7 +354,7 @@ struct ColumnFilterPopoverView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
             }
             .padding(5)
@@ -379,7 +379,7 @@ struct ColumnFilterPopoverView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.horizontal, 6)
             .padding(.top, 2)
 
@@ -406,7 +406,7 @@ struct ColumnFilterPopoverView: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
                     }

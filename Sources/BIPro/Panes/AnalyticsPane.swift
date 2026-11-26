@@ -69,7 +69,7 @@ struct AnalyticsPane: View {
                         } label: {
                             Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(DS.Palette.danger)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .disabled(blocker != nil)
                     }
                 }

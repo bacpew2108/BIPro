@@ -105,6 +105,7 @@ struct ManageRelationshipsSheet: View {
         .padding(.vertical, 6)
         .background(isSel ? DS.Palette.selectionSoft : Color.clear)
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture { selected = key(r) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSel ? .isSelected : [])

@@ -2,6 +2,7 @@ import XCTest
 
 /// Table view: lưới dữ liệu của một bảng, chọn cột → Column tools, lọc theo cột, sắp xếp (Phase I, US8, T081).
 /// Mã ca: UI-TABLE-001…004 (ledger: table-view). Dùng bảng nhỏ `Dim_Trans_Type` (14 dòng); bảng lớn không cần cho kiểm hành vi.
+/// UI-J-020 (Phase J, ledger: table-cell-vcenter): chữ trong ô nằm giữa dòng.
 final class TableViewTests: BIProTestCase {
     /// Lưới dữ liệu (mã `bipro.table.grid`; `NSTableView` trả `AXTable`).
     private var grid: XCUIElement { app.tables.matching(identifier: IDs.tableGrid).firstMatch }
@@ -36,6 +37,40 @@ final class TableViewTests: BIProTestCase {
         let first = rowTexts(0)
         print("PROBE|row0=\(first)")
         XCTAssertFalse(first.isEmpty, "Dòng đầu không có ô chữ nào")
+    }
+
+    /// UI-J-020: chữ số trong ô nằm giữa dòng theo chiều dọc (đo điểm ảnh của ô số đầu tiên; chữ số không có dấu hay đuôi chữ).
+    func testCellTextIsVerticallyCentered() throws {
+        try openSmallTable()
+        let row = grid.tableRows.element(boundBy: 1)
+        let digits = row.staticTexts.allElementsBoundByIndex.first { cell in
+            let text = (cell.value as? String) ?? cell.label
+            return !text.isEmpty && text.allSatisfy(\.isNumber)
+        }
+        let cell = try XCTUnwrap(digits, "Dòng 2 không có ô số")
+        let rowFrame = row.frame, cellFrame = cell.frame
+        let shot = row.screenshot()
+        let image = try XCTUnwrap(shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let scale = CGFloat(image.width) / rowFrame.width
+        let width = image.width, height = image.height
+        var data = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let from = max(0, Int((cellFrame.minX - rowFrame.minX) * scale)), to = min(width, Int((cellFrame.maxX - rowFrame.minX) * scale))
+        var ink: [Int] = []
+        for y in 0..<height {
+            for x in from..<to {
+                let i = (y * width + x) * 4
+                if (Int(data[i]) + Int(data[i + 1]) + Int(data[i + 2])) / 3 < 150 { ink.append(y); break }
+            }
+        }
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = "table-row"; attachment.lifetime = .keepAlways
+        add(attachment)
+        let top = try XCTUnwrap(ink.first, "Không thấy chữ trong ô (ô \(cellFrame), dòng \(rowFrame))")
+        let bottom = height - 1 - (ink.last ?? 0)
+        XCTAssertLessThanOrEqual(abs(top - bottom), 3, "Khoảng trên \(top) px, dưới \(bottom) px (hệ số \(scale))")
     }
 
     /// UI-TABLE-002: bấm tiêu đề cột chọn cột đó và hiện tab Column tools của Ribbon.

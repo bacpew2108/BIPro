@@ -126,7 +126,7 @@ public struct GroupByDialogContent: View {
                     } label: {
                         basicKeyDropdownLabel
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).biHover()
                 } else {
                     basicKeyDropdownLabel
                 }
@@ -194,7 +194,7 @@ public struct GroupByDialogContent: View {
                         } label: {
                             basicOperationDropdownLabel
                         }
-                        .menuStyle(.borderlessButton)
+                        .menuStyle(.borderlessButton).biHover()
                         .frame(width: 170)
                     } else {
                         basicOperationDropdownLabel
@@ -214,7 +214,7 @@ public struct GroupByDialogContent: View {
                             } label: {
                                 basicColumnDropdownLabel
                             }
-                            .menuStyle(.borderlessButton)
+                            .menuStyle(.borderlessButton).biHover()
                         } else {
                             basicColumnDropdownLabel
                         }
@@ -305,7 +305,7 @@ public struct GroupByDialogContent: View {
                             } label: {
                                 advancedKeyDropdownLabel(idx: idx)
                             }
-                            .menuStyle(.borderlessButton)
+                            .menuStyle(.borderlessButton).biHover()
                         } else {
                             advancedKeyDropdownLabel(idx: idx)
                         }
@@ -317,7 +317,7 @@ public struct GroupByDialogContent: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(model.keys.count > 1 ? DS.Palette.danger : DS.Palette.tertiaryLabel)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .disabled(model.keys.count <= 1)
                     }
                 }
@@ -334,7 +334,7 @@ public struct GroupByDialogContent: View {
                     }
                     .foregroundStyle(DS.Palette.accent)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .padding(.top, 2)
             }
 
@@ -395,7 +395,7 @@ public struct GroupByDialogContent: View {
                             } label: {
                                 advancedOperationDropdownLabel(idx: idx)
                             }
-                            .menuStyle(.borderlessButton)
+                            .menuStyle(.borderlessButton).biHover()
                         } else {
                             advancedOperationDropdownLabel(idx: idx)
                         }
@@ -413,7 +413,7 @@ public struct GroupByDialogContent: View {
                                 } label: {
                                     advancedColumnDropdownLabel(idx: idx)
                                 }
-                                .menuStyle(.borderlessButton)
+                                .menuStyle(.borderlessButton).biHover()
                             } else {
                                 advancedColumnDropdownLabel(idx: idx)
                             }
@@ -428,7 +428,7 @@ public struct GroupByDialogContent: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(model.aggregates.count > 1 ? DS.Palette.danger : DS.Palette.tertiaryLabel)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .disabled(model.aggregates.count <= 1)
                     }
                 }
@@ -451,7 +451,7 @@ public struct GroupByDialogContent: View {
                     }
                     .foregroundStyle(DS.Palette.accent)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .padding(.top, 2)
             }
         }

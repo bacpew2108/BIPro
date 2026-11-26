@@ -81,6 +81,7 @@ struct OnboardingView: View {
                     Circle()
                         .fill(idx == step ? DS.Palette.accent : DS.Palette.checkboxBorder)
                         .frame(width: idx == step ? 8 : 6, height: idx == step ? 8 : 6)
+                        .biHover(.fill(radius: 4))
                         .onTapGesture { step = idx }
                 }
             }

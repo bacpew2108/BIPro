@@ -193,7 +193,7 @@ struct GetDataDialogView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 
     private func categoryTitle(_ category: ConnectorCategory) -> String {
@@ -312,13 +312,14 @@ struct GetDataDialogView: View {
         )
         .opacity(entry.isAvailable ? 1.0 : 0.5)
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture(count: 2) {
             if entry.isAvailable {
                 selectedKind = entry.kind
                 connect()
             }
         }
-        .onTapGesture {
+        .onTapGesture {   // biHover-exempt: cùng phần tử đã có biHover ở trên (bấm đúp và bấm đơn)
             if entry.isAvailable {
                 selectedKind = entry.kind
             }

@@ -74,7 +74,7 @@ struct WindowStatusBar: View {
                         .foregroundStyle(DS.Palette.secondaryLabel)
                         .frame(width: 20, height: 18)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Đặt lại bố cục sơ đồ", "Reset layout"))
                 .accessibilityLabel(bi("Đặt lại bố cục sơ đồ", "Reset layout"))
 
@@ -110,7 +110,7 @@ struct WindowStatusBar: View {
                     .frame(width: 16, height: 18)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(scale.wrappedValue <= StatusBarZoom.minScale)
             .help(tr(.zoomOut))
             .accessibilityLabel(tr(.zoomOut))
@@ -137,7 +137,7 @@ struct WindowStatusBar: View {
                     .frame(width: 16, height: 18)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(scale.wrappedValue >= StatusBarZoom.maxScale)
             .help(tr(.zoomIn))
             .accessibilityLabel(tr(.zoomIn))
@@ -155,7 +155,7 @@ struct WindowStatusBar: View {
                     .frame(width: 18, height: 18)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(fitHelp)
             .accessibilityLabel(fitHelp)
         }

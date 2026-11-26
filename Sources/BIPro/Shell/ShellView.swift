@@ -28,6 +28,8 @@ struct ShellView: View {
             }
         }
         .background(DS.Palette.chrome)
+        // Phase J: cỡ cửa sổ để Power Query Editor mở chiếm 90% (`QueryEditorSizing`).
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { state.windowSize = $0 }
         .background { DocumentWindowBridge(state: state, isDirty: state.layout.isDirty) }
         .focusedSceneValue(\.documentState, state)
         .axContainerID(AXID.windowMain)
@@ -81,7 +83,7 @@ struct ShellView: View {
             if let editor = state.queryEditorState {
                 QueryEditorWindow(state: editor, existingTableNames: state.existingTableNames,
                                   onApply: { state.applyQueryEditor() }, onClose: { state.closeQueryEditor() })
-                    .frame(minWidth: 1000, idealWidth: 1280, maxWidth: .infinity, minHeight: 640, idealHeight: 800, maxHeight: .infinity)
+                    .frame(width: QueryEditorSizing.size(for: state.windowSize).width, height: QueryEditorSizing.size(for: state.windowSize).height)
                     .preferredColorScheme(preferences.preferredColorScheme)
                     // SC-008: chỉ đóng qua nút "Đóng" (Esc), nút này hỏi "Pending changes" khi còn thay đổi chưa áp dụng.
                     .interactiveDismissDisabled()

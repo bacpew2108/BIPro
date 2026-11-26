@@ -14,12 +14,8 @@ public struct QueryEditorWindow: View {
     @State private var selectedColumns: [String] = []
 
     // View toggles
-    @State private var showFormulaBar: Bool = true
-    @State private var showQueriesPane: Bool = true
-    @State private var showQuerySettingsPane: Bool = true
-    @State private var showColumnQuality: Bool = true
-    @State private var showColumnDistribution: Bool = true
-    @State private var showColumnProfile: Bool = true
+    @State private var options = PQViewOptions()
+    @State private var queriesCollapsed: Bool = false
 
     // Popover / Sheet / Modal states
     @State private var activePopover: PopoverInfo? = nil
@@ -83,23 +79,11 @@ public struct QueryEditorWindow: View {
                 QueryRibbonView(
                     activeTab: $activeTab,
                     context: ribbonContext,
-                    onCommand: handleRibbonCommand,
-                    onOpenAdvancedEditor: { isAdvancedEditorPresented = true },
-                    onOpenMerge: { activeSheet = .merge },
-                    onOpenAppend: { activeSheet = .append },
-                    onOpenDependencies: { activeSheet = .dependencies },
-                    onRefreshSource: handleRefreshSource,
+                    options: $options,
                     hasMergeCandidates: !state.mergeCandidates.isEmpty,
-                    onApply: onApply,
-                    onApplyAndClose: handleApplyAndClose,
-                    onCloseAttempt: handleCloseAttempt,
-                    showFormulaBar: $showFormulaBar,
-                    showQueriesPane: $showQueriesPane,
-                    showQuerySettingsPane: $showQuerySettingsPane,
-                    showColumnQuality: $showColumnQuality,
-                    showColumnDistribution: $showColumnDistribution,
-                    showColumnProfile: $showColumnProfile,
-                    scrollable: scrollable
+                    scrollable: scrollable,
+                    onCommand: handleRibbonCommand,
+                    onAction: handleRibbonAction
                 )
 
                 // Ribbon Error message strip
@@ -123,7 +107,7 @@ public struct QueryEditorWindow: View {
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(DS.Palette.secondaryLabel)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
@@ -131,30 +115,30 @@ public struct QueryEditorWindow: View {
                     .hairline(.bottom)
                 }
 
-                // Formula Bar
-                if showFormulaBar {
-                    FormulaBarView(state: state, scrollable: scrollable)
-                }
-
-                // Main 3-Column Layout
+                // Main 3-Column Layout (như Power BI: thanh công thức nằm trên lưới, giữa hai khung)
                 HStack(spacing: 0) {
                     // Left Column: Queries Pane
-                    if showQueriesPane {
-                        QueryListView(
-                            state: state,
-                            existingTableNames: existingTableNames,
-                            scrollable: scrollable
-                        )
-                        .hairline(.trailing)
-                    }
+                    QueryListView(
+                        state: state,
+                        existingTableNames: existingTableNames,
+                        scrollable: scrollable,
+                        collapsed: $queriesCollapsed
+                    )
+                    .hairline(.trailing)
 
-                    // Center Column: Grid + Column Profile
+                    // Center Column: Formula Bar + Grid + Column Profile
                     VStack(spacing: 0) {
+                        if options.formulaBar {
+                            FormulaBarView(state: state, scrollable: scrollable)
+                        }
+
                         PreviewGridView(
                             state: state,
                             selectedColumns: $selectedColumns,
-                            showColumnQuality: showColumnQuality,
-                            showColumnDistribution: showColumnDistribution,
+                            showColumnQuality: options.columnQuality,
+                            showColumnDistribution: options.columnDistribution,
+                            monospaced: options.monospaced,
+                            showWhitespace: options.showWhitespace,
                             scrollable: scrollable,
                             onFilterColumn: { col in
                                 openFilterPopover(for: col)
@@ -170,13 +154,13 @@ public struct QueryEditorWindow: View {
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                        if showColumnProfile, let singleCol = singleSelectedColumnProfile {
+                        if options.columnProfile, let singleCol = singleSelectedColumnProfile {
                             ColumnProfileView(
                                 profile: singleCol,
                                 previewRows: state.preview?.rowCount ?? 0,
                                 scrollable: scrollable,
                                 onClose: {
-                                    showColumnProfile = false
+                                    options.columnProfile = false
                                 }
                             )
                             .padding(8)
@@ -188,11 +172,12 @@ public struct QueryEditorWindow: View {
                     .clipped()
 
                     // Right Column: Query Settings / Applied Steps
-                    if showQuerySettingsPane {
+                    if options.querySettings {
                         AppliedStepsView(
                             state: state,
                             existingTableNames: existingTableNames,
-                            scrollable: scrollable
+                            scrollable: scrollable,
+                            onClose: { options.querySettings = false }
                         )
                         .hairline(.leading)
                     }
@@ -211,7 +196,7 @@ public struct QueryEditorWindow: View {
             if let popover = activePopover {
                 Color.black.opacity(0.2)
                     .ignoresSafeArea()
-                    .onTapGesture {
+                    .onTapGesture {   // biHover-exempt: nền mờ, bấm để đóng hộp
                         activePopover = nil
                     }
 
@@ -234,7 +219,7 @@ public struct QueryEditorWindow: View {
             if let colName = activeExpandColumn, let nestedCols = state.nestedColumns(of: colName) {
                 Color.black.opacity(0.2)
                     .ignoresSafeArea()
-                    .onTapGesture {
+                    .onTapGesture {   // biHover-exempt: nền mờ, bấm để đóng hộp
                         activeExpandColumn = nil
                     }
 
@@ -358,8 +343,9 @@ public struct QueryEditorWindow: View {
             // Window title
             HStack(spacing: 6) {
                 Text("\(state.selectedQuery?.name ?? bi("Truy vấn", "Query")) — \(bi("Trình chỉnh sửa truy vấn", "Power Query Editor"))")
-                    .font(DS.Typeface.headlineSmall)
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DS.Palette.label)
+                    .lineLimit(1)
 
                 if state.hasPendingChanges {
                     Badge(text: bi("Đã sửa", "Modified"), color: DS.Palette.warning)
@@ -368,10 +354,25 @@ public struct QueryEditorWindow: View {
 
             Spacer()
 
-            if !scrollable { Color.clear.frame(width: 48, height: 12) }
+            if scrollable {
+                // Power BI: nút đóng ở góc thanh tiêu đề; Esc cũng đóng (hỏi khi còn thay đổi chưa áp dụng).
+                Button { handleCloseAttempt() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                        .frame(width: 24, height: 20)
+                }
+                .buttonStyle(.plain).biHover()
+                .keyboardShortcut(.cancelAction)
+                .help(bi("Đóng (Esc)", "Close (Esc)"))
+                .accessibilityLabel(bi("Đóng", "Close"))
+                .axID(AXID.dialog("queryEditor", "close"))
+            } else {
+                Color.clear.frame(width: 48, height: 12)
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
+        .padding(.horizontal, 8)
+        .frame(height: 26)
         .background(DS.Palette.chrome)
     }
 
@@ -397,7 +398,7 @@ public struct QueryEditorWindow: View {
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(DS.Palette.secondaryLabel)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 3)
@@ -405,29 +406,22 @@ public struct QueryEditorWindow: View {
                 .hairline(.bottom)
             }
 
-            HStack(spacing: 12) {
-                // Status icon & summary
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(DS.Palette.success)
-                        .frame(width: 7, height: 7)
-
-                    let cols = state.preview?.columns.count ?? 0
-                    let rows = state.preview?.rowCount ?? 0
-                    Text(QueryEditorFormat.statusSummary(columns: cols, rows: rows, language: lang))
-                        .font(DS.Typeface.labelSmall)
-                        .foregroundStyle(DS.Palette.label)
-                }
-
-                Text("•")
+            // Hai đầu như Power BI: số cột/dòng và phạm vi lập hồ sơ; giờ tải bản xem trước.
+            HStack(spacing: 14) {
+                let cols = state.preview?.columns.count ?? 0
+                let rows = state.preview?.rowCount ?? 0
+                Text(QueryEditorFormat.statusLeft(columns: cols, rows: rows, language: lang))
                     .font(DS.Typeface.labelSmall)
-                    .foregroundStyle(DS.Palette.tertiaryLabel)
+                    .foregroundStyle(DS.Palette.label)
+                    .lineLimit(1)
+                    .axID(AXID.pqStatusLeft)
 
                 Text(bi("Phân tích cột dựa trên 1000 dòng đầu", "Column profiling based on top 1000 rows"))
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
+                    .lineLimit(1)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 if state.isApplying {
                     ProgressView()
@@ -437,21 +431,16 @@ public struct QueryEditorWindow: View {
                         .foregroundStyle(DS.Palette.secondaryLabel)
                 }
 
-                // Action buttons
-                Button(bi("Đóng và áp dụng", "Close & Apply")) {
-                    handleApplyAndClose()
+                if let date = state.previewDate, state.preview != nil {
+                    Text(QueryEditorFormat.previewStamp(date, language: lang))
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                        .lineLimit(1)
+                        .axID(AXID.pqStatusRight)
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(state.isApplying)
-
-                Button(bi("Đóng", "Close")) {
-                    handleCloseAttempt()
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 12)
-            .frame(height: 32)
+            .frame(height: 26)
             .background(DS.Palette.chrome)
         }
     }
@@ -642,6 +631,19 @@ public struct QueryEditorWindow: View {
 
     private func handleApplyAndClose() {
         onApply()
+    }
+
+    private func handleRibbonAction(_ action: PQAction) {
+        switch action {
+        case .closeAndApply: handleApplyAndClose()
+        case .apply: onApply()
+        case .close: handleCloseAttempt()
+        case .merge: activeSheet = .merge
+        case .append: activeSheet = .append
+        case .dependencies: activeSheet = .dependencies
+        case .advancedEditor: isAdvancedEditorPresented = true
+        case .refreshPreview: handleRefreshSource()
+        }
     }
 
     /// "Làm mới nguồn": đọc lại tệp nguồn của truy vấn đang chọn; không đọc được thì hiện lý do ở dải lỗi, dữ liệu đã lưu giữ nguyên.

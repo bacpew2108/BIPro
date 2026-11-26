@@ -7,6 +7,8 @@ public enum QueryRibbonTab: String, CaseIterable, Sendable {
     case transform
     case addColumn
     case view
+    case tools
+    case help
 
     public var title: String {
         localizedTitle(language: .vi)
@@ -19,6 +21,8 @@ public enum QueryRibbonTab: String, CaseIterable, Sendable {
         case .transform: return en ? "Transform" : "Chuyển đổi"
         case .addColumn: return en ? "Add Column" : "Thêm cột"
         case .view: return en ? "View" : "Xem"
+        case .tools: return en ? "Tools" : "Công cụ"
+        case .help: return en ? "Help" : "Trợ giúp"
         }
     }
 }

@@ -68,7 +68,7 @@ struct ThemesRibbonGallery: View {
                     } label: {
                         ThemeSwatchCard(tile: tile, active: active, width: 54, height: 42)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .help(tile.title.localized)
                     .accessibilityLabel(tile.title.localized)
                     .accessibilityAddTraits(active ? .isSelected : [])
@@ -89,7 +89,7 @@ struct ThemesRibbonGallery: View {
                     .frame(width: 20, height: 54)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(bi("Mở danh sách chủ đề", "Open Themes menu"))
             .accessibilityLabel(bi("Mở danh sách chủ đề", "Open Themes menu"))
             .popover(isPresented: $showPopover, arrowEdge: .bottom) {
@@ -164,7 +164,7 @@ struct ThemePickerPopover: View {
                         } label: {
                             ThemeSwatchCard(tile: tile, active: active, width: 68, height: 42)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .help(tile.title.localized)
                         .accessibilityLabel(tile.title.localized)
                         .accessibilityAddTraits(active ? .isSelected : [])
@@ -180,7 +180,7 @@ struct ThemePickerPopover: View {
                     Label(bi("Thư viện chủ đề", "Theme gallery"), systemImage: "square.grid.2x2")
                         .font(.system(size: 12))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(true)
                 .opacity(0.45)
                 .help(bi("BI Pro chưa hỗ trợ thư viện chủ đề trực tuyến", "Online theme gallery is not yet implemented in BI Pro"))

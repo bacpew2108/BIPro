@@ -87,7 +87,7 @@ struct RecentFilesList: View {
                     .frame(height: 28)
                     .background(Capsule().strokeBorder(DS.Palette.separator))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover(.row)
                 .disabled(true)
                 .help(bi("Tệp chia sẻ từ Power BI Service: chưa hỗ trợ trên BI Pro.",
                          "Shared files from Power BI Service: not supported in BI Pro yet."))
@@ -156,7 +156,7 @@ struct RecentFilesList: View {
                     .font(.system(size: 11.5))
                 if !keyword.isEmpty {
                     Button { keyword = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover(.row)
                         .foregroundStyle(DS.Palette.tertiaryLabel)
                 }
             }
@@ -201,7 +201,7 @@ struct RecentFilesList: View {
             .contentShape(Rectangle())
             .hairline(.bottom)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover(.row)
         .disabled(!entry.canOpen)
         .help(entry.exists ? entry.url.path : bi("Tệp không còn tồn tại trên đĩa.", "File no longer exists on disk."))
         .accessibilityLabel(entry.name)

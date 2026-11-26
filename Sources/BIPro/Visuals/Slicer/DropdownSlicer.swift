@@ -57,6 +57,7 @@ struct DropdownSlicerView: View {
                     .stroke(Color(hex: "#D1D5DB") ?? Color.gray.opacity(0.4), lineWidth: 1)
             )
             .contentShape(Rectangle())
+            .biHover(.outline)
             .onTapGesture {
                 isPresented.toggle()
             }
@@ -114,7 +115,7 @@ struct SlicerDropdownListView: View {
                 .padding(.vertical, 6)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
 
             Divider()
 
@@ -218,7 +219,7 @@ private struct SlicerNodeRow: View {
                         .foregroundStyle(Color.gray)
                         .frame(width: 14, height: 14)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             } else {
                 Spacer().frame(width: 14)
             }
@@ -240,6 +241,7 @@ private struct SlicerNodeRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             let flags = NSEvent.modifierFlags
             let additive = flags.contains(.command) || flags.contains(.control)

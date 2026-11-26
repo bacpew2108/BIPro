@@ -79,7 +79,7 @@ struct EnterDataView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             Spacer()
-            Button { promotedBanner = false } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+            Button { promotedBanner = false } label: { Image(systemName: "xmark") }.buttonStyle(.plain).biHover()
         }
         .padding(8)
         .background(DS.Palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
@@ -90,7 +90,7 @@ struct EnterDataView: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(DS.Palette.danger)
             Text(text).font(DS.Typeface.body).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            Button { message = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+            Button { message = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).biHover()
         }
         .padding(8)
         .background(DS.Palette.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
@@ -134,7 +134,7 @@ struct EnterDataView: View {
     private var addRowFooter: some View {
         HStack(spacing: 0) {
             Button { table.addRow() } label: { Image(systemName: "plus").foregroundStyle(DS.Palette.secondaryLabel).frame(width: indexWidth, height: 22) }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Thêm dòng", "Add row"))
             Spacer(minLength: 0)
         }
@@ -163,7 +163,7 @@ struct EnterDataView: View {
                 }
             }
             Button { table.addColumn() } label: { Image(systemName: "plus").foregroundStyle(DS.Palette.secondaryLabel).frame(width: 28, height: 24) }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Thêm cột", "Add column"))
         }
         .background(DS.Palette.canvas)

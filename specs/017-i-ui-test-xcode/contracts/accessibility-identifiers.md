@@ -59,6 +59,12 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.pq.step.<n>` / `bipro.pq.advanced.<done\|editor>` | Bước áp dụng và Advanced Editor | PQ |
 | `bipro.getdata.connector.<csv\|excel\|json\|sqlite\|parquet\|postgres>` | Thẻ connector Get Data | GETDATA |
 | `bipro.export.<pdf\|png\|csv>` | Lựa chọn trong hộp Export | EXPORT |
+| `bipro.report.needDataBanner` / `bipro.report.needDataBanner.close` | Dải "Cần dữ liệu để dựng visual" và nút ✕ (Phase J) | UI-J-001 |
+| `bipro.pq.tab.<home\|transform\|addColumn\|view\|tools\|help>` / `bipro.pq.cmd.<id>` | Tab và nút Ribbon Power Query (Phase J) | UI-J-010… |
+| `bipro.pq.queries.collapse` / `bipro.pq.settings.close` / `bipro.pq.formulabar.expand` | Nút thu gọn Queries, đóng Query Settings, mở rộng thanh công thức (Phase J) | UI-J-013 |
+| `bipro.pq.status.<left\|right>` | Hai đầu thanh trạng thái Power Query (Phase J) | UI-J-013 |
+| `bipro.model.card.<bảng>.row.<cột>` | Dòng cột trong thẻ bảng sơ đồ Model (Phase J) | UI-J-030 |
+| `bipro.model.line.<từ>.<cột>.<đến>.<cột>` | Đường nối quan hệ trên sơ đồ Model, điểm giữa đường (Phase J) | UI-J-031 |
 
 ## Quy tắc thay đổi
 

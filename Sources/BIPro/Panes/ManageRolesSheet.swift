@@ -46,7 +46,7 @@ struct ManageRolesSheet: View {
                         Text(bi("Vai trò", "Roles")).font(DS.Typeface.bodySmall.weight(.semibold))
                         Spacer()
                         Button { addRole() } label: { Image(systemName: "plus") }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                             .help(bi("Tạo vai trò mới", "New role"))
                     }
                     List(selection: $selectedRoleID) {
@@ -76,7 +76,7 @@ struct ManageRolesSheet: View {
                             Label(bi("Xoá vai trò", "Delete role"), systemImage: "trash")
                                 .font(DS.Typeface.labelSmall)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .foregroundStyle(DS.Palette.danger)
                     }
                 }

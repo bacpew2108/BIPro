@@ -42,7 +42,7 @@ struct ReportPageView: View {
                     .frame(minWidth: geo.size.width, minHeight: geo.size.height)
                     // Bấm ra ngoài trang: bỏ chọn visual và lựa chọn điểm dữ liệu.
                     .contentShape(Rectangle())
-                    .onTapGesture { deselect() }
+                    .onTapGesture { deselect() }   // biHover-exempt: nền trang, bấm để bỏ chọn
             }
             .scrollDisabled(zoom == nil && !fitsWidth)
             .onScrollGeometryChange(for: CGRect.self) { scroll in
@@ -135,7 +135,7 @@ struct ReportPageView: View {
     @ViewBuilder private func visualsLayer(scale: Double) -> some View {
         pageBackground
             .axID(AXID.canvasPage)
-            .onTapGesture { deselect() }
+            .onTapGesture { deselect() }   // biHover-exempt: nền trang, bấm để bỏ chọn
         ForEach(page.visuals.filter { !isHidden($0) }) { visual in
             let a11y = VisualAccessibilitySummary.describe(
                 visual: visual,
@@ -161,7 +161,8 @@ struct ReportPageView: View {
                         selectedVisual = visual.id
                     }
                 },
-                container: container
+                container: container,
+                isSelected: selectedVisual == visual.id || (isEditing && editor?.selection.contains(visual.id) == true)
             )
         }
     }
@@ -486,7 +487,7 @@ struct ActionButtonVisual: View {
                     .strokeBorder(showOutline ? outline : .clear, lineWidth: CGFloat(o.number("outline", "weight") ?? 1)))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .help(actionDescription)
     }
 
@@ -536,7 +537,7 @@ struct PageNavigatorVisual: View {
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent.opacity(0.6)))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             }
         }
     }
@@ -590,7 +591,7 @@ struct BookmarkNavigatorVisual: View {
                             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(accent.opacity(0.6)))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
             }
         }
@@ -638,6 +639,9 @@ private struct PositionedVisual: View {
     let hint: String
     let onTap: () -> Void
     let container: VisualContainerView
+    /// Phase J (FR-011): visual đang chọn đã có khung chọn riêng nên không vẽ viền rê chuột.
+    let isSelected: Bool
+    @State private var hovering = false
 
     var body: some View {
         let frame = preview.frames[id]
@@ -648,7 +652,14 @@ private struct PositionedVisual: View {
             .overlay {
                 if showHandles { SelectionHandles(scale: scale) }
             }
+            .overlay {
+                // Rê chuột lên visual chưa chọn: viền xám mảnh 1 pt trên màn hình (Power BI, ảnh `06`).
+                if hovering && !isSelected {
+                    Rectangle().strokeBorder(DS.Palette.hoverStroke, lineWidth: 1 / max(scale, 0.1)).allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
+            .onHover { hovering = $0 }
             .simultaneousGesture(TapGesture().onEnded(onTap))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(label)

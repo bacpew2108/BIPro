@@ -175,7 +175,7 @@ struct FilterCard: View {
         let blocker = interaction.editing?.blocker()
         VStack(alignment: .leading, spacing: 0) {
             Button { if editable != nil { open.toggle() } } label: { header(active: grey) }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .axID(AXID.filterCard(title ?? filter.field?.label ?? filter.id))
             if open, let column = editable {
                 FilterEditorBody(interaction: interaction, key: key, filter: filter, column: column, measure: filter.field?.kind == .measure)
@@ -211,11 +211,11 @@ struct FilterCard: View {
             }
             if interaction.effectiveUserFilters[key] != nil, !key.filterID.hasPrefix("added-") {
                 Button { interaction.setUserFilter(nil, for: key) } label: { Image(systemName: "eraser") }
-                    .buttonStyle(.plain).help(bi("Đặt lại về bộ lọc trong file", "Reset to file filter")).disabled(interaction.editing?.blocker() != nil)
+                    .buttonStyle(.plain).biHover().help(bi("Đặt lại về bộ lọc trong file", "Reset to file filter")).disabled(interaction.editing?.blocker() != nil)
             }
             if removable {
                 Button { interaction.removeFilter(key) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.plain).help(bi("Bỏ bộ lọc này", "Remove this filter")).disabled(interaction.editing?.blocker() != nil)
+                    .buttonStyle(.plain).biHover().help(bi("Bỏ bộ lọc này", "Remove this filter")).disabled(interaction.editing?.blocker() != nil)
                     .accessibilityLabel(bi("Bỏ bộ lọc này", "Remove this filter"))
                     .axID(AXID.filterRemove(title ?? filter.field?.label ?? filter.id))
             }
@@ -379,7 +379,7 @@ struct VisualizationsPane: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -430,7 +430,7 @@ struct VisualizationsPane: View {
                 .opacity(supported ? (enabled || selected ? 1 : 0.7) : 0.42)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover(.outline)
         .disabled(!supported)
         .help(help)
         .accessibilityLabel(title)
@@ -497,7 +497,7 @@ struct VisualizationsPane: View {
                 Button { keepAllFilters.toggle() } label: {
                     SwitchMark(isOn: keepAllFilters)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover(.fill(radius: 8))
             }
             Text(bi("Thêm trường đi sâu vào đây", "Add drill-through fields here"))
                 .font(.system(size: 11))
@@ -521,6 +521,7 @@ struct FieldMessages: View {
             if let message = layout.fieldRefusal {
                 Text(message).font(DS.Typeface.bodySmall).foregroundStyle(Color.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .biHover(.row)
                     .onTapGesture { layout.clearFieldRefusal() }
                     .help(bi("Bấm để ẩn", "Click to dismiss"))
             }
@@ -612,6 +613,7 @@ struct SelectionPane: View {
                                     .foregroundStyle(selected ? .white : DS.Palette.tertiaryLabel)
                                     .frame(width: 24, height: DS.Metrics.navRow)
                                     .contentShape(Rectangle())
+                                    .biHover(.fill(radius: 3))
                                     .onTapGesture { row.toggleHidden(state.interaction) }
                                     .help(hidden ? bi("Hiện visual", "Show visual") : bi("Ẩn visual", "Hide visual"))
                                     .accessibilityLabel(hidden ? tr(.a11yHidden) : tr(.a11yVisible))
@@ -623,7 +625,7 @@ struct SelectionPane: View {
                             .background(RoundedRectangle(cornerRadius: DS.Radius.control).fill(selected ? DS.Palette.accent : .clear).padding(.horizontal, 4))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                     }
                 }
             }
@@ -717,7 +719,7 @@ struct BookmarksPane: View {
                 .padding(.horizontal, 4))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .axID(AXID.bookmarkRow(row.id))
         .help(row.suppressData ? bi("Áp dụng bookmark (không đổi bộ lọc, slicer)", "Apply bookmark (keep filters & slicers)") : bi("Áp dụng bookmark", "Apply bookmark"))
         .contextMenu {

@@ -26,7 +26,7 @@ DUMP_TEST = os.path.join(ROOT, "Tests/BIProTests/PhaseI/RibbonCatalogDumpTests.s
 
 COLUMNS = ["kind", "id", "context", "status", "source", "test", "expect", "reason"]
 STATUSES = {"pending", "covered", "disabled-by-design", "quarantined", "exempt"}
-KINDS = {"ribbon", "container", "visual", "shortcut", "workspace", "connector", "area", "dialog"}
+KINDS = {"ribbon", "container", "visual", "shortcut", "workspace", "connector", "area", "dialog", "pqribbon"}
 EXEMPT_CAP = 0.10
 
 
@@ -115,6 +115,9 @@ def expected_items(catalog, shortcuts):
         items[("workspace", name, "app")] = {"source": "code"}
     for name in catalog["connector"]:
         items[("connector", name, "getdata")] = {"source": "code"}
+    for row in catalog.get("pqribbon", []):  # Ribbon Power Query (Phase J)
+        items[("pqribbon", row["id"], row["tab"])] = {
+            "source": "code", "availability": row["availability"], "reason": row["disabledReasonEn"]}
     items.update(shortcuts)
     return items
 

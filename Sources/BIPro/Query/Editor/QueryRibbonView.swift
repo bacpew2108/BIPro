@@ -1,544 +1,400 @@
-import SwiftUI
 import ColumnStore
+import SwiftUI
 
+/// Các ô chọn ở tab View của Power Query. Mặc định như Power BI Desktop (ảnh 2026-11-26): Query Settings, Formula Bar,
+/// Show whitespace bật; ba ô Column tắt.
+struct PQViewOptions: Equatable {
+    var querySettings = true
+    var formulaBar = true
+    var monospaced = false
+    var showWhitespace = true
+    var columnQuality = false
+    var columnDistribution = false
+    var columnProfile = false
+
+    subscript(toggle: PQViewToggle) -> Bool {
+        get { self[keyPath: Self.path(toggle)] }
+        set { self[keyPath: Self.path(toggle)] = newValue }
+    }
+
+    private static func path(_ toggle: PQViewToggle) -> WritableKeyPath<PQViewOptions, Bool> {
+        switch toggle {
+        case .querySettings: \.querySettings
+        case .formulaBar: \.formulaBar
+        case .monospaced: \.monospaced
+        case .showWhitespace: \.showWhitespace
+        case .columnQuality: \.columnQuality
+        case .columnDistribution: \.columnDistribution
+        case .columnProfile: \.columnProfile
+        }
+    }
+}
+
+/// Ribbon Power Query dùng cùng mức co với Ribbon chính.
+typealias PQRibbonDensity = RibbonDensity
+
+/// Ribbon Power Query (Phase J): vẽ `PQRibbonCatalog` như Power BI Desktop — tab chữ gạch chân, bảng trắng bo góc, nút lớn
+/// biểu tượng trên chữ dưới, nút nhỏ xếp ba hàng, nhãn nhóm ở đáy, đường kẻ dọc giữa nhóm.
 struct QueryRibbonView: View {
     @Binding var activeTab: QueryRibbonTab
     let context: QueryRibbonContext
-    let onCommand: (QueryRibbonCommand) -> Void
-    let onOpenAdvancedEditor: () -> Void
-    var onOpenMerge: () -> Void = {}
-    var onOpenAppend: () -> Void = {}
-    var onOpenDependencies: () -> Void = {}
-    var onRefreshSource: () -> Void = {}
+    @Binding var options: PQViewOptions
     var hasMergeCandidates: Bool = false
-    let onApply: () -> Void
-    let onApplyAndClose: () -> Void
-    let onCloseAttempt: () -> Void
-
-    // View tab bindings
-    @Binding var showFormulaBar: Bool
-    @Binding var showQueriesPane: Bool
-    @Binding var showQuerySettingsPane: Bool
-    @Binding var showColumnQuality: Bool
-    @Binding var showColumnDistribution: Bool
-    @Binding var showColumnProfile: Bool
     var scrollable: Bool = true
+    let onCommand: (QueryRibbonCommand) -> Void
+    let onAction: (PQAction) -> Void
+
+    /// Đủ chỗ cho nút lớn hai dòng hoặc ba hàng nút nhỏ, cộng nhãn nhóm.
+    static let panelHeight: CGFloat = 92
 
     var body: some View {
         VStack(spacing: 0) {
-            // Ribbon Tab Bar
             tabBar
-                .hairline(.bottom)
-
-            // Ribbon Buttons Content
-            ribbonContent
-                .frame(height: 88)
-                .background(DS.Palette.chrome)
-                .hairline(.bottom)
+            panel
+                .frame(height: Self.panelHeight)
+                .background(RoundedRectangle(cornerRadius: 8).fill(DS.Palette.canvas))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DS.Palette.separator))
+                .padding(.horizontal, 8)
+                .padding(.bottom, 4)
         }
+        .background(DS.Palette.chrome)
+        .hairline(.bottom)
+        .environment(\.isSnapshotRender, !scrollable)
     }
 
-    // MARK: - Tab Bar
+    // MARK: - Tab
 
     private var tabBar: some View {
         let lang = AppPreferences.shared.effectiveLanguage
-        return HStack(spacing: 2) {
-            Text(bi("Tệp", "File"))
-                .font(DS.Typeface.label)
-                .foregroundStyle(DS.Palette.tertiaryLabel)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-
+        return HStack(spacing: 4) {
             ForEach(QueryRibbonTab.allCases, id: \.self) { tab in
-                let isSelected = tab == activeTab
-                Button {
-                    activeTab = tab
-                } label: {
+                let selected = tab == activeTab
+                Button { activeTab = tab } label: {
                     Text(tab.localizedTitle(language: lang))
-                        .font(isSelected ? DS.Typeface.headlineSmall : DS.Typeface.bodySmall)
-                        .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.label)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(isSelected ? DS.Palette.chrome : Color.clear)
+                        .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? DS.Palette.label : DS.Palette.secondaryLabel)
+                        .fixedSize()
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
                         .overlay(alignment: .bottom) {
-                            if isSelected {
-                                Rectangle().fill(DS.Palette.accent).frame(height: 2)
-                            }
+                            if selected { Rectangle().fill(DS.Palette.accent).frame(height: 2).padding(.horizontal, 10) }
                         }
                 }
-                .buttonStyle(.plain)
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 30)
-        .background(DS.Palette.canvas)
-    }
-
-    // MARK: - Ribbon Content by Tab
-
-    @ViewBuilder
-    private var ribbonContent: some View {
-        HStack(alignment: .center, spacing: 0) {
-            switch activeTab {
-            case .home:
-                homeTabRibbon
-            case .transform:
-                transformTabRibbon
-            case .addColumn:
-                addColumnTabRibbon
-            case .view:
-                viewTabRibbon
+                .buttonStyle(.biPlain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .axID(AXID.pqTab(tab.rawValue))
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 8)
+        .frame(height: 28)
     }
 
-    // MARK: - Home Tab
+    // MARK: - Bảng nút
 
-    private var homeTabRibbon: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Close & Apply Group
-            RibbonGroup(title: bi("Đóng", "Close")) {
-                if scrollable {
-                    Menu {
-                        Button(bi("Đóng và áp dụng", "Close & Apply")) { onApplyAndClose() }
-                        Button(bi("Áp dụng", "Apply")) { onApply() }
-                        Button(bi("Đóng", "Close")) { onCloseAttempt() }
-                    } label: {
-                        RibbonButton(
-                            title: bi("Đóng và áp dụng", "Close & Apply"),
-                            symbol: "checkmark.circle.fill",
-                            size: .large,
-                            tint: DS.Palette.accent
-                        )
+    /// Chọn phương án rộng nhất vừa bề ngang; không cuộn. Ảnh tĩnh (không cuộn) không đo được nên vẽ phương án gọn vừa 1280 pt.
+    @ViewBuilder private var panel: some View {
+        let layouts = Self.layouts(PQRibbonCatalog.groups(for: activeTab))
+        if scrollable {
+            FittingVariants(key: "\(activeTab.rawValue)/\(AppPreferences.shared.effectiveLanguage)/\(context.selectedColumns.count)",
+                            count: layouts.count, height: Self.panelHeight) { index in
+                groups(layout: layouts[index]).padding(.horizontal, 4)
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                ForEach(Array(layouts.enumerated()), id: \.offset) { _, layout in groups(layout: layout) }
+            }
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
+        }
+    }
+
+    /// Các phương án từ rộng tới gọn, mỗi phương án là mức co của từng nhóm: tất cả đầy đủ, tất cả thu nhỏ, rồi lần lượt từ phải
+    /// sang trái bỏ chữ nút nhỏ (`mixed`), sau đó xếp nút lớn thành biểu tượng (`iconOnly`) — nhóm bên trái giữ chữ lâu nhất.
+    static func layouts(_ groups: [PQRibbonGroup]) -> [[PQRibbonDensity]] {
+        var current = Array(repeating: PQRibbonDensity.regular, count: groups.count)
+        var result = [current]
+        current = Array(repeating: .compact, count: groups.count)
+        result.append(current)
+        for level in [PQRibbonDensity.mixed, .iconOnly] {
+            for index in groups.indices.reversed() {
+                // Bỏ qua nhóm mà mức này không đổi gì, để `ViewThatFits` đo ít phương án hơn.
+                let changes = groups[index].items.contains { item in
+                    level == .mixed ? item.size == .small : standsAlone(item, density: .mixed) && !standsAlone(item, density: .iconOnly)
+                }
+                guard changes else { continue }
+                current[index] = level
+                result.append(current)
+            }
+        }
+        return result
+    }
+
+    /// Mọi nhóm của tab đang mở, mỗi nhóm ở mức co tương ứng.
+    func groups(layout: [PQRibbonDensity]) -> some View {
+        let all = PQRibbonCatalog.groups(for: activeTab)
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(all.enumerated()), id: \.element.id) { index, group in
+                groupView(group, density: index < layout.count ? layout[index] : .iconOnly)
+                if index < all.count - 1 { RibbonDivider() }
+            }
+        }
+    }
+
+    /// Mọi nhóm của tab đang mở ở cùng một mức co.
+    func groups(_ density: PQRibbonDensity) -> some View {
+        groups(layout: Array(repeating: density, count: PQRibbonCatalog.groups(for: activeTab).count))
+    }
+
+    private func groupView(_ group: PQRibbonGroup, density: PQRibbonDensity) -> some View {
+        VStack(spacing: 1) {
+            // Mức gọn vẫn chừa khe giữa các cột để chữ hai nút kề nhau không dính vào nhau.
+            HStack(alignment: .top, spacing: density == .iconOnly ? 1 : (density == .regular ? 2 : 4)) {
+                ForEach(Self.columns(group.items, density: density), id: \.first!.id) { column in
+                    if column.count == 1, Self.standsAlone(column[0], density: density) {
+                        itemView(column[0], density: density)
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(column) { itemView($0, density: density) }
+                        }
                     }
-                    .menuStyle(.borderlessButton)
-                } else {
-                    RibbonButton(
-                        title: bi("Đóng và áp dụng", "Close & Apply"),
-                        symbol: "checkmark.circle.fill",
-                        size: .large,
-                        tint: DS.Palette.accent,
-                        action: onApplyAndClose
-                    )
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
+            Text(group.title.localized)
+                .font(.system(size: density == .regular ? 10.5 : 10))
+                .foregroundStyle(DS.Palette.secondaryLabel)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.horizontal, density == .regular ? 6 : 3)
+        .padding(.vertical, 3)
+    }
 
-            RibbonDivider()
+    /// Nút lớn đứng riêng một cột (mức chỉ biểu tượng thì chỉ Close & Apply còn đứng riêng).
+    static func standsAlone(_ item: PQRibbonItem, density: PQRibbonDensity) -> Bool {
+        guard item.size == .large else { return false }
+        if case .split = item.kind { return true }
+        return density != .iconOnly
+    }
 
-            // Reduce Rows Group
-            RibbonGroup(title: bi("Giảm dòng", "Rows")) {
-                RibbonStack {
-                    button(for: .keepTopRows, size: .small)
-                    button(for: .removeTopRows, size: .small)
-                    button(for: .removeDuplicates, size: .small)
-                }
+    /// Nút đứng riêng một cột; các nút còn lại liền nhau xếp cột tối đa ba hàng.
+    static func columns(_ items: [PQRibbonItem], density: PQRibbonDensity) -> [[PQRibbonItem]] {
+        var result: [[PQRibbonItem]] = []
+        var stack: [PQRibbonItem] = []
+        for item in items {
+            if standsAlone(item, density: density) {
+                if !stack.isEmpty { result.append(stack); stack = [] }
+                result.append([item])
+            } else {
+                stack.append(item)
+                if stack.count == 3 { result.append(stack); stack = [] }
             }
+        }
+        if !stack.isEmpty { result.append(stack) }
+        return result
+    }
 
-            RibbonDivider()
-
-            // Sort Group
-            RibbonGroup(title: bi("Sắp xếp", "Sort")) {
-                RibbonStack {
-                    button(for: .sortAscending, size: .small)
-                    button(for: .sortDescending, size: .small)
-                }
-            }
-
-            RibbonDivider()
-
-            // Manage Columns Group
-            RibbonGroup(title: bi("Cột", "Columns")) {
-                button(for: .removeColumns, size: .large)
-                button(for: .promoteHeaders, size: .large)
-            }
-
-            RibbonDivider()
-
-            // Transform Group
-            RibbonGroup(title: bi("Chuyển đổi", "Transform")) {
-                RibbonStack {
-                    dataTypeMenu
-                    button(for: .replaceValue, size: .small)
-                    button(for: .filterEquals, size: .small)
-                }
-            }
-
-            RibbonDivider()
-
-            // Combine Group
-            RibbonGroup(title: bi("Kết hợp", "Combine")) {
-                RibbonButton(
-                    title: bi("Gộp truy vấn", "Merge Queries"),
-                    symbol: "arrow.triangle.merge",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    disabledReason: hasMergeCandidates ? nil : bi("Cần có truy vấn khác để gộp", "Requires another query to merge"),
-                    action: onOpenMerge
-                )
-                RibbonButton(
-                    title: bi("Nối truy vấn", "Append Queries"),
-                    symbol: "arrow.triangle.pull",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    disabledReason: hasMergeCandidates ? nil : bi("Cần có truy vấn khác để nối", "Requires another query to append"),
-                    action: onOpenAppend
-                )
-            }
-
-            RibbonDivider()
-
-            // Query Group: đọc lại tệp nguồn
-            RibbonGroup(title: bi("Truy vấn", "Query")) {
-                RibbonButton(
-                    title: bi("Làm mới\nnguồn", "Refresh\nPreview"),
-                    symbol: "arrow.clockwise",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    action: onRefreshSource
-                )
-            }
-
-            RibbonDivider()
-
-            // Query / Advanced Editor Group
-            RibbonGroup(title: bi("Nâng cao", "Advanced")) {
-                RibbonButton(
-                    title: bi("Trình soạn thảo\nnâng cao", "Advanced\nEditor"),
-                    symbol: "curlybraces",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    action: onOpenAdvancedEditor
-                )
-            }
+    /// Mục này có hiện chữ ở mức co đó không (không hiện thì tên nằm trong tooltip).
+    private static func showsText(_ item: PQRibbonItem, density: PQRibbonDensity) -> Bool {
+        switch item.size {
+        case .large: standsAlone(item, density: density)
+        case .small: density == .regular || density == .compact
+        case .iconOnly: false
+        case .checkbox: true
         }
     }
 
-    // MARK: - Transform Tab
+    // MARK: - Một nút
 
-    private var transformTabRibbon: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Table Group
-            RibbonGroup(title: bi("Bảng", "Table")) {
-                button(for: .promoteHeaders, size: .large)
-                RibbonStack {
-                    button(for: .reverseRows, size: .small)
-                    button(for: .groupByCount, size: .small)
-                }
-            }
-
-            RibbonDivider()
-
-            // Any Column Group
-            RibbonGroup(title: bi("Bất kỳ cột nào", "Any Column")) {
-                RibbonStack {
-                    button(for: .fillDown, size: .small)
-                    button(for: .fillUp, size: .small)
-                    button(for: .replaceErrors, size: .small)
-                }
-                RibbonStack {
-                    button(for: .unpivotOtherColumns, size: .small)
-                    button(for: .pivot, size: .small)
-                }
-            }
-
-            RibbonDivider()
-
-            // Text Column Group
-            RibbonGroup(title: bi("Cột văn bản", "Text Column")) {
-                splitColumnMenu
-                formatMenu
-                extractMenu(addColumn: false)
-            }
-
-            RibbonDivider()
-
-            // Date & Time Column Group
-            RibbonGroup(title: bi("Ngày & Giờ", "Date & Time")) {
-                dateMenu(addColumn: false)
-            }
+    @ViewBuilder
+    private func itemView(_ item: PQRibbonItem, density: PQRibbonDensity) -> some View {
+        let title = displayTitle(item)
+        if let toggle = item.toggle {
+            checkbox(item, title: title, isOn: options[toggle]) { options[toggle].toggle() }
+        } else if let reason = disabledReason(item) {
+            disabledView(item, title: title, reason: reason, density: density)
+        } else {
+            enabledView(item, title: title, density: density)
         }
     }
 
-    // MARK: - Add Column Tab
+    /// Nút xám (chưa làm, hoặc chưa đủ điều kiện): luôn là nút vô hiệu kiểu `.plain` — không hover, tooltip nêu lý do
+    /// (`.biPlain` trên nút vô hiệu trong sheet làm tooltip không hiện: đo 2026-11-26).
+    private func disabledView(_ item: PQRibbonItem, title: String, reason: String, density: PQRibbonDensity) -> some View {
+        Button {} label: {
+            if item.size == .checkbox { checkboxFace(title: title, isOn: false) } else { face(item, title: title, density: density) }
+        }
+        .buttonStyle(.plain)   // biHover-exempt: nút vô hiệu, không hover
+        .disabled(true)
+        .opacity(0.45)
+        .help(Self.showsText(item, density: density) ? reason : "\(title): \(reason)")
+        .accessibilityLabel(title)
+        .axID(AXID.pqCommand(item.id))
+    }
 
-    private var addColumnTabRibbon: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Index Group
-            RibbonGroup(title: bi("Chỉ mục", "Index")) {
-                indexColumnMenu
+    @ViewBuilder
+    private func enabledView(_ item: PQRibbonItem, title: String, density: PQRibbonDensity) -> some View {
+        switch item.kind {
+        case .button(let target):
+            Button { perform(target) } label: { face(item, title: title, density: density) }
+                .buttonStyle(.biPlain)
+                .help(title)
+                .accessibilityLabel(title)
+                .axID(AXID.pqCommand(item.id))
+        case .menu(let entries):
+            RibbonMenuButton(disabled: false, help: title, accessibilityLabel: title) {
+                menuEntries(entries)
+            } label: {
+                face(item, title: title, density: density).biHover()
             }
-
-            RibbonDivider()
-
-            // Custom Column Group
-            RibbonGroup(title: bi("Tuỳ chỉnh", "Custom")) {
-                button(for: .addCustomColumn, size: .large)
+            .axID(AXID.pqCommand(item.id))
+        case .split(let target, let entries):
+            VStack(spacing: 0) {
+                Button { perform(target) } label: { face(item, title: title, density: density, showsChevron: false) }
+                    .buttonStyle(.biPlain)
+                    .help(title)
+                    .accessibilityLabel(title)
+                    .axID(AXID.pqCommand(item.id))
+                RibbonMenuButton(disabled: false, help: title, accessibilityLabel: bi("Thêm lựa chọn đóng", "More close options")) {
+                    menuEntries(entries)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .semibold))
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                        .frame(width: 36, height: 12)
+                        .contentShape(Rectangle())
+                        .biHover()
+                }
+                .axID(AXID.pqCommand("\(item.id).more"))
             }
-
-            RibbonDivider()
-
-            // From Text Group
-            RibbonGroup(title: bi("Từ văn bản", "From Text")) {
-                extractMenu(addColumn: true)
-            }
-
-            RibbonDivider()
-
-            // From Date & Time Group
-            RibbonGroup(title: bi("Từ ngày & giờ", "From Date & Time")) {
-                dateMenu(addColumn: true)
-            }
+        case .toggle, .unsupported:
+            EmptyView()   // đã xử lý ở `itemView`
         }
     }
 
-    // MARK: - View Tab
-
-    private var viewTabRibbon: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Layout Panes Group
-            RibbonGroup(title: bi("Bố cục", "Layout")) {
-                VStack(alignment: .leading, spacing: 4) {
-                    checkboxItem(title: bi("Thanh công thức", "Formula Bar"), isOn: $showFormulaBar)
-                    checkboxItem(title: bi("Khung Queries", "Queries Pane"), isOn: $showQueriesPane)
-                    checkboxItem(title: "Query Settings", isOn: $showQuerySettingsPane)
-                }
-                .padding(.horizontal, 4)
-            }
-
-            RibbonDivider()
-
-            // Data Preview Group
-            RibbonGroup(title: bi("Xem trước dữ liệu", "Data Preview")) {
-                VStack(alignment: .leading, spacing: 4) {
-                    checkboxItem(title: bi("Chất lượng cột", "Column quality"), isOn: $showColumnQuality)
-                    checkboxItem(title: bi("Phân bố cột", "Column distribution"), isOn: $showColumnDistribution)
-                    checkboxItem(title: bi("Hồ sơ cột", "Column profile"), isOn: $showColumnProfile)
-                }
-                .padding(.horizontal, 4)
-            }
-
-            RibbonDivider()
-
-            // Dependencies Group
-            RibbonGroup(title: bi("Quan hệ", "Dependencies")) {
-                RibbonButton(
-                    title: bi("Phụ thuộc\ntruy vấn", "Query\nDependencies"),
-                    symbol: "point.3.connected.trianglepath.dotted",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    action: onOpenDependencies
-                )
-            }
-
-            RibbonDivider()
-
-            // Advanced Editor Group
-            RibbonGroup(title: bi("Nâng cao", "Advanced")) {
-                RibbonButton(
-                    title: bi("Trình soạn thảo\nnâng cao", "Advanced\nEditor"),
-                    symbol: "curlybraces",
-                    size: .large,
-                    tint: DS.Palette.accent,
-                    action: onOpenAdvancedEditor
-                )
-            }
+    @ViewBuilder
+    private func menuEntries(_ entries: [PQMenuEntry]) -> some View {
+        ForEach(entries) { entry in
+            if entry.separatorBefore { Divider() }
+            Button(entry.title.localized) { perform(entry.target) }
+                .disabled(!isEnabled(entry.target))
         }
     }
 
-    // MARK: - Helpers
+    private func checkboxFace(title: String, isOn: Bool) -> some View {
+        HStack(spacing: 6) {
+            CheckboxMark(isOn: isOn)
+            Text(title).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.label).fixedSize()
+        }
+        .padding(.horizontal, 4)
+        .frame(height: 24)
+    }
 
-    private func checkboxItem(title: String, isOn: Binding<Bool>) -> some View {
-        Button {
-            isOn.wrappedValue.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                CheckboxMark(isOn: isOn.wrappedValue)
+    private func checkbox(_ item: PQRibbonItem, title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { checkboxFace(title: title, isOn: isOn) }
+        .buttonStyle(.biPlain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .axID(AXID.pqCommand(item.id))
+    }
+
+    @ViewBuilder
+    private func face(_ item: PQRibbonItem, title: String, density: PQRibbonDensity, showsChevron: Bool? = nil) -> some View {
+        let chevron = showsChevron ?? item.chevron
+        let tint = DS.Palette.accent
+        let tight = density != .regular
+        if !Self.showsText(item, density: density) {
+            HStack(spacing: 1) {
+                Image(systemName: item.symbol).font(.system(size: 13)).foregroundStyle(tint).frame(width: 17)
+                if chevron { chevronMark }
+            }
+            .padding(.horizontal, 3)
+            .frame(height: item.size == .iconOnly && density == .regular ? 28 : 22)
+        } else if item.size == .large {
+            VStack(spacing: tight ? 1 : 2) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: tight ? 15 : 19))
+                    .foregroundStyle(tint)
+                    .frame(height: tight ? 19 : 24)
+                HStack(alignment: .lastTextBaseline, spacing: 2) {
+                    Text(RibbonItemView.balancedTwoLineTitle(title, hasMenu: chevron))
+                        .font(.system(size: tight ? 10 : 11))
+                        .foregroundStyle(DS.Palette.label)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize()
+                    if chevron { chevronMark }
+                }
+            }
+            .padding(.horizontal, tight ? 2 : 4)
+            .padding(.top, 2)
+            .frame(minWidth: tight ? 34 : 44, minHeight: showsChevron == false ? (tight ? 48 : 54) : 66, alignment: .top)
+        } else {
+            HStack(spacing: tight ? 3 : 5) {
+                Image(systemName: item.symbol).font(.system(size: tight ? 11 : 12)).foregroundStyle(tint).frame(width: tight ? 13 : 15)
                 Text(title)
-                    .font(DS.Typeface.labelSmall)
+                    .font(tight ? .system(size: 10.5) : DS.Typeface.bodySmall)
                     .foregroundStyle(DS.Palette.label)
+                    .fixedSize()
+                if chevron { chevronMark }
             }
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private func button(for cmd: QueryRibbonCommand, size: RibbonButton.Size) -> some View {
-        let lang = AppPreferences.shared.effectiveLanguage
-        let enabled = cmd.isEnabled(context: context)
-        let reason: String? = {
-            if !cmd.isAvailable { return bi("Sắp có", "Coming soon") }
-            if !enabled {
-                if cmd == .pivot {
-                    return bi("Xoay cột: chọn cột thuộc tính trước, cột giá trị sau", "Pivot: select attribute column first, then value column")
-                }
-                return bi("Chưa đủ điều kiện", "Not available for current selection")
-            }
-            return nil
-        }()
-        RibbonButton(
-            title: cmd.localizedTitle(language: lang),
-            symbol: cmd.symbol,
-            size: size,
-            disabledReason: reason,
-            action: { onCommand(cmd) }
-        )
-    }
-
-    @ViewBuilder
-    private var dataTypeMenu: some View {
-        let isEnabled = !context.selectedColumns.isEmpty
-        if scrollable {
-            Menu {
-                Button(bi("Số nguyên", "Whole Number")) { onCommand(.changeTypeWholeNumber) }
-                Button(bi("Số thập phân", "Decimal Number")) { onCommand(.changeTypeDecimal) }
-                Button(bi("Văn bản", "Text")) { onCommand(.changeTypeText) }
-                Button(bi("Ngày", "Date")) { onCommand(.changeTypeDate) }
-                Button(bi("Ngày giờ", "Date/Time")) { onCommand(.changeTypeDateTime) }
-                Button(bi("Đúng-Sai", "True/False")) { onCommand(.changeTypeLogical) }
-            } label: {
-                RibbonButton(
-                    title: bi("Kiểu dữ liệu", "Data Type"),
-                    symbol: "number",
-                    size: .small,
-                    disabledReason: isEnabled ? nil : bi("Chọn ít nhất một cột", "Select at least one column")
-                )
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(!isEnabled)
-        } else {
-            RibbonButton(
-                title: bi("Kiểu dữ liệu", "Data Type"),
-                symbol: "number",
-                size: .small,
-                disabledReason: isEnabled ? nil : bi("Chọn ít nhất một cột", "Select at least one column")
-            )
+            .padding(.horizontal, tight ? 3 : 5)
+            .frame(height: 22)
         }
     }
 
-    @ViewBuilder
-    private var formatMenu: some View {
-        let isEnabled = !context.selectedColumns.isEmpty &&
-            context.selectedColumns.allSatisfy { context.columnTypes[$0] == .string }
-        if scrollable {
-            Menu {
-                Button(bi("chữ thường", "lowercase")) { onCommand(.formatLowercase) }
-                Button(bi("CHỮ HOA", "UPPERCASE")) { onCommand(.formatUppercase) }
-                Button(bi("Viết Hoa Mỗi Từ", "Capitalize Each Word")) { onCommand(.formatCapitalizeEachWord) }
-                Button(bi("Cắt khoảng trắng", "Trim")) { onCommand(.formatTrim) }
-                Button(bi("Làm sạch", "Clean")) { onCommand(.formatClean) }
-            } label: {
-                RibbonButton(
-                    title: bi("Định dạng", "Format"),
-                    symbol: "textformat",
-                    size: .large,
-                    disabledReason: isEnabled ? nil : bi("Chọn ít nhất một cột kiểu văn bản", "Select at least one text column")
-                )
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(!isEnabled)
-        } else {
-            RibbonButton(
-                title: bi("Định dạng", "Format"),
-                symbol: "textformat",
-                size: .large,
-                disabledReason: isEnabled ? nil : bi("Chọn ít nhất một cột kiểu văn bản", "Select at least one text column")
-            )
+    private var chevronMark: some View {
+        Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold)).foregroundStyle(DS.Palette.secondaryLabel)
+    }
+
+    // MARK: - Trạng thái
+
+    /// Nút Data Type ghi kèm kiểu của cột đang chọn ("Data Type: Date/Time"), như Power BI.
+    private func displayTitle(_ item: PQRibbonItem) -> String {
+        guard item.id.hasSuffix(".dataType"), context.selectedColumns.count == 1,
+              let type = context.columnTypes[context.selectedColumns[0]] else { return item.title.localized }
+        let name: String = switch type {
+        case .integer: bi("Số nguyên", "Whole Number")
+        case .double: bi("Số thập phân", "Decimal Number")
+        case .currency: bi("Số thập phân cố định", "Fixed Decimal")
+        case .string: bi("Văn bản", "Text")
+        case .dateTime: bi("Ngày giờ", "Date/Time")
+        case .boolean: bi("Đúng-Sai", "True/False")
+        }
+        return "\(item.title.localized): \(name)"
+    }
+
+    private func isEnabled(_ target: PQTarget) -> Bool {
+        switch target {
+        case .command(let command): command.isEnabled(context: context)
+        case .action(.merge), .action(.append): hasMergeCandidates
+        case .action: true
         }
     }
 
-    @ViewBuilder
-    private var splitColumnMenu: some View {
-        let isEnabled = context.selectedColumns.count == 1 &&
-            context.selectedColumns.first.flatMap { context.columnTypes[$0] } == .string
-        let reason = isEnabled ? nil : bi("Chọn 1 cột kiểu văn bản", "Select a single text column")
-        if scrollable {
-            Menu {
-                Button(bi("Theo dấu phân cách…", "By Delimiter…")) { onCommand(.splitByDelimiter) }
-                Button(bi("Theo số ký tự…", "By Number of Characters…")) { onCommand(.splitByNumberOfChars) }
-            } label: {
-                RibbonButton(title: bi("Tách cột", "Split Column"), symbol: "rectangle.split.2x1", size: .large, disabledReason: reason)
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(!isEnabled)
-        } else {
-            RibbonButton(title: bi("Tách cột", "Split Column"), symbol: "rectangle.split.2x1", size: .large, disabledReason: reason)
+    /// Lý do nút đang xám (chưa làm, hoặc chưa đủ điều kiện với cột đang chọn); `nil` khi bấm được.
+    private func disabledReason(_ item: PQRibbonItem) -> String? {
+        if let reason = item.disabledReason { return reason.localized }
+        if item.actions == [.merge], !hasMergeCandidates { return bi("Cần có truy vấn khác để gộp", "Requires another query to merge") }
+        if item.actions == [.append], !hasMergeCandidates { return bi("Cần có truy vấn khác để nối", "Requires another query to append") }
+        let commands = item.commands
+        guard !commands.isEmpty, !commands.contains(where: { $0.isEnabled(context: context) }) else { return nil }
+        if commands == [.pivot] {
+            return bi("Xoay cột: chọn cột thuộc tính trước, cột giá trị sau", "Pivot: select attribute column first, then value column")
         }
+        if item.id.hasSuffix(".format") || item.id.hasSuffix(".extract") || item.id.hasSuffix(".splitColumn") {
+            return bi("Chọn 1 cột kiểu văn bản", "Select a single text column")
+        }
+        if item.id.hasSuffix(".date") { return bi("Chọn 1 cột kiểu Ngày/Giờ", "Select a single Date/DateTime column") }
+        return bi("Chọn ít nhất một cột", "Select at least one column")
     }
 
-    @ViewBuilder
-    private func extractMenu(addColumn: Bool) -> some View {
-        let isEnabled = context.selectedColumns.count == 1 &&
-            context.selectedColumns.first.flatMap { context.columnTypes[$0] } == .string
-        let reason = isEnabled ? nil : bi("Chọn 1 cột kiểu văn bản", "Select a single text column")
-        if scrollable {
-            Menu {
-                Button(bi("Độ dài (Length)", "Length")) { onCommand(addColumn ? .addExtractLength : .extractLength) }
-                Button(bi("Ký tự đầu…", "First Characters…")) { onCommand(addColumn ? .addExtractFirstChars : .extractFirstChars) }
-                Button(bi("Ký tự cuối…", "Last Characters…")) { onCommand(addColumn ? .addExtractLastChars : .extractLastChars) }
-                Divider()
-                Button(bi("Trước dấu phân cách…", "Text Before Delimiter…")) { onCommand(addColumn ? .addExtractBeforeDelimiter : .extractBeforeDelimiter) }
-                Button(bi("Sau dấu phân cách…", "Text After Delimiter…")) { onCommand(addColumn ? .addExtractAfterDelimiter : .extractAfterDelimiter) }
-                Button(bi("Giữa 2 dấu phân cách…", "Text Between Delimiters…")) { onCommand(addColumn ? .addExtractBetweenDelimiters : .extractBetweenDelimiters) }
-            } label: {
-                RibbonButton(title: bi("Trích xuất", "Extract"), symbol: "scissors", size: .large, disabledReason: reason)
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(!isEnabled)
-        } else {
-            RibbonButton(title: bi("Trích xuất", "Extract"), symbol: "scissors", size: .large, disabledReason: reason)
-        }
-    }
-
-    @ViewBuilder
-    private func dateMenu(addColumn: Bool) -> some View {
-        let isEnabled = context.selectedColumns.count == 1 &&
-            context.selectedColumns.first.flatMap { context.columnTypes[$0] } == .dateTime
-        let reason = isEnabled ? nil : bi("Chọn 1 cột kiểu Ngày/Giờ", "Select a single Date/DateTime column")
-        if scrollable {
-            Menu {
-                Button(bi("Năm (Year)", "Year")) { onCommand(addColumn ? .addDateYear : .dateYear) }
-                Button(bi("Quý (Quarter)", "Quarter")) { onCommand(addColumn ? .addDateQuarter : .dateQuarter) }
-                Button(bi("Tháng (Month)", "Month")) { onCommand(addColumn ? .addDateMonth : .dateMonth) }
-                Button(bi("Tên tháng (Name of Month)", "Name of Month")) { onCommand(addColumn ? .addDateMonthName : .dateMonthName) }
-                Button(bi("Ngày (Day)", "Day")) { onCommand(addColumn ? .addDateDay : .dateDay) }
-                Button(bi("Tên thứ (Name of Day)", "Name of Day")) { onCommand(addColumn ? .addDateDayName : .dateDayName) }
-                Divider()
-                Button(bi("Đầu tháng (Start of Month)", "Start of Month")) { onCommand(addColumn ? .addDateStartOfMonth : .dateStartOfMonth) }
-                Button(bi("Cuối tháng (End of Month)", "End of Month")) { onCommand(addColumn ? .addDateEndOfMonth : .dateEndOfMonth) }
-            } label: {
-                RibbonButton(title: bi("Ngày", "Date"), symbol: "calendar", size: .large, disabledReason: reason)
-            }
-            .menuStyle(.borderlessButton)
-            .disabled(!isEnabled)
-        } else {
-            RibbonButton(title: bi("Ngày", "Date"), symbol: "calendar", size: .large, disabledReason: reason)
-        }
-    }
-
-    @ViewBuilder
-    private var indexColumnMenu: some View {
-        if scrollable {
-            Menu {
-                Button(bi("Từ 0", "From 0")) { onCommand(.addIndexColumnFrom0) }
-                Button(bi("Từ 1", "From 1")) { onCommand(.addIndexColumnFrom1) }
-            } label: {
-                RibbonButton(
-                    title: bi("Cột chỉ mục", "Index Column"),
-                    symbol: "list.number",
-                    size: .large
-                )
-            }
-            .menuStyle(.borderlessButton)
-        } else {
-            RibbonButton(
-                title: bi("Cột chỉ mục", "Index Column"),
-                symbol: "list.number",
-                size: .large
-            )
+    private func perform(_ target: PQTarget) {
+        switch target {
+        case .command(let command): onCommand(command)
+        case .action(let action): onAction(action)
         }
     }
 }

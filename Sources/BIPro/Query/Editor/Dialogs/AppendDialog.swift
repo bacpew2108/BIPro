@@ -156,7 +156,7 @@ public struct AppendDialogContent: View {
                     } label: {
                         twoTablesDropdownLabel
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).biHover()
                 } else {
                     twoTablesDropdownLabel
                 }
@@ -217,6 +217,7 @@ public struct AppendDialogContent: View {
                             .padding(.vertical, 5)
                             .background(isSel ? DS.Palette.selectionSoft : Color.clear)
                             .contentShape(Rectangle())
+                            .biHover(.row)
                             .onTapGesture {
                                 selectedAvailable = candidate
                             }
@@ -249,7 +250,7 @@ public struct AppendDialogContent: View {
                     .background(DS.Palette.canvas)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(selectedAvailable == nil)
 
                 Button {
@@ -268,7 +269,7 @@ public struct AppendDialogContent: View {
                     .background(DS.Palette.canvas)
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(selectedToAppend == nil)
 
                 Spacer(minLength: 0)
@@ -326,6 +327,7 @@ public struct AppendDialogContent: View {
                         .padding(.vertical, 5)
                         .background(isSel ? DS.Palette.selectionSoft : Color.clear)
                         .contentShape(Rectangle())
+                        .biHover(.row)
                         .onTapGesture {
                             selectedToAppend = query
                         }

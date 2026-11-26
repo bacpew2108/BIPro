@@ -38,6 +38,12 @@ enum DS {
         static let controlFill = Color.dynamic(light: 0x767680, lightAlpha: 0.12, dark: 0x767680, darkAlpha: 0.26)
         static let searchFill = Color.dynamic(light: 0x767680, lightAlpha: 0.08, dark: 0x8E8E93, darkAlpha: 0.22)
         static let selectionSoft = Color.dynamic(light: 0x5B4BDB, lightAlpha: 0.12, dark: 0x9A8EFF, darkAlpha: 0.22)
+        /// Phase J: nền khi rê chuột (nút Ribbon của Power BI có nền xám nhạt bo góc, `docs/phase-j-evidence/vm-j/03`).
+        static let hoverFill = Color.dynamic(light: 0x000000, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.08)
+        /// Phase J: khung 1 px khi rê chuột (ô visual ở pane Visualizations, visual trên canvas; ảnh `04`, `06`).
+        static let hoverStroke = Color.dynamic(light: 0x6E6E73, lightAlpha: 0.75, dark: 0xAEAEB2, darkAlpha: 0.75)
+        /// Phase J: đầu thẻ bảng ở sơ đồ Model (kiểu dbdiagram, màu chàm của BI Pro thay xanh của dbdiagram).
+        static let diagramHeader = Color.dynamic(light: 0x3F33A6, dark: 0x5B4BDB)
         static let success = Color(hex: "#34C759")!
         static let warning = Color(hex: "#FF9F0A")!
         static let danger = Color(hex: "#FF453A")!

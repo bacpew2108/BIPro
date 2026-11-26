@@ -721,7 +721,7 @@ struct RibbonColumnQuickFormatRow: View {
             .frame(height: 22)
             .background(RoundedRectangle(cornerRadius: 4).fill(active ? DS.Palette.accentBrand.opacity(0.14) : DS.Palette.chrome))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
         .help(help)

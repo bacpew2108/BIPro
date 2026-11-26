@@ -118,7 +118,15 @@ struct RibbonCatalogDumpTests {
             ["workspace": "none", "tab": "none", "id": $0, "control": "unknown", "hasMenu": false, "availability": "always",
              "disabledReasonEn": "", "kind": "ribbon"]
         }
+        // Phase J: Ribbon Power Query (kind `pqribbon`, context = tab).
+        let pqRibbon: [[String: Any]] = QueryRibbonTab.allCases.flatMap { tab in
+            PQRibbonCatalog.groups(for: tab).flatMap(\.items).map { item in
+                ["id": item.id, "tab": tab.rawValue, "availability": item.disabledReason == nil ? "conditional" : "alwaysDisabled",
+                 "disabledReasonEn": item.disabledReason?.en ?? ""]
+            }
+        }
         let catalog: [String: Any] = [
+            "pqribbon": pqRibbon,
             "ribbon": allRows.map(dict) + unregistered,
             "visual": visuals,
             "workspace": WorkspaceMode.allCases.map(\.rawValue),

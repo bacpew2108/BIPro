@@ -60,7 +60,7 @@ struct QueryTabBar: View {
                 Button {
                     closeTab(at: index)
                 } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover(.fill(radius: 0))
             }
         }
         .foregroundStyle(selected ? DS.Palette.label : DS.Palette.secondaryLabel)
@@ -70,6 +70,7 @@ struct QueryTabBar: View {
         .overlay(alignment: .bottom) {
             if selected { Rectangle().fill(DS.Palette.accent).frame(height: 2) }
         }
+        .biHover(.fill(radius: 0))
         .onTapGesture(count: 2) {
             editingIndex = index
         }

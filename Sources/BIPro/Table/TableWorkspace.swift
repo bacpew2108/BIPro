@@ -103,12 +103,12 @@ struct MeasureFormulaBar: View {
                     .frame(width: 26, height: 22)
                     .background(RoundedRectangle(cornerRadius: 5).fill(DS.Palette.selectionSoft))
                 Button { state.cancelMeasureDraft() } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .foregroundStyle(canCancel ? DS.Palette.label : DS.Palette.tertiaryLabel)
                     .frame(height: 22)
                     .help(biN("Bỏ phần đang sửa", "Discard edit"))
                 Button { Task { await state.applyMeasureDraft() } } label: { Image(systemName: "checkmark") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .foregroundStyle(blocker == nil && !draft.isApplying ? DS.Palette.accent : DS.Palette.tertiaryLabel)
                     .frame(height: 22)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -336,7 +336,7 @@ struct DataGrid: NSViewRepresentable {
     }
 
     private static func cell(alignment: NSTextAlignment, color: NSColor) -> NSTextFieldCell {
-        let cell = NSTextFieldCell()
+        let cell = VCenteredTextFieldCell()
         cell.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
         cell.alignment = alignment
         cell.textColor = color

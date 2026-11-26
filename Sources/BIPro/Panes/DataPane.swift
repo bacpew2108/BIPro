@@ -168,7 +168,7 @@ struct DataPane: View {
                     .frame(height: 2)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -605,13 +605,14 @@ struct TreeRow: View {
         Group {
             if let dragField {
                 row
+                    .biHover(.row)
                     .onTapGesture(perform: action)
                     .onDrag { dragField.itemProvider }
                     .onHover { hovering = $0 }
                     .help(help ?? title)
             } else {
                 Button(action: action) { row }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover(.row)
                     .onHover { hovering = $0 }
                     .help(help ?? title)
             }
@@ -637,7 +638,7 @@ struct TreeRow: View {
                 if let checkbox {
                     if let onCheck {
                         Button(action: onCheck) { CheckboxMark(isOn: checkbox).frame(width: 18, height: 18).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                             .help(bi("Thêm hoặc bỏ khỏi visual đang chọn", "Add or remove from selected visual"))
                     } else {
                         CheckboxMark(isOn: checkbox)

@@ -99,7 +99,7 @@ struct QueryResultsView: View {
             } label: {
                 Label(copied ? bi("Đã chép", "Copied") : bi("Sao chép", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.borderlessButton).biHover()
             .fixedSize()   // Menu borderless tự giãn hết chiều ngang nếu không cố định kích thước.
             .disabled(!hasTable)
             .help(bi("Sao chép bảng kết quả hoặc xuất CSV", "Copy result table or export CSV"))

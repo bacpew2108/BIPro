@@ -67,7 +67,7 @@ struct ModelPropertiesPanel: View {
                 .frame(height: 32)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .hairline(.bottom)
 
             if cardsExpanded {
@@ -94,7 +94,7 @@ struct ModelPropertiesPanel: View {
                 Button { value.wrappedValue.toggle() } label: {
                     SwitchMark(isOn: value.wrappedValue)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .accessibilityLabel(option.title.localized)
                 .accessibilityValue(value.wrappedValue ? bi("Có", "Yes") : bi("Không", "No"))
 

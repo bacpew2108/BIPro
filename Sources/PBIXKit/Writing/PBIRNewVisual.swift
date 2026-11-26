@@ -39,6 +39,10 @@ public enum PBIRNewVisual {
         return defaultSchema
     }
 
+    /// Viền xám của visual dữ liệu mới tạo (Phase J, `specs/018-j-chinh-giao-dien/data-model.md` §1).
+    /// Bán kính 8 ghi hẳn: Power BI Desktop bo 8 px khi tệp không có `radius`, còn BI Pro vẽ góc vuông (cổng VM T013, 2026-11-26).
+    static let newVisualBorder = #"{"border":[{"properties":{"show":{"expr":{"Literal":{"Value":"true"}}},"color":{"solid":{"color":{"expr":{"Literal":{"Value":"'#B3B3B3'"}}}}},"radius":{"expr":{"Literal":{"Value":"8D"}}}}}]}"#
+
     public static func makeJSON(name: String, type: String, x: Int, y: Int, width: Int, height: Int, z: Int,
                                 schema: String? = nil, shapeKind: String = "rectangle",
                                 imageItemName: String? = nil, imageCaption: String? = nil) throws -> Data {
@@ -70,7 +74,9 @@ public enum PBIRNewVisual {
                 body = #"{"visualType":"image","drillFilterOtherVisuals":true}"#
             }
         default:
-            body = #"{"visualType":\#(token(type)),"drillFilterOtherVisuals":true}"#
+            // Phase J (FR-002): visual dữ liệu mới có viền xám bật sẵn. Power BI mặc định không viền (VM 2026-11-26); bật viền là
+            // quyết định của người dùng. Khoá `border.show/color/radius` đã khớp Power BI Desktop (cổng VM T013, `docs/phase-j-evidence/vm-j/gate-border.png`).
+            body = #"{"visualType":\#(token(type)),"visualContainerObjects":\#(newVisualBorder),"drillFilterOtherVisuals":true}"#
         }
         let tail = isInsertButton ? #","howCreated":"InsertVisualButton""# : ""
         let text = #"{"$schema":\#(token(schema ?? defaultSchema)),"name":\#(token(name)),"position":{"x":\#(x),"y":\#(y),"z":\#(z),"height":\#(height),"width":\#(width),"tabOrder":\#(z)},"visual":\#(body)\#(tail)}"#

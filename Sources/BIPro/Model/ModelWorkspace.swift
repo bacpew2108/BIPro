@@ -16,6 +16,11 @@ struct ModelWorkspace: View {
     /// Tab bố cục chờ xác nhận xoá (như hộp "Delete Layout" của Desktop).
     @State private var deleting: String?
     @FocusState private var renameFocused: Bool
+    /// Phase J: quan hệ và thẻ đang được rê chuột (tô sáng đường nối và hai dòng cột). Đường nối nhận rê chuột qua hai đường:
+    /// khoảng cách tới đường (`hoveredRelationship`) và phần tử ở điểm giữa (`hoveredHandle`, không chuyển sự kiện lên sơ đồ).
+    @State private var hoveredRelationship: String?
+    @State private var hoveredHandle: String?
+    @State private var hoveredTable: String?
 
     var body: some View {
         let _ = state.modelVersion   // vẽ lại khi mô hình đổi (Phase E)
@@ -120,32 +125,43 @@ struct ModelWorkspace: View {
 
     private var diagram: some View {
         let frames = layout
-        let size = CGSize(width: (frames.values.map(\.maxX).max() ?? 800) + 120, height: (frames.values.map(\.maxY).max() ?? 600) + 120)
+        let size = CGSize(width: (frames.values.map(\.maxX).max() ?? 800) + 160, height: (frames.values.map(\.maxY).max() ?? 600) + 120)
         let zoom = state.modelZoom
+        let routes = routes(frames)
+        let selected = selectedRelationship.map(key)
+        // Tô sáng: quan hệ đang chọn, đang rê, và mọi quan hệ của thẻ đang rê.
+        let active = activeRoutes(routes, selected: selected)
+        let activeIDs = Set(active.map(\.id))
+        // Đường được tô sáng vẽ sau cùng để nằm trên đường thường.
+        let ordered = routes.filter { !activeIDs.contains($0.id) } + active
         return ScrollView([.horizontal, .vertical]) {
             ZStack(alignment: .topLeading) {
                 DotGrid().frame(width: size.width, height: size.height)
-                    .onTapGesture { state.relationship = nil }
-                ForEach(state.workspace.metadata?.relationships ?? [], id: \.self) { r in
-                    if let from = frames[r.fromTable], let to = frames[r.toTable] {
-                        RelationshipLine(relationship: r, from: from, to: to,
-                                         fromRow: rowOffset(r.fromTable, r.fromColumn), toRow: rowOffset(r.toTable, r.toColumn),
-                                         isSelected: state.relationship == key(r),
-                                         isRelated: state.table == r.fromTable || state.table == r.toTable)
-                            .onTapGesture { state.relationship = key(r) }
-                    }
+                    .onTapGesture { state.relationship = nil }   // biHover-exempt: nền sơ đồ, bấm để bỏ chọn
+                ForEach(ordered) { route in
+                    DiagramLine(relationship: route.relationship, points: route.points, sides: route.sides,
+                                emphasis: emphasis(route, selected: selected, active: active),
+                                onSelect: { state.relationship = route.id },
+                                onHandleHover: { inside in
+                                    if inside { hoveredHandle = route.id } else if hoveredHandle == route.id { hoveredHandle = nil }
+                                })
                 }
                 ForEach(state.workspace.userTables, id: \.id) { table in
                     if let frame = frames[table.name] {
-                        TableCard(state: state, table: table, keys: keyColumns(table.name),
-                                  isSelected: state.table == table.name, selectedRelationship: selectedRelationship)
+                        DiagramTableCard(state: state, table: table, keys: keyColumns(table.name),
+                                         isSelected: state.table == table.name,
+                                         highlighted: highlightedColumns(table.name, active),
+                                         onHover: { inside in
+                                             if inside { hoveredTable = table.name } else if hoveredTable == table.name { hoveredTable = nil }
+                                         })
                             .frame(width: frame.width, height: frame.height)
                             // Chỉ thanh tiêu đề kéo được thẻ; hàng cột dành cho kéo thả tạo quan hệ.
                             .overlay(alignment: .top) {
                                 // Vùng kéo chừa lại nút "…" ở bên phải để bấm được menu của thẻ.
                                 HStack(spacing: 0) {
                                     Color.clear.contentShape(Rectangle())
-                                        .gesture(DragGesture()
+                                        // Đo theo toạ độ màn hình: đo theo toạ độ của chính thẻ đang di chuyển thì thẻ chỉ đi nửa quãng chuột.
+                                        .gesture(DragGesture(coordinateSpace: .global)
                                             .onChanged { value in
                                                 let origin = dragOrigin[table.name] ?? frames[table.name]?.origin ?? .zero
                                                 if dragOrigin[table.name] == nil { dragOrigin[table.name] = origin }
@@ -157,29 +173,91 @@ struct ModelWorkspace: View {
                                             .onEnded { _ in dragOrigin[table.name] = nil })
                                     Color.clear.frame(width: 34).allowsHitTesting(false)
                                 }
-                                .frame(height: 36)
+                                .frame(height: DiagramMetrics.header)
                             }
                             .offset(x: frame.minX, y: frame.minY)
-                            .onTapGesture { state.select(table: table.name); state.relationship = nil }
+                            .onTapGesture { state.select(table: table.name); state.relationship = nil }   // biHover-exempt: thẻ bảng đã đổi viền khi rê
                     }
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
+            // Rê chuột trúng đường (cách ≤ 6 pt, không nằm trên thẻ) thì tô sáng quan hệ đó.
+            .onContinuousHover { phase in
+                guard case .active(let point) = phase, !frames.values.contains(where: { $0.contains(point) }) else {
+                    hoveredRelationship = nil
+                    return
+                }
+                let nearest = routes.map { ($0.id, DiagramRoute.distance(point, to: $0.points)) }.min { $0.1 < $1.1 }
+                hoveredRelationship = nearest.flatMap { $0.1 <= 7 ? $0.0 : nil }
+            }
             .scaleEffect(zoom, anchor: .topLeading)
             .frame(width: size.width * zoom, height: size.height * zoom, alignment: .topLeading)
         }
         .background(DS.Palette.backdrop)
     }
 
-    /// Vertical offset of a column row inside its card, so lines meet the key column like in Power BI.
-    private func rowOffset(_ table: String, _ column: String) -> CGFloat? {
-        guard let index = state.workspace.columns(of: table).firstIndex(where: { $0.name == column }) else { return nil }
-        return 46 + CGFloat(index) * 22 + 11
+    private struct Route: Identifiable {
+        let id: String
+        let relationship: ModelMetadata.Relationship
+        /// Từ đầu "một" (`to`) tới đầu "nhiều" (`from`).
+        let points: [CGPoint]
+        let sides: (CGFloat, CGFloat)
+    }
+
+    /// Lộ trình mọi quan hệ có đủ hai thẻ; các đường cùng ra từ một cột (đầu `to`) dùng chung trục dọc.
+    private func routes(_ frames: [String: CGRect]) -> [Route] {
+        let visible = (state.workspace.metadata?.relationships ?? []).filter { frames[$0.fromTable] != nil && frames[$0.toTable] != nil }
+        let sources = Dictionary(grouping: visible) { "\($0.toTable)\u{1}\($0.toColumn)" }
+        return visible.map { r in
+            let a = frames[r.toTable]!, b = frames[r.fromTable]!
+            let targets = sources["\(r.toTable)\u{1}\(r.toColumn)"]?.compactMap { frames[$0.fromTable] } ?? [b]
+            return Route(id: key(r), relationship: r,
+                         points: DiagramRoute.points(a: a, ay: rowY(a, r.toTable, r.toColumn), b: b, by: rowY(b, r.fromTable, r.fromColumn),
+                                                     trunkX: DiagramRoute.sharedTrunk(source: a, targets: targets)),
+                         sides: DiagramRoute.sides(a: a, b: b))
+        }
+    }
+
+    private func activeRoutes(_ routes: [Route], selected: String?) -> [Route] {
+        routes.filter { route in
+            if route.id == selected || route.id == hoveredRelationship || route.id == hoveredHandle { return true }
+            guard let table = hoveredTable else { return false }
+            return table == route.relationship.fromTable || table == route.relationship.toTable
+        }
+    }
+
+    /// Các cột của `table` thuộc một quan hệ đang được tô sáng.
+    private func highlightedColumns(_ table: String, _ active: [Route]) -> Set<String> {
+        var columns: Set<String> = []
+        for route in active {
+            if route.relationship.fromTable == table { columns.insert(route.relationship.fromColumn) }
+            if route.relationship.toTable == table { columns.insert(route.relationship.toColumn) }
+        }
+        return columns
+    }
+
+    private func emphasis(_ route: Route, selected: String?, active: [Route]) -> DiagramLine.Emphasis {
+        if route.id == selected { return .selected }
+        if route.id == hoveredRelationship || route.id == hoveredHandle { return .hovered }
+        if active.contains(where: { $0.id == route.id }) { return .highlighted }
+        if state.table == route.relationship.fromTable || state.table == route.relationship.toTable { return .related }
+        return .normal
+    }
+
+    /// Toạ độ y của dòng cột trong sơ đồ (cột nằm ngoài phần thẻ đang hiện thì dừng sát đáy thẻ).
+    private func rowY(_ frame: CGRect, _ table: String, _ column: String) -> CGFloat {
+        guard let index = state.workspace.columns(of: table).firstIndex(where: { $0.name == column }) else { return frame.midY }
+        return min(frame.minY + DiagramMetrics.rowCenter(index), frame.maxY - 8)
     }
 
     private func keyColumns(_ table: String) -> (pk: Set<String>, fk: Set<String>) {
         let rels = state.workspace.metadata?.relationships ?? []
-        return (Set(rels.filter { $0.toTable == table }.map(\.toColumn)), Set(rels.filter { $0.fromTable == table }.map(\.fromColumn)))
+        // Cột đầu "một" in đậm kèm khoá; đầu "nhiều" kèm biểu tượng liên kết.
+        let one = rels.filter { $0.toTable == table && !$0.cardinality.hasSuffix("M") }.map(\.toColumn)
+            + rels.filter { $0.fromTable == table && !$0.cardinality.hasPrefix("M") }.map(\.fromColumn)
+        let many = rels.filter { $0.fromTable == table && $0.cardinality.hasPrefix("M") }.map(\.fromColumn)
+            + rels.filter { $0.toTable == table && $0.cardinality.hasSuffix("M") }.map(\.toColumn)
+        return (Set(one), Set(many))
     }
 
     // MARK: Bottom bar & sidebar
@@ -210,6 +288,7 @@ struct ModelWorkspace: View {
                             }
                         }
                         .contentShape(Rectangle())
+                        .biHover(.fill(radius: 0))
                         .onTapGesture(count: 2) { if index > 0 { startRename(name) } else { state.selectDiagram(name) } }
                         .onTapGesture { state.selectDiagram(name) }
                         .contextMenu {
@@ -226,7 +305,7 @@ struct ModelWorkspace: View {
                     .frame(width: 26, height: 26)
                     .background(RoundedRectangle(cornerRadius: 3).fill(state.workspace.diagramLayout != nil ? DS.Palette.accentBrand : DS.Palette.tertiaryLabel.opacity(0.45)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.leading, 4)
             .help(bi("Thêm bố cục mới", "Add new layout"))
             .disabled(state.workspace.diagramLayout == nil)
@@ -237,7 +316,7 @@ struct ModelWorkspace: View {
                         Button(table) { state.addTableToCurrentDiagram(table, frames: layout) }
                     }
                 } label: { Label(bi("Thêm bảng", "Add table"), systemImage: "rectangle.badge.plus") }
-                    .menuStyle(.borderlessButton).fixedSize().font(DS.Typeface.bodySmall)
+                    .menuStyle(.borderlessButton).biHover().fixedSize().font(DS.Typeface.bodySmall)
                     .disabled(layout.count >= state.workspace.userTables.count)
             }
             Spacer()
@@ -295,179 +374,6 @@ struct DotGrid: View {
                 y += 16
             }
         }
-    }
-}
-
-struct TableCard: View {
-    let state: DocumentState
-    let table: ModelMetadata.Table
-    let keys: (pk: Set<String>, fk: Set<String>)
-    let isSelected: Bool
-    let selectedRelationship: ModelMetadata.Relationship?
-
-    var body: some View {
-        let columns = state.workspace.columns(of: table.name)
-        let measures = state.workspace.measures(of: table.name)
-        VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: table.name.lowercased().hasPrefix("fact") ? "tablecells.fill" : "tablecells")
-                    .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.table)
-                Text(table.name).font(DS.Typeface.headlineSmall).lineLimit(1)
-                    .axID(AXID.modelTable(table.name))
-                Spacer()
-                Menu {
-                    Button(table.isHidden ? bi("Hiện bảng trong chế độ báo cáo", "Unhide in report view") : bi("Ẩn bảng trong chế độ báo cáo", "Hide in report view")) {
-                        state.setTableHidden(table.name, hidden: !table.isHidden)
-                    }
-                    .disabled(state.modelEditingBlocker != nil)
-                    if state.diagramTables(state.currentDiagram) != nil {
-                        Divider()
-                        Button(bi("Gỡ khỏi bố cục này", "Remove from this layout")) { state.removeTableFromCurrentDiagram(table.name) }
-                    }
-                } label: {
-                    Image(systemName: table.isHidden ? "eye.slash" : "ellipsis").font(.system(size: 10)).foregroundStyle(DS.Palette.tertiaryLabel)
-                }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 18)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 36)
-            .background(isSelected ? DS.Palette.selectionSoft : DS.Palette.chrome)
-            .hairline(.bottom)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(columns, id: \.id) { column in
-                        let highlighted = selectedRelationship.map {
-                            ($0.fromTable == table.name && $0.fromColumn == column.name) || ($0.toTable == table.name && $0.toColumn == column.name)
-                        } ?? false
-                        row(symbol: keys.pk.contains(column.name) || keys.fk.contains(column.name) ? "key.horizontal" : columnSymbol(column),
-                            tint: keys.pk.contains(column.name) || keys.fk.contains(column.name) ? DS.Palette.danger : DS.Palette.secondaryLabel,
-                            title: column.name, mono: keys.pk.contains(column.name) || keys.fk.contains(column.name),
-                            badge: keys.pk.contains(column.name) ? "PK" : (keys.fk.contains(column.name) ? "FK" : (column.kind == .calculated ? "DAX" : nil)),
-                            hidden: column.isHidden, highlighted: highlighted)
-                            // Kéo cột này thả lên cột của bảng khác để tạo quan hệ (Phase E). NSItemProvider vì `.draggable` không chạy (R9).
-                            .onDrag { NSItemProvider(object: Self.dragPayload(table: table.name, column: column.name) as NSString) }
-                            .onDrop(of: [.plainText], isTargeted: nil) { providers in
-                                guard let provider = providers.first else { return false }
-                                let target = RelationshipDraft.ColumnRef(table: table.name, column: column.name)
-                                _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-                                    guard let text = object as? String, let source = Self.parseDragPayload(text) else { return }
-                                    DispatchQueue.main.async { state.proposeRelationship(drag: source, drop: target) }
-                                }
-                                return true
-                            }
-                    }
-                    ForEach(measures, id: \.name) { m in
-                        row(symbol: "function", tint: DS.Palette.measure, title: m.name, mono: false, badge: nil, hidden: m.isHidden, highlighted: false)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-        }
-        .background(DS.Palette.canvas)
-        .opacity(table.isHidden ? 0.55 : 1)
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.tile))
-        .overlay(RoundedRectangle(cornerRadius: DS.Radius.tile).strokeBorder(isSelected ? DS.Palette.accent : DS.Palette.separator, lineWidth: isSelected ? 1.5 : 1))
-        .shadow(color: .black.opacity(isSelected ? 0.10 : 0.05), radius: isSelected ? 10 : 2, y: isSelected ? 4 : 1)
-    }
-
-    static func dragPayload(table: String, column: String) -> String { "bipro-column\t\(table)\t\(column)" }
-
-    static func parseDragPayload(_ text: String) -> RelationshipDraft.ColumnRef? {
-        let parts = text.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-        return parts.count == 3 && parts[0] == "bipro-column" ? RelationshipDraft.ColumnRef(table: parts[1], column: parts[2]) : nil
-    }
-
-    private func row(symbol: String, tint: Color, title: String, mono: Bool, badge: String?, hidden: Bool, highlighted: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 10)).foregroundStyle(tint).frame(width: 14)
-            Text(title).font(mono ? DS.Typeface.mono : DS.Typeface.bodySmall)
-                .foregroundStyle(highlighted ? DS.Palette.accent : (hidden ? DS.Palette.tertiaryLabel : DS.Palette.label))
-                .lineLimit(1)
-            if hidden { Image(systemName: "eye.slash").font(.system(size: 8)).foregroundStyle(DS.Palette.tertiaryLabel) }
-            Spacer(minLength: 0)
-            if let badge { Text(badge).font(DS.Typeface.labelSmall).foregroundStyle(badge == "DAX" ? DS.Palette.indigo : DS.Palette.accent) }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 22)
-        .background(highlighted ? DS.Palette.selectionSoft : .clear)
-    }
-}
-
-/// A relationship drawn as a curve between two cards: `*` on the many side, `1` on the one side,
-/// arrows pointing in the filter direction, dashed when inactive.
-struct RelationshipLine: View {
-    let relationship: ModelMetadata.Relationship
-    let from: CGRect
-    let to: CGRect
-    let fromRow: CGFloat?
-    let toRow: CGFloat?
-    let isSelected: Bool
-    let isRelated: Bool
-
-    var body: some View {
-        let (start, end, startSide, endSide) = anchors
-        let path = curve(start, end, startSide, endSide)
-        let color = isSelected ? DS.Palette.accent : (isRelated ? DS.Palette.accent.opacity(0.6) : Color(hex: "#8E8E93")!)
-        ZStack {
-            path.stroke(color, style: StrokeStyle(lineWidth: isSelected ? 2.2 : 1.4, lineCap: .round,
-                                                  dash: relationship.isActive ? [] : [6, 4]))
-            arrow(on: path, color: color)
-            marker(relationship.cardinality.hasPrefix("M") ? "*" : "1", at: start, side: startSide, color: color)
-            marker(relationship.cardinality.hasSuffix("M") ? "*" : "1", at: end, side: endSide, color: color)
-        }
-        .contentShape(path.strokedPath(StrokeStyle(lineWidth: 12)))
-        .help("\(relationship.fromTable)[\(relationship.fromColumn)] \(relationship.cardinality.replacingOccurrences(of: "M", with: "*")) \(relationship.toTable)[\(relationship.toColumn)]")
-    }
-
-    /// Connect facing edges at the key column rows.
-    private var anchors: (CGPoint, CGPoint, CGFloat, CGFloat) {
-        func y(_ rect: CGRect, _ row: CGFloat?) -> CGFloat {
-            guard let row, row < rect.height - 8 else { return rect.midY }
-            return rect.minY + row
-        }
-        if from.midX <= to.midX {
-            return (CGPoint(x: from.maxX, y: y(from, fromRow)), CGPoint(x: to.minX, y: y(to, toRow)), 1, -1)
-        }
-        return (CGPoint(x: from.minX, y: y(from, fromRow)), CGPoint(x: to.maxX, y: y(to, toRow)), -1, 1)
-    }
-
-    private func curve(_ a: CGPoint, _ b: CGPoint, _ sa: CGFloat, _ sb: CGFloat) -> Path {
-        let bend = max(60, abs(b.x - a.x) * 0.4)
-        var p = Path()
-        p.move(to: a)
-        p.addCurve(to: b, control1: CGPoint(x: a.x + sa * bend, y: a.y), control2: CGPoint(x: b.x + sb * bend, y: b.y))
-        return p
-    }
-
-    /// Filter flows from the one side (`to`) to the many side (`from`); both ways when bidirectional.
-    private func arrow(on path: Path, color: Color) -> some View {
-        let mid = path.trimmedPath(from: 0.48, to: 0.52)
-        let points = (mid.currentPoint, path.trimmedPath(from: 0, to: 0.48).currentPoint)
-        return Canvas { context, _ in
-            guard let tip = points.1, let tail = points.0 else { return }
-            func head(_ from: CGPoint, _ to: CGPoint) {
-                let angle = atan2(to.y - from.y, to.x - from.x)
-                var p = Path()
-                p.move(to: to)
-                p.addLine(to: CGPoint(x: to.x - 9 * cos(angle - 0.45), y: to.y - 9 * sin(angle - 0.45)))
-                p.addLine(to: CGPoint(x: to.x - 9 * cos(angle + 0.45), y: to.y - 9 * sin(angle + 0.45)))
-                p.closeSubpath()
-                context.fill(p, with: .color(color))
-            }
-            head(tail, tip)
-            if relationship.crossFilteringBehavior == 2 { head(tip, tail) }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func marker(_ text: String, at point: CGPoint, side: CGFloat, color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(color)
-            .frame(width: 15, height: 15)
-            .background(Circle().fill(DS.Palette.canvas))
-            .overlay(Circle().strokeBorder(color, lineWidth: 1))
-            .position(x: point.x + side * 12, y: point.y)
     }
 }
 

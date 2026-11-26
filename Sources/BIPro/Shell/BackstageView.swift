@@ -83,7 +83,7 @@ struct BackstageView: View {
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover(.row)
             .padding(.horizontal, 12)
             .padding(.top, 10)
             .padding(.bottom, 8)
@@ -137,7 +137,7 @@ struct BackstageView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover(.row)
         .disabled(!item.isSupported)
         .opacity(item.isSupported ? 1 : 0.48)
         .help(item.disabledReason?.localized ?? item.title.localized)
@@ -209,7 +209,7 @@ struct BackstageView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(DS.Palette.separator))
                     .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover(.row)
             }
 
             RecentFilesList(entries: recentEntries ?? RecentFileEntry.load(), area: "backstage") { url in
@@ -315,7 +315,7 @@ struct BackstageView: View {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(DS.Palette.separator))
             .opacity(disabled ? 0.5 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover(.row)
         .disabled(disabled)
     }
 

@@ -64,7 +64,7 @@ struct OptionsDialog: View {
                         .foregroundStyle(DS.Palette.secondaryLabel)
                         .frame(width: 24, height: 24)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover(.row)
                 .accessibilityLabel(tr(.cancel))
                 .axID(AXID.dialog("options", "close"))
             }
@@ -167,7 +167,7 @@ struct OptionsDialog: View {
                 .background(selected ? DS.Palette.selectionSoft : .clear)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover(.row)
         .disabled(!section.available)
         .opacity(section.available ? 1 : 0.55)
         .help(section.available ? section.title.localized : bi("Mục này chưa hỗ trợ trên BI Pro.", "Not supported in BI Pro yet."))
@@ -251,7 +251,7 @@ struct OptionsDialog: View {
                     Button { preferences.language = lang } label: {
                         radioRow(label, selected: preferences.language == lang)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
             }
         }
@@ -269,7 +269,7 @@ struct OptionsDialog: View {
                     Button { preferences.appearance = item } label: {
                         radioRow(label, selected: preferences.appearance == item)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
             }
 
@@ -321,7 +321,7 @@ struct OptionsDialog: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
     }

@@ -126,7 +126,7 @@ struct NavigatorTreeView: View {
                 .frame(height: 26)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover(.row)
 
             if isRootExpanded {
                 // Group 1: File, Sheet, Table, Record
@@ -169,7 +169,7 @@ struct NavigatorTreeView: View {
             } label: {
                 CheckboxMark(isOn: isChecked)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover(.row)
 
             itemIcon(for: item.kind, isSelected: isSelected)
                 .frame(width: 16)
@@ -196,6 +196,7 @@ struct NavigatorTreeView: View {
             }
         }
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             Task {
                 await state.showPreview(item.id)

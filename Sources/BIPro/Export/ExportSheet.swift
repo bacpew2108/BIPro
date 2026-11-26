@@ -125,6 +125,6 @@ struct ExportSheet: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 }

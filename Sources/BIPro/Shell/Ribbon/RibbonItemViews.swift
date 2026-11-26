@@ -22,6 +22,8 @@ struct RibbonMenuButton<Label: View, MenuContent: View>: View {
     let accessibilityLabel: String
     /// `true`: nút giãn hết bề ngang (ô thả trường ở pane Filters) thay vì co theo nội dung.
     var expands: Bool = false
+    /// Phase J: cho phép nhãn co lại (rút "…") thay vì giữ cỡ tự nhiên.
+    var truncates: Bool = false
     @ViewBuilder let menuContent: () -> MenuContent
     @ViewBuilder let label: () -> Label
 
@@ -38,9 +40,9 @@ struct RibbonMenuButton<Label: View, MenuContent: View>: View {
                 label()
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .menuIndicator(.hidden)
-            .fixedSize(horizontal: !expands, vertical: true)
+            .fixedSize(horizontal: !expands && !truncates, vertical: true)
             .frame(maxWidth: expands ? .infinity : nil)
             .help(help)
             .accessibilityLabel(accessibilityLabel)
@@ -56,6 +58,8 @@ struct RibbonItemView: View {
     let context: RibbonContext
     let tabID: RibbonTabID
     var onOpenAbout: () -> Void = {}
+    /// Mức co của nhóm chứa nút này (Phase J).
+    var density: RibbonDensity = .regular
 
     @State private var showMoreVisuals = false
     @State private var showShapesPopover = false
@@ -122,7 +126,7 @@ struct RibbonItemView: View {
         let enabled = item.availability.isEnabled(in: context)
         let reason = item.availability.disabledReason(in: context)
         let isOn = isToggle && isOnState(for: item.id)
-        let tip = tooltipText(for: item, reason: reason)
+        let tip = tooltipText(for: item, reason: reason, showsText: density != .iconOnly)
 
         if item.id == .sqlServer && enabled {
             RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
@@ -188,7 +192,7 @@ struct RibbonItemView: View {
             } label: {
                 largeLabel(item: item, isOn: showShapesPopover, enabled: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(tip)
             .accessibilityLabel(item.title.localized)
             .popover(isPresented: $showShapesPopover, arrowEdge: .bottom) {
@@ -314,7 +318,7 @@ struct RibbonItemView: View {
             } label: {
                 largeLabel(item: item, isOn: showMoreVisuals, enabled: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(tip)
             .accessibilityLabel(item.title.localized)
             .popover(isPresented: $showMoreVisuals, arrowEdge: .bottom) {
@@ -332,7 +336,7 @@ struct RibbonItemView: View {
             } label: {
                 largeLabel(item: item, isOn: isOn, enabled: enabled)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(!enabled)
             .opacity(enabled ? 1 : 0.45)
             .help(tip)
@@ -344,21 +348,26 @@ struct RibbonItemView: View {
     private func largeLabel(item: RibbonItemSpec, isOn: Bool, enabled: Bool) -> some View {
         let formattedTitle = Self.balancedTwoLineTitle(item.title.localized, hasMenu: item.hasMenu)
         let chevronBelow = item.hasMenu && !formattedTitle.contains("\n") && item.title.localized.count >= 7
+        let tight = density != .regular
+        let fontSize: CGFloat = tight ? 10 : 11
 
-        return VStack(spacing: 2) {
+        if density == .iconOnly {
+            return AnyView(iconOnlyLabel(item: item, isOn: isOn, enabled: enabled))
+        }
+        return AnyView(VStack(spacing: tight ? 1 : 2) {
             Image(systemName: item.symbol)
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(
                     enabled ? item.tint.primary : DS.Palette.secondaryLabel,
                     enabled ? item.tint.secondary : DS.Palette.tertiaryLabel
                 )
-                .font(.system(size: 20, weight: .regular))
-                .frame(width: UIMetrics.ribbonIcon, height: UIMetrics.ribbonIcon)
+                .font(.system(size: tight ? 16 : 20, weight: .regular))
+                .frame(width: tight ? 22 : UIMetrics.ribbonIcon, height: tight ? 22 : UIMetrics.ribbonIcon)
 
             if chevronBelow {
                 VStack(spacing: 1) {
                     Text(formattedTitle)
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.system(size: fontSize, weight: .regular))
                         .foregroundStyle(DS.Palette.label)
                         .lineLimit(1)
                         .fixedSize()
@@ -369,7 +378,7 @@ struct RibbonItemView: View {
             } else {
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
                     Text(formattedTitle)
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.system(size: fontSize, weight: .regular))
                         .foregroundStyle(DS.Palette.label)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -382,9 +391,9 @@ struct RibbonItemView: View {
                 }
             }
         }
-        .padding(.horizontal, 3)
+        .padding(.horizontal, tight ? 1 : 3)
         .padding(.vertical, 3)
-        .frame(minWidth: 42, minHeight: 68, alignment: .top)
+        .frame(minWidth: tight ? 32 : 42, minHeight: tight ? 62 : 68, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 4)
                 .fill(isOn ? DS.Palette.accentBrand.opacity(0.14) : .clear)
@@ -393,6 +402,29 @@ struct RibbonItemView: View {
             RoundedRectangle(cornerRadius: 4)
                 .strokeBorder(isOn ? DS.Palette.accentBrand.opacity(0.4) : .clear, lineWidth: 0.75)
         )
+        .contentShape(Rectangle()))
+    }
+
+    /// Mức chỉ biểu tượng: một hàng biểu tượng (kèm mũi tên menu), xếp ba hàng trong cột.
+    private func iconOnlyLabel(item: RibbonItemSpec, isOn: Bool, enabled: Bool) -> some View {
+        HStack(spacing: 1) {
+            Image(systemName: item.symbol)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(
+                    enabled ? item.tint.primary : DS.Palette.secondaryLabel,
+                    enabled ? item.tint.secondary : DS.Palette.tertiaryLabel
+                )
+                .font(.system(size: 13, weight: .regular))
+                .frame(width: 18, height: 18)
+            if item.hasMenu {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 7, weight: .semibold))
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+            }
+        }
+        .padding(.horizontal, 3)
+        .frame(minWidth: 26, minHeight: 22)
+        .background(RoundedRectangle(cornerRadius: 4).fill(isOn ? DS.Palette.accentBrand.opacity(0.14) : .clear))
         .contentShape(Rectangle())
     }
 
@@ -428,7 +460,8 @@ struct RibbonItemView: View {
             return false
         }()
         let isOn = isToggle && isOnState(for: child.id)
-        let tip = tooltipText(for: child, reason: reason)
+        let showsText = density == .regular || density == .compact
+        let tip = tooltipText(for: child, reason: reason, showsText: showsText)
 
         Button {
             if child.id == .downloadTheme {
@@ -448,11 +481,13 @@ struct RibbonItemView: View {
                     )
                     .font(.system(size: 12, weight: .regular))
                     .frame(width: 15, height: 15)
-                Text(child.title.localized)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(DS.Palette.label)
-                    .lineLimit(1)
-                    .fixedSize()
+                if showsText {
+                    Text(child.title.localized)
+                        .font(.system(size: density == .regular ? 11 : 10, weight: .regular))
+                        .foregroundStyle(DS.Palette.label)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 if child.hasMenu {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 7, weight: .semibold))
@@ -467,7 +502,7 @@ struct RibbonItemView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
         .help(tip)
@@ -482,7 +517,7 @@ struct RibbonItemView: View {
         let enabled = item.availability.isEnabled(in: context)
         let reason = item.availability.disabledReason(in: context)
         let checked = isOnState(for: item.id)
-        let tip = tooltipText(for: item, reason: reason)
+        let tip = tooltipText(for: item, reason: reason, showsText: true)
 
         return Button {
             RibbonActions.perform(item.id, state: state, tab: tabID)
@@ -512,7 +547,7 @@ struct RibbonItemView: View {
             .frame(height: 20, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
         .help(tip)
@@ -535,9 +570,15 @@ struct RibbonItemView: View {
 
     // MARK: - Helpers
 
-    private func tooltipText(for item: RibbonItemSpec, reason: Bilingual?) -> String {
+    /// Tooltip của một nút: lý do nếu đang tắt (kèm tên nút khi mức co ẩn chữ), không thì tên nút.
+    static func tooltip(title: String, reason: String?, showsText: Bool) -> String {
+        guard let reason else { return title }
+        return showsText ? reason : "\(title): \(reason)"
+    }
+
+    private func tooltipText(for item: RibbonItemSpec, reason: Bilingual?, showsText: Bool) -> String {
         if let reason {
-            return reason.localized
+            return Self.tooltip(title: item.title.localized, reason: reason.localized, showsText: showsText)
         }
         if item.id == .sqlServer {
             return bi(
@@ -584,7 +625,7 @@ struct MoreVisualsPopoverView: View {
                             .padding(4)
                             .background(RoundedRectangle(cornerRadius: 6).fill(DS.Palette.chrome))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover(.outline)
                         .accessibilityLabel(entry.name)
                         .axID(AXID.visualMore(entry.type))
                     }

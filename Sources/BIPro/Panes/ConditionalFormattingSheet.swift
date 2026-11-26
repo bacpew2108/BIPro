@@ -57,7 +57,7 @@ struct ConditionalFormattingSheet: View {
                     .font(DS.Typeface.headlineLarge)
                 Spacer()
                 Button(bi("Đóng", "Close")) { isPresented = false }
-                    .buttonStyle(.plain).foregroundStyle(DS.Palette.secondaryLabel)
+                    .buttonStyle(.plain).biHover().foregroundStyle(DS.Palette.secondaryLabel)
             }
 
             if valueFields.isEmpty {

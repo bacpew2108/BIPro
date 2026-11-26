@@ -162,7 +162,7 @@ struct RibbonChartView: View {
         }
         if interactive {
             content
-                .onTapGesture { location in
+                .onTapGesture { location in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                     context.actions.select(pointAt(location), NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control))
                 }
                 .onContinuousHover { phase in

@@ -479,7 +479,7 @@ struct TreemapView: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { loc in
+                .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                     let tile = findTile(at: loc, in: tiles)
                     let isAdditive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)
                     context.actions.select(tile?.pointID, isAdditive)

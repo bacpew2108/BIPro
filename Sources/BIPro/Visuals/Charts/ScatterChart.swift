@@ -226,7 +226,7 @@ struct ScatterChartView: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture { loc in
+            .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                 guard interactive else { return }
                 let hit = nearestBubble(at: loc, layout: l, left: leftMargin, top: topMargin, plotW: plotW, plotH: plotH)
                 let additive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)

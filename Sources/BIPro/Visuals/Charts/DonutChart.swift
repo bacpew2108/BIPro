@@ -607,7 +607,7 @@ private struct DonutEventModifier: ViewModifier {
                         context.actions.contextMenu(ptID, loc)
                     }
                 }
-                .onTapGesture { loc in
+                .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                     let slice = findSlice(at: loc)
                     let isAdditive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)
                     context.actions.select(slice?.pointID, isAdditive)

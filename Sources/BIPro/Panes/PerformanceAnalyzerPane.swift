@@ -106,7 +106,7 @@ struct PerformanceAnalyzerPane: View {
                     Text(bi("Tổng truy vấn: \(Int(recorder.entries.reduce(0) { $0 + $1.queryMs }.rounded())) ms", "Total DAX time: \(Int(recorder.entries.reduce(0) { $0 + $1.queryMs }.rounded())) ms"))
                         .font(DS.Typeface.label).foregroundStyle(DS.Palette.label)
                     Spacer()
-                    Button(bi("Xoá", "Clear")) { recorder.clear() }.buttonStyle(.plain).font(DS.Typeface.bodySmall)
+                    Button(bi("Xoá", "Clear")) { recorder.clear() }.buttonStyle(.plain).biHover().font(DS.Typeface.bodySmall)
                         .foregroundStyle(DS.Palette.accent)
                 }
                 .padding(.horizontal, 12).padding(.bottom, 4)
@@ -147,6 +147,6 @@ struct PerformanceAnalyzerPane: View {
             .padding(.horizontal, 12).padding(.vertical, 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 }

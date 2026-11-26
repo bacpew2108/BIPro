@@ -53,7 +53,7 @@ struct ColumnPropertiesEditor: View {
                     Divider()
                     Button(bi("Bỏ định dạng", "Clear format")) { format = ""; commit(ColumnPatch(formatString: .clear), key: "format") }
                 } label: { Image(systemName: "chevron.down.circle") }
-                    .menuStyle(.borderlessButton).frame(width: 22).disabled(blocker != nil)
+                    .menuStyle(.borderlessButton).biHover().frame(width: 22).disabled(blocker != nil)
             }
             if column.dataType.isNumeric {
                 picker(bi("Tổng hợp", "Summarize"), selection: Binding(get: { column.summarizeBy },

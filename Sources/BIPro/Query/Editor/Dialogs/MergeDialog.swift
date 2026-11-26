@@ -188,7 +188,7 @@ public struct MergeDialogContent: View {
                     } label: {
                         secondQueryDropdownLabel
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).biHover()
                 } else {
                     secondQueryDropdownLabel
                 }
@@ -228,7 +228,7 @@ public struct MergeDialogContent: View {
                     } label: {
                         joinChoiceDropdownLabel
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).biHover()
                 } else {
                     joinChoiceDropdownLabel
                 }
@@ -325,6 +325,7 @@ public struct MergeDialogContent: View {
                     }
                     .hairline(.trailing)
                     .contentShape(Rectangle())
+                    .biHover(.row)
                     .onTapGesture {
                         if isLeft {
                             model.toggleLeft(col.name)

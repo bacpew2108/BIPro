@@ -163,6 +163,10 @@ final class DocumentState {
     let perf = PerformanceRecorder()
     /// Trạng thái thu gọn pane theo cửa sổ (Phase H / US5, không lưu). Filters thu gọn mặc định như Desktop.
     var filtersCollapsed = true
+    /// Phase J (FR-001a): người dùng đã đóng dải "Cần dữ liệu để dựng visual"; chỉ trong phiên của tài liệu này, không lưu tệp.
+    var needDataBannerDismissed = false
+    /// Phase J: cỡ nội dung cửa sổ chính (ShellView đo), để tính cỡ Power Query Editor.
+    var windowSize: CGSize = .zero
     var visualizationsCollapsed = false
     var dataCollapsed = false
     enum PaneKind: Hashable { case filters, visualizations, data }

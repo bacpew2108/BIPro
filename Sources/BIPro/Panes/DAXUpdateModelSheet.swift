@@ -63,7 +63,7 @@ struct DAXUpdateModelSheet: View {
                                 .padding(8)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(DS.Palette.chrome))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                         }
                     }
                 }

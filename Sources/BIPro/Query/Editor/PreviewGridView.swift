@@ -8,6 +8,10 @@ struct PreviewGridView: View {
     @Binding var selectedColumns: [String]
     var showColumnQuality: Bool = true
     var showColumnDistribution: Bool = true
+    /// Ô "Monospaced" ở tab View: chữ đều nét cho mọi ô.
+    var monospaced: Bool = false
+    /// Ô "Show whitespace": bật thì giữ nguyên khoảng trắng và hiện xuống dòng bằng `⏎`; tắt thì gộp khoảng trắng. [SUY ĐOÁN]
+    var showWhitespace: Bool = true
     var scrollable: Bool = true
     var onFilterColumn: ((String) -> Void)? = nil
     var onExpandColumn: ((String) -> Void)? = nil
@@ -22,9 +26,6 @@ struct PreviewGridView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            topContextBar
-                .hairline(.bottom)
-
             gridContainer
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -61,25 +62,6 @@ struct PreviewGridView: View {
         case .blank: return nil
         case let other: return NavigatorFormat.cell(other)
         }
-    }
-
-    private var topContextBar: some View {
-        HStack(spacing: 8) {
-            Text(state.selectedQuery?.name ?? "")
-                .font(DS.Typeface.headlineSmall)
-                .foregroundStyle(DS.Palette.label)
-                .lineLimit(1)
-
-            if !selectedColumns.isEmpty {
-                let badgeText = bi("Cột đang chọn: ", "Selected column: ") + selectedColumns.joined(separator: ", ")
-                Badge(text: badgeText, color: DS.Palette.accent)
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 32)
-        .background(DS.Palette.chrome)
     }
 
     // MARK: - Main Grid Content
@@ -167,13 +149,14 @@ struct PreviewGridView: View {
                     columnHeader(name: col.name, type: col.data.type, source: col.sourceType, profile: profile, isSelected: isSelected)
                         .frame(width: 140, height: headerHeight)
                         .background(isSelected ? DS.Palette.selectionSoft : DS.Palette.chrome)
-                        .overlay(alignment: .top) {
+                        .overlay(alignment: .bottom) {
                             if isSelected {
                                 Rectangle().fill(DS.Palette.accent).frame(height: 2)
                             }
                         }
                         .hairline(.trailing)
                         .contentShape(Rectangle())
+                        .biHover(.fill(radius: 0))
                         .onTapGesture {
                             handleColumnTap(col.name)
                         }
@@ -206,7 +189,7 @@ struct PreviewGridView: View {
                             .frame(width: 140, height: 26)
                             .hairline(.trailing)
                             .contentShape(Rectangle())
-                            .onTapGesture {
+                            .onTapGesture {   // biHover-exempt: ô dữ liệu: chỉ ô lỗi bấm được, nhãn Lỗi đã nổi bật
                                 if let error {
                                     selectedError = error
                                 }
@@ -234,12 +217,10 @@ struct PreviewGridView: View {
         VStack(alignment: .leading, spacing: 2) {
             // Top: Type badge, Name, Arrow
             HStack(spacing: 4) {
-                Text(QueryEditorFormat.typeBadge(type, source: source))
-                    .font(DS.Typeface.labelSmall)
+                typeIcon(type: type, source: source)
                     .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.secondaryLabel)
-                    .padding(.horizontal, 3)
-                    .padding(.vertical, 1)
-                    .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas.opacity(0.8)))
+                    .frame(minWidth: 18)
+                    .help(QueryEditorFormat.typeBadge(type, source: source))
 
                 if renamingColumn == name {
                     TextField("", text: $renameText, onCommit: {
@@ -254,7 +235,7 @@ struct PreviewGridView: View {
                         .bold()
                         .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.label)
                         .lineLimit(1)
-                        .onTapGesture(count: 2) {
+                        .onTapGesture(count: 2) {   // biHover-exempt: bấm đúp tên cột nằm trong tiêu đề đã có hover
                             renamingColumn = name
                             renameText = name
                         }
@@ -266,6 +247,7 @@ struct PreviewGridView: View {
                     Image(systemName: "arrow.left.and.right.square")
                         .font(.system(size: 11))
                         .foregroundStyle(DS.Palette.accent)
+                        .biHover(.fill(radius: 3))
                         .onTapGesture {
                             onExpandColumn?(name)
                         }
@@ -275,6 +257,7 @@ struct PreviewGridView: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9))
                     .foregroundStyle(DS.Palette.tertiaryLabel)
+                    .biHover(.fill(radius: 3))
                     .onTapGesture {
                         onFilterColumn?(name)
                     }
@@ -311,6 +294,25 @@ struct PreviewGridView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
+    }
+
+    /// Biểu tượng kiểu như Power BI; cột có kiểu Power Query riêng (Time, Duration, Binary) giữ nhãn chữ.
+    @ViewBuilder
+    private func typeIcon(type: DAXType, source: MSourceType?) -> some View {
+        switch source {
+        case .time, .duration, .binary:
+            Text(QueryEditorFormat.typeBadge(type, source: source)).font(DS.Typeface.labelSmall)
+        default:
+            switch QueryEditorFormat.typeGlyph(type) {
+            case .text(let text): Text(text).font(.system(size: 10, weight: .medium, design: .rounded))
+            case .symbol(let name): Image(systemName: name).font(.system(size: 10))
+            }
+        }
+    }
+
+    private func displayed(_ text: String) -> String {
+        if showWhitespace { return text.replacingOccurrences(of: "\n", with: "⏎") }
+        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private func qualityBar(profile: ColumnProfile, total: Int) -> some View {
@@ -387,7 +389,7 @@ struct PreviewGridView: View {
                     .foregroundStyle(DS.Palette.tertiaryLabel)
                 Spacer()
             } else {
-                let text = NavigatorFormat.cell(value)
+                let text = displayed(NavigatorFormat.cell(value))
                 if isNumeric {
                     Spacer(minLength: 0)
                     Text(text)
@@ -396,7 +398,7 @@ struct PreviewGridView: View {
                         .lineLimit(1)
                 } else {
                     Text(text)
-                        .font(DS.Typeface.bodySmall)
+                        .font(monospaced ? DS.Typeface.mono : DS.Typeface.bodySmall)
                         .foregroundStyle(DS.Palette.label)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -404,6 +406,8 @@ struct PreviewGridView: View {
             }
         }
         .padding(.horizontal, 6)
+        // Phase J: nền (dòng lẻ, cột đang chọn, lỗi) phủ cả ô, không chỉ cao bằng chữ.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg)
     }
 
@@ -430,7 +434,7 @@ struct PreviewGridView: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(DS.Palette.secondaryLabel)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

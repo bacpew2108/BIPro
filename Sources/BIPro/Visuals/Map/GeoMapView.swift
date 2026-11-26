@@ -241,7 +241,7 @@ struct GeoMapView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5))
                     .contentShape(Rectangle())
-                    .onTapGesture { loc in
+                    .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                         guard interactive else { return }
                         let hit = nearestPoint(at: loc, layout: layout, pad: pad, w: w, h: h)
                         let additive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)

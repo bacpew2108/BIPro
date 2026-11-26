@@ -49,7 +49,7 @@ struct FormulaBarView: View {
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(DS.Palette.secondaryLabel)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
@@ -70,38 +70,39 @@ struct FormulaBarView: View {
 
     private var mainBar: some View {
         HStack(spacing: 6) {
-            // fx badge
+            // Phase J: thứ tự ✕ ✓ fx như Power BI; ✕ ✓ mờ khi chưa sửa gì.
+            let canEdit = !isCurrentStepLocked && hasChanges
+            Button {
+                syncFromState()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(canEdit ? DS.Palette.danger : DS.Palette.tertiaryLabel)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain).biHover()
+            .disabled(!canEdit)
+            .help(biN("Huỷ thay đổi (Esc)", "Discard changes (Esc)"))
+            .accessibilityLabel(biN("Huỷ thay đổi công thức", "Discard formula changes"))
+
+            Button {
+                commitExpression()
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(canEdit ? DS.Palette.success : DS.Palette.tertiaryLabel)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain).biHover()
+            .disabled(!canEdit)
+            .help(biN("Áp dụng công thức (Enter)", "Apply formula (Enter)"))
+            .accessibilityLabel(biN("Áp dụng công thức", "Apply formula"))
+
             Text("fx")
                 .font(.system(size: 12, weight: .bold, design: .serif))
                 .italic()
                 .foregroundStyle(DS.Palette.accent)
-                .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: DS.Radius.control).fill(DS.Palette.chrome))
-
-            // Action buttons (✓ and ✕) when editing an unlocked step
-            if !isCurrentStepLocked && hasChanges {
-                Button {
-                    commitExpression()
-                } label: {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DS.Palette.success)
-                        .frame(width: 20, height: 20)
-                }
-                .buttonStyle(.plain)
-                .help(biN("Áp dụng công thức (Enter)", "Apply formula (Enter)"))
-
-                Button {
-                    syncFromState()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(DS.Palette.danger)
-                        .frame(width: 20, height: 20)
-                }
-                .buttonStyle(.plain)
-                .help(biN("Huỷ thay đổi (Esc)", "Discard changes (Esc)"))
-            }
+                .frame(width: 22, height: 22)
 
             // Formula Text Input
             if isCurrentStepLocked || !scrollable {
@@ -144,8 +145,11 @@ struct FormulaBarView: View {
                     .foregroundStyle(DS.Palette.secondaryLabel)
                     .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(isExpanded ? biN("Thu gọn thanh công thức", "Collapse formula bar") : biN("Mở rộng thanh công thức", "Expand formula bar"))
+            .accessibilityLabel(isExpanded ? biN("Thu gọn thanh công thức", "Collapse formula bar") : biN("Mở rộng thanh công thức", "Expand formula bar"))
+            .accessibilityAddTraits(isExpanded ? .isSelected : [])
+            .axID(AXID.pqFormulaBarExpand)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)

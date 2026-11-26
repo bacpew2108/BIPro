@@ -63,7 +63,7 @@ struct FileOptionsView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
     }

@@ -147,7 +147,7 @@ struct TableVisualView: View {
                     .frame(width: widths[idx], height: height)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(!scrollable)
             }
         }
@@ -176,6 +176,7 @@ struct TableVisualView: View {
             Rectangle().fill(Color.black.opacity(0.06)).frame(height: 0.5)
         }
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             guard scrollable, let pt else { return }
             let additive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)

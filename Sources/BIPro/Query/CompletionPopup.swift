@@ -165,6 +165,7 @@ struct CompletionListView: View {
                         .background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
                         .contentShape(Rectangle())
                         .id(index)
+                        .biHover(.row)
                         .onTapGesture {
                             onSelect(item)
                         }

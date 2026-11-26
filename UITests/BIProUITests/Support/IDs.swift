@@ -75,6 +75,21 @@ enum IDs {
     static func getDataConnector(_ kind: String) -> String { "bipro.getdata.connector.\(kind)" }
     static func export(_ format: String) -> String { "bipro.export.\(format)" }
 
+    // MARK: Phase J (specs/018-j-chinh-giao-dien/contracts/ui-contracts.md §1)
+    static let needDataBanner = "bipro.report.needDataBanner"
+    static let needDataBannerClose = "bipro.report.needDataBanner.close"
+    static func pqTab(_ tab: String) -> String { "bipro.pq.tab.\(tab)" }
+    static func pqCommand(_ id: String) -> String { "bipro.pq.cmd.\(id)" }
+    static let pqQueriesCollapse = "bipro.pq.queries.collapse"
+    static let pqSettingsClose = "bipro.pq.settings.close"
+    static let pqFormulaBarExpand = "bipro.pq.formulabar.expand"
+    static let pqStatusLeft = "bipro.pq.status.left"
+    static let pqStatusRight = "bipro.pq.status.right"
+    static func modelCardRow(table: String, column: String) -> String { "bipro.model.card.\(table).row.\(column)" }
+    static func modelLine(from: String, fromColumn: String, to: String, toColumn: String) -> String {
+        "bipro.model.line.\(from).\(fromColumn).\(to).\(toColumn)"
+    }
+
     // MARK: Thẻ trạng thái trống, hộp thoại
     static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
     /// `kind`: `default`, `cancel` hoặc `close`.

@@ -19,12 +19,12 @@ import Testing
 
     @Test func dataVisualHasObservedKeysInOrderOnOneLine() throws {
         let out = text(try make("card", w: 302, h: 108))
-        let expected = #"{"$schema":"\#(Self.schema)","name":"\#(Self.name)","position":{"x":10,"y":20,"z":5000,"height":108,"width":302,"tabOrder":5000},"visual":{"visualType":"card","drillFilterOtherVisuals":true}}"#
+        let expected = #"{"$schema":"\#(Self.schema)","name":"\#(Self.name)","position":{"x":10,"y":20,"z":5000,"height":108,"width":302,"tabOrder":5000},"visual":{"visualType":"card","visualContainerObjects":\#(PBIRNewVisual.newVisualBorder),"drillFilterOtherVisuals":true}}"#
         #expect(out == expected)
         #expect(!out.contains("\n"))
         for type in ["slicer", "clusteredBarChart", "lineChart", "pivotTable", "donutChart"] {
             let json = text(try make(type))
-            #expect(json.contains(#""visual":{"visualType":"\#(type)","drillFilterOtherVisuals":true}}"#), Comment(rawValue: type))
+            #expect(json.contains(#""visual":{"visualType":"\#(type)","visualContainerObjects":\#(PBIRNewVisual.newVisualBorder),"drillFilterOtherVisuals":true}}"#), Comment(rawValue: type))
         }
     }
 

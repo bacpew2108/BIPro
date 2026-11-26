@@ -50,7 +50,7 @@ struct TileSlicerView: View {
                     context.actions.slicerChanged(SlicerSelection())
                 }
                 .font(.system(size: 10))
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .foregroundStyle(accent)
             }
         }
@@ -89,7 +89,7 @@ struct TileSlicerView: View {
                 .background(RoundedRectangle(cornerRadius: 4).fill(bg))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(border, lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 
     private func nodeLabel(_ node: SlicerNode, level: FieldInfo?) -> String {
@@ -130,7 +130,7 @@ struct ListSlicerView: View {
                             context.actions.slicerChanged(SlicerSelection())
                         }
                         .font(.system(size: 10))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .foregroundStyle(accent)
                     }
                 }
@@ -166,7 +166,7 @@ struct ListSlicerView: View {
                         .background(RoundedRectangle(cornerRadius: 3).fill(selected ? accent.opacity(0.10) : Color.clear))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
             }
 
@@ -238,7 +238,7 @@ struct TextSlicerView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(Color.gray)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
 
                 Button(action: applyText) {
@@ -246,7 +246,7 @@ struct TextSlicerView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(accent)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(!interactive)
             }
             .padding(.horizontal, 8)
@@ -354,7 +354,7 @@ struct RangeSlicerView: View {
                             context.actions.slicerChanged(SlicerSelection())
                         }
                         .font(.system(size: 10))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .foregroundStyle(accent)
                     }
                 }

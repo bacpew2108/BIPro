@@ -45,7 +45,7 @@ struct MeasurePropertiesPanel: View {
                     Divider()
                     Button(bi("Bỏ định dạng", "Clear format")) { format = ""; commit(MeasurePatch(formatString: .clear), key: "format") }
                 } label: { Image(systemName: "chevron.down.circle") }
-                    .menuStyle(.borderlessButton).frame(width: 22).disabled(blocker != nil)
+                    .menuStyle(.borderlessButton).biHover().frame(width: 22).disabled(blocker != nil)
             }
             Toggle(bi("Ẩn trong chế độ báo cáo", "Hide in report view"), isOn: Binding(get: { measure.isHidden },
                                                            set: { commit(MeasurePatch(isHidden: $0), key: nil) }))

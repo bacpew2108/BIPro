@@ -156,9 +156,9 @@ struct BuildWells: View {
                             .frame(width: 16, height: 18)
                             .contentShape(Rectangle())
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.borderlessButton).biHover()
                     .menuIndicator(.hidden)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .help(bi("Tuỳ chọn trường", "Field options"))
                 }
 
@@ -169,7 +169,7 @@ struct BuildWells: View {
                         .frame(width: 16, height: 18)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Bỏ khỏi ô", "Remove from well"))
             }
         }
@@ -277,9 +277,9 @@ struct BuildWells: View {
             } label: {
                 label()
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.borderlessButton).biHover()
             .menuIndicator(.hidden)
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
         }
     }
 

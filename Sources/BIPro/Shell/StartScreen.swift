@@ -168,7 +168,7 @@ struct StartScreen: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .accessibilityLabel(title)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -192,7 +192,7 @@ struct StartScreen: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .accessibilityLabel(bi("Chọn nguồn dữ liệu", "Select a data source"))
                 .accessibilityValue(cardsExpanded ? bi("đang mở", "expanded") : bi("đã thu gọn", "collapsed"))
 
@@ -235,7 +235,7 @@ struct StartScreen: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .accessibilityValue(recommendedExpanded ? bi("đang mở", "expanded") : bi("đã thu gọn", "collapsed"))
             if recommendedExpanded {
                 Button {
@@ -260,7 +260,7 @@ struct StartScreen: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DS.Palette.separator))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .accessibilityLabel(bi("Bắt đầu: xem nhanh cách dùng BI Pro", "Getting started: a quick tour of BI Pro"))
             }
         }
@@ -292,7 +292,7 @@ struct StartScreen: View {
             .shadow(color: .black.opacity(entry.isSupported ? 0.06 : 0.02), radius: 3, y: 1)
             .opacity(entry.isSupported ? 1 : 0.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(!entry.isSupported)
         .help(entry.disabledReason?.localized ?? entry.title.localized)
         .accessibilityLabel(entry.title.localized)

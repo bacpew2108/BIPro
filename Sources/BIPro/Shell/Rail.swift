@@ -49,7 +49,7 @@ struct Rail: View {
                     .frame(width: UIMetrics.rail, height: UIMetrics.railIconHit)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(tip)
                 .accessibilityLabel(tip)
                 .accessibilityAddTraits(selected ? .isSelected : [])

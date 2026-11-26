@@ -1,0 +1,26 @@
+# Phân khu sở hữu tệp — Phase J (chỉnh giao diện theo phản hồi dùng thử, specs/018-j-chinh-giao-dien)
+# Format: area<TAB>glob<TAB>owner<TAB>notes   (owner = gói trong plan.md; một người làm tuần tự, bảng để rà diff)
+contract	Sources/BIPro/DesignSystem/AccessibilityID.swift	J0	chỉ thêm mã (contracts/ui-contracts.md §1)
+contract	Sources/BIPro/DesignSystem/Hover.swift	J0	HoverStyle, biHover, BIPlainButtonStyle
+contract	Sources/BIPro/DesignSystem/Tokens.swift	J0	hoverFill, hoverStroke, diagramHeader (chỉ thêm)
+contract	UITests/BIProUITests/Support/IDs.swift	J0	chép mã AXID
+J1	Sources/PBIXKit/Writing/PBIRNewVisual.swift	J1	viền visual mới
+J1	Sources/BIPro/Report/AddDataPanel.swift	J1	điều kiện hiện
+J1	Sources/BIPro/Report/NeedDataBanner.swift	J1	mới
+J1	Sources/BIPro/Report/ReportWorkspace.swift	J1	gắn dải
+J1	Sources/BIPro/DocumentState+Report.swift	J1	needDataBannerDismissed
+J2	Sources/BIPro/Query/Editor/*	J2	Ribbon 6 tab, khung, cỡ sheet
+J2	Sources/BIPro/Shell/ShellView.swift	J2	cỡ sheet (J5 sửa sau J2)
+J3	Sources/BIPro/Table/*	J3	ô căn giữa dọc
+J4	Sources/BIPro/Model/ModelWorkspace.swift	J4	sơ đồ
+J4	Sources/BIPro/Model/Diagram/*	J4	mới
+J5	Sources/BIPro/App.swift	J5	cỡ tối thiểu, con trỏ
+J5	Sources/BIPro/Shell/TitleBar.swift	J5	co giãn
+J5	Sources/BIPro/Shell/Ribbon/*	J5	RibbonDensity
+J5	Sources/BIPro/Shell/Status*.swift	J5	co giãn
+J6	Sources/BIPro/**	J6	thay kiểu nút (làm sau J1–J5)
+test	Tests/BIProTests/PhaseJ/*	J*	test đơn vị theo gói
+test	Tests/PBIXKitTests/NewVisualBorderTests.swift	J1
+test	UITests/BIProUITests/Areas/PhaseJ*	J*	XCUITest theo gói
+docs	docs/phase-j-evidence/**	lead	bằng chứng
+docs	docs/ui-test/COVERAGE.tsv	lead	sổ phủ

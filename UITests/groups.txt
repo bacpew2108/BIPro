@@ -45,3 +45,9 @@ audit	VisualSweepTests/testUnsupportedSlotsAreDisabledWithTooltip
 audit	VisualSweepTests/testMeasureOnlyVisualsDraw
 table	TableRibbonTests
 misc	RibbonEffectTests
+# phasej = Phase J (specs/018-j-chinh-giao-dien), chỉnh giao diện
+phasej	PhaseJBlankReportTests
+phasej	PhaseJPowerQueryTests
+phasej	PhaseJModelDiagramTests
+phasej	PhaseJWindowLayoutTests
+phasej	PhaseJHoverTests

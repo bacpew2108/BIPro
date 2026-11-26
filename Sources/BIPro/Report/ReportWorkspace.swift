@@ -38,7 +38,7 @@ struct ReportWorkspace: View {
                             .foregroundStyle(DS.Palette.label)
                         Spacer()
                         Button(bi("Huỷ", "Cancel")) { state.layout.cancelFormatPainter() }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                             .font(DS.Typeface.labelSmall.weight(.semibold))
                             .foregroundStyle(DS.Palette.accent)
                     }
@@ -47,6 +47,7 @@ struct ReportWorkspace: View {
                     .background(DS.Palette.accent.opacity(0.10))
                     .hairline(.bottom)
                 }
+                if NeedDataBanner.isShown(for: state) { NeedDataBanner(state: state) }
                 if let page = state.page {
                     ReportPageView(workspace: state.workspace, page: page, interaction: state.interaction, selectedVisual: $state.visualID,
                                    zoom: state.zoom, fitsWidth: state.fitsWidth, onScale: { currentScale = $0; state.renderedScale = $0 }, onViewport: { state.visibleRect = $0 },
@@ -183,7 +184,7 @@ struct PageTabs: View {
                         .foregroundStyle(DS.Palette.tertiaryLabel.opacity(0.65))
                         .frame(width: 26, height: UIMetrics.pageTabs)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(true)
                 .help(bi("Bố cục di động: chưa hỗ trợ trên BI Pro.", "Mobile layout: not supported in BI Pro yet."))
                 .accessibilityLabel(bi("Bố cục di động", "Mobile layout"))
@@ -206,7 +207,7 @@ struct PageTabs: View {
                         .frame(width: 20, height: UIMetrics.pageTabs)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(currentIndex <= 0)
                 .help(bi("Trang trước", "Previous page"))
                 .accessibilityLabel(bi("Trang trước", "Previous page"))
@@ -223,7 +224,7 @@ struct PageTabs: View {
                         .frame(width: 20, height: UIMetrics.pageTabs)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .disabled(currentIndex + 1 >= pages.count)
                 .help(bi("Trang sau", "Next page"))
                 .accessibilityLabel(bi("Trang sau", "Next page"))
@@ -275,7 +276,7 @@ struct PageTabs: View {
                     .frame(width: 26, height: 26)
                     .background(RoundedRectangle(cornerRadius: 3).fill(blocker == nil ? DS.Palette.accentBrand : DS.Palette.tertiaryLabel.opacity(0.45)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.leading, 6)
             .disabled(blocker != nil)
             .help(blocker ?? bi("Thêm trang mới", "New page"))
@@ -339,6 +340,7 @@ struct PageTabs: View {
     private func tab(_ page: ReportPage, index: Int, count: Int) -> some View {
         // Không dùng Button: Button nuốt thao tác kéo (D2 R9), nên chọn bằng cử chỉ chạm.
         tabLabel(page, selected: state.pageID == page.id, targeted: dropTarget == page.id)
+            .biHover(.fill(radius: 0))
             .onTapGesture(count: 2) { startRename(page) }
             .onTapGesture {
                 state.pageID = page.id

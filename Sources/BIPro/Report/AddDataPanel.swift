@@ -27,10 +27,12 @@ struct AddDataPanel: View {
              disabledReason: biN("BI Pro chưa có dữ liệu mẫu", "BI Pro has no sample data yet")),
     ] }
 
-    /// Hiện khi mô hình nạp được bảng mà chưa có bảng người dùng nào.
+    /// Hiện khi mô hình nạp được bảng mà chưa có bảng người dùng nào **và** trang hiện tại chưa có visual (Phase J, FR-001: Desktop
+    /// ẩn màn này ngay khi thêm visual đầu tiên và hiện lại khi xoá hết, VM 2026-11-26).
     static func isShown(for state: DocumentState) -> Bool {
         _ = state.modelVersion   // `workspace` không phát thay đổi; đọc bộ đếm để view vẽ lại khi nạp hay hoàn tác bảng
-        return state.getDataBlocker == nil && state.workspace.userTables.isEmpty
+        guard state.getDataBlocker == nil && state.workspace.userTables.isEmpty else { return false }
+        return state.page?.visuals.isEmpty ?? true
     }
 
     /// Ô Excel mở thẳng hộp chọn tệp Excel (như Desktop); dán mở hộp Tạo bảng; nguồn khác mở Get Data. Ô xám không làm gì.
@@ -59,7 +61,7 @@ struct AddDataPanel: View {
             }
             .padding(.top, 10)
             Button(bi("Lấy dữ liệu từ nguồn khác →", "Get data from another source →")) { Self.perform(.otherSource, on: state) }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(DS.Palette.accentBrand)
                 .padding(.top, 6)
@@ -128,7 +130,7 @@ struct AddDataPanel: View {
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(DS.Palette.paperBorder, lineWidth: 1))
             .shadow(color: .black.opacity(enabled ? 0.10 : 0.04), radius: 2, y: 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(!enabled)
         .help(displayDisabled ?? displayTitle)
         .axID(AXID.emptyCard(cardKind))

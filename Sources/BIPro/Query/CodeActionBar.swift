@@ -68,7 +68,7 @@ struct DAXInfoBanner: View {
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .help(bi("Đóng thông báo", "Dismiss notice"))
             .accessibilityLabel(bi("Đóng thông báo", "Dismiss notice"))
         }
@@ -127,7 +127,7 @@ struct DAXCodeActionBar: View {
                         .frame(height: 26)
                         .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.danger))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .keyboardShortcut(".", modifiers: .command)
                 .help(bi("Huỷ truy vấn đang chạy (⌘.)", "Cancel running query (⌘.)"))
                 .accessibilityLabel(bi("Huỷ truy vấn", "Cancel query"))
@@ -145,7 +145,7 @@ struct DAXCodeActionBar: View {
                     .frame(height: 26)
                     .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.accentBrand))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!state.canRunDAX)
                 .opacity(state.canRunDAX ? 1 : 0.45)
@@ -168,7 +168,7 @@ struct DAXCodeActionBar: View {
                 .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(!canUpdateModel)
             .opacity(canUpdateModel ? 1 : 0.5)
             .help(state.modelEditingBlocker ?? (updateCount > 0
@@ -212,7 +212,7 @@ struct TMDLCodeActionBar: View {
                     .background(RoundedRectangle(cornerRadius: 4).fill(canApply ? DS.Palette.accentBrand : DS.Palette.chrome))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(canApply ? Color.clear : DS.Palette.separator, lineWidth: 0.75))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(!canApply)
             .opacity(canApply ? 1 : 0.5)
@@ -230,7 +230,7 @@ struct TMDLCodeActionBar: View {
                     .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(true)
             .opacity(0.45)
             .help(bi("BI Pro chưa hỗ trợ xem trước diff TMDL", "TMDL preview diff is not yet implemented in BI Pro"))

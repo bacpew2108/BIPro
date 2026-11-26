@@ -304,7 +304,7 @@ struct QueryCommandPopoverView: View {
                                         .foregroundStyle(DS.Palette.tertiaryLabel)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                         }
                     }
                     .padding(4)
@@ -316,7 +316,7 @@ struct QueryCommandPopoverView: View {
                     Button(bi("Chọn tất cả", "Select all")) {
                         selectedFilterLabels = Set(items.map(\.label))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.accent)
 
@@ -325,7 +325,7 @@ struct QueryCommandPopoverView: View {
                     Button(bi("Bỏ chọn", "Deselect all")) {
                         selectedFilterLabels.removeAll()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
                 }

@@ -53,7 +53,7 @@ public struct ExpandColumnContent: View {
                         .foregroundStyle(DS.Palette.label)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
 
             // Columns list
             Group {
@@ -82,7 +82,7 @@ public struct ExpandColumnContent: View {
                         .foregroundStyle(DS.Palette.label)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.top, 2)
 
             // Footer
@@ -132,7 +132,7 @@ public struct ExpandColumnContent: View {
                         Spacer()
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .padding(.vertical, 2)
             }
         }

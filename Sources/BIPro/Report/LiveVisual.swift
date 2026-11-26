@@ -265,7 +265,7 @@ struct LiveVisualView: View {
                     .frame(width: 22, height: 22)
                     .background(RoundedRectangle(cornerRadius: 4).fill(on ? Color.accentColor.opacity(0.25) : Color.black.opacity(0.06)))
             }
-            .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.35).help(help)
+            .buttonStyle(.plain).biHover().disabled(!enabled).opacity(enabled ? 1 : 0.35).help(help)
         }
         return HStack(spacing: 3) {
             button("arrow.up.left", biN("Lên một cấp", "Drill up one level"), enabled: depth > 0) { interaction.drillUp(page: page, visual: visual) }
@@ -284,7 +284,7 @@ struct LiveVisualView: View {
             return onExportCSV != nil
         }()
         return ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(Rectangle()).onTapGesture { menu = nil }
+            Color.clear.contentShape(Rectangle()).onTapGesture { menu = nil }   // biHover-exempt: lớp nền bấm ra ngoài để đóng menu
             VStack(alignment: .leading, spacing: 0) {
                 if spec.drillLevels.count > 1 {
                     if let point = target.point, depth + 1 < spec.drillLevels.count {
@@ -322,7 +322,7 @@ struct LiveVisualView: View {
             Text(title).font(.system(size: 12)).foregroundStyle(.black)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 5).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 
     // MARK: - Nạp

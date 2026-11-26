@@ -539,7 +539,7 @@ extension DocumentState {
 
     func cardHeight(_ table: String) -> CGFloat {
         let rows = workspace.columns(of: table).count + workspace.measures(of: table).count
-        return min(300, 46 + CGFloat(min(rows, 11)) * 22)
+        return DiagramMetrics.cardHeight(rows: rows)
     }
 
     /// Bố cục sao cho các bảng chưa có vị trí: bảng chiều ở trên và dưới, bảng sự kiện ở giữa.

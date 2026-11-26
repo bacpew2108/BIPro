@@ -125,7 +125,7 @@ struct DAXQueryWorkspace: View {
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(DS.Palette.secondaryLabel)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 32)
@@ -162,7 +162,7 @@ struct DAXQueryWorkspace: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             }
             Button {
                 let nextIndex = state.daxQueries.count + 1
@@ -175,7 +175,7 @@ struct DAXQueryWorkspace: View {
                     .frame(width: 26, height: 26)
                     .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.accentBrand))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.leading, 6)
             .help(bi("Thêm truy vấn mới", "New query"))
             .accessibilityLabel(bi("Thêm truy vấn mới", "New query"))
@@ -266,7 +266,7 @@ struct DAXQueryWorkspace: View {
             .background(DS.Palette.chrome)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .help(bi("Mở lại ô Dữ liệu", "Expand Data pane"))
         .hairline(.leading)
     }
@@ -425,7 +425,7 @@ struct TMDLWorkspace: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
 
                 Button { bottomTab = .output } label: {
                     Text(TMDLViewChrome.outputTabTitle.localized)
@@ -438,7 +438,7 @@ struct TMDLWorkspace: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -499,7 +499,7 @@ struct TMDLWorkspace: View {
                     .frame(width: 26, height: 26)
                     .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.accentBrand.opacity(0.45)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .disabled(true)
             .help(bi("Tạo kịch bản TMDL rời chưa hỗ trợ; chọn tệp ở cây Định nghĩa bên trái.", "Additional detached TMDL scripts are not supported yet; pick a file in Definitions."))
             Spacer()

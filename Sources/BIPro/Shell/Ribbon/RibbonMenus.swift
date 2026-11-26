@@ -274,7 +274,7 @@ struct ShapesGalleryPopoverView: View {
                                     .frame(width: 30, height: 28)
                                     .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome.opacity(entry.enabled ? 0.8 : 0.3)))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                             .disabled(!entry.enabled)
                             .opacity(entry.enabled ? 1 : 0.45)
                             .help(entry.enabled ? entry.title.localized : (entry.disabledReason?.localized ?? entry.title.localized))

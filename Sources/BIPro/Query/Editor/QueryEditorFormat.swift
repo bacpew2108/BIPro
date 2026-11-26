@@ -57,6 +57,35 @@ public enum QueryEditorFormat {
         }
     }
 
+    /// Đầu trái thanh trạng thái (Phase J): "14 COLUMNS, 999+ ROWS" như Power BI.
+    public static func statusLeft(columns: Int, rows: Int, language: ResolvedLanguage) -> String {
+        let count = rows <= 999 ? "\(rows)" : "999+"
+        return language == .en ? "\(columns) COLUMNS, \(count) ROWS" : "\(columns) CỘT, \(count) DÒNG"
+    }
+
+    /// Đầu phải thanh trạng thái (Phase J): "PREVIEW DOWNLOADED AT 3:43 PM" như Power BI.
+    public static func previewStamp(_ date: Date, language: ResolvedLanguage) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = language == .en ? "h:mm a" : "HH:mm"
+        let time = formatter.string(from: date)
+        return language == .en ? "PREVIEW DOWNLOADED AT \(time)" : "BẢN XEM TRƯỚC TẢI LÚC \(time)"
+    }
+
+    /// Biểu tượng kiểu ở tiêu đề cột lưới xem trước (Phase J), như Power BI: `1²₃`, `1.2`, `Aᴮc`, lịch.
+    public enum TypeGlyph: Equatable, Sendable { case text(String), symbol(String) }
+
+    public static func typeGlyph(_ type: DAXType) -> TypeGlyph {
+        switch type {
+        case .integer: .text("1²₃")
+        case .double: .text("1.2")
+        case .currency: .text("$")
+        case .string: .text("Aᴮc")
+        case .dateTime: .symbol("calendar")
+        case .boolean: .text("T/F")
+        }
+    }
+
     /// valid + error + empty
     public static func countLine(_ profile: ColumnProfile) -> Int {
         profile.valid + profile.error + profile.empty

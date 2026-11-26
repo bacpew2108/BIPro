@@ -4,6 +4,8 @@ struct AppliedStepsView: View {
     let state: QueryEditorState
     let existingTableNames: Set<String>
     var scrollable: Bool = true
+    /// Phase J: ✕ đóng khung Query Settings (mở lại ở tab View), như Power BI.
+    var onClose: () -> Void = {}
 
     @State private var queryNameText: String = ""
     @State private var queryNameError: String? = nil
@@ -41,7 +43,7 @@ struct AppliedStepsView: View {
             footerActions
                 .hairline(.top)
         }
-        .frame(width: 290)
+        .frame(width: 220)
         .background(DS.Palette.chrome)
         .sheet(isPresented: Binding(get: { editingEnterData != nil }, set: { if !$0 { editingEnterData = nil } })) {
             if let table = editingEnterData {
@@ -64,18 +66,26 @@ struct AppliedStepsView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 13))
-                .foregroundStyle(DS.Palette.secondaryLabel)
-
             Text(bi("Cài đặt truy vấn", "Query Settings"))
                 .font(DS.Typeface.headlineSmall)
                 .foregroundStyle(DS.Palette.label)
+                .lineLimit(1)
 
             Spacer()
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain).biHover()
+            .help(bi("Đóng Query Settings", "Close Query Settings"))
+            .accessibilityLabel(bi("Đóng Query Settings", "Close Query Settings"))
+            .axID(AXID.pqSettingsClose)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
     }
 
     private func noticeStrip(message: String) -> some View {
@@ -98,7 +108,7 @@ struct AppliedStepsView: View {
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(DS.Palette.secondaryLabel)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
@@ -147,6 +157,12 @@ struct AppliedStepsView: View {
                             .padding(.top, 1)
                     }
                 }
+
+                // Power BI có liên kết "All Properties"; BI Pro chưa có hộp đó nên để xám kèm lý do.
+                Text(bi("Tất cả thuộc tính", "All Properties"))
+                    .font(DS.Typeface.labelSmall)
+                    .foregroundStyle(DS.Palette.tertiaryLabel)
+                    .help(bi("BI Pro chưa hỗ trợ hộp thuộc tính truy vấn", "The query properties dialog is not yet supported in BI Pro"))
             }
 
             // Section 2: Các bước đã áp dụng
@@ -187,7 +203,7 @@ struct AppliedStepsView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(isSelected ? Color.white.opacity(0.8) : DS.Palette.accent)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Sửa bảng nhập tay", "Edit entered table"))
             } else {
                 Image(systemName: "gearshape")
@@ -233,7 +249,7 @@ struct AppliedStepsView: View {
                         .foregroundStyle(Color.white)
                         .frame(width: 16, height: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Xoá bước này", "Delete this step"))
             }
         }
@@ -244,6 +260,7 @@ struct AppliedStepsView: View {
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.control)
             .strokeBorder(isSelected ? Color.clear : DS.Palette.separator))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             state.selectStep(index)
         }
@@ -289,8 +306,9 @@ struct AppliedStepsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.uturn.backward")
-                    Text(bi("Hoàn tác", "Undo"))
+                    Text(bi("Hoàn tác", "Undo")).lineLimit(1)
                 }
+                .fixedSize()
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canUndo)
@@ -301,17 +319,18 @@ struct AppliedStepsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.uturn.forward")
-                    Text(bi("Làm lại", "Redo"))
+                    Text(bi("Làm lại", "Redo")).lineLimit(1)
                 }
+                .fixedSize()
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canRedo)
             .keyboardShortcut("z", modifiers: [.command, .shift])
 
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
+        .padding(.horizontal, 8)
+        .frame(height: 36)
         .background(DS.Palette.chrome)
     }
 

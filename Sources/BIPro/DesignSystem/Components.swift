@@ -12,6 +12,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(height: compact ? 26 : 30)
             .background(RoundedRectangle(cornerRadius: DS.Radius.control)
                 .fill(configuration.isPressed ? DS.Palette.accentPressed : DS.Palette.accent))
+            .biHover(.fill(radius: DS.Radius.control), overlay: true)
     }
 }
 
@@ -26,6 +27,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 .fill(configuration.isPressed ? DS.Palette.chrome : DS.Palette.canvas))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
             .shadow(color: .black.opacity(0.05), radius: 0.5, y: 0.5)
+            .biHover(.fill(radius: DS.Radius.control), overlay: true)
     }
 }
 
@@ -40,85 +42,15 @@ struct GhostIconButtonStyle: ButtonStyle {
             .background(RoundedRectangle(cornerRadius: 5)
                 .fill(configuration.isPressed ? Color.black.opacity(0.08) : (active ? DS.Palette.selectionSoft : .clear)))
             .contentShape(Rectangle())
+            .biHover(.fill(radius: 5))
     }
 }
 
 // MARK: - Ribbon
 
-/// A ribbon command. `phase` marks features scheduled for later phases: they render disabled with a tooltip.
-struct RibbonButton: View {
-    enum Size { case large, small }
-
-    let title: String
-    let symbol: String
-    var size: Size = .large
-    var tint: Color = DS.Palette.secondaryLabel
-    var isOn = false
-    var phase: String?
-    /// Nút đã nối nhưng chưa dùng được lúc này (ví dụ cần chế độ Sửa): mờ, `.help` nêu lý do.
-    var disabledReason: String?
-    var action: () -> Void = {}
-
-    var body: some View {
-        Button(action: action) {
-            Group {
-                if size == .large {
-                    VStack(spacing: 3) {
-                        Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(tint).frame(height: 20)
-                        Text(title).font(DS.Typeface.label).foregroundStyle(DS.Palette.label)
-                            .multilineTextAlignment(.center).lineLimit(2).fixedSize()
-                    }
-                    .padding(.horizontal, 6)
-                    .frame(minWidth: 44, minHeight: 50)
-                } else {
-                    HStack(spacing: 5) {
-                        Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(tint).frame(width: 14)
-                        Text(title).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.label).fixedSize()
-                    }
-                    .padding(.horizontal, 6)
-                    .frame(height: 22)
-                }
-            }
-            .background(RoundedRectangle(cornerRadius: DS.Radius.control).fill(isOn ? DS.Palette.selectionSoft : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(phase != nil || disabledReason != nil)
-        .opacity(phase != nil || disabledReason != nil ? 0.8 : 1)
-        .help(phase.map { biN("\(title): có ở \($0)", "\(title): available in \($0)") } ?? disabledReason ?? title)
-        .accessibilityLabel(title)
-    }
-}
-
-struct RibbonGroup<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(spacing: 2) {
-            HStack(alignment: .center, spacing: 2) { content }
-                .frame(maxHeight: .infinity)
-            Text(title.uppercased())
-                .font(DS.Typeface.labelSmall)
-                .tracking(0.4)
-                .foregroundStyle(DS.Palette.tertiaryLabel)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-    }
-}
-
 struct RibbonDivider: View {
     var body: some View {
         Rectangle().fill(DS.Palette.separator).frame(width: 1).padding(.vertical, 10)
-    }
-}
-
-/// Two or three small ribbon buttons stacked vertically.
-struct RibbonStack<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) { content }
     }
 }
 
@@ -160,7 +92,7 @@ struct SegmentedPill<Value: Hashable>: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .accessibilityIdentifier(option.axID ?? "")
             }
         }
@@ -230,7 +162,7 @@ struct CollapsedPaneStrip: View {
             .background(DS.Palette.chrome)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .help(trf(.a11yExpandPaneFormat, title))
         .accessibilityLabel(trf(.a11yExpandPaneFormat, title))
     }
@@ -285,7 +217,7 @@ struct SearchField: View {
             }
             if !text.isEmpty && !isSnapshotRender {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(DS.Palette.tertiaryLabel)
+                    .buttonStyle(.plain).biHover().foregroundStyle(DS.Palette.tertiaryLabel)
             } else if let shortcut {
                 Text(shortcut).font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.tertiaryLabel)
                     .padding(.horizontal, 5).padding(.vertical, 1)

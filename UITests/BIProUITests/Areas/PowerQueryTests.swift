@@ -152,9 +152,7 @@ final class PowerQueryTests: BIProTestCase {
         XCTAssertTrue(stepLabel("Extracted Year").waitUntilExists(Timeouts.load), "Date ▸ Year không thêm bước Extracted Year")
 
         selectColumn("Qty")
-        let replace = app.buttons["Replace Errors"].firstMatch
-        XCTAssertTrue(replace.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Replace Errors không bật khi đã chọn cột")
-        replace.click()
+        menu("Replace Values", item: "Replace Errors…")   // Phase J: như Power BI, Replace Errors nằm trong menu Replace Values
         XCTAssertTrue(app.buttons["OK"].firstMatch.waitUntilExists(Timeouts.dialog), "Replace Errors không mở hộp tham số")
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         XCTAssertTrue(stepLabel("Replaced Errors").waitUntilExists(Timeouts.load), "Replace Errors không thêm bước Replaced Errors")

@@ -1244,7 +1244,7 @@ struct CartesianChartView: View {
                         Rectangle()
                             .fill(Color.clear)
                             .contentShape(Rectangle())
-                            .onTapGesture { loc in
+                            .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                                 let ptID = findPointID(at: loc, proxy: proxy, geometry: geo)
                                 let isAdditive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)
                                 context.actions.select(ptID, isAdditive)

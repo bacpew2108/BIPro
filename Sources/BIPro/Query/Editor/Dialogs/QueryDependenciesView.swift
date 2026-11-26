@@ -252,6 +252,7 @@ public struct QueryDependenciesContent: View {
                     x: 30 + CGFloat(pos.column) * 260 + 100,
                     y: 60 + CGFloat(pos.row) * 110 + 40
                 )
+                .biHover(.outline)
                 .onTapGesture {
                     if selectedId == node.id {
                         selectedId = nil
@@ -328,7 +329,7 @@ public struct QueryDependenciesContent: View {
                     .font(.system(size: 14))
                     .foregroundStyle(DS.Palette.tertiaryLabel)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

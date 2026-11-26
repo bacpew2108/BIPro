@@ -56,7 +56,7 @@ struct RibbonView: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .accessibilityLabel(tab.localizedTitle)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .axID(AXID.ribbonTab(tab.rawValue))
@@ -74,7 +74,7 @@ struct RibbonView: View {
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .help(bi("Mở rộng thanh Ribbon", "Expand the Ribbon"))
                 .accessibilityLabel(bi("Mở rộng thanh Ribbon", "Expand the Ribbon"))
             }
@@ -108,7 +108,7 @@ struct RibbonView: View {
             .frame(height: 24)
             .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.accentBrand))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(true)
         .opacity(0.45)
         .help(bi("BI Pro chưa hỗ trợ chia sẻ", "BI Pro doesn't support sharing yet"))
@@ -119,26 +119,13 @@ struct RibbonView: View {
 
     private func ribbonPanel(context: RibbonContext) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
-            Group {
-                if scrollable {
-                    ScrollView(.horizontal) {
-                        panelContent(context: context)
-                            .padding(.leading, 8)
-                            .padding(.trailing, 8)
-                    }
-                    .scrollIndicators(.automatic)
-                } else {
-                    Color.clear
-                        .frame(maxWidth: .infinity, minHeight: UIMetrics.ribbonPanel, maxHeight: UIMetrics.ribbonPanel)
-                        .overlay(alignment: .leading) {
-                            panelContent(context: context)
-                                .padding(.leading, 8)
-                                .padding(.trailing, 8)
-                        }
-                        .clipped()
-                }
+            // Phase J: chọn phương án rộng nhất vừa bề ngang; không cuộn.
+            let layouts = panelLayouts
+            FittingVariants(key: "\(state.mode.rawValue)/\(state.ribbonTab.rawValue)/\(preferences.effectiveLanguage)",
+                            count: layouts.count, height: UIMetrics.ribbonPanel) { index in
+                panelContent(context: context, layout: layouts[index])
+                    .padding(.horizontal, 8)
             }
-            .frame(maxWidth: .infinity, minHeight: UIMetrics.ribbonPanel, maxHeight: UIMetrics.ribbonPanel, alignment: .leading)
 
             Button {
                 preferences.ribbonCollapsed = true
@@ -149,7 +136,7 @@ struct RibbonView: View {
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             .padding(.trailing, 4)
             .padding(.bottom, 2)
             .help(bi("Thu gọn thanh Ribbon", "Collapse the Ribbon"))
@@ -168,8 +155,36 @@ struct RibbonView: View {
         .padding(.bottom, 4)
     }
 
+    private var panelLayouts: [[RibbonDensity]] {
+        Self.layouts(RibbonCatalog.spec(for: state.ribbonTab.tabID, mode: state.mode)?.groups ?? [])
+    }
+
+    /// Các phương án từ rộng tới gọn, mỗi phương án là mức co của từng nhóm: tất cả đầy đủ, tất cả thu nhỏ, rồi lần lượt từ phải
+    /// sang trái bỏ chữ nút nhỏ (`mixed`), sau đó xếp nút lớn thành biểu tượng (`iconOnly`).
+    static func layouts(_ groups: [RibbonGroupSpec]) -> [[RibbonDensity]] {
+        var current = Array(repeating: RibbonDensity.regular, count: groups.count)
+        var result = [current]
+        current = Array(repeating: .compact, count: groups.count)
+        result.append(current)
+        for level in [RibbonDensity.mixed, .iconOnly] {
+            for index in groups.indices.reversed() {
+                let changes = groups[index].items.contains { item in
+                    switch item.kind {
+                    case .smallStack: level == .mixed && item.id != .formattingQuickRow
+                    case .large, .toggle: level == .iconOnly
+                    default: false
+                    }
+                }
+                guard changes else { continue }
+                current[index] = level
+                result.append(current)
+            }
+        }
+        return result
+    }
+
     @ViewBuilder
-    private func panelContent(context: RibbonContext) -> some View {
+    func panelContent(context: RibbonContext, layout: [RibbonDensity]) -> some View {
         if let spec = RibbonCatalog.spec(for: state.ribbonTab.tabID, mode: state.mode) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(spec.groups.enumerated()), id: \.element.id) { index, group in
@@ -181,7 +196,8 @@ struct RibbonView: View {
                             .padding(.horizontal, 2)
                     }
                     VStack(spacing: 0) {
-                        groupItemsView(group: group, context: context, tabID: spec.id)
+                        groupItemsView(group: group, context: context, tabID: spec.id,
+                                       density: index < layout.count ? layout[index] : .iconOnly)
                             .frame(maxHeight: .infinity, alignment: .top)
                             .padding(.top, 4)
 
@@ -205,7 +221,7 @@ struct RibbonView: View {
 
     /// Xếp dọc cho nhóm chỉ gồm checkbox (`Page options`) hoặc nhóm cặp field (`Structure`, `Formatting`, `Properties` ở Column tools).
     @ViewBuilder
-    private func groupItemsView(group: RibbonGroupSpec, context: RibbonContext, tabID: RibbonTabID) -> some View {
+    private func groupItemsView(group: RibbonGroupSpec, context: RibbonContext, tabID: RibbonTabID, density: RibbonDensity) -> some View {
         let allCheckboxes = !group.items.isEmpty && group.items.allSatisfy {
             if case .checkbox = $0.kind { return true }
             return false
@@ -241,19 +257,41 @@ struct RibbonView: View {
             }
             .padding(.horizontal, 4)
             .padding(.top, 4)
-        } else {
-            HStack(alignment: .top, spacing: 2) {
-                ForEach(group.items) { item in
-                    RibbonItemView(
-                        state: state,
-                        item: item,
-                        context: context,
-                        tabID: tabID,
-                        onOpenAbout: { showAbout = true }
-                    )
+        } else if density == .iconOnly {
+            // Nút lớn thành biểu tượng, xếp cột tối đa ba hàng; các mục khác giữ cột riêng.
+            HStack(alignment: .top, spacing: 1) {
+                ForEach(Self.iconColumns(group.items), id: \.first!.id) { column in
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(column) { itemView($0, context: context, tabID: tabID, density: density) }
+                    }
                 }
             }
+        } else {
+            HStack(alignment: .top, spacing: density == .regular ? 2 : 1) {
+                ForEach(group.items) { itemView($0, context: context, tabID: tabID, density: density) }
+            }
         }
+    }
+
+    private func itemView(_ item: RibbonItemSpec, context: RibbonContext, tabID: RibbonTabID, density: RibbonDensity) -> some View {
+        RibbonItemView(state: state, item: item, context: context, tabID: tabID, onOpenAbout: { showAbout = true }, density: density)
+    }
+
+    static func iconColumns(_ items: [RibbonItemSpec]) -> [[RibbonItemSpec]] {
+        var result: [[RibbonItemSpec]] = []
+        var stack: [RibbonItemSpec] = []
+        for item in items {
+            switch item.kind {
+            case .large, .toggle:
+                stack.append(item)
+                if stack.count == 3 { result.append(stack); stack = [] }
+            default:
+                if !stack.isEmpty { result.append(stack); stack = [] }
+                result.append([item])
+            }
+        }
+        if !stack.isEmpty { result.append(stack) }
+        return result
     }
 
     /// Ước lượng bề rộng nội dung tối thiểu của một `RibbonTabSpec` (dùng trong test kiểm tra cuộn ngang ở cửa sổ hẹp 1000 pt).

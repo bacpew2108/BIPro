@@ -37,7 +37,7 @@ struct FormatPane: View {
                         .background(RoundedRectangle(cornerRadius: DS.Radius.tile).fill(DS.Palette.canvas))
                         .overlay(RoundedRectangle(cornerRadius: DS.Radius.tile).strokeBorder(DS.Palette.separator))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                     .disabled(blocker != nil)
                     .sheet(isPresented: $showCF) {
                         ConditionalFormattingSheet(state: state, visual: visual, isPresented: $showCF)
@@ -95,7 +95,7 @@ struct FormatPane: View {
                     .axID(AXID.formatSearch)
                 if !search.isEmpty {
                     Button { search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .foregroundStyle(DS.Palette.tertiaryLabel)
                 }
             }
@@ -128,7 +128,7 @@ struct FormatPane: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
@@ -163,7 +163,7 @@ private struct FormatCardView: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
                 .axID(AXID.formatCard(card.objectKey))
                 if let toggle = card.cardSwitch { switchView(toggle) }
             }
@@ -193,7 +193,7 @@ private struct FormatCardView: View {
                             Button { state.resetFormat(scope: card.scope, object: card.objectKey) } label: {
                                 Label(bi("Đặt lại", "Reset"), systemImage: "arrow.counterclockwise").font(DS.Typeface.bodySmall)
                             }
-                            .buttonStyle(.plain).foregroundStyle(disabled ? DS.Palette.tertiaryLabel : DS.Palette.accent)
+                            .buttonStyle(.plain).biHover().foregroundStyle(disabled ? DS.Palette.tertiaryLabel : DS.Palette.accent)
                             .disabled(disabled)
                             .help(blocker ?? bi("Bỏ định dạng riêng của thẻ này, về mặc định", "Reset this card's custom formatting to default"))
                             Spacer()
@@ -424,7 +424,7 @@ private struct ColorControl: View {
             .padding(.horizontal, 6).frame(height: 22)
             .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .popover(isPresented: $open, arrowEdge: .bottom) { picker }
     }
 
@@ -441,7 +441,7 @@ private struct ColorControl: View {
                                     .frame(width: 18, height: 18)
                                     .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.black.opacity(0.15)))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                             .help("Theme \(id)" + (percent == 0 ? "" : " \(Int(percent * 100))%"))
                         }
                     }
@@ -455,7 +455,7 @@ private struct ColorControl: View {
             }
             Divider()
             Button { onReset(); open = false } label: { Label(bi("Đặt lại về mặc định", "Reset to default"), systemImage: "arrow.counterclockwise") }
-                .buttonStyle(.plain).foregroundStyle(DS.Palette.accent)
+                .buttonStyle(.plain).biHover().foregroundStyle(DS.Palette.accent)
         }
         .padding(12)
         .onAppear { if case .color(.hex(let text))? = value { hex = text } }
@@ -483,7 +483,7 @@ private struct ReadOnlySection: View {
                 .foregroundStyle(DS.Palette.secondaryLabel)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover()
             if open {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 0) {

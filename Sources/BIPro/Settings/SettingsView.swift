@@ -142,7 +142,7 @@ struct SettingsView: View {
                 Button { preferences.snapToGrid.toggle() } label: {
                     SwitchMark(isOn: preferences.snapToGrid)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover(.row)
                 .accessibilityLabel(L10n.string(.settingsSnapToGridLabel, language: lang))
             }
 
@@ -193,7 +193,7 @@ struct SettingsView: View {
                     Image(systemName: "chevron.down.circle")
                         .foregroundStyle(DS.Palette.secondaryLabel)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.borderlessButton).biHover()
                 .fixedSize()
             }
 

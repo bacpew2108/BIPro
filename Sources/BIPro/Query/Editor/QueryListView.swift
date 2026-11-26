@@ -4,12 +4,48 @@ struct QueryListView: View {
     let state: QueryEditorState
     let existingTableNames: Set<String>
     var scrollable: Bool = true
+    /// Phase J: nút `<` thu gọn khung Queries thành dải hẹp, như Power BI.
+    @Binding var collapsed: Bool
 
     @State private var renamingQueryID: UUID? = nil
     @State private var renameText: String = ""
     @State private var renameError: String? = nil
 
     var body: some View {
+        if collapsed { collapsedStrip } else { expanded }
+    }
+
+    private var collapseButton: some View {
+        Button { collapsed.toggle() } label: {
+            Image(systemName: collapsed ? "chevron.right" : "chevron.left")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(DS.Palette.secondaryLabel)
+                .frame(width: 22, height: 22)
+        }
+        .buttonStyle(.plain).biHover()
+        .help(collapsed ? bi("Mở khung Queries", "Expand Queries pane") : bi("Thu gọn khung Queries", "Collapse Queries pane"))
+        .accessibilityLabel(collapsed ? bi("Mở khung Queries", "Expand Queries pane") : bi("Thu gọn khung Queries", "Collapse Queries pane"))
+        .axID(AXID.pqQueriesCollapse)
+    }
+
+    private var collapsedStrip: some View {
+        VStack(spacing: 12) {
+            collapseButton
+            Text(bi("Truy vấn", "Queries"))
+                .font(DS.Typeface.headlineSmall)
+                .foregroundStyle(DS.Palette.secondaryLabel)
+                .fixedSize()
+                .rotationEffect(.degrees(-90))
+                .frame(width: 24, height: 80)
+            Spacer()
+        }
+        .padding(.top, 8)
+        .frame(width: 30)
+        .frame(maxHeight: .infinity)
+        .background(DS.Palette.chrome)
+    }
+
+    private var expanded: some View {
         VStack(spacing: 0) {
             header
                 .hairline(.bottom)
@@ -31,7 +67,7 @@ struct QueryListView: View {
                             .font(.system(size: 9))
                             .foregroundStyle(DS.Palette.secondaryLabel)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).biHover()
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
@@ -50,24 +86,23 @@ struct QueryListView: View {
                 }
             }
         }
-        .frame(width: 250)
+        .frame(width: 180)
         .background(DS.Palette.chrome)
     }
 
     private var header: some View {
         HStack(spacing: 6) {
-            Image(systemName: "tray.2.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(DS.Palette.secondaryLabel)
-
             Text(bi("Truy vấn [\(state.queries.count)]", "Queries [\(state.queries.count)]"))
                 .font(DS.Typeface.headlineSmall)
                 .foregroundStyle(DS.Palette.label)
+                .lineLimit(1)
 
             Spacer()
+
+            collapseButton
         }
-        .padding(.horizontal, 12)
-        .frame(height: 38)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
     }
 
     private var queryList: some View {
@@ -118,6 +153,7 @@ struct QueryListView: View {
         .background(RoundedRectangle(cornerRadius: DS.Radius.control)
             .fill(isSelected ? DS.Palette.accent : Color.clear))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             state.selectQuery(query.id)
         }

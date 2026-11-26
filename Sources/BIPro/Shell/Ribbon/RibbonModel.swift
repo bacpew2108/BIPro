@@ -178,6 +178,19 @@ enum Availability {
 }
 
 /// Hình thức hiển thị một mục trên Ribbon.
+/// Mức co của một nhóm Ribbon (Phase J, FR-018): Ribbon hiện hết nút, không cuộn ngang — thiếu chỗ thì thu nhỏ rồi bỏ chữ,
+/// lần lượt từ nhóm bên phải. Dùng chung cho Ribbon chính và Ribbon Power Query.
+enum RibbonDensity: CaseIterable, Sendable {
+    /// Biểu tượng lớn, chữ đầy đủ.
+    case regular
+    /// Biểu tượng và chữ nhỏ hơn.
+    case compact
+    /// Nút lớn giữ chữ, nút nhỏ chỉ còn biểu tượng.
+    case mixed
+    /// Chỉ biểu tượng, xếp ba hàng (tên nằm trong tooltip và VoiceOver).
+    case iconOnly
+}
+
 indirect enum RibbonItemKind {
     case large
     case smallStack([RibbonItemSpec])

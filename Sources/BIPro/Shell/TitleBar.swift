@@ -13,20 +13,26 @@ struct TitleBar: View {
     @State private var query = ""
     @State private var showResults = false
     @FocusState private var searchFocused: Bool
+    /// Bề rộng thanh tiêu đề; hẹp thì ẩn chữ trạng thái lưu (giữ chấm).
+    @State private var barWidth: CGFloat = 1600
     private let preferences = AppPreferences.shared
 
     var body: some View {
-        ZStack {
-            HStack(spacing: 4) {
-                leadingControls
-                Spacer(minLength: 12)
-                trailingControls
-            }
-            .padding(.horizontal, 10)
+        // Phase J: ba cột không chồng nhau — hai bên rộng bằng nhau nên ô tìm vẫn ở giữa; ô tìm co từ 340 xuống 160 pt, tên tệp
+        // rút "…" ở giữa.
+        HStack(spacing: 8) {
+            HStack(spacing: 4) { leadingControls }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
             searchControl
-                .frame(width: 340)
+                .frame(minWidth: 160, idealWidth: 340, maxWidth: 340)
+                .layoutPriority(1)
+
+            HStack(spacing: 4) { trailingControls }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
         }
+        .padding(.horizontal, 10)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .frame(height: UIMetrics.titleBar)
         .background(DS.Palette.chrome)
         .gesture(WindowDragGesture())
@@ -70,7 +76,8 @@ struct TitleBar: View {
         RibbonMenuButton(
             disabled: false,
             help: state.layout.isDirty ? tr(.statusDirtyHelp) : tr(.statusViewHelp),
-            accessibilityLabel: "\(displayFileName) \(savedStatusText)"
+            accessibilityLabel: "\(displayFileName) \(savedStatusText)",
+            truncates: true
         ) {
             Button(bi("Lưu", "Save")) { _ = state.save() }
                 .disabled(!state.layout.isDirty && !state.isUntitled)
@@ -89,14 +96,18 @@ struct TitleBar: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DS.Palette.label)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                 if !savedStatusText.isEmpty {
                     Text("•")
                         .font(.system(size: 11))
                         .foregroundStyle(DS.Palette.tertiaryLabel)
-                    Text(savedStatusText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(DS.Palette.secondaryLabel)
-                        .lineLimit(1)
+                    if barWidth >= 1280 {
+                        Text(savedStatusText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
                 }
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8, weight: .semibold))
@@ -185,7 +196,7 @@ struct TitleBar: View {
                 .frame(width: 26, height: 26)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
         .disabled(disabled)
         .help(tip)
         .accessibilityLabel(tip)
@@ -220,7 +231,7 @@ struct TitleBar: View {
                     .focused($searchFocused)
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 11)) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .foregroundStyle(DS.Palette.tertiaryLabel)
                 } else {
                     Text("⌘K")
@@ -313,7 +324,7 @@ struct CommandResults: View {
                                 .frame(height: DS.Metrics.navRow)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).biHover()
                         }
                     }
                 }

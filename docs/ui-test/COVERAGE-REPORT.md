@@ -1,20 +1,21 @@
 # Báo cáo sổ phủ UI test (Phase I, T107)
 
-Ngày 2026-11-26. Nguồn: `docs/ui-test/COVERAGE.tsv`; sinh lại bằng `zsh scripts/ui-coverage.sh report`. `python3 scripts/ui_coverage.py check --final` đạt.
+Cập nhật 2026-11-26 (sau Phase J). Nguồn: `docs/ui-test/COVERAGE.tsv`; sinh lại bằng `zsh scripts/ui-coverage.sh report`. `python3 scripts/ui_coverage.py check --final` đạt.
 
-## Tổng (472 mục)
+## Tổng (579 mục)
 
 | Loại | covered | disabled-by-design | exempt | quarantined |
 |---|---|---|---|---|
-| area | 67 | 0 | 1 | 1 |
+| area | 74 | 0 | 2 | 0 |
 | connector | 4 | 0 | 1 | 1 |
-| container | 5 | 0 | 0 | 4 |
+| container | 9 | 0 | 0 | 0 |
 | dialog | 21 | 0 | 0 | 0 |
-| ribbon | 71 | 119 | 0 | 46 |
+| pqribbon (Power Query, Phase J) | 40 | 60 | 0 | 0 |
+| ribbon | 109 | 121 | 0 | 6 |
 | shortcut | 69 | 0 | 5 | 0 |
 | visual | 40 | 12 | 0 | 0 |
 | workspace | 5 | 0 | 0 | 0 |
-| **Cộng** | **282** | **131** | **7** | **52** |
+| **Cộng** | **371** | **193** | **8** | **7** |
 
 Không còn mục `pending`.
 
@@ -33,16 +34,14 @@ Không còn mục `pending`.
 | shortcut `cancelAction` hộp Refresh | mã không khai báo phím này | không áp dụng |
 | shortcut `defaultAction` hộp Manage relationships, Power Query Editor | mã không khai báo phím này | không áp dụng |
 
-## Mục cách ly (quarantined, 52)
+## Mục cách ly (quarantined, 7)
 
 | Nhóm | Số mục | Lý do |
 |---|---|---|
-| Ribbon bấm mà không thấy phản hồi | 24 | cần người xem tay là lỗi hay hiệu ứng vô hình (`evidence/ribbon-noresponse.md`) |
-| Ribbon Table view còn từ đợt NB-004 | 13 | NB-004 đã sửa; các nút cần ca riêng (New measure/column/table ở tab này, định dạng số khi chọn cột số, tooltip `dataGroups`) |
-| NB-011 Model view New measure/column/table | 3 | không có tác dụng nhìn thấy |
 | NB-005 nút vô hiệu không hiện tooltip | 3 | `mobileLayout`, `gridlines`, `support` |
-| Drill (nút, container, khu vực) | 6 | Nhom6 không có visual phân cấp; cần tệp mẫu có phân cấp |
+| NB-011 Model view New measure/column/table | 3 | không có tác dụng nhìn thấy |
 | NB-010 connector JSON | 1 | kẹt ở bước đọc tệp |
-| Container Table view | 2 | chưa kiểm lại sau NB-004 |
+
+Miễn thêm ở Phase J: `window-resize-cursor` (XCUITest không đọc con trỏ; đo tay bằng `NSCursor.currentSystem`, `specs/018-j-chinh-giao-dien/research.md` R8).
 
 Danh sách đầy đủ từng mục: `zsh scripts/ui-coverage.sh report`.

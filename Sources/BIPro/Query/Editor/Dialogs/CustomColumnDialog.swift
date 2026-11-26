@@ -123,7 +123,7 @@ public struct CustomColumnDialogContent: View {
                             .background(DS.Palette.canvas)
                             .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).biHover()
                         .disabled(selectedColumn == nil)
                         .padding(.top, 2)
                     }
@@ -232,6 +232,7 @@ public struct CustomColumnDialogContent: View {
                 .padding(.vertical, 4)
                 .background(isSelected ? DS.Palette.selectionSoft : Color.clear)
                 .contentShape(Rectangle())
+                .biHover(.row)
                 .onTapGesture {
                     selectedColumn = col.name
                 }

@@ -143,7 +143,7 @@ struct BasicFilterEditor: View {
                 Text(bi("Chỉ cho chọn một giá trị", "Require single selection")).font(.system(size: 12))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 
     private func row(title: String, symbol: String, lit: Bool, action: @escaping () -> Void) -> some View {
@@ -155,7 +155,7 @@ struct BasicFilterEditor: View {
             }
             .frame(height: 24).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 
     private func toggleAll(_ values: [Value], on: Set<Value>, truncated: Bool) {
@@ -237,7 +237,7 @@ struct FilterEditorBody: View {
                     .padding(.horizontal, 8).frame(height: 24)
                     .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas))
             }
-            .menuStyle(.button).buttonStyle(.plain)
+            .menuStyle(.button).buttonStyle(.plain).biHover()
             switch effectiveMode {
             case .basic: BasicFilterEditor(interaction: interaction, key: key, filter: filter, column: column)
             case .advanced: AdvancedFilterEditor(interaction: interaction, key: key, column: column, existing: current?.rule, measure: measure)
@@ -283,7 +283,7 @@ struct AdvancedFilterEditor: View {
                     .buttonStyle(.borderedProminent).controlSize(.small)
                 if interaction.effectiveUserFilters[key]?.rule != nil {
                     Button(bi("Bỏ lọc", "Clear filter")) { interaction.setUserFilter(UserFilter(column: column, isMeasure: measure), for: key) }
-                        .buttonStyle(.plain).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.accent)
+                        .buttonStyle(.plain).biHover().font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.accent)
                 }
             }
         }
@@ -332,7 +332,7 @@ struct AdvancedFilterEditor: View {
                     .padding(.horizontal, 8).frame(height: 24)
                     .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas))
             }
-            .menuStyle(.button).buttonStyle(.plain)
+            .menuStyle(.button).buttonStyle(.plain).biHover()
             if condition.wrappedValue.kind.needsOperand {
                 if isDate {
                     HStack(spacing: 4) {
@@ -358,7 +358,7 @@ struct AdvancedFilterEditor: View {
                 Text(title).font(.system(size: 12))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).biHover()
     }
 }
 
@@ -389,14 +389,14 @@ struct TopNFilterEditor: View {
                 .padding(.horizontal, 8).frame(height: 24)
                 .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas))
             }
-            .menuStyle(.button).buttonStyle(.plain)
+            .menuStyle(.button).buttonStyle(.plain).biHover()
             HStack {
                 Button(bi("Áp dụng bộ lọc", "Apply filter"), action: apply)
                     .buttonStyle(.borderedProminent).controlSize(.small)
                     .disabled(measure == nil || Int(countText) == nil)
                 if interaction.effectiveUserFilters[key]?.rule != nil {
                     Button(bi("Bỏ lọc", "Clear filter")) { interaction.setUserFilter(UserFilter(column: column), for: key) }
-                        .buttonStyle(.plain).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.accent)
+                        .buttonStyle(.plain).biHover().font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.accent)
                 }
             }
         }

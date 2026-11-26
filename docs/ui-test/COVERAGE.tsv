@@ -471,3 +471,110 @@ area	language-live	app	covered	manual	UI-SETTINGS-002	content:Việt/Anh cập n
 area	settings-persist	app	covered	manual	UI-SETTINGS-003	state:Dark + Việt được nhớ sau khi mở lại	
 area	dax-run-shortcut	app	covered	manual	UI-DAX-002	content:⌘↩ chạy truy vấn	
 area	dax-error	app	covered	manual	UI-DAX-003	content:truy vấn sai báo lỗi, giữ trình soạn	
+area	need-data-banner	app	covered	manual	UI-J-001	state:thêm visual vào Blank report thì ẩn Add data, hiện dải "Cần dữ liệu", ✕ đóng được; xoá visual (UI-J-002) hiện lại Add data	
+area	visual-border-default	app	covered	manual	UI-J-003	state:visual mới có công tắc Viền bật	
+pqribbon	home.closeApply	home	covered	code	UI-PQ-001	flow:Close & Apply đóng editor và áp dụng	
+pqribbon	home.newSource	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
+pqribbon	home.recentSources	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
+pqribbon	home.enterData	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
+pqribbon	home.dataSourceSettings	home	disabled-by-design	code	UI-J-012	tooltip:Data source settings are not yet supported in BI Pro	
+pqribbon	home.manageParameters	home	disabled-by-design	code	UI-J-012	tooltip:Query parameters are not yet supported in BI Pro	
+pqribbon	home.exportResults	home	disabled-by-design	code	UI-J-012	tooltip:Exporting query results is not yet supported in BI Pro	
+pqribbon	home.refreshPreview	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.properties	home	disabled-by-design	code	UI-J-012	tooltip:Rename the query in the Query Settings pane	
+pqribbon	home.advancedEditor	home	covered	code	UI-PQ-003	dialog:Advanced Editor mở, Esc/Done đóng	
+pqribbon	home.manage	home	disabled-by-design	code	UI-J-012	tooltip:Deleting or duplicating queries is not yet supported in BI Pro	
+pqribbon	home.chooseColumns	home	disabled-by-design	code	UI-J-012	tooltip:Choosing columns is not yet supported; use Remove Columns	
+pqribbon	home.removeColumns	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.keepRows	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.removeRows	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.sortAscending	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.sortDescending	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.splitColumn	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.groupBy	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.dataType	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.promoteHeaders	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.replaceValues	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.merge	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.append	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.combineFiles	home	disabled-by-design	code	UI-J-012	tooltip:Combining files is not yet supported in BI Pro	
+pqribbon	transform.groupBy	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.promoteHeaders	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.transpose	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.reverseRows	transform	covered	code	UI-PQ-005	state:thêm bước Reversed Rows, ⌘Z gỡ	
+pqribbon	transform.countRows	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.dataType	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.detectType	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.rename	transform	disabled-by-design	code	UI-J-012	tooltip:Rename a column by double-clicking its header	
+pqribbon	transform.replaceValues	transform	covered	code	UI-PQ-008	state:Replace Errors thêm bước	
+pqribbon	transform.fill	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.pivot	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.unpivot	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.move	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.convertToList	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.splitColumn	transform	covered	code	UI-PQ-008	state:Split by Delimiter thêm bước	
+pqribbon	transform.format	transform	covered	code	UI-PQ-008	state:UPPERCASE thêm bước	
+pqribbon	transform.mergeColumns	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.extract	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	transform.parse	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.statistics	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.standard	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.scientific	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.trigonometry	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.rounding	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.information	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.date	transform	covered	code	UI-PQ-008	state:Year thêm bước	
+pqribbon	transform.time	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.duration	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.runRScript	transform	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't run R or Python scripts	
+pqribbon	transform.runPythonScript	transform	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't run R or Python scripts	
+pqribbon	add.fromExamples	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.customColumn	addColumn	covered	code	UI-PQ-007	dialog:Custom Column mở, giữ nháy thẳng	
+pqribbon	add.invokeFunction	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.conditionalColumn	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.indexColumn	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	add.duplicateColumn	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.format	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.mergeColumns	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.extract	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	add.parse	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.statistics	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.standard	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.scientific	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.trigonometry	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.rounding	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.information	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.date	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	add.time	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.duration	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	view.querySettings	view	covered	code	UI-J-013	state:bật/tắt khung Query Settings	
+pqribbon	view.formulaBar	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.monospaced	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.showWhitespace	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.columnQuality	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.columnDistribution	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.columnProfile	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.alwaysAllow	view	disabled-by-design	code	UI-J-012	tooltip:Query parameters are not yet supported in BI Pro	
+pqribbon	view.goToColumn	view	disabled-by-design	code	UI-J-012	tooltip:Go to Column is not yet supported in BI Pro	
+pqribbon	view.advancedEditor	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	view.queryDependencies	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	tools.diagnoseStep	tools	disabled-by-design	code	UI-J-012	tooltip:Query diagnostics are not yet supported in BI Pro	
+pqribbon	tools.startDiagnostics	tools	disabled-by-design	code	UI-J-012	tooltip:Query diagnostics are not yet supported in BI Pro	
+pqribbon	tools.stopDiagnostics	tools	disabled-by-design	code	UI-J-012	tooltip:Query diagnostics are not yet supported in BI Pro	
+pqribbon	tools.diagnosticOptions	tools	disabled-by-design	code	UI-J-012	tooltip:Query diagnostics are not yet supported in BI Pro	
+pqribbon	help.guidedLearning	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.documentation	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.trainingVideos	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.support	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.about	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.blog	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.community	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.developers	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.samples	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.galleries	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+pqribbon	help.submitIdea	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
+area	table-cell-vcenter	app	covered	manual	UI-J-020	content:chữ trong ô lưới Table view nằm giữa dòng (đo điểm ảnh)	
+area	model-diagram	app	covered	manual	UI-J-030, UI-J-031, UI-J-032, UI-J-033	state:thẻ bảng có cột kèm kiểu dữ liệu; rê đường nối hiện 1 / 0..*, bấm mở thuộc tính; chế độ tối	
+area	window-layout-sizes	app	covered	manual	UI-J-040, UI-J-041	state:1100×680, 1440×900, toàn màn hình × 5 không gian × en/vi: nút Ribbon không đè, không tràn; thanh tiêu đề không chồng	
+area	window-resize-cursor	app	exempt	manual			XCUITest không đọc con trỏ; đo tay bằng NSCursor.currentSystem 2026-11-26 (research R8)
+area	hover	app	covered	manual	UI-J-050, UI-J-051, UI-J-052	content:rê chuột lên nút Ribbon, tab, Rail, ô visual, visual trên canvas thì hình đổi; nút vô hiệu không đổi; sáng và tối	

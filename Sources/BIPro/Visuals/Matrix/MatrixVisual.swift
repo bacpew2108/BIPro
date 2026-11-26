@@ -162,7 +162,7 @@ struct MatrixGridView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Color.gray)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             }
             // Power BI căn trái nhãn tiêu đề cột, ngay sau nút +/−.
             Text(segment.label)
@@ -174,6 +174,7 @@ struct MatrixGridView: View {
         .padding(.horizontal, 6)
         .overlay(selectionOverlay(isSelected))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             guard !segment.path.isEmpty else { return }
             let flags = NSEvent.modifierFlags
@@ -205,7 +206,7 @@ struct MatrixGridView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Color.gray)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             }
 
             Spacer(minLength: 0)
@@ -221,6 +222,7 @@ struct MatrixGridView: View {
         .padding(.horizontal, 6)
         .overlay(selectionOverlay(isSelected))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             let flags = NSEvent.modifierFlags
             let additive = flags.contains(.command) || flags.contains(.control)
@@ -291,7 +293,7 @@ struct MatrixGridView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Color.gray)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).biHover()
             }
 
             Text(label)
@@ -307,6 +309,7 @@ struct MatrixGridView: View {
         .padding(.horizontal, 6)
         .overlay(selectionOverlay(isSelected))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             let flags = NSEvent.modifierFlags
             let additive = flags.contains(.command) || flags.contains(.control)
@@ -382,6 +385,7 @@ struct MatrixGridView: View {
         .overlay(CellFormatting.dataBarOverlay(dataBar))
         .overlay(selectionOverlay(isSelected))
         .contentShape(Rectangle())
+        .biHover(.row)
         .onTapGesture {
             let flags = NSEvent.modifierFlags
             let additive = flags.contains(.command) || flags.contains(.control)

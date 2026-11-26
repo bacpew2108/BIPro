@@ -262,7 +262,7 @@ struct NavigatorView: View {
                 } label: {
                     Image(systemName: "chevron.down")
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.borderlessButton).biHover()
                 .fixedSize()
                 .help(bi("Chọn driver SQLite có trên máy chạy Power BI Desktop", "Select the SQLite driver installed on Power BI Desktop"))
             } else {

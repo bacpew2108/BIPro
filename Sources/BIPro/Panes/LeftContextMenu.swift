@@ -305,7 +305,7 @@ struct LeftMenuListView: View {
                 .background(isHovered && isEnabled ? Color.black.opacity(0.05) : Color.clear)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).biHover(.row)
             .disabled(!isEnabled)
             .onHover { hovering in
                 if hovering {

@@ -314,7 +314,7 @@ struct ShapeMapView: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { loc in
+                .onTapGesture { loc in   // biHover-exempt: biểu đồ hiện tooltip khi rê chuột lên điểm dữ liệu
                     let hit = hitTest(at: loc, drawables: stateDrawables)
                     let isAdditive = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.control)
                     context.actions.select(hit?.pointID, isAdditive)
