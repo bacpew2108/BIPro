@@ -1,7 +1,7 @@
 import XCTest
 
 /// Phase I, US7 (T079): quét các loại visual. Mã ca (cột `test` của sổ phủ, `kind=visual`): UI-VIS-charts, UI-VIS-data, UI-VIS-more,
-/// UI-VIS-unsupported.
+/// UI-VIS-unsupported, UI-VIS-measure (thẻ và đồng hồ chỉ nhận measure).
 /// Mỗi loại: chèn (từ Visualizations pane hoặc popover More visuals) → gán trường theo công thức chung (cột `operation`, rồi
 /// cột số `amount`) → kiểm visual đã vẽ (hết dòng "Add fields to draw") → đổi sang loại khác, trường còn → xoá (`⌫`) → `⌘Z`.
 /// Mỗi loại in một dòng `VISUAL|loại|cách chèn|chèn|vẽ|đổi|xoá|hoàn tác|giây`; `scripts/ui_visual_import.py` nạp vào sổ.
@@ -191,6 +191,34 @@ final class VisualSweepTests: BIProTestCase {
     func testMoreVisuals() throws {
         try prepare()
         for type in Self.moreVisuals { sweep(type, viaMore: true, fields: false) }
+    }
+
+    /// UI-VIS-measure (T115): `cardVisual` và `gauge` chỉ nhận measure (ca quét chung gán cột nên không vẽ): gán measure
+    /// `Dim_Account[Total Accounts]` thì visual vẽ (hết dòng "Add fields to…") và nhãn có tên measure.
+    func testMeasureOnlyVisualsDraw() throws {
+        try openNhom6()
+        // Measure nằm trong thư mục hiển thị đang đóng: tìm theo tên thì bảng và thư mục tự mở.
+        let search = require(IDs.dataPaneSearch)
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 60, dy: 0)).click()
+        app.typeText("Total Accounts")
+        let measure = require(IDs.dataPaneMeasure(table: "Dim_Account", name: "Total Accounts"))
+        for type in ["cardVisual", "gauge"] {
+            let countBefore = visualCount()
+            guard let id = insert(type, viaMore: false) else { XCTFail("Không chèn được \(type)"); continue }
+            let visual = element(id)
+            // Measure là mục con (thụt vào): ô tích xa hơn cột thường, thử vài khoảng lệch tới khi visual nhận measure.
+            for offset in [60.0, 66.0, 54.0, 72.0] where !visual.label.contains("Total Accounts") {
+                measure.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: offset, dy: 0)).click()
+                _ = waitFor(Timeouts.quick) { visual.label.contains("Total Accounts") }
+            }
+            XCTAssertTrue(visual.label.contains("Total Accounts"), "\(type): tích measure mà visual không nhận (nhãn: \(visual.label))")
+            XCTAssertTrue(waitFor(Timeouts.ui) { !self.placeholderShown(in: visual) }, "\(type): đã gán measure mà vẫn hiện \"Add fields to…\"")
+            print("VISUAL|\(type)|gallery|yes|\(placeholderShown(in: visual) ? "no" : "yes")|na|na|na|0")
+            // Dọn: xoá visual để lượt sau bắt đầu như cũ.
+            visual.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.03)).click()
+            app.typeKey(XCUIKeyboardKey.delete.rawValue, modifierFlags: [])
+            XCTAssertTrue(waitFor(Timeouts.ui) { self.visualCount() == countBefore }, "\(type): ⌫ không xoá visual")
+        }
     }
 
     /// Ô chưa hỗ trợ: tồn tại, vô hiệu, tooltip nêu lý do.

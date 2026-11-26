@@ -53,6 +53,13 @@ final class DisabledByDesignTests: BIProTestCase {
         var currentTab = ""
         for row in rows {
             if row.tab != currentTab {
+                if row.tab == "columnTools" {
+                    // Tab Column tools chỉ hiện khi đang chọn một cột.
+                    let column = app.descendants(matching: .any)
+                        .matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.datapane.field.Dim_Trans_Type.'")).firstMatch
+                    XCTAssertTrue(column.waitUntilExists(Timeouts.ui), "Không thấy cột của Dim_Trans_Type")
+                    column.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+                }
                 let tab = element(IDs.ribbonTab(row.tab))
                 XCTAssertTrue(tab.waitUntilExists(Timeouts.ui), "Không thấy tab \(row.tab) ở \(workspace)")
                 if !tab.isSelected { tab.click() }      // bấm lại tab đang chọn sẽ thu gọn Ribbon

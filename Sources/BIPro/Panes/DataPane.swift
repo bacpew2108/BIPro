@@ -436,7 +436,8 @@ struct DataPane: View {
                         title: h.name, isHidden: h.isHidden, checkbox: hierarchyChecked(table, h),
                         dragField: purpose == .report && !h.isHidden ? FieldRef(hierarchy: h) : nil,
                         onCheck: purpose == .report ? { toggleUsage(FieldRef(hierarchy: h)) } : nil,
-                        accessibilityKind: .hierarchy) { toggle(key) }
+                        accessibilityKind: .hierarchy,
+                        axIdentifier: AXID.dataPaneHierarchy(table: table, name: h.name)) { toggle(key) }
                 if isOpen {
                     ForEach(h.levels, id: \.name) { level2 in
                         TreeRow(level: level + 1, symbol: "smallcircle.filled.circle", tint: DS.Palette.tertiaryLabel, title: level2.name,

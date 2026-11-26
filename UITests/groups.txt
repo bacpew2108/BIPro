@@ -42,3 +42,6 @@ audit	VisualSweepTests/testCharts
 audit	VisualSweepTests/testDataVisuals
 audit	VisualSweepTests/testMoreVisuals
 audit	VisualSweepTests/testUnsupportedSlotsAreDisabledWithTooltip
+audit	VisualSweepTests/testMeasureOnlyVisualsDraw
+table	TableRibbonTests
+misc	RibbonEffectTests

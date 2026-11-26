@@ -39,6 +39,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.datapane.field.<bảng>.<cột>` | Hàng trường (gồm ô tích; xem R5 trong `research.md`) | DATA |
 | `bipro.datapane.search` | Ô tìm trong Data pane (tìm thì các bảng và thư mục tự mở) | DATA |
 | `bipro.datapane.measure.<bảng>.<tên>` | Dòng measure trong Data pane | DATA, MODEL |
+| `bipro.datapane.hierarchy.<bảng>.<tên>` | Dòng phân cấp (hierarchy) trong Data pane | DRILL |
 | `bipro.buildpane.well.<tên-well>` | Ô Fields/Axis/Values của visual đang chọn | REG (BUG-03), DATA |
 | `bipro.buildpane.field.<tên-well>.<thứ tự>` | Dòng một trường trong ô (menu chuột phải: đổi tên cho visual, chuyển ô, bỏ) | MODEL |
 | `bipro.filters.pane` | Pane Filters | CANVAS |

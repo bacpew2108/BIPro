@@ -48,6 +48,7 @@ enum AXID {
     static func dataPaneField(table: String, column: String) -> String { "bipro.datapane.field.\(table).\(column)" }
     static let dataPaneSearch = "bipro.datapane.search"
     static func dataPaneMeasure(table: String, name: String) -> String { "bipro.datapane.measure.\(table).\(name)" }
+    static func dataPaneHierarchy(table: String, name: String) -> String { "bipro.datapane.hierarchy.\(table).\(name)" }
     static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
     /// Dòng một trường đã nằm trong ô (`role` viết thường, `index` từ 0).
     static func buildField(_ role: String, _ index: Int) -> String { "bipro.buildpane.field.\(role).\(index)" }
@@ -93,7 +94,7 @@ enum AXID {
          startCard("blank"), startRecentList, startRecentItem(0), backstageItem("open"), backstageRecentList, backstageRecentItem(0),
          optionsSection("regional"), settingsWindow, settingsAppearance("dark"), settingsLanguage("en"),
          canvasPage, canvasVisual("abc123"), canvasHandle("se"), canvasInteraction(target: "abc123", effect: "filter"), pageTab("p1"),
-         dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"), dataPaneMeasure(table: "Fact_Transaction", name: "Total"), dataPaneSearch,
+         dataPaneTable("Fact_Transaction"), dataPaneField(table: "Fact_Transaction", column: "amount"), dataPaneMeasure(table: "Fact_Transaction", name: "Total"), dataPaneHierarchy(table: "Dim_Date", name: "Date"), dataPaneSearch,
          buildWell("values"), buildField("category", 0), filtersPane, visualGallery("clusteredColumnChart"), visualMore("textbox"), bookmarkRow("b1"), filterAdd("page"), filterCard("product"), filterRemove("product"), formatCard("title"), formatSearch,
          analytics("constantLine"), daxEditor, daxRun, daxResults, modelRelationship("r1"), modelTable("Dim_Date"),
          tableCell, tableGrid, tableFilter, tableHeader("amount"), pqStep(1), pqAdvanced("done"), getDataConnector("csv"), export("pdf"),

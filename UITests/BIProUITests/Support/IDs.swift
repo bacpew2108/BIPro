@@ -44,6 +44,7 @@ enum IDs {
     static func dataPaneField(table: String, column: String) -> String { "bipro.datapane.field.\(table).\(column)" }
     static let dataPaneSearch = "bipro.datapane.search"
     static func dataPaneMeasure(table: String, name: String) -> String { "bipro.datapane.measure.\(table).\(name)" }
+    static func dataPaneHierarchy(table: String, name: String) -> String { "bipro.datapane.hierarchy.\(table).\(name)" }
     static func buildWell(_ name: String) -> String { "bipro.buildpane.well.\(name)" }
     /// Dòng một trường đã nằm trong ô (`role` viết thường, `index` từ 0).
     static func buildField(_ role: String, _ index: Int) -> String { "bipro.buildpane.field.\(role).\(index)" }

@@ -110,7 +110,7 @@ CLAUDE.md, docs/STATE.md                    # cập nhật lệnh test và trạ
 | D11b | Trong lúc làm, mục sổ mới có `status=pending`; `check` thường chấp nhận, `check --final` (chốt, `--full`) cấm — để `swift test` không đỏ giữa chừng | analyze I1, `coverage-ledger.md` |
 | D12 | Ca quét theo danh mục: một thân test, vòng lặp theo sổ, mỗi mục trong `XCTContext.runActivity`; danh mục Ribbon/visual xuất từ test Swift (`catalog.json`), phím tắt quét bằng `grep` | R11 |
 | D13 | Mỗi mục kết thúc bằng "về trạng thái chuẩn" (Esc, hoàn tác, hoặc khởi động lại app sạch sau lệnh phá); lệnh phá chạy cuối nhóm trên bản sao | R11 |
-| D14 | Hai bộ chạy: **khói** (nền + 6 lỗi + vài luồng chính + 1 mẫu mỗi vòng quét) và **đủ** | FR-021, SC-011 |
+| D14 | Ba tầng chạy: **khói** (nền + 6 lỗi + vài luồng chính + 1 mẫu mỗi vòng quét), **đủ** (`--full`) và **kiểm toàn bộ** (`--audit`: quét Ribbon, quét đủ visual, nút vô hiệu; tách khỏi bộ đủ ngày 2026-11-26) | FR-021, SC-011 |
 | D15 | Hộp tệp hệ thống: đường vòng (tham số dòng lệnh, `⇧⌘G` điền đường dẫn); không ổn định thì `exempt` có lý do | R12 |
 
 ## Các đợt làm việc
@@ -127,7 +127,7 @@ Làm tuần tự bởi lead; `/tdd` cho mã app, `/diagnosing-bugs` cho lỗi kh
 - **Đợt 5 — Quét Ribbon (US5, FR-016).** Quét theo workspace/tab, nhóm lệnh phá cuối nhóm; lệnh "bấm mà không phản hồi" ghi thành lỗi.
 - **Đợt 6 — Quét visual và khu vực (US7, US8, FR-018, 019).** 40 loại visual; Table, Model/RLS, TMDL, Get Data (+Enter Data), Power Query, Refresh, Format/Analytics/Filters, Bookmarks/Edit interactions, trang, Chèn, Theme, Conditional Formatting, Export, Lưu/Mở lại, Quick Look.
 - **Đợt 7 — Hiệu năng (US9, FR-009).** `os_signpost`, ca `Performance/`, `docs/ui-test/PERFORMANCE.md` kèm số đo nền.
-- **Đợt 8 — Chốt (FR-010, FR-013, FR-021, FR-022).** `swift build`/`swift test --no-parallel`/`build-app.sh` + `codesign`; `ui-coverage.sh check` đạt; bộ đủ chạy 5 lần (SC-002); bộ khói < 5 phút, bộ đủ < 45 phút (SC-011); đối chiếu `build/gui-test/results.tsv`; cập nhật `CLAUDE.md`, `docs/STATE.md`.
+- **Đợt 8 — Chốt (FR-010, FR-013, FR-021, FR-022).** `swift build`/`swift test --no-parallel`/`build-app.sh` + `codesign`; `ui-coverage.sh check` đạt; bộ khói chạy 5 lần (SC-002, bộ mặc định), bộ đủ và tầng kiểm toàn bộ mỗi tầng một lần; bộ khói < 5 phút, bộ đủ < 45 phút (SC-011); đối chiếu `build/gui-test/results.tsv`; cập nhật `CLAUDE.md`, `docs/STATE.md`.
 
 ## Rủi ro
 

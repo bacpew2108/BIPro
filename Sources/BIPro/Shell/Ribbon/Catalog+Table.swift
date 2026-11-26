@@ -668,19 +668,19 @@ struct RibbonColumnQuickFormatRow: View {
         let numericTip = blocker ?? (!canEdit ? bi("Chọn một cột ở bảng dữ liệu", "Select a column in Table view") : bi("Chỉ áp dụng cho cột kiểu số", "Numeric columns only"))
 
         HStack(spacing: 4) {
-            quickButton("$", active: column?.formatString?.contains("$") == true, enabled: enabled, hasChevron: true,
+            quickButton("$", id: .currencyFormat, active: column?.formatString?.contains("$") == true, enabled: enabled, hasChevron: true,
                         help: enabled ? bi("Định dạng tiền tệ ($)", "Currency format ($)") : numericTip) {
                 RibbonActions.perform(.currencyFormat, state: state)
             }
-            quickButton("%", active: column?.formatString?.hasSuffix("%") == true, enabled: enabled,
+            quickButton("%", id: .percentFormat, active: column?.formatString?.hasSuffix("%") == true, enabled: enabled,
                         help: enabled ? bi("Định dạng phần trăm (%)", "Percentage format (%)") : numericTip) {
                 RibbonActions.perform(.percentFormat, state: state)
             }
-            quickButton(",", active: column?.formatString?.contains("#,") == true, enabled: enabled,
+            quickButton(",", id: .thousandsFormat, active: column?.formatString?.contains("#,") == true, enabled: enabled,
                         help: enabled ? bi("Dấu phân tách hàng nghìn (,)", "Thousands separator (,)") : numericTip) {
                 RibbonActions.perform(.thousandsFormat, state: state)
             }
-            quickButton(".00", active: column?.formatString?.contains(".00") == true, enabled: enabled,
+            quickButton(".00", id: .decimalFormat, active: column?.formatString?.contains(".00") == true, enabled: enabled,
                         help: enabled ? bi("Bật/tắt 2 chữ số thập phân (.00)", "Toggle 2 decimal places (.00)") : numericTip) {
                 RibbonActions.perform(.decimalFormat, state: state)
             }
@@ -699,10 +699,15 @@ struct RibbonColumnQuickFormatRow: View {
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
             .opacity(0.45)
             .help(bi("Dùng nút .00 hoặc menu Format để đổi số chữ số thập phân", "Use .00 or Format dropdown to change decimal places"))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(bi("Số chữ số thập phân", "Decimal places"))
+            .accessibilityAddTraits(.isButton)
+            .disabled(true)
+            .axID(AXID.ribbonCommand(RibbonCommandID.decimalPlaces.rawValue))
         }
     }
 
-    private func quickButton(_ label: String, active: Bool, enabled: Bool, hasChevron: Bool = false, help: String, action: @escaping () -> Void) -> some View {
+    private func quickButton(_ label: String, id: RibbonCommandID, active: Bool, enabled: Bool, hasChevron: Bool = false, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 2) {
                 Text(label)
@@ -722,5 +727,6 @@ struct RibbonColumnQuickFormatRow: View {
         .help(help)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
+        .axID(AXID.ribbonCommand(id.rawValue))   // hàng tự vẽ: mã của từng nút (catalog `formattingQuickRow`)
     }
 }

@@ -241,7 +241,7 @@ Thêm hạ tầng test không làm đổi cách build, test và đóng gói đan
 - **FR-018**: Có ca cho **mọi** loại visual trong 40 loại: thêm, gán trường, vẽ, đổi loại, xoá và hoàn tác.
 - **FR-019**: Có ca cho các khu vực ở Story 8; mỗi khu vực ít nhất một ca đường chính (đúng) và, khi có, một ca đường lỗi.
 - **FR-020**: Mỗi ca làm hỏng trạng thái chạy trên bản sao và hoàn trả hoặc khởi động lại app sạch trước ca kế tiếp; một ca trượt không kéo theo ca khác trượt giả.
-- **FR-021**: Có hai bộ chạy: **bộ khói** (nhanh, cho vòng lặp phát triển: nền, lỗi đã biết, vài luồng chính) và **bộ đủ** (mọi ca trong sổ phủ trừ ca cách ly).
+- **FR-021**: Có ba tầng chạy: **bộ khói** (nhanh, cho vòng lặp phát triển: nền, lỗi đã biết, vài luồng chính), **bộ đủ** (mọi ca trong sổ phủ trừ ca cách ly và tầng kiểm toàn bộ) và **tầng kiểm toàn bộ** (quét mọi nút Ribbon, mọi loại visual, nút vô hiệu có chủ ý; chạy khi đổi Ribbon hoặc visual; người dùng chốt 2026-11-26).
 - **FR-022**: Báo cáo cuối mỗi lần chạy đủ in tóm tắt sổ phủ: số mục phủ/vô hiệu/cách ly/miễn, và danh sách mục chưa có ca.
 
 ### Thực thể chính
