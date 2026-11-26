@@ -32,7 +32,7 @@ done
 
 APP="$ROOT/build/BI Pro.app"
 PROJECT="$ROOT/UITests/BIProUITests.xcodeproj"
-PLIST="$HOME/Library/Preferences/local.bipro.app.plist"
+PREFS_DOMAIN="local.bipro.app"
 RUN_ID="$(date +%Y%m%dT%H%M%S)"
 OUT="$ROOT/build/ui-test"
 LOG="$OUT/run-$RUN_ID.log"
@@ -65,9 +65,6 @@ if running_app; then
     die "BI Pro đang chạy: đóng nó hoặc thêm --close-running."
   fi
 fi
-
-plist_sha() { [[ -f "$PLIST" ]] && shasum "$PLIST" | cut -d' ' -f1 || echo "none"; }
-SHA_BEFORE="$(plist_sha)"
 
 # ---- Sổ phủ (chỉ bộ đủ) ----------------------------------------------------
 if [[ "$MODE" == "full" && -x "$ROOT/scripts/ui-coverage.sh" || "$MODE" == "full" && -f "$ROOT/scripts/ui-coverage.sh" ]]; then
@@ -118,7 +115,19 @@ if (( ! PERF )) && [[ -f "$ROOT/UITests/groups.txt" ]]; then
 fi
 
 # ---- Chạy ------------------------------------------------------------------
+# SC-007: chụp cài đặt thật; sau khi chạy trả lại khoá hộp thoại của macOS, khoá khác bị đổi thì lỗi.
+PREFS_SHOT="$OUT/prefs-$RUN_ID.plist"
+python3 "$ROOT/scripts/ui_prefs_guard.py" snapshot "$PREFS_DOMAIN" "$PREFS_SHOT" || die "Không chụp được cài đặt thật (SC-007)."
+guard_restore() { python3 "$ROOT/scripts/ui_prefs_guard.py" restore "$PREFS_DOMAIN" "$PREFS_SHOT" }
+trap '[[ -n "${LOGPID:-}" ]] && kill "$LOGPID" 2>/dev/null; pkill -f "BI Pro.app/Contents/MacOS/BIPro" 2>/dev/null; sleep 1; guard_restore; exit 130' INT TERM
 echo "→ Chạy UI test ($MODE${GROUP:+, nhóm $GROUP}${ONLY:+, $ONLY})…"
+# --perf: ghi mọi signpost kéo để tính số đo từng khung (XCTOSSignpostMetric chỉ lấy khung đầu mỗi lượt).
+SIGNPOSTS="$OUT/signposts-$RUN_ID.ndjson"; LOGPID=""
+if (( PERF )); then
+  /usr/bin/log stream --signpost --style ndjson --predicate 'subsystem == "local.bipro.app" AND category == "UITestPerf"' >"$SIGNPOSTS" 2>/dev/null &
+  LOGPID=$!
+  sleep 2
+fi
 START=$(date +%s)
 # Ký bằng chứng chỉ Apple Development thật (nếu có `UITests/signing.local.env`, không commit) để macOS nhớ quyền "Allow"
 # của runner (Desktop…) thay vì hỏi lại sau mỗi lần dựng. Không có tệp → ký tạm `-`, hộp cấp quyền hiện lại mỗi lần.
@@ -132,6 +141,7 @@ xcodebuild test -project "$PROJECT" -scheme BIProUITests -destination 'platform=
   "${SELECT[@]}" >"$LOG" 2>&1
 XC=$?
 ELAPSED=$(( $(date +%s) - START ))
+[[ -n "$LOGPID" ]] && { sleep 2; kill "$LOGPID" 2>/dev/null; }
 
 # ---- Kiểm sau --------------------------------------------------------------
 PASSED=$(grep -cE "^Test Case .* passed" "$LOG")
@@ -156,12 +166,14 @@ fi
 CODE=0
 (( FAILED > 0 || XC != 0 )) && CODE=1
 
-SHA_AFTER="$(plist_sha)"
-if [[ "$SHA_BEFORE" != "$SHA_AFTER" ]]; then
-  echo "✗ Cài đặt thật của người dùng đã bị đổi (SC-007): $PLIST"; CODE=3
-fi
 if running_app; then
-  echo "✗ Còn tiến trình BI Pro sau khi chạy."; pkill -f "BI Pro.app/Contents/MacOS/BIPro"; (( CODE == 0 )) && CODE=4
+  echo "✗ Còn tiến trình BI Pro sau khi chạy."; pkill -f "BI Pro.app/Contents/MacOS/BIPro"; sleep 1; (( CODE == 0 )) && CODE=4
+fi
+guard_restore || CODE=3
+trap - INT TERM
+if (( PERF )) && grep -q '"signpostName"' "$SIGNPOSTS" 2>/dev/null; then
+  echo "== Số đo kéo visual (mỗi pid là một ca; tệp: $SIGNPOSTS) =="
+  python3 "$ROOT/scripts/ui_perf_summary.py" "$SIGNPOSTS" | sed 's/^/  /'
 fi
 if [[ "$MODE" == "full" && -f "$ROOT/scripts/ui-coverage.sh" ]]; then
   echo; zsh "$ROOT/scripts/ui-coverage.sh" report
@@ -169,7 +181,7 @@ fi
 
 # ---- Dọn -------------------------------------------------------------------
 if (( KEEP == 0 && CODE == 0 )); then
-  rm -rf "$RESULT" "$LOG" "$OUT/build-$RUN_ID.log"
+  rm -rf "$RESULT" "$LOG" "$OUT/build-$RUN_ID.log" "$PREFS_SHOT"
   rm -rf "$OUT/failures/$RUN_ID" 2>/dev/null
 fi
 exit $CODE

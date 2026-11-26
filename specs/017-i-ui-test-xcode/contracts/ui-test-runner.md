@@ -38,8 +38,8 @@ xcodebuild test -project UITests/BIProUITests.xcodeproj -scheme BIProUITests \
 
 ## Sau khi chạy
 
-1. So `SHA` cài đặt thật trước/sau; khác nhau → **thất bại** (SC-007), nêu rõ.
-2. Kiểm không còn tiến trình `BIPro` (extension do hệ thống gọi không tính).
+1. Kiểm không còn tiến trình `BIPro` (extension do hệ thống gọi không tính).
+2. So cài đặt thật trước/sau bằng `scripts/ui_prefs_guard.py` (chụp ngay trước khi chạy). Khoá hộp thoại/cửa sổ do macOS ghi (`NSNav*`, `NSOSP*`, `NSWindow Frame *`) được trả lại từng khoá và nêu tên; khoá khác bị đổi → **thất bại** (SC-007), nêu tên khoá, không đụng vào. Bấm Ctrl+C giữa chừng cũng trả lại. Tự kiểm: `python3 scripts/ui_prefs_guard.py selftest`.
 3. In bảng tóm tắt: số ca qua/trượt/bỏ qua; với `--full` chạy `zsh scripts/ui-coverage.sh report` rồi in tóm tắt sổ phủ (số mục phủ/vô hiệu/cách ly/miễn và danh sách chưa có ca); với ca trượt in tên phần tử không tìm thấy và đường dẫn ảnh chụp (SC-008).
 4. Dọn `build/ui-test/<runID>/` trừ khi `--keep` hoặc có ca trượt.
 

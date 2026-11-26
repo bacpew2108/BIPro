@@ -5,3 +5,5 @@ shortcut	AppShortcutTests
 shortcut	KeyContextTests
 shortcut	DialogKeyTests
 visual	VisualSweepTests
+perf	DragMovePerfTests
+perf	DragResizePerfTests

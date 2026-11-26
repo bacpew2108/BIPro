@@ -28,7 +28,8 @@ Mọi kết luận dưới đây có **spike chạy thật** (project thử ở 
 - **Chỗ cần đổi (kiểm kê bằng grep, mọi chỗ trong `Sources/BIPro`):** `AppPreferences.swift:132` (tham số `defaults`), `DocumentState.swift:113, 353` (`lastWorkspace`), `UITranslator.swift:79` (`bipro.language`), `DocumentActions.swift:393-404` (`RecentFiles`), `NavigatorState.swift:91` và `SourceQuery.swift:50-55` (`SQLiteODBC`). Gom về một điểm `AppDefaults.store`.
 - **Danh sách "Recent" của hệ thống** (`NSDocumentController.recentDocumentURLs`) không nằm trong `UserDefaults`: ở chế độ test, app không ghi tài liệu mới vào danh sách đó (BUG-01 cũng liên quan: tệp `Untitled.pbix` tạm đang lọt vào danh sách).
 - **Gieo giá trị khởi đầu** (ví dụ ngôn ngữ English): chạy với `launchArguments` kiểu `-bipro.language en` (argument domain). Ở chế độ test, app chép các khoá `bipro.*`/`lastWorkspace` từ argument domain sang suite khi khởi động, để test không phải mở Settings chỉ để đặt ngôn ngữ.
-- **Kiểm chứng ngoài app:** `scripts/ui-test.sh` băm tệp `~/Library/Preferences/local.bipro.app.plist` trước và sau; khác nhau thì báo lỗi (SC-007).
+- **Kiểm chứng ngoài app:** `scripts/ui-test.sh` so cài đặt thật trước và sau; khác nhau thì báo lỗi (SC-007).
+- **Bổ sung 2026-11-26 (người dùng duyệt):** hộp mở/lưu và khung cửa sổ của macOS ghi thẳng vào miền của app, cô lập phía app không chặn được. `scripts/ui_prefs_guard.py` trả lại **từng khoá** loại này sau mỗi lượt; khoá khác bị đổi vẫn là lỗi. Không chép đè cả miền (giữ lý do loại bên dưới: dừng giữa chừng thì tệ nhất chỉ còn khoá hộp thoại bị lệch).
 - **Phương án đã loại:** sao lưu/khôi phục plist thật quanh mỗi lần chạy (mất cài đặt nếu tiến trình chết giữa chừng); `CFFIXED_USER_HOME` (không hiệu lực, đã đo).
 
 ## R4. Mở file mẫu và tránh khôi phục cửa sổ
@@ -54,7 +55,7 @@ Mọi kết luận dưới đây có **spike chạy thật** (project thử ở 
 
 - **Công cụ có sẵn:** `xcrun xctrace` 26.0 (Instruments dòng lệnh: Time Profiler, SwiftUI, Animation Hitches) và `XCTOSSignpostMetric`/`XCTClockMetric`/`XCTCPUMetric` trong XCTest.
 - **Quyết định:** hai lớp đo:
-  1. **Tự động, lặp lại được:** app phát `os_signpost` (subsystem `local.bipro.app`, category `UITestPerf`) quanh phần việc mỗi lần cập nhật khung tạm khi kéo/resize; test dùng `measure(metrics: [XCTOSSignpostMetric(...)])` cho ra thời gian trung bình và lần chậm nhất, lưu làm số đo nền.
+  1. **Tự động, lặp lại được:** app phát `os_signpost` (subsystem `local.bipro.app`, category `UITestPerf`) quanh phần việc mỗi lần cập nhật khung tạm khi kéo/resize; test dùng `measure(metrics: [XCTOSSignpostMetric(...)])` cho ra thời gian trung bình và lần chậm nhất, lưu làm số đo nền. **Đổi 2026-11-26:** đo thật cho thấy `XCTOSSignpostMetric` chỉ lấy khoảng **đầu tiên** của mỗi lượt (5 giá trị trùng khớp khung đầu trong luồng signpost) và một lượt đã làm runner sập trong `MXMOSSignpostMetric` (SIGSEGV). Thay bằng: ca chỉ tạo thao tác, `ui-test.sh --perf` ghi luồng `log stream --signpost`, `scripts/ui_perf_summary.py` tính trung bình, p95, chậm nhất cho khung đầu/giữa/thả; thêm khoảng `visual.drag.frame` (tới khi main thread sắp nghỉ) vì phần tính khung tạm chỉ 0,06 ms, không phản ánh độ mượt.
   2. **Thủ công, sâu:** quy trình `xctrace record --template 'Time Profiler'` (và `SwiftUI`) gắn vào app đang chạy kịch bản kéo; ghi lại ở `docs/ui-test/PERFORMANCE.md`.
 - Signpost rất rẻ khi không có trình ghi; không đổi hành vi app.
 - **Điều kiện cố định để so sánh:** cùng báo cáo mẫu, cùng trang, cùng cỡ cửa sổ (`1600×1000` đặt qua test), cùng biểu đồ combo; ghi phiên bản app và máy trong tệp baseline.

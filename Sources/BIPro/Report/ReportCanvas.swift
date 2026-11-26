@@ -641,6 +641,7 @@ private struct PositionedVisual: View {
 
     var body: some View {
         let frame = preview.frames[id]
+        let _ = frame == nil ? () : PerfSignpost.redraw()
         container
             .frame(width: frame.map { CGFloat($0.width) } ?? base.width, height: frame.map { CGFloat($0.height) } ?? base.height)
             .allowsHitTesting(!(isEditing && (blocksHits || !preview.frames.isEmpty)))

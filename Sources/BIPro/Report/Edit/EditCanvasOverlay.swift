@@ -311,7 +311,9 @@ struct EditCanvasOverlay<Content: View>: View {
     private func handle(at point: CGPoint) -> ResizeHandle? {
         let selected = selectedVisuals
         guard selected.count == 1, let visual = selected.first, !editor.isLockedByGroup(visual.id) else { return nil }
-        let f = frame(of: visual)
+        // Khung đã ghi, không phải khung tạm (NB-014): cử chỉ kéo của canvas dò điểm **bắt đầu** kéo, có thể chạy sau khi cử chỉ
+        // tay nắm đã co khung tạm (app chậm, sự kiện dồn); dò theo khung tạm thì trượt tay nắm và biến đổi cỡ thành di chuyển.
+        let f = Frame(visual)
         let reach = 7.5 / CGFloat(max(scale, 0.05))
         return ResizeHandle.allCases.first { handle in
             let a = Self.anchor(handle, in: f)
@@ -392,6 +394,10 @@ struct EditCanvasOverlay<Content: View>: View {
     }
 
     private func update(to point: CGPoint, from start: CGPoint) {
+        PerfSignpost.dragEvent { applyDrag(to: point, from: start) }
+    }
+
+    private func applyDrag(to point: CGPoint, from start: CGPoint) {
         switch model.drag {
         case .move(let frames, _)?:
             let dx = Int((point.x - start.x).rounded()), dy = Int((point.y - start.y).rounded())
@@ -444,15 +450,19 @@ struct EditCanvasOverlay<Content: View>: View {
         let start = Frame(visual)
         return DragGesture(minimumDistance: 0, coordinateSpace: .named(editCanvasSpace))
             .onChanged { value in
-                onInteract()
-                let dx = Int((value.location.x - value.startLocation.x).rounded())
-                let dy = Int((value.location.y - value.startLocation.y).rounded())
-                let next = LayoutGeometry.resize(start, handle: handle, dx: dx, dy: dy, page: bounds, snap: snapEnabled, grid: gridSize)
-                if preview.frames[visual.id] != next { preview.frames = [visual.id: next] }
+                PerfSignpost.dragEvent {
+                    onInteract()
+                    let dx = Int((value.location.x - value.startLocation.x).rounded())
+                    let dy = Int((value.location.y - value.startLocation.y).rounded())
+                    let next = LayoutGeometry.resize(start, handle: handle, dx: dx, dy: dy, page: bounds, snap: snapEnabled, grid: gridSize)
+                    if preview.frames[visual.id] != next { preview.frames = [visual.id: next] }
+                }
             }
             .onEnded { _ in
-                if !preview.frames.isEmpty { editor.apply(frames: preview.frames) }
-                preview.frames = [:]
+                PerfSignpost.dragEvent {
+                    if !preview.frames.isEmpty { editor.apply(frames: preview.frames) }
+                    preview.frames = [:]
+                }
             }
     }
 }
