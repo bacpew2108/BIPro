@@ -49,21 +49,24 @@ final class FiltersTests: BIProTestCase {
         XCTAssertNotEqual(before, "?", "Không đọc được thẻ KPI")
         addPageFilter(table: "Dim_CRM_Issue", column: "product")
         require(IDs.filterCard("product")).click()
-        // Giá trị "Credit card" trong danh sách chọn của thẻ (chữ tĩnh; không dùng `value` trên `.any`: giá trị số làm vị từ CONTAINS ném ngoại lệ).
-        let option = app.staticTexts.matching(NSPredicate(format: "label == 'Credit card' OR value == 'Credit card'")).firstMatch
+        // Giá trị "Credit card" trong danh sách chọn của thẻ là một **nút**. Không tìm theo chữ tĩnh: canvas cũng có chữ
+        // "Credit card" (bấm vào đó là lọc chéo, không phải bộ lọc của thẻ — nguyên nhân báo nhầm NB-006).
+        let option = app.buttons["Credit card"].firstMatch
         XCTAssertTrue(option.waitUntilExists(Timeouts.ui), "Thẻ bộ lọc không có giá trị Credit card")
-        option.click()
+        // Bấm theo toạ độ của nút: XCUITest không tính được điểm bấm trong danh sách cuộn thấp của thẻ.
+        func clickOption() { option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
+        clickOption()
         XCTAssertTrue(waitFor(Timeouts.ui) { total() != before }, "Lọc Credit card mà \"Tổng khiếu nại\" vẫn là \(before)")
+        // Chưa lọc thì mọi giá trị đều đang đánh dấu: bấm "Credit card" bỏ đánh dấu nó, thẻ ghi giá trị còn lại.
+        XCTAssertTrue(require(IDs.filterCard("product")).label.contains("is Bank account or service"),
+                      "Thẻ bộ lọc không ghi \"is Bank account or service\": \(require(IDs.filterCard("product")).label)")
         // Bỏ chọn giá trị thì số liệu trở lại (bộ lọc áp đúng).
-        option.click()
+        clickOption()
         XCTAssertTrue(waitFor(Timeouts.ui) { total() == before }, "Bỏ chọn Credit card mà số liệu không trở lại \(before)")
-        option.click()
+        clickOption()
         XCTAssertTrue(waitFor(Timeouts.ui) { total() != before })
         removeCard("product")
         XCTAssertTrue(element(IDs.filterCard("product")).waitUntilGone(Timeouts.ui), "Bấm × mà thẻ bộ lọc đang mở vẫn còn")
-        // NB-006: thẻ đã biến mất nhưng bộ lọc vẫn áp lên visual (đã đo: 9,328 thay vì 23,419). Khi sửa xong, bỏ XCTExpectFailure.
-        XCTExpectFailure("NB-006: bỏ thẻ bộ lọc không bỏ tác dụng của nó lên visual") {
-            XCTAssertTrue(waitFor(Timeouts.ui) { total() == before }, "Bỏ thẻ bộ lọc mà số liệu không trở lại \(before)")
-        }
+        XCTAssertTrue(waitFor(Timeouts.ui) { total() == before }, "Bỏ thẻ bộ lọc mà số liệu không trở lại \(before)")
     }
 }

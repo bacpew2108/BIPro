@@ -121,13 +121,13 @@ struct ManageRolesSheet: View {
                                 "Table filter DAX expression for «\(selectedTable)»:"))
                             .font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.secondaryLabel)
 
-                        TextEditor(text: Binding(
+                        // `CodeEditor` tắt thay thế thông minh: `TextEditor` đổi `"` thành nháy cong nên DAX báo lỗi (NB-009).
+                        // `id` theo vai trò và bảng: mỗi biểu thức có ô riêng, ⌘Z không lấy chữ của bảng khác.
+                        CodeEditor(text: Binding(
                             get: { roles[idx].filters[selectedTable] ?? "" },
                             set: { roles[idx].filters[selectedTable] = $0 }
-                        ))
-                        .font(DS.Typeface.mono)
-                        .padding(6)
-                        .background(DS.Palette.chrome)
+                        ), language: .dax)
+                        .id("\(roles[idx].id)/\(selectedTable)")
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(DS.Palette.separator))
 
