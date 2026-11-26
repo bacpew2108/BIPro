@@ -1,7 +1,7 @@
 import XCTest
 
 /// Power Query (Home ▸ Transform data): mở editor, Advanced Editor (Esc/Enter, M sai), Close & Apply, Close (Esc) (Phase I, US8, T088).
-/// Mã ca: UI-PQ-001 (Close & Apply), UI-PQ-002 (Esc đóng), UI-PQ-003 (Advanced Editor Esc/Done), UI-PQ-004 (M sai)
+/// Mã ca: UI-PQ-001 (Close & Apply), UI-PQ-002 (Esc đóng), UI-PQ-003 (Advanced Editor Esc/Done), UI-PQ-004 (M sai), UI-PQ-005 (⌘Z/⇧⌘Z ở Applied Steps)
 /// (ledger: power-query, advanced-editor, close-and-apply, dialogs queryEditor, advancedEditor).
 final class PowerQueryTests: BIProTestCase {
     private func openEditor() throws -> XCUIElement {
@@ -52,6 +52,24 @@ final class PowerQueryTests: BIProTestCase {
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: .command)   // Enter trong ô soạn thảo xuống dòng; ⌘↩ không dùng
         done.click()
         XCTAssertTrue(done.waitUntilGone(Timeouts.dialog), "Done không đóng Advanced Editor")
+    }
+
+    /// UI-PQ-005: thêm bước Reverse Rows; ⌘Z gỡ bước khỏi Applied Steps, ⇧⌘Z đưa lại.
+    func testAppliedStepsUndoRedo() throws {
+        _ = try openEditor()
+        let step = app.staticTexts.matching(NSPredicate(format: "value == 'Reversed Rows' OR label == 'Reversed Rows'")).firstMatch
+        XCTAssertFalse(step.exists, "Chưa làm gì mà đã có bước Reversed Rows")
+        let transform = app.buttons["Transform"].firstMatch
+        XCTAssertTrue(transform.waitUntilExists(Timeouts.ui), "Không thấy tab Transform của editor")
+        transform.click()
+        let reverse = app.buttons["Reverse Rows"].firstMatch
+        XCTAssertTrue(reverse.waitUntilExists(Timeouts.ui), "Không thấy nút Reverse Rows")
+        reverse.click()
+        XCTAssertTrue(step.waitUntilExists(Timeouts.load), "Reverse Rows mà Applied Steps không thêm bước")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(step.waitUntilGone(Timeouts.ui), "⌘Z không gỡ bước vừa thêm")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertTrue(step.waitUntilExists(Timeouts.ui), "⇧⌘Z không đưa bước về")
     }
 
     /// UI-PQ-004: M sai: Done báo lỗi và giữ hộp mở; Esc đóng.

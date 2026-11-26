@@ -178,6 +178,7 @@ struct BuildWells: View {
         .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.canvas))
         .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(DS.Palette.separator))
         .help(field.variationColumn.map { "\(field.entity)[\($0)]" } ?? "\(field.entity)[\(field.property)]")
+        .axContainerID(AXID.buildField(rule.role.lowercased(), index))
         .contextMenu {
             if editable {
                 fieldContextMenuItems(field: field, index: index, count: count, rule: rule, rules: rules)
