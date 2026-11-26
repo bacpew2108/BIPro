@@ -574,7 +574,7 @@ pqribbon	help.samples	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn
 pqribbon	help.galleries	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
 pqribbon	help.submitIdea	help	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't open Microsoft web pages	
 area	table-cell-vcenter	app	covered	manual	UI-J-020	content:chữ trong ô lưới Table view nằm giữa dòng (đo điểm ảnh)	
-area	model-diagram	app	covered	manual	UI-J-030, UI-J-031, UI-J-032, UI-J-033	state:thẻ bảng có cột kèm kiểu dữ liệu; rê đường nối hiện 1 / 0..*, bấm mở thuộc tính; chế độ tối	
+area	model-diagram	app	covered	manual	UI-J-030, UI-J-031, UI-J-032, UI-J-033, UI-J-034	state:thẻ bảng có cột kèm kiểu dữ liệu; rê đường nối hiện 1 / 0..*, bấm mở thuộc tính; chế độ tối	
 area	window-layout-sizes	app	covered	manual	UI-J-040, UI-J-041	state:1100×680, 1440×900, toàn màn hình × 5 không gian × en/vi: nút Ribbon không đè, không tràn; thanh tiêu đề không chồng	
-area	window-resize-cursor	app	exempt	manual			XCUITest không đọc con trỏ; đo tay bằng NSCursor.currentSystem 2026-11-26 (research R8)
-area	hover	app	covered	manual	UI-J-050, UI-J-051, UI-J-052	content:rê chuột lên nút Ribbon, tab, Rail, ô visual, visual trên canvas thì hình đổi; nút vô hiệu không đổi; sáng và tối	
+area	window-resize-cursor	app	covered	manual	UI-J-042, UI-J-043	state:kéo và hình con trỏ trong dải 5 pt phía trong 4 viền, 4 góc	
+area	hover	app	covered	manual	UI-J-050, UI-J-051, UI-J-052, UI-J-053	content:rê chuột lên nút Ribbon, tab, Rail, ô visual, visual trên canvas thì hình đổi; nút vô hiệu không đổi; sáng và tối	

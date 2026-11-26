@@ -113,7 +113,7 @@
 **Mục tiêu**: FR-017, FR-018. **Kiểm độc lập**: viền có con trỏ đổi cỡ; 3 cỡ × 5 workspace × 2 ngôn ngữ không đè.
 
 - [x] T036 [US6] Chẩn đoán con trỏ đổi cỡ (`/diagnosing-bugs`, research R8): tái hiện bằng `cliclick m:` tới 4 viền + 4 góc của cửa sổ BI Pro và `screencapture -C -R` vùng nhỏ quanh con trỏ (báo người dùng trước vì chuột di chuyển); thử loại trừ từng giả thuyết (a) view sát mép đặt con trỏ, (b) `WindowDragGesture` ở `Sources/BIPro/Shell/TitleBar.swift`, (c) trạng thái cửa sổ; ghi nguyên nhân + bằng chứng vào `research.md` R8.
-- [ ] T037 [US6] Sửa đúng nguyên nhân T036 (ví dụ chừa dải 4 pt sát mép không đặt cursor rect / không `NSCursor.set()`, hoặc giới hạn vùng `WindowDragGesture`) trong tệp liên quan (`Sources/BIPro/App.swift`, `Shell/TitleBar.swift`, `Report/Edit/EditCanvasOverlay.swift`…); thêm unit test nếu điều kiện tách được thành hàm thuần; kiểm lại bằng cách của T036; sổ phủ `area window-resize-cursor` = `exempt` (XCUITest không đọc con trỏ) kèm bước kiểm tay ở `quickstart.md`.
+- [x] T037 (Không tái hiện được lỗi; người dùng chọn nới dải bắt chuột 6 pt: `Shell/WindowEdgeResize.swift`, test `WindowEdgeResizeTests`, UI-J-042/043; sổ phủ `covered`.) [US6] Sửa đúng nguyên nhân T036 (ví dụ chừa dải 4 pt sát mép không đặt cursor rect / không `NSCursor.set()`, hoặc giới hạn vùng `WindowDragGesture`) trong tệp liên quan (`Sources/BIPro/App.swift`, `Shell/TitleBar.swift`, `Report/Edit/EditCanvasOverlay.swift`…); thêm unit test nếu điều kiện tách được thành hàm thuần; kiểm lại bằng cách của T036; sổ phủ `area window-resize-cursor` = `exempt` (XCUITest không đọc con trỏ) kèm bước kiểm tay ở `quickstart.md`.
 - [x] T038 [P] [US6] Test đỏ `Tests/BIProTests/PhaseJ/RibbonDensityTests.swift`: với catalog Report Home, bề rộng cần cho `.regular` > `.compact` > `.iconOnly`; ở `.iconOnly` mọi mục có tooltip và `accessibilityLabel` bằng nhãn; mã `bipro.ribbon.cmd.*` không đổi giữa các mức.
 - [x] T039 [US6] `Sources/BIPro/Shell/Ribbon/RibbonItemViews.swift` + `RibbonView.swift`: thêm `RibbonDensity` (contracts §3), mục lớn ở `.compact` vẽ như mục nhỏ (biểu tượng 16 + chữ 1 dòng, xếp 3 hàng), `.iconOnly` chỉ biểu tượng; `RibbonView` chọn bằng `ViewThatFits(in: .horizontal)` rồi mới cuộn ngang. T038 xanh; `RibbonSweepTests` không đổi số nút tìm được.
 - [x] T040 [US6] `Sources/BIPro/Shell/TitleBar.swift`: ô Search `minWidth 160 … maxWidth 340`; tên tệp + trạng thái `lineLimit(1)`, `truncationMode(.middle)`, ẩn chữ "Unsaved changes"/"Chưa lưu" khi hẹp (giữ chấm); `Sources/BIPro/Shell/ShellView.swift` bỏ `minWidth: 1000…` trùng (một nguồn 1100×680 ở `App.swift`).
@@ -143,7 +143,7 @@
 - [x] T052 `python3 scripts/ui_coverage.py check --final` qua (không còn `pending`), cập nhật `docs/ui-test/COVERAGE-REPORT.md` (`zsh scripts/ui-coverage.sh report`).
 - [x] T053 [P] Golden nặng `BIPRO_HEAVY=1 swift test -c release -Xswiftc -enable-testing --scratch-path .build-1a-rel --filter "Nhom6|ORA|VIS"` qua (không đổi số liệu).
 - [x] T054 Bằng chứng `docs/phase-j-evidence/after/`: ảnh trước/sau 6 việc (Light + Dark một số màn), Power Query 6 tab cạnh ảnh Power BI; checklist kiểm tay cho người dùng theo `quickstart.md` (con trỏ đổi cỡ, hover, sơ đồ) tại `docs/phase-j-evidence/CHECKLIST.md`.
-- [ ] T055 Cập nhật `docs/STATE.md` (Phase J xong, lệnh, quyết định) và memory dự án; chạy `/code-review` rồi `/speckit-converge`.
+- [x] T055 (2026-11-26: review mức medium 8 điểm, sửa 6, 1 không tái hiện (hover kẹt, giữ UI-J-053), còn lại là STATE.md; converge thêm Phase 10.) Cập nhật `docs/STATE.md` (Phase J xong, lệnh, quyết định) và memory dự án; chạy `/code-review` rồi `/speckit-converge`.
 
 ---
 
@@ -169,3 +169,9 @@
 1. MVP = Phase 1–3 (US1) + cổng VM viền (T013): dừng cho người dùng xem.
 2. Thêm US2 (Power Query) → người dùng so ảnh với Power BI.
 3. US3 + US5 song song → US6 → US4 cuối → Phase 9.
+
+## Phase 10: Convergence
+
+- [x] T059 [US2] Thêm ca UI test mở Power Query Editor ở cửa sổ nhỏ nhất và toàn màn hình: sheet chiếm 95–99% mỗi chiều và mọi nút của 6 tab nằm trọn trong sheet, trong `UITests/BIProUITests/Areas/PhaseJPowerQueryTests.swift` per SC-002, SC-002a (partial)
+- [x] T060 [US4] Ghi danh sách rà hover (chỗ bấm được theo tệp, chỗ miễn kèm lý do) vào `docs/phase-j-evidence/hover-audit.md` per SC-005 (partial)
+- [x] T061 [P] Sửa `contracts/ui-contracts.md` §3 và `research.md` R9: Ribbon chọn phương án bằng `FittingVariants` thay `ViewThatFits` (chậm khoảng 25 lần) per plan: R9 Ribbon co giãn (contradicts)

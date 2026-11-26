@@ -12,6 +12,8 @@ struct DiagramTableCard: View {
     /// Cột thuộc quan hệ đang được rê chuột hay chọn.
     let highlighted: Set<String>
     var onHover: (Bool) -> Void = { _ in }
+    /// Quãng đã cuộn của danh sách cột, để đường nối bám đúng dòng.
+    var onScroll: (CGFloat) -> Void = { _ in }
 
     @State private var hovering = false
     @State private var hoveredRow: String?
@@ -46,6 +48,9 @@ struct DiagramTableCard: View {
                     }
                 }
                 .padding(.vertical, DiagramMetrics.padding)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                onScroll(offset)
             }
         }
         .background(DS.Palette.chrome)

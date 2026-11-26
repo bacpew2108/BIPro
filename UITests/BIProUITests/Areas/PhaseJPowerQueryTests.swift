@@ -55,6 +55,47 @@ final class PhaseJPowerQueryTests: BIProTestCase {
         XCTAssertTrue((0.95...0.99).contains(height), "Cao \(height) (sheet \(sheet), cửa sổ \(window))")
     }
 
+    private func checkSizeAndItems(_ label: String) throws {
+        let window = app.windows.firstMatch.frame
+        let sheet = app.sheets.firstMatch.frame
+        let width = sheet.width / window.width, height = sheet.height / window.height
+        XCTAssertTrue((0.95...0.99).contains(width) && (0.95...0.99).contains(height),
+                      "\(label): tỉ lệ \(width) × \(height) (sheet \(sheet), cửa sổ \(window))")
+        let rows = try Self.ledger()
+        let items = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.pq.cmd.'"))
+        for (tab, _) in Self.groups {
+            selectTab(tab)
+            let shown = items.allElementsBoundByIndex.map { ($0.identifier, $0.frame) }
+            let missing = rows.filter { $0.tab == tab }.filter { row in !shown.contains { $0.0 == IDs.pqCommand(row.id) } }
+            XCTAssertTrue(missing.isEmpty, "\(label) tab \(tab) thiếu nút: \(missing.map(\.id))")
+            let outside = shown.filter { $0.1.minX < sheet.minX - 1 || $0.1.maxX > sheet.maxX + 1 }.map(\.0)
+            XCTAssertTrue(outside.isEmpty, "\(label) tab \(tab): nút tràn khỏi cửa sổ \(sheet): \(outside)")
+        }
+        selectTab("home")
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = "power-query-\(label)"; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// UI-J-014 (SC-002, SC-002a): cửa sổ nhỏ nhất và toàn màn hình — sheet 95–99% và mọi nút của 6 tab nằm trọn trong đó.
+    func testEditorFitsSmallestAndFullScreen() throws {
+        try openEditor()
+        let close = IDs.dialog("queryEditor", "close")
+        require(close).click()
+        moveMainWindowToTopLeft()
+        resizeMainWindow(to: CGSize(width: 1100, height: 680))
+        XCTAssertLessThan(abs(app.windows.firstMatch.frame.width - 1100), 12, "Không đổi được cửa sổ về cỡ nhỏ nhất")
+        require(IDs.ribbonCommand("transformData")).click()
+        XCTAssertTrue(element(IDs.pqTab("home")).waitUntilExists(Timeouts.load))
+        try checkSizeAndItems("smallest")
+        require(close).click()
+        app.windows.firstMatch.buttons[XCUIIdentifierFullScreenWindow].firstMatch.click()
+        XCTAssertTrue(waitFor(Timeouts.load) { self.app.windows.firstMatch.frame.width > 1500 }, "Không vào được toàn màn hình")
+        require(IDs.ribbonCommand("transformData")).click()
+        XCTAssertTrue(element(IDs.pqTab("home")).waitUntilExists(Timeouts.load))
+        try checkSizeAndItems("fullscreen")
+    }
+
     /// UI-J-011: sáu tab, mỗi tab đủ nhãn nhóm và đủ nút theo sổ, nút nào cũng nằm trọn trong cửa sổ Power Query (không cuộn).
     func testSixTabsShowGroupsAndItems() throws {
         let rows = try Self.ledger()

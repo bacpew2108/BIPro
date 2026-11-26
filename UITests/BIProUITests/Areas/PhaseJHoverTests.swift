@@ -3,7 +3,8 @@ import XCTest
 
 /// Phase J, US4 (`specs/018-j-chinh-giao-dien`): rê chuột lên chỗ bấm được thì hình đổi (nền hoặc viền), rời ra thì trở lại; nút
 /// vô hiệu không đổi. Đo bằng điểm ảnh của ảnh chụp phần tử.
-/// Mã ca (ledger: hover): UI-J-050 (Ribbon, Rail, ô visual), UI-J-051 (visual trên canvas), UI-J-052 (chế độ tối, nút vô hiệu).
+/// Mã ca (ledger: hover): UI-J-050 (Ribbon, Rail, ô visual), UI-J-051 (visual trên canvas), UI-J-052 (chế độ tối, nút vô hiệu),
+/// UI-J-053 (nút tắt giữa lúc đang rê rồi bật lại không còn sáng).
 final class PhaseJHoverTests: BIProTestCase {
     private func pixels(_ element: XCUIElement) throws -> (data: [UInt8], width: Int, height: Int) {
         let image = try XCTUnwrap(element.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil))
@@ -68,6 +69,26 @@ final class PhaseJHoverTests: BIProTestCase {
         try openNhom6()
         let card = try XCTUnwrap(visual(labelPrefix: "Card: Tổng khách hàng"), "Không thấy thẻ KPI")
         try assertHoverChanges(card, "thẻ KPI trên canvas", edgeOnly: true)
+    }
+
+    /// UI-J-053: bấm Hoàn tác tới khi nút tắt ngay dưới chuột, làm lại bằng phím — nút bật lại không giữ hiệu ứng hover.
+    func testHoverClearsWhenButtonDisabledUnderPointer() throws {
+        try openNhom6()
+        element(IDs.visualGallery("clusteredColumnChart")).click()
+        let undo = element(IDs.titlebarUndo)
+        XCTAssertTrue(undo.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Thêm visual mà Hoàn tác chưa bật")
+        moveAway()
+        let before = try pixels(undo)
+        undo.hover()
+        _ = waitFor(0.5) { false }
+        XCTAssertGreaterThan(difference(before, try pixels(undo)), 40, "Rê lên Hoàn tác mà không có hover")
+        undo.click()
+        XCTAssertTrue(undo.waitUntil("isEnabled == false", timeout: Timeouts.ui), "Hoàn tác hết mà nút còn bật")
+        moveAway()
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertTrue(undo.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Làm lại mà Hoàn tác chưa bật")
+        _ = waitFor(0.4) { false }
+        XCTAssertLessThan(difference(before, try pixels(undo)), 40, "Nút bật lại vẫn giữ hiệu ứng hover")
     }
 
     /// UI-J-052: chế độ tối cũng có hover; nút vô hiệu (Publish) không đổi.

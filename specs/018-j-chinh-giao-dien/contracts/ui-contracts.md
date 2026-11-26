@@ -36,9 +36,9 @@ struct BIPlainButtonStyle: ButtonStyle { init(hover: HoverStyle = .fill(radius: 
 enum RibbonDensity { case regular, compact, mixed, iconOnly }   // dùng chung Ribbon chính và Power Query
 ```
 
-Mức co đặt theo từng nhóm, thu lần lượt từ phải sang trái (`layouts`), chọn phương án rộng nhất vừa bề ngang (`ViewThatFits`); không cuộn ngang (phản hồi người dùng 2026-11-26). Mã `bipro.ribbon.cmd.*` không đổi giữa các mức (UI test tìm được ở mọi mức). Nhãn ở mức `iconOnly` chuyển thành tooltip và `accessibilityLabel`.
+Mức co đặt theo từng nhóm, thu lần lượt từ phải sang trái (`layouts`), chọn phương án rộng nhất vừa bề ngang (`FittingVariants`, research R9); không cuộn ngang (phản hồi người dùng 2026-11-26). Mã `bipro.ribbon.cmd.*` không đổi giữa các mức (UI test tìm được ở mọi mức). Nhãn ở mức `iconOnly` chuyển thành tooltip và `accessibilityLabel`.
 
 ## 4. Sổ phủ (`docs/ui-test/COVERAGE.tsv`)
 
 - kind mới `pqribbon`, `id` = `PQRibbonItem.id`, `context` = `<tab>`.
-- `area`: `need-data-banner`, `visual-border-default`, `table-cell-vcenter`, `hover`, `model-diagram`, `window-resize-cursor` (`exempt`: XCUITest không đọc con trỏ), `window-layout-sizes`.
+- `area`: `need-data-banner`, `visual-border-default`, `table-cell-vcenter`, `hover`, `model-diagram`, `window-resize-cursor` (UI-J-042, UI-J-043), `window-layout-sizes`.

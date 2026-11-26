@@ -28,7 +28,7 @@ Ngày 2026-11-26. Quan sát gốc ghi ở mục "Quan sát Power BI" của `spec
 - Tab View: Query Settings, Formula Bar, Column quality/distribution/profile nối với toggle sẵn có; Monospaced, Show whitespace, Always allow, Go to Column [vô hiệu nếu chưa có] — chốt ở tasks theo khả năng của `PreviewGridView`.
 - **Mã định danh**: `bipro.pq.tab.<tab>`, `bipro.pq.cmd.<id>`; mỗi nút một dòng sổ phủ kind `pqribbon`.
 
-- **Co giãn (phản hồi 2026-11-26)**: không cuộn ngang. `PQRibbonDensity { regular, compact, mixed, iconOnly }`, mức co đặt **theo từng nhóm** và thu lần lượt từ phải sang trái (`QueryRibbonView.layouts`), chọn bằng `ViewThatFits(in: .horizontal)`: tất cả đầy đủ → tất cả `compact` (biểu tượng, chữ nhỏ) → từng nhóm `mixed` (nút nhỏ chỉ còn biểu tượng) → từng nhóm `iconOnly` (mọi nút chỉ biểu tượng xếp ba hàng; Close & Apply giữ chữ). Thu cả tab một lúc bỏ chữ quá sớm nên đã bỏ. Chữ ẩn thì tên nằm trong tooltip và `accessibilityLabel`. Ribbon chính (US6) theo cùng nguyên tắc.
+- **Co giãn (phản hồi 2026-11-26)**: không cuộn ngang. `PQRibbonDensity { regular, compact, mixed, iconOnly }`, mức co đặt **theo từng nhóm** và thu lần lượt từ phải sang trái (`QueryRibbonView.layouts`), chọn bằng `FittingVariants` (R9): tất cả đầy đủ → tất cả `compact` (biểu tượng, chữ nhỏ) → từng nhóm `mixed` (nút nhỏ chỉ còn biểu tượng) → từng nhóm `iconOnly` (mọi nút chỉ biểu tượng xếp ba hàng; Close & Apply giữ chữ). Thu cả tab một lúc bỏ chữ quá sớm nên đã bỏ. Chữ ẩn thì tên nằm trong tooltip và `accessibilityLabel`. Ribbon chính (US6) theo cùng nguyên tắc.
 
 ## R5. Chữ giữa dòng ở Table view (US3)
 
@@ -71,14 +71,22 @@ Cách đo: rê chuột thật (cliclick) tới viền rồi đọc con trỏ h�
 Cửa sổ tài liệu (Report, Table view, Model view, tệp Nhom6), cửa sổ Màn hình Khởi động, và sau khi rê trên visual: **viền trái/phải/trên/dưới
 và góc đều đổi sang con trỏ đổi cỡ** trong dải khoảng ±3 pt quanh viền (ngoài dải là mũi tên thường). Cửa sổ phủ kín màn hình: con trỏ vẫn
 đổi (chỉ chiều thu nhỏ). Giả thuyết (a), (b) bị loại. Còn lại: chế độ toàn màn hình (nút xanh của macOS; không đổi cỡ được theo thiết kế
-của macOS) hoặc dải bắt chuột ~3 pt quá hẹp so với kỳ vọng. T037 chờ người dùng cho biết tình huống trước khi sửa.
+của macOS) hoặc dải bắt chuột ~3 pt quá hẹp so với kỳ vọng.
+
+### Quyết định và sửa (T037, 2026-11-26)
+
+Người dùng chọn nới vùng bắt chuột (thay quyết định "không tự vẽ vùng đổi cỡ" ở trên, vì macOS không có API nới dải của nó).
+`Shell/WindowEdgeResize.swift`: view trong suốt gắn vào khung cửa sổ (`contentView.superview`, trên cả thanh tiêu đề), chỉ nhận
+chuột ở dải 6 pt phía trong viền (góc dài 14 pt, tránh nút đỏ/vàng/xanh), đặt cursor rect `NSCursor.frameResize` và tự
+`setFrame` khi kéo, kẹp theo `minSize`/`contentMinSize`. Tắt khi toàn màn hình, cửa sổ không đổi cỡ được hoặc có sheet.
+XCUITest đọc được `NSCursor.currentSystem` nên `window-resize-cursor` chuyển từ `exempt` sang có ca (UI-J-042, UI-J-043).
 
 ## R9. Bố cục khi đổi cỡ (US6, FR-018)
 
 Quan sát Power BI (`07`): Ribbon có 3 mức: nút lớn → nút nhỏ biểu tượng + chữ (3 hàng) → chỉ biểu tượng; nhóm không vừa đẩy ra ngoài; thanh tiêu đề ẩn tài khoản, Search co lại; canvas tự thu.
 
 - **Quyết định**:
-  - Ribbon: `RibbonView.panelContent` dựng theo mức `RibbonDensity { regular, compact, iconOnly }`; chọn mức bằng `ViewThatFits(in: .horizontal)` trên ba biến thể; không vừa cả ba thì cuộn ngang (giữ `ScrollView` hiện có). Mục small sẵn có giữ nguyên; mục large ở `compact` vẽ như small (biểu tượng 16 + chữ một dòng).
+  - Ribbon: mức co `RibbonDensity { regular, compact, mixed, iconOnly }` đặt theo từng nhóm, thu lần lượt từ phải sang trái; không cuộn ngang (phản hồi 2026-11-26). Chọn phương án bằng `DesignSystem/FittingVariants.swift`: chỉ dựng **một** phương án, đo bề rộng, tràn thì chuyển phương án kế. Đã bỏ `ViewThatFits`: nó dựng mọi phương án, làm dựng Ribbon chậm khoảng 25 lần (≈ 1,8 s một lần ở bản debug; bộ khói UI 194 s → 358 s).
   - Thanh tiêu đề: Search `frame(minWidth: 160, idealWidth: 340, maxWidth: 340)`; tên tệp + trạng thái lưu `lineLimit(1)` + `truncationMode(.middle)`, có `layoutPriority`; ẩn chữ "Unsaved changes" khi hẹp (giữ chấm).
   - Pane, tab trang, thanh trạng thái, thẻ AddDataPanel, header các pane: rà `lineLimit(1)` + co giãn; `AddDataPanel` 4 ô co theo bề rộng (Power BI thu nhỏ cả cụm).
   - Cỡ tối thiểu giữ 1100 × 680 (DocumentGroup); bỏ khai báo trùng `minWidth: 1000` ở `ShellView` để chỉ còn một nguồn.

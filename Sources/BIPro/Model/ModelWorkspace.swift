@@ -21,6 +21,8 @@ struct ModelWorkspace: View {
     @State private var hoveredRelationship: String?
     @State private var hoveredHandle: String?
     @State private var hoveredTable: String?
+    /// Quãng cuộn bên trong từng thẻ bảng (thẻ nhiều cột).
+    @State private var cardScroll: [String: CGFloat] = [:]
 
     var body: some View {
         let _ = state.modelVersion   // vẽ lại khi mô hình đổi (Phase E)
@@ -153,8 +155,10 @@ struct ModelWorkspace: View {
                                          highlighted: highlightedColumns(table.name, active),
                                          onHover: { inside in
                                              if inside { hoveredTable = table.name } else if hoveredTable == table.name { hoveredTable = nil }
-                                         })
+                                         },
+                                         onScroll: { cardScroll[table.name] = $0 })
                             .frame(width: frame.width, height: frame.height)
+                            .onDisappear { cardScroll[table.name] = nil }   // thẻ dựng lại thì cuộn về đầu
                             // Chỉ thanh tiêu đề kéo được thẻ; hàng cột dành cho kéo thả tạo quan hệ.
                             .overlay(alignment: .top) {
                                 // Vùng kéo chừa lại nút "…" ở bên phải để bấm được menu của thẻ.
@@ -213,7 +217,7 @@ struct ModelWorkspace: View {
             let targets = sources["\(r.toTable)\u{1}\(r.toColumn)"]?.compactMap { frames[$0.fromTable] } ?? [b]
             return Route(id: key(r), relationship: r,
                          points: DiagramRoute.points(a: a, ay: rowY(a, r.toTable, r.toColumn), b: b, by: rowY(b, r.fromTable, r.fromColumn),
-                                                     trunkX: DiagramRoute.sharedTrunk(source: a, targets: targets)),
+                                                     trunkX: DiagramRoute.sharedTrunk(source: a, target: b, targets: targets)),
                          sides: DiagramRoute.sides(a: a, b: b))
         }
     }
@@ -244,10 +248,10 @@ struct ModelWorkspace: View {
         return .normal
     }
 
-    /// Toạ độ y của dòng cột trong sơ đồ (cột nằm ngoài phần thẻ đang hiện thì dừng sát đáy thẻ).
+    /// Toạ độ y của dòng cột trong sơ đồ, theo cả quãng cuộn bên trong thẻ.
     private func rowY(_ frame: CGRect, _ table: String, _ column: String) -> CGFloat {
         guard let index = state.workspace.columns(of: table).firstIndex(where: { $0.name == column }) else { return frame.midY }
-        return min(frame.minY + DiagramMetrics.rowCenter(index), frame.maxY - 8)
+        return frame.minY + DiagramMetrics.rowOffset(index, cardHeight: frame.height, scroll: cardScroll[table] ?? 0)
     }
 
     private func keyColumns(_ table: String) -> (pk: Set<String>, fk: Set<String>) {

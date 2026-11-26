@@ -582,8 +582,6 @@ struct TreeRow: View {
     var axIdentifier: String? = nil
     var action: () -> Void
 
-    @State private var hovering = false
-
     private var accessibilityLabelText: String {
         let lang = AppPreferences.shared.effectiveLanguage
         if let kind = accessibilityKind {
@@ -608,12 +606,10 @@ struct TreeRow: View {
                     .biHover(.row)
                     .onTapGesture(perform: action)
                     .onDrag { dragField.itemProvider }
-                    .onHover { hovering = $0 }
                     .help(help ?? title)
             } else {
                 Button(action: action) { row }
                     .buttonStyle(.plain).biHover(.row)
-                    .onHover { hovering = $0 }
                     .help(help ?? title)
             }
         }
@@ -662,7 +658,7 @@ struct TreeRow: View {
             .padding(.trailing, 8)
             .frame(height: DS.Metrics.treeRow)
             .background(RoundedRectangle(cornerRadius: DS.Radius.control)
-                .fill(isSelected ? DS.Palette.accent : (hovering ? DS.Palette.controlFill.opacity(0.6) : .clear))
+                .fill(isSelected ? DS.Palette.accent : .clear)
                 .padding(.horizontal, 4))
             .contentShape(Rectangle())
     }

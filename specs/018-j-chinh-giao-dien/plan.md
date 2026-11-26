@@ -22,7 +22,7 @@ Chi tiết quyết định: [research.md](research.md) (R1–R10).
 **Lưu trữ**: `.pbix` (PBIR `visual.json`): chỉ thêm khối `border` vào visual **mới tạo**; bất biến byte khi mở-lưu không sửa giữ nguyên.
 **Kiểm thử**: XCTest (`swift test`), XCUITest (`scripts/ui-test.sh`, nhóm mới `phasej`), sổ phủ `docs/ui-test/COVERAGE.tsv`, cổng VM Power BI cho viền.
 **Đích**: app desktop macOS `build/BI Pro.app`.
-**Hiệu năng**: hover không làm chậm vẽ lại (onHover chỉ đổi trạng thái của chính phần tử); Ribbon `ViewThatFits` đo 3 biến thể chỉ khi đổi cỡ; Model view vẫn mượt với Nhom6 (~20 bảng).
+**Hiệu năng**: hover không làm chậm vẽ lại (onHover chỉ đổi trạng thái của chính phần tử); Ribbon chỉ dựng một phương án co giãn mỗi lần (`FittingVariants`, research R9); Model view vẫn mượt với Nhom6 (~20 bảng).
 **Ràng buộc**: màu nhấn chàm BI Pro (không dùng xanh dbdiagram hay teal Power BI); song ngữ Việt/Anh; Light/Dark; mã `bipro.*` cũ giữ nguyên.
 **Quy mô**: ~175 chỗ `.buttonStyle(.plain/.borderless)` trong 60 tệp + 50 `onTapGesture`; ~60 nút Ribbon Power Query (6 tab).
 
@@ -74,5 +74,5 @@ Thứ tự: J1 (P1) → J2 (P1) → J3 → J4 → J5 → J6. J3 và J4 độc l�
 | Khoá/định dạng màu viền khác Power BI → Desktop bỏ qua | Cổng VM ngay sau J1 (mở tệp trong Desktop); sửa theo cách Desktop tự lưu khi bật Visual border tay |
 | Viết lại Ribbon Power Query làm mất lệnh | `PQRibbonCatalogTests` bắt mọi `QueryRibbonCommand` phải có chỗ; ca UI test Power Query cũ (UI-PQ-001…008) phải qua |
 | Nguyên nhân mất con trỏ đổi cỡ không rõ | Task chẩn đoán riêng (`/diagnosing-bugs`) trước khi sửa; báo người dùng nếu là giới hạn macOS |
-| `ViewThatFits` đo 3 biến thể Ribbon làm chậm đổi cỡ | Đo bằng nhóm `perf`; nếu chậm thì tính bề rộng cần thiết từ catalog (số mục × cỡ) thay vì đo view |
+| `ViewThatFits` đo nhiều biến thể Ribbon làm chậm | Đã xảy ra (bộ khói 358 s); thay bằng `FittingVariants` chỉ dựng một phương án (research R9) |
 | Thay 175 kiểu nút gây đổi hình ngoài ý muốn | Làm cuối; chạy `--full` + `--audit`; ảnh trước/sau các màn chính |

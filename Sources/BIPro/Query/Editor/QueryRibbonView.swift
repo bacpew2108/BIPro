@@ -94,9 +94,12 @@ struct QueryRibbonView: View {
 
     /// Chọn phương án rộng nhất vừa bề ngang; không cuộn. Ảnh tĩnh (không cuộn) không đo được nên vẽ phương án gọn vừa 1280 pt.
     @ViewBuilder private var panel: some View {
-        let layouts = Self.layouts(PQRibbonCatalog.groups(for: activeTab))
+        let groupsOfTab = PQRibbonCatalog.groups(for: activeTab)
+        let layouts = Self.layouts(groupsOfTab)
         if scrollable {
-            FittingVariants(key: "\(activeTab.rawValue)/\(AppPreferences.shared.effectiveLanguage)/\(context.selectedColumns.count)",
+            // Khoá gồm chữ đang hiện trên nút: "Data Type: …" đổi bề rộng theo kiểu cột đang chọn.
+            let titles = groupsOfTab.flatMap(\.items).map(displayTitle).joined(separator: "|")
+            FittingVariants(key: "\(activeTab.rawValue)/\(AppPreferences.shared.effectiveLanguage)/\(titles)",
                             count: layouts.count, height: Self.panelHeight) { index in
                 groups(layout: layouts[index]).padding(.horizontal, 4)
             }
@@ -247,7 +250,7 @@ struct QueryRibbonView: View {
             RibbonMenuButton(disabled: false, help: title, accessibilityLabel: title) {
                 menuEntries(entries)
             } label: {
-                face(item, title: title, density: density).biHover()
+                face(item, title: title, density: density)
             }
             .axID(AXID.pqCommand(item.id))
         case .split(let target, let entries):
@@ -265,7 +268,6 @@ struct QueryRibbonView: View {
                         .foregroundStyle(DS.Palette.secondaryLabel)
                         .frame(width: 36, height: 12)
                         .contentShape(Rectangle())
-                        .biHover()
                 }
                 .axID(AXID.pqCommand("\(item.id).more"))
             }

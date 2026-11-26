@@ -156,7 +156,7 @@ struct BuildWells: View {
                             .frame(width: 16, height: 18)
                             .contentShape(Rectangle())
                     }
-                    .menuStyle(.borderlessButton).biHover()
+                    .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .buttonStyle(.plain).biHover()
                     .help(bi("Tuỳ chọn trường", "Field options"))
@@ -277,7 +277,7 @@ struct BuildWells: View {
             } label: {
                 label()
             }
-            .menuStyle(.borderlessButton).biHover()
+            .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .buttonStyle(.plain).biHover()
         }

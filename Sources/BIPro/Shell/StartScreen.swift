@@ -106,6 +106,7 @@ struct StartScreen: View {
             mainContent
         }
         .background(DS.Palette.canvas)
+        .biWindowEdgeResize()
         .sheet(isPresented: $showOptions) {
             OptionsDialog(
                 options: FileOptions(autoDateTime: true, autodetectRelationships: true),

@@ -30,6 +30,11 @@
 - Ribbon Power Query phải hiện hết nút: không cuộn ngang; thiếu chỗ thì thu nhỏ biểu tượng, rồi bỏ chữ.
 - Khung Queries (trái) và Query Settings (phải) hẹp lại để lưới dữ liệu rộng hơn.
 
+### Quyết định khi hoàn tất (2026-11-26)
+
+- Con trỏ đổi cỡ: đo trên máy thấy macOS đã đổi con trỏ nhưng chỉ trong dải khoảng ±3 pt quanh viền (research R8). Người dùng chọn **nới vùng bắt chuột**: BI Pro thêm dải 6 pt phía trong viền và góc ở cửa sổ tài liệu và Màn hình Khởi động; toàn màn hình và cửa sổ đang có sheet giữ như macOS.
+- Sơ đồ quan hệ kiểu dbdiagram (SC-006): người dùng đã duyệt.
+
 ## Quan sát Power BI
 
 Nguồn: 6 ảnh Power Query Editor của Power BI Desktop 2.159 do người dùng chụp 2026-11-26 (`~/Documents/Record/Screenshot 2026-11-26 at 15.43.21–34.png`, tệp Marketing, 14 cột, 999+ dòng). Phần ghi `[SUY ĐOÁN]` cần quan sát thêm ở bước plan (VM Power BI hoặc REA).
@@ -209,7 +214,7 @@ Người dùng rê chuột tới viền hay góc cửa sổ BI Pro thì thấy c
 
 **Cửa sổ và bố cục (US6)**
 
-- **FR-017**: Cửa sổ chính MUST hiện con trỏ đổi cỡ đúng hướng ở 4 viền và 4 góc và đổi cỡ được khi kéo.
+- **FR-017**: Cửa sổ chính MUST hiện con trỏ đổi cỡ đúng hướng ở 4 viền và 4 góc và đổi cỡ được khi kéo, trong dải ít nhất 6 pt phía trong viền (không áp dụng khi toàn màn hình hoặc đang mở sheet).
 - **FR-018**: Ở mọi cỡ từ tối thiểu tới toàn màn hình, trong cả 5 workspace, hai ngôn ngữ, không nút hay chữ nào MUST đè lên nhau; Ribbon MUST thu gọn nhóm không vừa (hoặc cuộn) thay vì đè; chữ dài MUST rút gọn bằng "…".
 
 **Chung**

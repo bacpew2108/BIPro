@@ -12,7 +12,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(height: compact ? 26 : 30)
             .background(RoundedRectangle(cornerRadius: DS.Radius.control)
                 .fill(configuration.isPressed ? DS.Palette.accentPressed : DS.Palette.accent))
-            .biHover(.fill(radius: DS.Radius.control), overlay: true)
+            .biHover(.fill(radius: DS.Radius.control))
     }
 }
 
@@ -27,7 +27,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 .fill(configuration.isPressed ? DS.Palette.chrome : DS.Palette.canvas))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
             .shadow(color: .black.opacity(0.05), radius: 0.5, y: 0.5)
-            .biHover(.fill(radius: DS.Radius.control), overlay: true)
+            .biHover(.fill(radius: DS.Radius.control))
     }
 }
 

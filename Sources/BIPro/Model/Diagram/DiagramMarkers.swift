@@ -35,6 +35,13 @@ enum DiagramMetrics {
     /// Tâm dòng `index` tính từ mép trên thẻ.
     static func rowCenter(_ index: Int) -> CGFloat { header + padding + CGFloat(index) * row + row / 2 }
 
+    /// Điểm gắn đường nối của dòng `index`, tính từ mép trên thẻ cao `cardHeight` đang cuộn `scroll`: dòng khuất thì dừng ở mép
+    /// vùng cuộn.
+    static func rowOffset(_ index: Int, cardHeight: CGFloat, scroll: CGFloat) -> CGFloat {
+        let top = header + 8
+        return min(max(rowCenter(index) - scroll, top), max(top, cardHeight - 8))
+    }
+
     /// Chiều cao thẻ khi BI Pro tự xếp bố cục (quá 11 dòng thì cuộn trong thẻ).
     static func cardHeight(rows: Int) -> CGFloat { header + 2 * padding + CGFloat(min(rows, maxRows)) * row }
 }

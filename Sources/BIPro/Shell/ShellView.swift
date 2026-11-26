@@ -31,6 +31,7 @@ struct ShellView: View {
         // Phase J: cỡ cửa sổ để Power Query Editor mở chiếm 90% (`QueryEditorSizing`).
         .onGeometryChange(for: CGSize.self) { $0.size } action: { state.windowSize = $0 }
         .background { DocumentWindowBridge(state: state, isDirty: state.layout.isDirty) }
+        .biWindowEdgeResize()
         .focusedSceneValue(\.documentState, state)
         .axContainerID(AXID.windowMain)
         .ignoresSafeArea(.container, edges: .top)

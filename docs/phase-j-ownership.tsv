@@ -15,6 +15,8 @@ J3	Sources/BIPro/Table/*	J3	ô căn giữa dọc
 J4	Sources/BIPro/Model/ModelWorkspace.swift	J4	sơ đồ
 J4	Sources/BIPro/Model/Diagram/*	J4	mới
 J5	Sources/BIPro/App.swift	J5	cỡ tối thiểu, con trỏ
+J5	Sources/BIPro/Shell/WindowEdgeResize.swift	J5	dải đổi cỡ phía trong viền (T037)
+J5	Sources/BIPro/Shell/StartScreen.swift	J5	gắn dải đổi cỡ
 J5	Sources/BIPro/Shell/TitleBar.swift	J5	co giãn
 J5	Sources/BIPro/Shell/Ribbon/*	J5	RibbonDensity
 J5	Sources/BIPro/Shell/Status*.swift	J5	co giãn

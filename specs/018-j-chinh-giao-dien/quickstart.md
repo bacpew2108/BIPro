@@ -20,11 +20,11 @@ Kết quả mong đợi: tất cả qua; `check --final` không còn `pending`.
 |---|---|---|
 | 1 | Start ▸ Blank report, bấm ô biểu đồ cột | visual hiện với viền xám; màn "Add data" ẩn; dải "Cần dữ liệu…" có ✕ |
 | 2 | Xoá visual | màn "Add data" hiện lại |
-| 3 | Mở Nhom6 ▸ Transform data | Power Query Editor ~90% cửa sổ, 6 tab như ảnh Power BI |
+| 3 | Mở Nhom6 ▸ Transform data | Power Query Editor ~97% cửa sổ, 6 tab như ảnh Power BI |
 | 4 | Table view một bảng bất kỳ | chữ nằm giữa dòng |
 | 5 | Rê chuột qua Ribbon, ô visual, visual trên canvas, Rail, tab trang | có hover; nút xám thì không |
 | 6 | Model view Nhom6 | thẻ kiểu dbdiagram, đường gấp khúc, chân chim; rê đường nối thấy `1`/`0..*` |
-| 7 | Rê chuột vào 4 viền + 4 góc cửa sổ chính | con trỏ mũi tên đổi cỡ, kéo được |
+| 7 | Rê chuột vào 4 viền + 4 góc cửa sổ chính (cả khoảng 5 pt phía trong) | con trỏ mũi tên đổi cỡ, kéo được; ca UI-J-042, UI-J-043 |
 | 8 | Kéo cửa sổ về cỡ nhỏ nhất, xem 5 workspace, đổi Việt/Anh | không chữ/nút đè nhau |
 
 ## Cổng Power BI Desktop (VM)

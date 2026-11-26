@@ -302,7 +302,6 @@ struct LeftMenuListView: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(isHovered && isEnabled ? Color.black.opacity(0.05) : Color.clear)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).biHover(.row)
@@ -329,7 +328,7 @@ struct LeftMenuListView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(isHovered ? Color.black.opacity(0.05) : Color.clear)
+            .background(isHovered ? DS.Palette.hoverFill : Color.clear)   // giữ sáng khi menu con đang mở
             .contentShape(Rectangle())
             .onHover { hovering in
                 if hovering {

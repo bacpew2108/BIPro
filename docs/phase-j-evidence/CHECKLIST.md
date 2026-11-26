@@ -8,9 +8,9 @@ Mở `build/BI Pro.app`. Ảnh "sau khi làm" chụp từ app thật ở `docs/p
 | 2 | Xoá visual | Màn "Add data" hiện lại | | |
 | 3 | Mở một tệp ▸ Transform data | Power Query phủ gần hết cửa sổ, 6 tab, Ribbon hiện hết nút (không cuộn); khung bên hẹp | `after/power-query-*.png` | |
 | 4 | Table view một bảng bất kỳ | Chữ nằm giữa dòng | | |
-| 5 | Model view | Thẻ kiểu dbdiagram; đường vuông góc, chân chim; rê đường thấy `1` / `0..*`; kéo thẻ đi đúng quãng chuột | `after/model-diagram-*.png` — **cần bạn duyệt** (SC-006) | |
+| 5 | Model view | Thẻ kiểu dbdiagram; đường vuông góc, chân chim; rê đường thấy `1` / `0..*`; kéo thẻ đi đúng quãng chuột | `after/model-diagram-*.png` — đã duyệt 2026-11-26 (SC-006) | |
 | 6 | Rê chuột qua Ribbon, tab, Rail, ô visual, visual trên canvas, danh sách, hộp thoại | Có hover; nút xám thì không; cả Sáng và Tối | | |
-| 7 | Rê vào 4 viền và 4 góc cửa sổ chính (không ở toàn màn hình) | Con trỏ mũi tên đổi cỡ trong dải sát viền | Máy đo: đổi đúng ở mọi viền (research R8). **Nếu không thấy, hãy cho biết tình huống** (T037) | |
+| 7 | Rê vào 4 viền và 4 góc cửa sổ chính (không ở toàn màn hình), cả khoảng 5 pt phía trong | Con trỏ mũi tên đổi cỡ; kéo thì cửa sổ đổi cỡ | Ca UI-J-042, UI-J-043 | |
 | 8 | Thu cửa sổ về cỡ nhỏ nhất, xem 5 không gian, đổi Việt/Anh | Không chữ/nút đè nhau; Ribbon thu dần từ nhóm bên phải | `after/layout-*.png` | |
 
 Ghi chú:

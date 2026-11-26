@@ -28,13 +28,14 @@ enum DiagramRoute {
         return [start, CGPoint(x: trunk, y: ay), CGPoint(x: trunk, y: by), end]
     }
 
-    /// Trục dọc chung cho các đích nằm cùng một phía của thẻ nguồn: giữa cạnh nguồn và cạnh đích gần nhất.
-    static func sharedTrunk(source: CGRect, targets: [CGRect]) -> CGFloat? {
-        let right = targets.filter { sides(a: source, b: $0) == (1, -1) }.map(\.minX).min()
-        if let right { return (source.maxX + right) / 2 }
-        let left = targets.filter { sides(a: source, b: $0) == (-1, 1) }.map(\.maxX).max()
-        if let left { return (source.minX + left) / 2 }
-        return nil
+    /// Trục dọc chung cho các đích nằm cùng phía với `target` so với thẻ nguồn: giữa cạnh nguồn và cạnh đích gần nhất phía đó.
+    /// Đích chồng ngang với nguồn (đường vòng) không dùng trục chung.
+    static func sharedTrunk(source: CGRect, target: CGRect, targets: [CGRect]) -> CGFloat? {
+        let side = sides(a: source, b: target)
+        guard side.0 != side.1 else { return nil }
+        let same = targets.filter { sides(a: source, b: $0) == side }
+        if side.0 > 0 { return same.map(\.minX).min().map { (source.maxX + $0) / 2 } }
+        return same.map(\.maxX).max().map { (source.minX + $0) / 2 }
     }
 
     /// Khoảng cách từ `point` tới đường gấp khúc.

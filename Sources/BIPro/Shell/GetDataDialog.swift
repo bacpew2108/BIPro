@@ -313,6 +313,7 @@ struct GetDataDialogView: View {
         .opacity(entry.isAvailable ? 1.0 : 0.5)
         .contentShape(Rectangle())
         .biHover(.row)
+        .disabled(!entry.isAvailable)   // mục "Sắp có" không hover
         .onTapGesture(count: 2) {
             if entry.isAvailable {
                 selectedKind = entry.kind

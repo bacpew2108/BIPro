@@ -18,32 +18,22 @@ enum HoverStyle: Equatable, Sendable {
     static func isActive(hovering: Bool, enabled: Bool) -> Bool { hovering && enabled }
 }
 
-private struct HoverHighlight: ViewModifier {
+/// Phần vẽ của hiệu ứng hover. Nền luôn **đè lên** nội dung (màu trong suốt, không chắn chuột) để thấy được cả trên nút nền đặc.
+struct HoverLayer: ViewModifier {
     let style: HoverStyle
-    /// Vẽ nền hover **đè lên** nội dung (cho nút đã có nền đặc); mặc định vẽ phía sau.
-    var overlay = false
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var hovering = false
+    let active: Bool
 
-    @ViewBuilder func body(content: Content) -> some View {
-        // Phần tử vô hiệu giữ nguyên: `onHover` trên nút vô hiệu trong sheet làm tooltip lý do không hiện (đo 2026-11-26).
-        if isEnabled { highlighted(content) } else { content }
-    }
-
-    private func highlighted(_ content: Content) -> some View {
-        let active = HoverStyle.isActive(hovering: hovering, enabled: isEnabled)
-        return content
-            .background { if !overlay { fill(active) } }
-            .overlay { if overlay { fill(active).allowsHitTesting(false) } }
+    func body(content: Content) -> some View {
+        content
+            .overlay { fill.allowsHitTesting(false) }
             .overlay {
                 if case .outline = style, active {
                     Rectangle().strokeBorder(DS.Palette.hoverStroke, lineWidth: 1).allowsHitTesting(false)
                 }
             }
-            .onHover { hovering = $0 }
     }
 
-    @ViewBuilder private func fill(_ active: Bool) -> some View {
+    @ViewBuilder private var fill: some View {
         switch style {
         case .fill(let radius):
             RoundedRectangle(cornerRadius: radius).fill(active ? DS.Palette.hoverFill : .clear)
@@ -55,10 +45,28 @@ private struct HoverHighlight: ViewModifier {
     }
 }
 
+private struct HoverHighlight: ViewModifier {
+    let style: HoverStyle
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    @ViewBuilder func body(content: Content) -> some View {
+        // Phần tử vô hiệu giữ nguyên: `onHover` trên nút vô hiệu trong sheet làm tooltip lý do không hiện (đo 2026-11-26).
+        // Nút tắt giữa lúc đang rê không giữ hiệu ứng khi bật lại (đã kiểm: UI-J-053).
+        if isEnabled {
+            content
+                .modifier(HoverLayer(style: style, active: HoverStyle.isActive(hovering: hovering, enabled: isEnabled)))
+                .onHover { hovering = $0 }
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
     /// Phản hồi khi rê chuột (Phase J). Dùng cho phần tử tự vẽ bấm được; nút đã dùng `BIPlainButtonStyle` thì không cần thêm.
-    func biHover(_ style: HoverStyle = .standard, overlay: Bool = false) -> some View {
-        modifier(HoverHighlight(style: style, overlay: overlay))
+    func biHover(_ style: HoverStyle = .standard) -> some View {
+        modifier(HoverHighlight(style: style))
     }
 }
 

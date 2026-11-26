@@ -2,7 +2,8 @@ import XCTest
 
 /// Phase J, US5 (`specs/018-j-chinh-giao-dien`): sơ đồ Model kiểu dbdiagram — thẻ có dòng cột kèm kiểu dữ liệu, đường nối rê
 /// chuột hiện nhãn `1` / `0..*`, bấm mở bảng thuộc tính quan hệ.
-/// Mã ca (ledger: model-diagram): UI-J-030 (thẻ), UI-J-031 (đường nối), UI-J-032 (chế độ tối), UI-J-033 (kéo thẻ, kéo cột).
+/// Mã ca (ledger: model-diagram): UI-J-030 (thẻ), UI-J-031 (đường nối), UI-J-032 (chế độ tối), UI-J-033 (kéo thẻ, kéo cột),
+/// UI-J-034 (cuộn trong thẻ thì đường nối bám theo dòng).
 final class PhaseJModelDiagramTests: BIProTestCase {
     private func openModelView(_ options: LaunchOptions = LaunchOptions()) throws {
         try openNhom6(options)
@@ -73,6 +74,24 @@ final class PhaseJModelDiagramTests: BIProTestCase {
         // Hai cột đều trùng giá trị: BI Pro từ chối quan hệ nhiều-nhiều và nêu lý do ở dải thông báo dưới sơ đồ.
         let refusal = app.staticTexts.matching(NSPredicate(format: "value CONTAINS 'many-to-many' OR label CONTAINS 'many-to-many'")).firstMatch
         XCTAssertTrue(refusal.waitUntilExists(Timeouts.ui), "Kéo cột thả lên cột khác mà không có thông báo")
+    }
+
+    /// UI-J-034: thẻ nhiều dòng cuộn được; đầu đường nối đi theo dòng cột nên điểm giữa đường đổi chỗ.
+    func testLinesFollowCardScroll() throws {
+        try openModelView()
+        let connected = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.model.line.Fact_CRM_Complaint.'"))
+        XCTAssertTrue(waitFor(Timeouts.ui) { connected.count > 0 }, "Không thấy đường nối của Fact_CRM_Complaint")
+        let before = connected.allElementsBoundByIndex.map(\.frame.midY)
+        let row = require(IDs.modelCardRow(table: "Fact_CRM_Complaint", column: "received_date_key"))
+        let rowBefore = row.frame.midY
+        row.scroll(byDeltaX: 0, deltaY: -150)
+        XCTAssertTrue(waitFor(Timeouts.ui) { abs(row.frame.midY - rowBefore) > 40 }, "Thẻ không cuộn: \(rowBefore) → \(row.frame.midY)")
+        XCTAssertTrue(waitFor(Timeouts.ui) {
+            let after = connected.allElementsBoundByIndex.map(\.frame.midY)
+            return after.count == before.count && zip(before, after).contains { abs($0 - $1) > 8 }
+        }, "Cuộn thẻ mà đường nối đứng yên: \(before)")
+        attach("model-diagram-scrolled")
     }
 
     /// UI-J-032: sơ đồ ở chế độ tối (ảnh để người dùng duyệt độ tương phản).
