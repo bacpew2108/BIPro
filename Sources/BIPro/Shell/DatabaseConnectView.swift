@@ -53,8 +53,7 @@ struct DatabaseConnectView: View {
             }
             DisclosureGroup(biN("Tuỳ chọn nâng cao", "Advanced options"), isExpanded: $showsAdvanced) {
                 labeled(biN("Câu lệnh SQL (tuỳ chọn, cần cơ sở dữ liệu)", "SQL statement (optional, requires a database)")) {
-                    TextEditor(text: binding(\.sql))
-                        .font(DS.Typeface.mono)
+                    PlainCodeEditor(text: binding(\.sql), fontSize: 11)
                         .frame(height: 90)
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator))
                 }

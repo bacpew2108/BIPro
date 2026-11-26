@@ -117,8 +117,7 @@ struct FormulaBarView: View {
             } else {
                 Group {
                     if isExpanded {
-                        TextEditor(text: $text)
-                            .font(DS.Typeface.monoMedium)
+                        PlainCodeEditor(text: $text, fontSize: 12)
                             .frame(height: 70)
                     } else {
                         TextField("", text: $text, onCommit: {

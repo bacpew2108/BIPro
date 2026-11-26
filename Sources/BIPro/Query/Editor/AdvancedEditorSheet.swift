@@ -46,8 +46,7 @@ struct AdvancedEditorContent: View {
             // Editor body
             Group {
                 if scrollable {
-                    TextEditor(text: $sourceText)
-                        .font(DS.Typeface.monoMedium)
+                    PlainCodeEditor(text: $sourceText, fontSize: 12)
                         .padding(12)
                 } else {
                     // Non-scrollable for ImageRenderer

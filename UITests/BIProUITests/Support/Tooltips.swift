@@ -44,4 +44,13 @@ enum TooltipText {
         }
         return norm(recognized).contains(norm(phrase))
     }
+
+    /// Như `matches`, nhưng bỏ qua phím tắt `⌘X`/`⇧⌘X` trong câu chờ: nhận dạng chữ đọc ký hiệu ⌘ thành chữ cái
+    /// ("Use ⌘C inside" ra "Use HC inside"). Các đoạn chữ hai bên phím tắt phải có đủ, theo đúng thứ tự.
+    static func matchesIgnoringShortcuts(_ recognized: String, _ phrase: String) -> Bool {
+        let pieces = phrase.replacingOccurrences(of: #"[⇧⌥⌃]*⌘\S"#, with: "\u{0}", options: .regularExpression)
+            .split(separator: "\u{0}").map(String.init).filter { $0.contains { $0.isLetter || $0.isNumber } }   // ")" còn lại sau "(⌘K)": chuẩn hoá ra rỗng
+        guard phrase.contains("⌘"), !pieces.isEmpty else { return matches(recognized, phrase) }
+        return pieces.allSatisfy { matches(recognized, $0) }
+    }
 }

@@ -85,10 +85,8 @@ final class RolesTests: BIProTestCase {
         sheet.buttons["Apply"].firstMatch.click()
         XCTAssertTrue(sheet.waitUntilGone(Timeouts.dialog))
         XCTAssertTrue(app.buttons["Stop viewing"].firstMatch.waitUntilExists(Timeouts.load), "Apply mà không vào chế độ xem theo vai trò")
-        // NB-012: lọc vai trò trên bảng chiều làm mọi visual báo "TREATAS on the dense column … isn't supported yet". Khi sửa xong, bỏ XCTExpectFailure.
-        XCTExpectFailure("NB-012: vai trò lọc bảng chiều làm visual báo lỗi TREATAS") {
-            XCTAssertTrue(waitFor(Timeouts.ui) { self.total() == "9,328" }, "View as lọc Credit card mà \"Tổng khiếu nại\" là \(total()) (chờ 9,328)")
-        }
+        // NB-012 (đã sửa): trước đây lọc vai trò trên bảng chiều có cột dense làm mọi visual báo lỗi TREATAS.
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.total() == "9,328" }, "View as lọc Credit card mà \"Tổng khiếu nại\" là \(total()) (chờ 9,328)")
     }
 
     /// UI-MODEL-041: Esc đóng Manage roles và View as (không lưu).

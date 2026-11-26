@@ -1,7 +1,7 @@
 import XCTest
 
 /// Filters pane: thêm bộ lọc trang bằng menu cột, thẻ hiện, mở thẻ chọn giá trị làm đổi số liệu, bỏ bộ lọc (Phase I, US8, T091).
-/// Mã ca: UI-FILTER-001…002 (ledger: filters-pane).
+/// Mã ca: UI-FILTER-001…002, UI-FILTER-003 (Advanced chữ), UI-FILTER-004 (Advanced ngày) (ledger: filters-pane).
 final class FiltersTests: BIProTestCase {
     /// Nút × nằm trong nhãn của nút đầu thẻ nên cây trợ năng gộp lại: bấm theo toạ độ ở mép phải thẻ.
     private func removeCard(_ title: String) {
@@ -68,5 +68,63 @@ final class FiltersTests: BIProTestCase {
         removeCard("product")
         XCTAssertTrue(element(IDs.filterCard("product")).waitUntilGone(Timeouts.ui), "Bấm × mà thẻ bộ lọc đang mở vẫn còn")
         XCTAssertTrue(waitFor(Timeouts.ui) { total() == before }, "Bỏ thẻ bộ lọc mà số liệu không trở lại \(before)")
+    }
+
+    /// Số trên thẻ KPI "Tổng khiếu nại" của trang D3.
+    private func kpiTotal() -> String {
+        guard let card = visual(labelPrefix: "Card: Tổng khiếu nại", timeout: Timeouts.ui) else { return "?" }
+        return card.descendants(matching: .staticText).allElementsBoundByIndex
+            .map { $0.label.isEmpty ? ($0.value as? String ?? "") : $0.label }.first(where: { !$0.isEmpty }) ?? "?"
+    }
+
+    /// Mở menu thả của thẻ bộ lọc (nhãn đang hiện một trong `current`, ngăn bằng `|`) rồi chọn `item`. Menu lộ ra là
+    /// menuButton, popUpButton hoặc chỉ chữ của nhãn: thử lần lượt.
+    private func pick(_ current: String, _ item: String) {
+        let labels = current.split(separator: "|").map(String.init)
+        let match = NSPredicate(format: "label IN %@ OR title IN %@ OR value IN %@", labels, labels, labels)
+        let candidates = [app.menuButtons.matching(match).firstMatch, app.popUpButtons.matching(match).firstMatch,
+                          app.staticTexts.matching(match).firstMatch]
+        XCTAssertTrue(waitFor(Timeouts.ui) { candidates.contains { $0.exists } }, "Không thấy ô chọn đang ghi \(current)")
+        guard let label = candidates.first(where: { $0.exists }) else { return }
+        label.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()   // menu trong thẻ cuộn: XCUITest báo "not hittable"
+        let entry = app.menuItems[item].firstMatch
+        XCTAssertTrue(entry.waitUntilExists(Timeouts.ui), "Menu \(current) không có mục \(item)")
+        entry.click()
+    }
+
+    /// Bật Advanced filtering trên thẻ `column`, đổi kiểu điều kiện đầu thành `kind` (nil = giữ mặc định: "contains" với chữ,
+    /// "is after" với ngày), nhập `operand`, Enter áp dụng.
+    private func applyAdvanced(table: String, column: String, kind: String?, operand: String, placeholder: String) {
+        addPageFilter(table: table, column: column)
+        require(IDs.filterCard(column)).click()
+        pick("Basic filtering", "Advanced filtering")
+        if let kind { pick("is|contains", kind) }
+        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
+        XCTAssertTrue(field.waitUntilExists(Timeouts.ui), "Không thấy ô nhập giá trị của Advanced filtering")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()   // thẻ cuộn: XCUITest báo "not hittable"
+        app.typeText(operand)
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+    }
+
+    /// UI-FILTER-003: Advanced filtering "contains card" trên product đổi KPI; "Clear filter" trả số cũ.
+    func testAdvancedTextFilter() throws {
+        try openNhom6()
+        let before = kpiTotal()
+        XCTAssertNotEqual(before, "?", "Không đọc được thẻ KPI")
+        applyAdvanced(table: "Dim_CRM_Issue", column: "product", kind: nil, operand: "card", placeholder: "Enter value")
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.kpiTotal() != before }, "Advanced \"contains card\" mà KPI vẫn là \(before)")
+        app.buttons["Clear filter"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.kpiTotal() == before }, "Clear filter mà KPI không trở lại \(before)")
+    }
+
+    /// UI-FILTER-004: lọc ngày Dim_Date[full_date] "is after 2099-01-01" (kiểu mặc định của cột ngày; sau mọi dữ liệu) đổi KPI; "Clear filter" trả số cũ.
+    func testAdvancedDateFilter() throws {
+        try openNhom6()
+        let before = kpiTotal()
+        XCTAssertNotEqual(before, "?", "Không đọc được thẻ KPI")
+        applyAdvanced(table: "Dim_Date", column: "full_date", kind: nil, operand: "2099-01-01", placeholder: "YYYY-MM-DD")
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.kpiTotal() != before }, "Lọc ngày từ 2099 mà KPI vẫn là \(before)")
+        app.buttons["Clear filter"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.kpiTotal() == before }, "Clear filter mà KPI không trở lại \(before)")
     }
 }

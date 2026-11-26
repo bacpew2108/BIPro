@@ -449,23 +449,47 @@ public enum FilterFunctions: FunctionFamily {
             throw DAXError(.arity, lt("TREATAS: số cột bảng (\(tuples.columns.count)) khác số cột đích (\(targets.count))", "TREATAS: the table has \(tuples.columns.count) columns but there are \(targets.count) target columns"))
         }
         let rowCount = try ffCall { try store.rowCount(table) }
+        // Mỗi cột đích cho mỗi dòng một mã nguyên (0 = BLANK). Cột mã hoá dùng mã dictionary; cột dense (NB-012)
+        // đánh mã theo tập giá trị xuất hiện trong tuple, giá trị khác của dòng cho -1 (không khớp tuple nào).
         var indexes: [ColumnIndex] = []
         var types: [DAXType] = []
         var lowered: [[String: Int]] = []
+        var denseCodes: [[StoredValue: Int]?] = []
         for column in targets {
             let index = try ffCall { try store.index(column) }
-            guard index.column.isEncoded else {
-                throw DAXError(.runtime, lt("TREATAS trên cột dense \(column) chưa được hỗ trợ", "TREATAS on the dense column \(column) isn't supported yet"))
-            }
+            let type = store.schema.column(column)?.type ?? .string
             var map: [String: Int] = [:]
-            for code in stride(from: 1, through: index.column.dictionaryCount, by: 1) {
-                if case .string(let s)? = index.column.dictionaryValue(code: code), map[s.lowercased()] == nil {
-                    map[s.lowercased()] = code
+            if index.column.isEncoded {
+                for code in stride(from: 1, through: index.column.dictionaryCount, by: 1) {
+                    if case .string(let s)? = index.column.dictionaryValue(code: code), map[s.lowercased()] == nil {
+                        map[s.lowercased()] = code
+                    }
                 }
+                denseCodes.append(nil)
+            } else {
+                var codes: [StoredValue: Int] = [:]
+                let k = indexes.count
+                for row in tuples.rows {
+                    let stored = ffStoredValue(row[k], as: type)
+                    if stored != .blank, codes[stored] == nil { codes[stored] = codes.count + 1 }
+                }
+                denseCodes.append(codes)
             }
             indexes.append(index)
-            types.append(store.schema.column(column)?.type ?? .string)
+            types.append(type)
             lowered.append(map)
+        }
+        func tupleCode(_ value: Value, column k: Int) -> Int? {
+            guard let codes = denseCodes[k] else {
+                return ffCodeOf(value, index: indexes[k], type: types[k], lowered: lowered[k])
+            }
+            let stored = ffStoredValue(value, as: types[k])
+            return stored == .blank ? 0 : codes[stored]
+        }
+        func rowCode(_ row: Int, column k: Int) -> Int {
+            guard let codes = denseCodes[k] else { return indexes[k].column.code(atRow: row) ?? 0 }
+            let stored = indexes[k].column.value(at: row)
+            return stored == .blank ? 0 : (codes[stored] ?? -1)
         }
         var wanted = Set<[Int]>()
         for row in tuples.rows {
@@ -473,7 +497,7 @@ public enum FilterFunctions: FunctionFamily {
             key.reserveCapacity(targets.count)
             var matchable = true
             for k in targets.indices {
-                guard let code = ffCodeOf(row[k], index: indexes[k], type: types[k], lowered: lowered[k]) else {
+                guard let code = tupleCode(row[k], column: k) else {
                     matchable = false
                     break
                 }
@@ -485,7 +509,7 @@ public enum FilterFunctions: FunctionFamily {
         if !wanted.isEmpty {
             // Quét mọi dòng thật và dòng BLANK ảo (chỉ số rowCount, mọi mã bằng 0).
             for r in 0...rowCount {
-                let key = indexes.map { $0.column.code(atRow: r) ?? 0 }
+                let key = targets.indices.map { rowCode(r, column: $0) }
                 if wanted.contains(key) { matched.append(UInt32(r)) }
             }
         }

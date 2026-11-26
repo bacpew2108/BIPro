@@ -1,7 +1,7 @@
 import XCTest
 
 /// Copy/Paste ở Home, Align và Group ở Format (cần chọn nhiều visual) (Phase I, US8, T092).
-/// Mã ca: UI-INS-010…012 (ledger: ribbon paste, align, group; containers clipboardStack…).
+/// Mã ca: UI-INS-010…012, UI-INS-013 (Cut/Paste sang trang khác), UI-INS-014 (Format painter) (ledger: ribbon paste, align, group; containers clipboardStack…).
 final class ArrangeTests: BIProTestCase {
     private func tab(_ id: String) {
         let t = require(IDs.ribbonTab(id))
@@ -62,5 +62,42 @@ final class ArrangeTests: BIProTestCase {
         item.click()
         XCTAssertTrue(undo.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Group mà Undo không bật")
         undo.click()
+    }
+
+    /// UI-INS-013: chọn thẻ, Home ▸ Cut gỡ thẻ khỏi trang; thêm trang mới, Paste đưa thẻ vào trang mới.
+    func testCutPasteToAnotherPage() throws {
+        try openNhom6()
+        guard let card = visual(labelPrefix: "Card: Tổng khách hàng", timeout: Timeouts.ui) else { return XCTFail("Không thấy thẻ") }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.03)).click()
+        tab("home")
+        let before = canvasVisualCount()
+        element(IDs.ribbonCommand("cut")).click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before - 1 }, "Cut không gỡ thẻ khỏi trang (\(before) → \(self.canvasVisualCount()))")
+        let newPage = app.buttons["New page"].firstMatch
+        XCTAssertTrue(newPage.waitUntilExists(Timeouts.ui), "Không thấy nút New page")
+        newPage.click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == 0 }, "Trang mới không trống (\(self.canvasVisualCount()) visual)")
+        let paste = element(IDs.ribbonCommand("paste"))
+        XCTAssertTrue(paste.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Đã Cut mà Paste vẫn tắt")
+        paste.click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == 1 }, "Paste không đưa thẻ vào trang mới (\(self.canvasVisualCount()) visual)")
+        XCTAssertNotNil(visual(labelPrefix: "Card: Tổng khách hàng", timeout: Timeouts.ui), "Thứ dán vào trang mới không phải thẻ đã cắt")
+    }
+
+    /// UI-INS-014: chọn thẻ, Format painter, bấm thẻ khác: áp định dạng thành một bước hoàn tác (Undo bật), Undo trả lại.
+    func testFormatPainterAppliesAsOneUndoStep() throws {
+        try openNhom6()
+        guard let source = visual(labelPrefix: "Card: Tổng khách hàng", timeout: Timeouts.ui),
+              let target = visual(labelPrefix: "Card: Tổng khiếu nại", timeout: Timeouts.ui) else { return XCTFail("Không thấy hai thẻ") }
+        let undo = element(IDs.titlebarUndo)
+        XCTAssertFalse(undo.isEnabled, "Vừa mở tệp mà Undo đã bật")
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.03)).click()
+        tab("home")
+        element(IDs.ribbonCommand("formatPainter")).click()
+        XCTAssertFalse(undo.isEnabled, "Bật Format painter mà đã sinh bước hoàn tác")
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        XCTAssertTrue(undo.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Bấm visual đích mà Format painter không áp (Undo không bật)")
+        undo.click()
+        XCTAssertTrue(undo.waitUntil("isEnabled == false", timeout: Timeouts.ui), "Undo không gỡ bước Format painter")
     }
 }

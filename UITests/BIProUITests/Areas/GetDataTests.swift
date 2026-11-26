@@ -2,7 +2,7 @@ import XCTest
 
 /// Get Data: 5 connector tệp (CSV, Excel, JSON, SQLite, Parquet), hộp chọn tệp điền bằng ⇧⌘G (R12), Load đưa bảng vào Data pane;
 /// Mã ca: UI-GETDATA-001 (CSV), UI-GETDATA-002 (Excel), UI-GETDATA-003 (JSON, NB-010), UI-GETDATA-004 (SQLite), UI-GETDATA-005 (Parquet),
-/// UI-GETDATA-006 (Enter/Esc) (ledger: connector *, get-data, dialog getData). Phase I, US8, T086.
+/// UI-GETDATA-006 (Enter/Esc), UI-GETDATA-007 (tệp hỏng) (ledger: connector *, get-data, dialog getData). Phase I, US8, T086.
 final class GetDataTests: BIProTestCase {
     private var sheet: XCUIElement { app.sheets.firstMatch }
 
@@ -83,6 +83,24 @@ final class GetDataTests: BIProTestCase {
     /// Navigator SQLite liệt kê NorthSales (view), Customers (50), Sales (1.000): tích Sales.
     func testSQLite() throws { assertRows(1_000, table: try load(kind: "sqlite", file: "sales_2026.sqlite", item: "Sales"), kind: "sqlite") }
     func testParquet() throws { assertRows(10_000, table: try load(kind: "parquet", file: "sales_2026.parquet"), kind: "parquet") }
+
+    /// UI-GETDATA-007: tệp sai định dạng (đuôi .xlsx nhưng không phải zip) báo "Unable to open data source",
+    /// không tới Navigator; huỷ hộp thì bảng đã nạp trước đó còn nguyên 100 dòng.
+    func testCorruptFileShowsErrorAndKeepsData() throws {
+        let (_, table) = try loadFileSource(kind: "csv", file: "sales_100.csv")
+        let corrupt = launcher.workDir.appendingPathComponent("corrupt.xlsx")
+        try Data("đây không phải tệp Excel".utf8).write(to: corrupt)
+        openGetData()
+        require(IDs.getDataConnector("excel")).click()
+        app.buttons["Connect"].firstMatch.click()
+        pickFile(corrupt)
+        let message = app.staticTexts.matching(NSPredicate(format: "value == 'Unable to open data source' OR label == 'Unable to open data source'")).firstMatch
+        XCTAssertTrue(message.waitUntilExists(Timeouts.load), "Tệp hỏng mà không báo lỗi")
+        XCTAssertFalse(app.buttons["Load"].firstMatch.isEnabled && app.buttons["Load"].firstMatch.exists, "Tệp hỏng mà vẫn cho Load")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(message.waitUntilGone(Timeouts.dialog), "Esc không đóng hộp báo lỗi")
+        XCTAssertEqual(tableRowCount(table), 100, "Sau khi mở tệp hỏng, bảng đã nạp bị đổi")
+    }
 
     /// UI-GETDATA-006: Enter ở hộp Get data chạy nút mặc định "Connect": mở hộp chọn tệp; Esc ở hộp chọn tệp huỷ, hộp Get data còn.
     func testEnterConnectsAndOpenPanelEscCancels() throws {
