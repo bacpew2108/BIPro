@@ -1,8 +1,10 @@
 #!/bin/zsh
 # ui-test.sh — chạy UI test (XCUITest) của BI Pro. Hợp đồng: specs/017-i-ui-test-xcode/contracts/ui-test-runner.md
 #
-#   zsh scripts/ui-test.sh [--smoke|--full] [--release|--debug] [--only <Lớp[/hàm]>] [--group <nhóm>]
+#   zsh scripts/ui-test.sh [--smoke|--full|--audit] [--release|--debug] [--only <Lớp[/hàm]>] [--group <nhóm>]
 #                          [--perf] [--keep] [--skip-build] [--close-running]
+#   --full: mọi ca trừ nhóm perf và audit. --audit (= --group audit): quét Ribbon, quét đủ visual, nút vô hiệu;
+#   chạy khi đổi Ribbon hoặc visual.
 #
 # Mã thoát: 0 qua · 1 có ca trượt · 2 điều kiện đầu không đạt · 3 cài đặt thật bị đổi
 #           4 còn tiến trình app · 5 sổ phủ không khớp mã nguồn
@@ -16,6 +18,7 @@ while (( $# )); do
   case "$1" in
     --smoke) MODE=smoke ;;
     --full) MODE=full ;;
+    --audit) GROUP=audit ;;
     --release) CONFIG=release ;;
     --debug) CONFIG=debug ;;
     --only) shift; ONLY="${1:-}" ;;
@@ -24,7 +27,7 @@ while (( $# )); do
     --keep) KEEP=1 ;;
     --skip-build) SKIP_BUILD=1 ;;
     --close-running) CLOSE=1 ;;
-    -h|--help) sed -n 2,9p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,11p "$0"; exit 0 ;;
     *) echo "Tuỳ chọn không hợp lệ: $1" >&2; exit 2 ;;
   esac
   shift
@@ -107,10 +110,11 @@ elif [[ "$MODE" == "smoke" ]]; then
   fi
   (( ${#SELECT[@]} )) || SELECT+=("-only-testing:BIProUITests/SupportSmokeTests")
 fi
-# Hiệu năng chỉ chạy khi có --perf
-if (( ! PERF )) && [[ -f "$ROOT/UITests/groups.txt" ]]; then
+# Hiệu năng chỉ chạy khi có --perf; tầng audit không nằm trong --full (chạy bằng --audit).
+if [[ -f "$ROOT/UITests/groups.txt" ]]; then
   while IFS=$'\t' read -r g cls; do
-    [[ "$g" == "perf" ]] && SELECT+=("-skip-testing:BIProUITests/$cls")
+    (( ! PERF )) && [[ "$g" == "perf" ]] && SELECT+=("-skip-testing:BIProUITests/$cls")
+    [[ "$MODE" == "full" && -z "$ONLY" && -z "$GROUP" && "$g" == "audit" ]] && SELECT+=("-skip-testing:BIProUITests/$cls")
   done < "$ROOT/UITests/groups.txt"
 fi
 

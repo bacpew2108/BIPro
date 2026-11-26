@@ -74,10 +74,17 @@ final class GetDataTests: BIProTestCase {
     /// Navigator Excel: Customers (50), Notes (3), Sales (500), bảng tên SalesTable (500): tích Sales.
     func testExcel() throws { assertRows(500, table: try load(kind: "excel", file: "sales_2026.xlsx", item: "Sales"), kind: "excel") }
     /// NB-010: nạp orders.json (100 đơn, lồng bản ghi và danh sách) qua Get data: hộp dừng ở "Reading orders.json…", app rảnh nhưng
-    /// không tới Navigator. Khi sửa xong, bỏ XCTExpectFailure.
+    /// không tới Navigator. Chỉ kiểm bước tới Navigator (chờ 15 s, không chờ hết 60 s cho lỗi đã biết). Khi sửa xong, bỏ
+    /// XCTExpectFailure và đổi về `assertRows(100, table: try load(kind: "json", file: "orders.json"), kind: "json")`.
     func testJSON() throws {
+        let source = try Fixtures.sample("orders.json", in: launcher.workDir)
+        openBlankReport()
+        openGetData()
+        require(IDs.getDataConnector("json")).click()
+        app.buttons["Connect"].firstMatch.click()
+        pickFile(source)
         XCTExpectFailure("NB-010: connector JSON kẹt ở bước đọc tệp trong Get data") {
-            assertRows(100, table: try! load(kind: "json", file: "orders.json"), kind: "json")
+            XCTAssertTrue(app.buttons["Load"].firstMatch.waitUntilExists(15), "json: không tới được bước Navigator (nút Load)")
         }
     }
     /// Navigator SQLite liệt kê NorthSales (view), Customers (50), Sales (1.000): tích Sales.

@@ -8,6 +8,7 @@
 
 - Ưu tiên SwiftUI và API native của Apple (Swift Charts, Metal khi cần hiệu năng). Không thêm thư viện bên ngoài nếu chưa hỏi tôi.
 - Lệnh build/test của dự án: `swift build`; `swift test` (test thường); `BIPRO_HEAVY=1 swift test -c release -Xswiftc -enable-testing --scratch-path .build-1a-rel --filter "Nhom6|ORA|VIS"` (golden Power BI trên Nhom6, gồm truy vấn visual); `zsh scripts/[build-app.sh](http://build-app.sh)` (đóng gói `build/BI [Pro.app](http://Pro.app)`). Nếu test sập SIGBUS sau khi đổi struct dùng chung giữa module thì xoá `.build` rồi build lại.
+- UI test (XCUITest, bấm thật trên màn hình nên không dùng máy khi đang chạy): `zsh scripts/ui-test.sh --smoke` (khói, < 5 phút), `--group <nhóm>` (nhóm ở `UITests/groups.txt`), `--only <Lớp[/hàm]>`, `--full`, `--audit` (quét toàn bộ Ribbon và visual, chạy khi đổi chúng). Tìm phần tử theo mã `bipro.*` (`AXID`), không theo toạ độ. Thêm nút Ribbon, loại visual hay phím tắt thì thêm dòng vào sổ phủ `docs/ui-test/COVERAGE.tsv`; kiểm bằng `python3 scripts/ui_coverage.py check`.
 - Mỗi tính năng mới: ghi lại phần đã quan sát được từ Power BI (hành vi, đầu vào/đầu ra) ngắn gọn trước khi viết code để review.
 
 **Trạng thái làm việc**

@@ -67,7 +67,7 @@ final class RenameTests: BIProTestCase {
         let tab = require(IDs.ribbonTab("tableTools"))
         if !tab.isSelected { tab.click() }
         var field = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Table name'")).firstMatch
-        if !field.waitForExistence(timeout: Timeouts.quick) {
+        if !field.waitUntilExists(Timeouts.quick) {
             tab.click()
             field = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Table name'")).firstMatch
         }

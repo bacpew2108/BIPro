@@ -27,7 +27,7 @@ final class ConditionalFormattingTests: BIProTestCase {
         let measure = require(IDs.dataPaneMeasure(table: "Dim_Account", name: "Total Accounts"))
         for offset in [60.0, 66.0, 54.0, 72.0] where !element(IDs.filterCard("Total Accounts")).exists {
             measure.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: offset, dy: 0)).click()
-            _ = element(IDs.filterCard("Total Accounts")).waitForExistence(timeout: Timeouts.quick)
+            _ = element(IDs.filterCard("Total Accounts")).waitUntilExists(Timeouts.quick)
         }
         XCTAssertTrue(element(IDs.filterCard("Total Accounts")).exists, "Tích measure Total Accounts mà visual không nhận (không có thẻ bộ lọc)")
         let format = app.buttons["Format your visual"].firstMatch

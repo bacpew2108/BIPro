@@ -12,16 +12,19 @@ enum Timeouts {
     static let quick: TimeInterval = 2
 }
 
+/// Mọi hàm chờ dưới đây kiểm điều kiện **ngay một lần** trước: `waitForExistence` và `XCTNSPredicateExpectation` chỉ kiểm lần
+/// đầu sau 1 s, nên phần tử đã có sẵn vẫn tốn tròn 1 s mỗi lần (đo 2026-11-26: ~1/3 thời gian của `--full`).
 extension XCUIElement {
     /// Chờ phần tử xuất hiện; trả `false` khi quá hạn.
     @discardableResult
     func waitUntilExists(_ timeout: TimeInterval = Timeouts.ui) -> Bool {
-        waitForExistence(timeout: timeout)
+        exists || waitForExistence(timeout: timeout)
     }
 
     /// Chờ phần tử biến mất.
     @discardableResult
     func waitUntilGone(_ timeout: TimeInterval = Timeouts.ui) -> Bool {
+        if !exists { return true }
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: self)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
@@ -29,7 +32,9 @@ extension XCUIElement {
     /// Chờ một điều kiện trên phần tử (ví dụ `"isEnabled == true"`, `"value == 'abc'"`).
     @discardableResult
     func waitUntil(_ format: String, timeout: TimeInterval = Timeouts.ui) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: self)
+        let predicate = NSPredicate(format: format)
+        if exists, predicate.evaluate(with: self) { return true }
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 }

@@ -3,13 +3,14 @@
 ## Cú pháp
 
 ```
-zsh scripts/ui-test.sh [--smoke|--full] [--release|--debug] [--only <Lớp/hàm>] [--group <nhóm>] [--perf] [--keep] [--skip-build]
+zsh scripts/ui-test.sh [--smoke|--full|--audit] [--release|--debug] [--only <Lớp/hàm>] [--group <nhóm>] [--perf] [--keep] [--skip-build]
 ```
 
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
 | `--smoke` (mặc định) | Bộ khói: nền, 6 lỗi đã khoá, vài luồng chính, một mẫu mỗi vòng quét. Mục tiêu < 5 phút (SC-011). |
-| `--full` | Bộ đủ: mọi ca trong sổ phủ trừ ca `quarantined`. Mục tiêu < 45 phút. Tự chạy `scripts/ui-coverage.sh check` trước và in `report` sau. |
+| `--full` | Bộ đủ: mọi ca trong sổ phủ trừ ca `quarantined`. Mục tiêu < 45 phút. Tự chạy `scripts/ui-coverage.sh check` trước và in `report` sau. Không gồm nhóm `perf` và `audit`. |
+| `--audit` | Tầng kiểm toàn bộ (= `--group audit`): quét Ribbon, quét đủ 39 visual + 12 ô chưa hỗ trợ, nút vô hiệu có chủ ý (~75 phút). Chạy khi đổi Ribbon hoặc visual (quyết định 2026-11-26, SC-011). |
 | `--group` | Chỉ một nhóm: `ribbon`, `shortcut`, `visual`, `model`, `table`, `getdata`, `pq`, `format`, `filter`, `export`… |
 | `--release` (mặc định) | Đóng gói bản release bằng `scripts/build-app.sh release` nếu mã nguồn mới hơn `build/BI Pro.app`. |
 | `--debug` | Dùng bản debug để vòng lặp nhanh hơn. |

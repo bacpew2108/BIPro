@@ -54,10 +54,18 @@ final class Bug02Bug03LanguageTests: BIProTestCase {
         let window = require(IDs.windowMain)
         var texts: [String] = []
         _ = waitFor(timeout) {
-            texts = window.descendants(matching: .any).allElementsBoundByIndex.flatMap { [$0.label, $0.value as? String ?? ""] }.filter { !$0.isEmpty }
+            // Chụp cây trợ năng một lần rồi duyệt trong bộ nhớ: hỏi từng phần tử (`allElementsBoundByIndex`) mất hàng chục giây.
+            guard let snapshot = try? window.snapshot() else { return false }
+            texts = []
+            Self.collect(snapshot, into: &texts)
             return ready(texts)
         }
         return texts
+    }
+
+    private static func collect(_ node: XCUIElementSnapshot, into texts: inout [String]) {
+        for text in [node.label, node.value as? String ?? ""] where !text.isEmpty { texts.append(text) }
+        for child in node.children { collect(child, into: &texts) }
     }
 
     private func assertNoForbidden(_ texts: [String], in screen: String) {

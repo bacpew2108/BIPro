@@ -78,7 +78,7 @@ Nếu hai bên mâu thuẫn, sửa `docs/` trước.
 - Câu hỏi mở mà tài liệu thiết kế đã trả lời được thì tự quyết theo tài liệu, ghi lại quyết định.
 Chỉ hỏi người dùng khi tài liệu không trả lời được, hoặc khi việc cần người dùng làm.
 - Lệnh build/test là các lệnh ghi trong `CLAUDE.md`: `swift build`, `swift test`, golden nặng
-(`BIPRO_HEAVY=1 … --filter "Nhom6|ORA|VIS"`), `zsh scripts/build-app.sh`. Một lát chỉ xong khi
+(`BIPRO_HEAVY=1 … --filter "Nhom6|ORA|VIS"`), `zsh scripts/build-app.sh`, UI test `zsh scripts/ui-test.sh`. Một lát chỉ xong khi
 build qua, test liên quan qua, và golden liên quan khớp.
 - Giao việc cho worker (agy qua Orca) theo các quy tắc trong `CLAUDE.md`: worktree riêng,
 mô tả việc ở `docs/tasks/<tên>.md`, báo cáo ở `docs/tasks/<tên>-report.md`, danh sách lệnh

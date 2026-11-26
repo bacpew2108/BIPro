@@ -1,5 +1,5 @@
 # group<TAB>lớp test (trong BIProUITests/)
-# perf = nhóm hiệu năng (chỉ chạy khi --perf)
+# perf = nhóm hiệu năng (chỉ chạy khi --perf); audit = tầng kiểm toàn bộ (--audit)
 shortcut	ShortcutTests
 shortcut	AppShortcutTests
 shortcut	KeyContextTests
@@ -35,3 +35,10 @@ export	FileTests
 misc	OnboardingTests
 disabled	DisabledByDesignTests
 ribbon	RibbonSweepTests
+# audit = tầng kiểm toàn bộ (~75 phút), không nằm trong --full; chạy bằng --audit khi đổi Ribbon hoặc visual
+audit	RibbonSweepTests
+audit	DisabledByDesignTests
+audit	VisualSweepTests/testCharts
+audit	VisualSweepTests/testDataVisuals
+audit	VisualSweepTests/testMoreVisuals
+audit	VisualSweepTests/testUnsupportedSlotsAreDisabledWithTooltip

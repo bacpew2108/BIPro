@@ -266,7 +266,7 @@ Thêm hạ tầng test không làm đổi cách build, test và đóng gói đan
 - **SC-008**: Một ca trượt cho thấy trong báo cáo ảnh chụp và tên phần tử, đủ để người đọc biết chỗ hỏng mà không cần chạy lại.
 - **SC-009**: **100% mục trong sổ phủ** có trạng thái hợp lệ: không còn mục `tạm` hay trống; lệnh kiểm sổ phủ ở chế độ chốt đạt; số mục `miễn` không quá 10% tổng số mục (không tính container), mỗi mục có lý do.
 - **SC-010**: **117/117** nút Ribbon (cộng 5 mã container được kiểm gián tiếp), **40/40** loại visual, **5/5** workspace và **mọi tổ hợp phím** trong mã nguồn có ca (hoặc nằm trong danh sách vô hiệu/miễn/cách ly có lý do); số lệnh Ribbon bị phát hiện là "bấm mà không phản hồi" được báo cáo thành lỗi, không giấu.
-- **SC-011**: Bộ khói chạy hết trong dưới 5 phút; bộ đủ chạy hết trong dưới 45 phút trên máy phát triển.
+- **SC-011**: Bộ khói chạy hết trong dưới 5 phút; bộ đủ chạy hết trong dưới 45 phút trên máy phát triển. Bộ đủ không gồm tầng kiểm toàn bộ (quét Ribbon, quét đủ visual, nút vô hiệu, ~75 phút), tầng này chạy riêng khi đổi Ribbon hoặc visual (người dùng chốt 2026-11-26).
 - **SC-012**: Thêm một lệnh Ribbon, loại visual hay phím tắt mới mà không cập nhật sổ phủ làm lệnh kiểm sổ phủ trượt (đã thử bằng một mã giả).
 
 ## Giả định

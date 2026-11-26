@@ -11,7 +11,7 @@ final class ThemeTests: BIProTestCase {
         XCTAssertFalse(element(IDs.titlebarUndo).isEnabled, "Báo cáo mới mà Undo đã bật")
         // Mẫu nằm trong gallery nội tuyến hoặc trong popover mở từ mũi tên của gallery.
         var tile = app.buttons["Executive"].firstMatch
-        if !tile.waitForExistence(timeout: Timeouts.quick) {
+        if !tile.waitUntilExists(Timeouts.quick) {
             gallery.click()
             tile = app.popovers.firstMatch.buttons["Executive"].firstMatch
             XCTAssertTrue(tile.waitUntilExists(Timeouts.dialog), "Không thấy mẫu chủ đề Executive")
@@ -20,7 +20,7 @@ final class ThemeTests: BIProTestCase {
         XCTAssertTrue(element(IDs.titlebarUndo).waitUntil("isEnabled == true", timeout: Timeouts.ui), "Đổi chủ đề mà Undo không bật")
         // Mở lại: mẫu đang dùng được đánh dấu chọn.
         var again = app.buttons["Executive"].firstMatch
-        if !again.waitForExistence(timeout: Timeouts.quick) {
+        if !again.waitUntilExists(Timeouts.quick) {
             gallery.click()
             again = app.popovers.firstMatch.buttons["Executive"].firstMatch
             XCTAssertTrue(again.waitUntilExists(Timeouts.dialog))

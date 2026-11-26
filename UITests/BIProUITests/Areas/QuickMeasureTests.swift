@@ -19,7 +19,7 @@ final class QuickMeasureTests: BIProTestCase {
     /// của hộp là cột ngày của Fact_Transaction (chưa đánh dấu bảng ngày nên DAX từ chối, đúng như Power BI).
     private func pickDateColumn() {
         let picker = sheet.popUpButtons.element(boundBy: 3)
-        guard picker.waitForExistence(timeout: Timeouts.quick) else { return XCTFail("Không thấy ô chọn cột ngày") }
+        guard picker.waitUntilExists(Timeouts.quick) else { return XCTFail("Không thấy ô chọn cột ngày") }
         picker.click()
         let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Dim_Date['")).firstMatch
         XCTAssertTrue(item.waitUntilExists(Timeouts.dialog), "Không thấy cột ngày của Dim_Date")
@@ -58,7 +58,8 @@ final class QuickMeasureTests: BIProTestCase {
             let create = sheet.buttons["Create Measure"].firstMatch
             XCTAssertTrue(create.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Mẫu \(template): nút Create Measure vẫn tắt")
             create.click()
-            if !sheet.waitUntilGone(Timeouts.load) {
+            // Mẫu chạy được đóng hộp trong vài giây; mẫu hỏng (NB-007/008) giữ hộp mãi: chờ 20 s là đủ phân biệt.
+            if !sheet.waitUntilGone(2 * Timeouts.ui) {
                 let message = errorText() ?? "?"
                 print("QM|\(template)|error|\(message)")
                 broken.append(template)

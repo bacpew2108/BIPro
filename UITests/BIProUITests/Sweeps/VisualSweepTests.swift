@@ -74,14 +74,14 @@ final class VisualSweepTests: BIProTestCase {
             let tab = require(IDs.ribbonTab("insert"))
             if !tab.isSelected { tab.click() }
             var more = element(IDs.ribbonCommand("moreVisuals"))
-            if !more.waitForExistence(timeout: Timeouts.quick) {
+            if !more.waitUntilExists(Timeouts.quick) {
                 tab.click()
                 more = require(IDs.ribbonCommand("moreVisuals"))
             }
             more.click()
             let item = element(IDs.visualMore(type))
             let scroll = app.popovers.firstMatch.scrollViews.firstMatch
-            guard scroll.waitForExistence(timeout: Timeouts.dialog) else { return nil }
+            guard scroll.waitUntilExists(Timeouts.dialog) else { return nil }
             // Lưới trong popover cuộn được và dựng lười (ô cuối chưa tồn tại tới khi cuộn tới): cuộn cho tới khi ô nằm trọn trong khung cuộn.
             var direction: CGFloat = -80
             var lastY = CGFloat.nan
@@ -100,7 +100,7 @@ final class VisualSweepTests: BIProTestCase {
             item.click()
         } else {
             let slot = element(IDs.visualGallery(type))
-            guard slot.waitForExistence(timeout: Timeouts.ui) else { return nil }
+            guard slot.waitUntilExists(Timeouts.ui) else { return nil }
             slot.click()
         }
         var created: String?
@@ -169,11 +169,11 @@ final class VisualSweepTests: BIProTestCase {
 
     // MARK: Ca
 
-    /// Bộ khói (T080): mỗi họ một loại: thẻ, slicer, cột nhóm, đường, combo, tròn, bảng, bản đồ, đồng hồ, KPI.
+    /// Bộ khói (T080, rút gọn ở T104 cho SC-011 < 5 phút): ba loại đại diện, vẽ được với cột: slicer, combo (họ biểu đồ), bảng.
+    /// Đủ 39 loại ở `--group visual` (testCharts, testDataVisuals, testMoreVisuals).
     func testSmokeOnePerFamily() throws {
         try prepare()
-        for type in ["cardVisual", "slicer", "clusteredColumnChart", "lineChart", "lineClusteredColumnComboChart", "pieChart",
-                     "tableEx", "map", "gauge", "kpi"] {
+        for type in ["slicer", "lineClusteredColumnComboChart", "tableEx"] {
             sweep(type, viaMore: false, fields: true)
         }
     }
@@ -198,7 +198,7 @@ final class VisualSweepTests: BIProTestCase {
         try prepare()
         for type in Self.unsupported {
             let slot = element(IDs.visualGallery(type))
-            guard slot.waitForExistence(timeout: Timeouts.ui) else { XCTFail("Không thấy ô \(type)"); continue }
+            guard slot.waitUntilExists(Timeouts.ui) else { XCTFail("Không thấy ô \(type)"); continue }
             XCTAssertFalse(slot.isEnabled, "Ô \(type) chưa hỗ trợ mà vẫn bật")
             let tip = tooltip(of: slot) ?? ""
             let ok = TooltipText.matches(tip, "doesn't support this visual yet")

@@ -47,7 +47,7 @@ final class ModelMoreTests: BIProTestCase {
         XCTAssertTrue(element(IDs.rail("tmdl")).waitUntil("isSelected == true", timeout: Timeouts.ui))
         // Hộp giới thiệu lần đầu (nếu có): bấm Get started.
         let started = app.buttons["Get started"].firstMatch
-        if started.waitForExistence(timeout: Timeouts.quick) { started.click() }
+        if started.waitUntilExists(Timeouts.quick) { started.click() }
     }
 
     /// UI-TMDL-001: TMDL view hiện mã TMDL (có chữ `table`) trong trình soạn.

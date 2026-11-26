@@ -28,7 +28,7 @@ class BIProTestCase: XCTestCase {
     @discardableResult
     func require(_ id: String, timeout: TimeInterval = Timeouts.ui, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let el = element(id)
-        if !el.waitForExistence(timeout: timeout) {
+        if !el.waitUntilExists(timeout) {
             missingIDs.append(id)
             let present = app.descendants(matching: .any).allElementsBoundByIndex.prefix(400)
                 .map { $0.identifier }.filter { $0.hasPrefix("bipro.") }

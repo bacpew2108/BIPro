@@ -62,8 +62,7 @@ final class DisabledByDesignTests: BIProTestCase {
             guard button.waitUntilExists(Timeouts.ui) else { XCTFail("\(workspace)/\(row.tab): không thấy nút \(row.id)"); continue }
             XCTAssertFalse(button.isEnabled, "\(workspace)/\(row.tab): nút \(row.id) đang bật dù sổ ghi vô hiệu có chủ ý")
             guard !row.reason.isEmpty else { continue }
-            var tip = tooltip(of: button) ?? ""
-            if tip.isEmpty { tip = tooltip(of: button) ?? "" }      // tooltip macOS đôi lúc không hiện lần đầu: thử lại một lần
+            let tip = tooltip(of: button) ?? ""
             XCTAssertTrue(TooltipText.matchesIgnoringShortcuts(tip, String(row.reason.prefix(32))),
                           "\(workspace)/\(row.tab): tooltip của \(row.id) là \"\(tip)\", chờ \"\(row.reason)\"")
         }

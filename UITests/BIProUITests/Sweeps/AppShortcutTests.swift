@@ -18,7 +18,7 @@ final class AppShortcutTests: BIProTestCase {
     /// Có hộp mở/lưu của hệ thống (cửa sổ hoặc sheet có nút Cancel).
     private func panelAppears() -> Bool {
         let cancel = app.buttons["Cancel"].firstMatch
-        return cancel.waitForExistence(timeout: Timeouts.dialog)
+        return cancel.waitUntilExists(Timeouts.dialog)
     }
 
     /// UI-KEY-009 `⌘G` / `⇧⌘G`: nhóm hai visual đang chọn, rồi bỏ nhóm.

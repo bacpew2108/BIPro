@@ -6,7 +6,7 @@ import XCTest
 extension BIProTestCase {
     func visual(labelPrefix: String, timeout: TimeInterval = Timeouts.load) -> XCUIElement? {
         let query = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", labelPrefix))
-        guard query.firstMatch.waitForExistence(timeout: timeout) else { return nil }
+        guard query.firstMatch.waitUntilExists(timeout) else { return nil }
         let matches = query.allElementsBoundByIndex
         let biggest = matches.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
         if let id = biggest?.identifier, id.hasPrefix("bipro.canvas.visual.") { return element(id) }
