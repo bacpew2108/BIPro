@@ -103,6 +103,31 @@ Có thể để sau:
 
 A và B đã dùng hết lượt giao lại. Cách sửa tiếp chờ người dùng quyết.
 
+## Lead sửa G-1 đến G-4 (2026-11-28)
+
+Người dùng chọn để lead tự sửa, không giao thêm lượt.
+
+| ID | Sửa | Test |
+|---|---|---|
+| G-1 | `MQuery.rewrite` bỏ qua mọi token thuộc tên trường: sau `[` và sau dấu phẩy nằm trực tiếp trong `[...]` | `FieldNameRewriteTests` |
+| G-2 | `Navigation` chỉ cho bước `kind` điều hướng có dạng `prev{…}[…]`; đổi tên bước thì `kind` thành `custom` | `AppliedStepsTitleTests` |
+| G-3 | Chữ ô Time làm tròn cả giá trị tới 100 ns trước khi tách. `normalizedSeconds` (MEngine) cũng làm tròn tới 100 ns, nên giá trị phần lẻ từ PostgreSQL lọc khớp | `TimeCellDisplayTests` (đủ 86.400 giây, mẫu phần trăm giây và micro giây) |
+| G-4 | Delete chỉ xoá đúng cột vừa bấm tiêu đề, khi nội dung đang xem chưa đổi. Mọi cú bấm chuột trong cửa sổ bỏ tiêu điểm trước, view bấm trúng lưới đặt lại. ⌘C giữ nguyên khi bấm trong lưới | `QueryEditorColumnFocusTests` |
+
+`/code-review` (medium) trên lượt sửa đầu tìm ra 5 mục: hoàn tác bật lại Delete; mũi tên lọc và nút mở rộng đặt tiêu điểm mà không chọn cột; Time phần trăm giây lọc không khớp; ⌘C bị mất sau khi bấm ô; bấm ngoài tiêu đề không bỏ tiêu điểm. Đã sửa cả 5, không review lại lượt thứ hai.
+
+Test cũ đã sửa: 20 lời gọi `route` trong `QueryEditorShortcutsAndEditabilityTests` thêm tham số `canDeleteColumns`, cùng giá trị `isGridFocused`.
+
+| Cổng | Kết quả |
+|---|---|
+| `swift build`, `build-app.sh` | Qua |
+| `swift test --no-parallel` | 2.765 test qua hết |
+| Golden nặng, hiệu năng, `ui_coverage.py check` | 119 qua; 3/3 qua; 581 mục 0 pending |
+| Test tái hiện của lead | Còn trượt 7 assertion: G-5 (4), G-6 (1), G-7 (1), và `renamedNavigationStepShowsTheNewName` (1) vì dựng bước bằng tay; đường đổi tên thật do `AppliedStepsTitleTests` kiểm |
+| UI test, đối chiếu Desktop | Chưa chạy. Phần bắt cú bấm chuột (G-4) chỉ kiểm được bằng UI test hoặc bấm tay |
+
+Còn để lại: G-5 đến G-8.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
