@@ -1,9 +1,6 @@
 import SwiftUI
 
 extension RibbonCatalog {
-    /// Chuỗi phiên bản hiển thị trong hộp About (sẽ xác nhận nâng 1.3.0 ở T084).
-    static let aboutVersionString = "1.3.0"
-
     /// Tab **View** ở Report view — đúng 4 nhóm theo `contracts/ribbon-catalog.md` và `rb_view-2x.png`.
     /// Không còn nút bật/tắt Data hay Visualizations (đóng/mở bằng `»` / dải dọc thu gọn).
     static let reportView = RibbonTabSpec(
@@ -421,8 +418,8 @@ struct RibbonAboutPopover: View {
             Text("BI Pro")
                 .font(DS.Typeface.headlineLarge)
                 .foregroundStyle(DS.Palette.label)
-            Text(bi("Phiên bản \(RibbonCatalog.aboutVersionString) · macOS Native",
-                    "Version \(RibbonCatalog.aboutVersionString) · macOS Native"))
+            Text(bi("Phiên bản \(BIProApp.displayVersion) · macOS Native",
+                    "Version \(BIProApp.displayVersion) · macOS Native"))
                 .font(DS.Typeface.body)
                 .foregroundStyle(DS.Palette.secondaryLabel)
             Text(bi("Mở, chỉnh sửa và lưu .pbix (PBIR & Layout cũ), chạy DAX và Power Query native trên Apple Silicon.",

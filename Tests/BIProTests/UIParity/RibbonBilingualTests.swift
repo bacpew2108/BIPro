@@ -83,7 +83,7 @@ struct RibbonBilingualTests {
             #expect(section.title.isNonEmpty)
         }
 
-        // 5. ModelPropertiesPanel 3 tuỳ chọn + DAX/TMDL chrome + phiên bản 1.3.0
+        // 5. ModelPropertiesPanel, DAX/TMDL và phiên bản hiển thị.
         for opt in ModelPropertiesPanel.cardOptions {
             #expect(opt.title.isNonEmpty)
         }
@@ -91,7 +91,7 @@ struct RibbonBilingualTests {
         #expect(DAXQueryChrome.emptyResultsText.isNonEmpty)
         #expect(TMDLViewChrome.introTitle.isNonEmpty)
         #expect(TMDLViewChrome.outputTabTitle.isNonEmpty)
-        #expect(RibbonCatalog.aboutVersionString == "1.3.0")
+        #expect(BIProApp.displayVersion == "0.3 Beta")
     }
 }
 }

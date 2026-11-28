@@ -118,8 +118,8 @@ struct StartScreen: View {
         .alert(bi("Giới thiệu BI Pro", "About BI Pro"), isPresented: $showAbout) {
             Button(tr(.ok), role: .cancel) {}
         } message: {
-            Text(bi("BI Pro 1.3.0 — Ứng dụng phân tích .pbix native macOS.",
-                    "BI Pro 1.3.0 — Native macOS .pbix analytics workspace."))
+            Text(bi("BI Pro \(BIProApp.displayVersion) — Ứng dụng phân tích .pbix native macOS.",
+                    "BI Pro \(BIProApp.displayVersion) — Native macOS .pbix analytics workspace."))
         }
     }
 

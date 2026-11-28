@@ -9,6 +9,7 @@ extension UTType {
 @main
 struct BIProApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    nonisolated static let displayVersion = Bundle.main.object(forInfoDictionaryKey: "BIPRODisplayVersion") as? String ?? "0.3 Beta"
 
     init() {
         // Thông báo của engine (DAX, M, kết nối, ghi file) theo ngôn ngữ giao diện; mặc định engine là tiếng Việt cho test và CLI.
@@ -41,6 +42,11 @@ struct BIProApp: App {
 
 struct AppHelpCommands: Commands {
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button(bi("Giới thiệu BI Pro", "About BI Pro")) {
+                NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: BIProApp.displayVersion])
+            }
+        }
         CommandGroup(after: .help) {
             Button(tr(.menuShowOnboarding)) {
                 AppPreferences.shared.requestShowOnboarding()

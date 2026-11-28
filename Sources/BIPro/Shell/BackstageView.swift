@@ -372,8 +372,8 @@ struct BackstageView: View {
             Text(bi("Giới thiệu BI Pro", "About BI Pro"))
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(DS.Palette.label)
-            Text(bi("Phiên bản 1.3.0 (macOS Native · SwiftUI + VertiPaq + DAX/M Engine)",
-                    "Version 1.3.0 (macOS Native · SwiftUI + VertiPaq + DAX/M Engine)"))
+            Text(bi("Phiên bản \(BIProApp.displayVersion) (macOS Native · SwiftUI + VertiPaq + DAX/M Engine)",
+                    "Version \(BIProApp.displayVersion) (macOS Native · SwiftUI + VertiPaq + DAX/M Engine)"))
                 .font(DS.Typeface.body)
                 .foregroundStyle(DS.Palette.secondaryLabel)
             Text(bi("Tệp đang mở: \(state.fileName)", "Current document: \(state.fileName)"))

@@ -1,10 +1,13 @@
 #!/bin/zsh
-# Builds "BI Pro.app" (v1.3.0) from SwiftPM + native AppIcon.icns + Quick Look .appex extensions (no Xcode required).
+# Builds "BI Pro.app" from SwiftPM + native AppIcon.icns + Quick Look .appex extensions (no Xcode required).
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
 CONFIG="${1:-release}"
 APP="$ROOT/build/BI Pro.app"
+APP_BUNDLE_VERSION="0.3.0"
+APP_BUILD_NUMBER="131"
+APP_DISPLAY_VERSION="${APP_BUNDLE_VERSION%.0} Beta"
 
 cd "$ROOT"
 swift build --disable-sandbox -c "$CONFIG" --product BIPro
@@ -18,8 +21,8 @@ cp "$BIN" "$APP/Contents/MacOS/BIPro"
 # 1. Native App Icon (CoreGraphics + iconutil/ICNS)
 swift "$ROOT/scripts/make-icon.swift" "$APP/Contents/Resources/AppIcon.icns"
 
-# 2. Host Info.plist (v1.0.0)
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+# 2. Host Info.plist
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -30,8 +33,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>BIPro</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.3.0</string>
-    <key>CFBundleVersion</key><string>130</string>
+    <key>CFBundleShortVersionString</key><string>$APP_BUNDLE_VERSION</string>
+    <key>CFBundleVersion</key><string>$APP_BUILD_NUMBER</string>
+    <key>BIPRODisplayVersion</key><string>$APP_DISPLAY_VERSION</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.business</string>
@@ -113,8 +117,8 @@ build_appex() {
     <key>CFBundleDisplayName</key><string>$NAME</string>
     <key>CFBundleExecutable</key><string>$NAME</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>1.3.0</string>
-    <key>CFBundleVersion</key><string>130</string>
+    <key>CFBundleShortVersionString</key><string>$APP_BUNDLE_VERSION</string>
+    <key>CFBundleVersion</key><string>$APP_BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSExtension</key>
     <dict>
@@ -159,4 +163,4 @@ codesign --force --sign - "$APP" >/dev/null
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" 2>/dev/null || true
 pluginkit -a "$APP/Contents/PlugIns/PBIXQuickLook.appex" 2>/dev/null || true
 pluginkit -a "$APP/Contents/PlugIns/PBIXThumbnail.appex" 2>/dev/null || true
-echo "Built: $APP (v1.3.0)"
+echo "Built: $APP ($APP_DISPLAY_VERSION)"
