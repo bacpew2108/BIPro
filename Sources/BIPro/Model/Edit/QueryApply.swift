@@ -25,6 +25,7 @@ extension QueryEditorState {
         var drops: [ModelEdit] = []
         var queryEdits: [ModelEdit] = []
         var updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)] = [:]
+        let replayed = queriesWithChangedDependencies()
 
         for query in queries {
             // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại hoặc đổi tên (tắt nạp thì ghi lại bên dưới).
@@ -37,9 +38,9 @@ extension QueryEditorState {
                 }
                 continue
             }
-            guard query.isModified || query.savedQueryName != nil else { continue }
+            guard query.isModified || query.savedQueryName != nil || replayed.contains(query.name) else { continue }
             let data: TableData
-            do { data = try await evaluateFull(query) } catch {
+            do { data = try await evaluateFull(query, replaying: replayed) } catch {
                 return biN("Truy vấn \"\(query.name)\" lỗi: \(message(for: error, in: query))", "Query \"\(query.name)\" has an error: \(message(for: error, in: query))")
             }
             let name = query.loadedTableName ?? TableNaming.uniqueName(query.name, taken: taken)
@@ -50,7 +51,7 @@ extension QueryEditorState {
         }
         let edits = drops + TableLoader.edits(for: loadedTables) + queryEdits
         if let reason = editor.apply(edits) { return reason }
-        markApplied(updates)
+        markApplied(updates, replayed: replayed)
         return nil
     }
 }

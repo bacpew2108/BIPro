@@ -192,6 +192,18 @@ import ColumnStore
         #expect(t.value(row: 2, column: 2) == .double(5))
     }
 
+    @Test func unpivotMixedScalarColumnsShowsValuesAndOmitsNulls() async throws {
+        let result = try await table(#"""
+            Table.UnpivotOtherColumns(#table({"ID", "Qty", "Label"}, {{1, 12345.6789123, "ten"}, {2, null, "missing"}}),
+                                     {"ID"}, "Attribute", "Value")
+            """#)
+        #expect(result.columns.map(\.name) == ["ID", "Attribute", "Value"])
+        #expect(result.columns[2].data.type == .string)
+        #expect(result.rowCount == 3)
+        #expect((0..<result.rowCount).map { result.value(row: $0, column: 2) } ==
+                [.string("12345.6789123"), .string("ten"), .string("missing")])
+    }
+
     @Test func unpivotSelectedColumns() async throws {
         let t = try await table(#"""
         Table.Unpivot(#table({"Id","A","B"}, {{1,1,2}}), {"A","B"}, "K", "V")

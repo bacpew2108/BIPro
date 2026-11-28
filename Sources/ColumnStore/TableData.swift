@@ -9,6 +9,8 @@
 /// `Changed Type`.
 public enum MSourceType: String, CaseIterable, Sendable {
     case time, duration, dateTimeZone, binary, list, record
+    /// Kiểu Date của Power Query, dùng chung cách lưu với DateTime trong mô hình.
+    case date
     /// Ngày giờ có giờ (Power Query `DateTime.Type`, khác `Date.Type`): Desktop đặt định dạng "General Date" (VM-F15, timestamptz).
     case dateTime
 }

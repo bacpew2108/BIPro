@@ -63,9 +63,9 @@ public enum JoinGroupLibrary {
         try MTables.build(names: names, types: types, columns: columns, nested: nested)
     }
 
-    private static func joinKind(_ value: MValue?, function: String, default fallback: Int) throws -> Int {
+    private static func joinKind(_ value: MValue?, function: String, default fallback: Int, upperBound: Int = 5) throws -> Int {
         guard let value else { return fallback }
-        guard let n = MOperators.number(value), (0...5).contains(n), n == n.rounded() else {
+        guard let n = MOperators.number(value), (0...Double(upperBound)).contains(n), n == n.rounded() else {
             throw MError.expression(lt("\(function): kiểu join không hợp lệ", "\(function): invalid join kind"))
         }
         return Int(n)
@@ -178,7 +178,13 @@ public enum JoinGroupLibrary {
         let left = try args.table(0, "Table.Join"), right = try args.table(2, "Table.Join")
         let leftKey = try columnIndices(left, args[1], function: "Table.Join")
         let rightKey = try columnIndices(right, args[3], function: "Table.Join")
-        let kind = try joinKind(args.optional(4), function: "Table.Join", default: 0)
+        let kind = try joinKind(args.optional(4), function: "Table.Join", default: 0, upperBound: 6)
+        if kind == 6 {
+            let rightKeys = Set(try keys(right, columns: rightKey, function: "Table.Join"))
+            let leftKeys = try keys(left, columns: leftKey, function: "Table.Join")
+            let kept = leftKeys.indices.filter { rightKeys.contains(leftKeys[$0]) }
+            return .table(try TableRowsHelper.sliceRows(table: left, rowIndices: kept))
+        }
         let pairs = try matches(left: left, leftKey: leftKey, right: right, rightKey: rightKey, kind: kind, function: "Table.Join")
         let leftRows = pairs.map(\.0), rightRows = pairs.map(\.1)
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
@@ -218,6 +224,20 @@ public enum JoinGroupLibrary {
             } else if let r {
                 leftRows.append(nil); groups.append([r])
             }
+        }
+        if kind == 0 {
+            let kept = try TableRowsHelper.sliceRows(table: left, rowIndices: leftRows.compactMap { $0 })
+            var slices: [[Int]: TableData] = [:]
+            var nested = kept.nested
+            nested[kept.columns.count] = try groups.map { rows in
+                if let cached = slices[rows] { return cached }
+                let table = try TableRowsHelper.sliceRows(table: right, rowIndices: rows)
+                slices[rows] = table
+                return table
+            }
+            let match = TableColumn(name: newName, data: ColumnBuilder.strings(Array(repeating: nil, count: kept.rowCount)))
+            return .table(try TableData(columns: kept.columns + [match], errorMask: kept.errorMask,
+                                        nested: nested, structured: kept.structured))
         }
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for (index, column) in left.columns.enumerated() {
@@ -426,7 +446,24 @@ public enum JoinGroupLibrary {
         names += [attributeName, valueName]
         types += [MType(.text, isNullable: true), nil]
         let kinds = Set(pivotColumns.map { table.columns[$0].data.type })
-        if kinds.count == 1, let only = pivotColumns.first { types[types.count - 1] = mType(of: table.columns[only]) }
+        if kinds.count == 1, let first = pivotColumns.first {
+            types[types.count - 1] = mType(of: table.columns[first])
+        } else if kinds.count > 1, kinds.isSubset(of: [.integer, .double, .currency]) {
+            types[types.count - 1] = MType(.number, isNullable: true)
+        } else if kinds.count > 1, !values.contains(where: { MTables.placeholder($0) != nil }) {
+            // Như Table.Combine, biểu diễn cột lẫn nhiều kiểu vô hướng bằng văn bản.
+            values = try values.map { value in
+                switch value {
+                case .error: return value
+                case .number(let number) where number.isFinite:
+                    return .text(MTables.scalarText(value))
+                case .currency(let amount):
+                    return .text(NSDecimalNumber(decimal: Decimal(amount) / 10_000).stringValue)
+                default: return try ValueText.textFrom(value)
+                }
+            }
+            types[types.count - 1] = MType(.text, isNullable: true)
+        }
         return .table(try assemble(names: names, types: types, columns: keep + [attributes, values]))
     }
 

@@ -79,6 +79,27 @@ import MEngine
         #expect(cmd.isEnabled(context: validCtx))
     }
 
+    @Test func rowCommandsUseOneBasedPositionsAndSelectedColumns() {
+        var context = QueryRibbonContext(selectedColumns: ["Qty"], allColumns: ["ID", "Qty"], rowCount: 3)
+        #expect(QueryRibbonCommand.keepBottomRows.stepCommand(context: context) == .keepBottomRows(3))
+        #expect(QueryRibbonCommand.removeBottomRows.stepCommand(context: context) == .removeBottomRows(3))
+        #expect(QueryRibbonCommand.keepRowRange.stepCommand(context: context) == nil)
+        context.firstRow = 2
+        context.alternateKeepRows = 1
+        #expect(QueryRibbonCommand.keepRowRange.stepCommand(context: context) == .keepRowRange(offset: 1, count: 3))
+        #expect(QueryRibbonCommand.removeAlternateRows.stepCommand(context: context) == .removeAlternateRows(offset: 1, remove: 3, keep: 1))
+        context.firstRow = 0
+        #expect(QueryRibbonCommand.keepRowRange.stepCommand(context: context) == nil)
+        #expect(QueryRibbonCommand.removeAlternateRows.stepCommand(context: context) == nil)
+        #expect(QueryRibbonCommand.keepDuplicates.stepCommand(context: context) == .keepDuplicates(["Qty"]))
+        #expect(QueryRibbonCommand.keepErrorRows.stepCommand(context: context) == .keepErrorRows(["Qty"]))
+        #expect(QueryRibbonCommand.removeErrorRows.stepCommand(context: context) == .removeErrorRows(["Qty"]))
+        #expect(QueryRibbonCommand.removeBlankRows.stepCommand(context: context) == .removeBlankRows)
+        context.selectedColumns = []
+        #expect(QueryRibbonCommand.removeErrorRows.stepCommand(context: context) == .removeErrorRows([]))
+        #expect(QueryRibbonCommand.keepDuplicates.stepCommand(context: context) == nil)
+    }
+
     @Test func testPromoteHeaders() {
         let cmd = QueryRibbonCommand.promoteHeaders
         let ctx = QueryRibbonContext()
@@ -154,6 +175,55 @@ import MEngine
         let validCtx = QueryRibbonContext(selectedColumns: ["Qty"], filterValues: [.number(1), .number(2)])
         #expect(cmd.stepCommand(context: validCtx) == .filterEquals(column: "Qty", values: [.number(1), .number(2)]))
         #expect(cmd.isEnabled(context: validCtx))
+    }
+
+    @Test func replacementsRespectColumnTypes() {
+        let number = QueryRibbonContext(selectedColumns: ["Qty"], columnTypes: ["Qty": .integer],
+                                        replaceOld: "10", replaceNew: "0")
+        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: number) ==
+                .replaceValue(old: .number(10), new: .number(0), columns: ["Qty"]))
+
+        let text = QueryRibbonContext(selectedColumns: ["Product"], columnTypes: ["Product": .string],
+                                      replaceOld: "true", replaceNew: "")
+        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: text) ==
+                .replaceValue(old: .text("true"), new: .text(""), columns: ["Product"]))
+
+        let error = QueryRibbonContext(selectedColumns: ["Active"], columnTypes: ["Active": .boolean],
+                                       replaceErrorText: "false")
+        #expect(QueryRibbonCommand.replaceErrors.stepCommand(context: error) ==
+                .replaceErrors([ErrorReplacement(column: "Active", value: .logical(false))]))
+        #expect(QueryRibbonCommand.replacementLiteral("ten", type: .integer) == nil)
+        #expect(QueryRibbonCommand.replacementLiteral("(null)", type: .string) == .null)
+    }
+
+    @Test func replaceDateUsesDateLiteralsAndKeepsDatetimeSeparate() throws {
+        var context = QueryRibbonContext(selectedColumns: ["Day"], columnTypes: ["Day": .dateTime, "Stamp": .dateTime],
+                                         replaceOld: "2025-01-01", replaceNew: "2025-02-01", replaceErrorText: "2025-02-01")
+        context.dateColumns = ["Day"]
+        let replacement = try #require(QueryRibbonCommand.replaceValue.stepCommand(context: context))
+        let step = try #require(StepFactory.steps(for: replacement, after: "Source", existingNames: ["Source"]).first)
+        #expect(step.expression == #"Table.ReplaceValue(Source,#date(2025, 1, 1),#date(2025, 2, 1),Replacer.ReplaceValue,{"Day"})"#)
+
+        let errorReplacement = try #require(QueryRibbonCommand.replaceErrors.stepCommand(context: context))
+        let errorStep = try #require(StepFactory.steps(for: errorReplacement, after: "Source", existingNames: ["Source"]).first)
+        #expect(errorStep.expression.contains("#date(2025, 2, 1)"))
+
+        context.selectedColumns = ["Stamp"]
+        let stamp = try #require(QueryRibbonCommand.replaceValue.stepCommand(context: context))
+        let stampStep = try #require(StepFactory.steps(for: stamp, after: "Source", existingNames: ["Source"]).first)
+        #expect(stampStep.expression.contains("#datetime(2025, 1, 1, 0, 0, 0)"))
+        context.selectedColumns = ["Day", "Stamp"]
+        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: context) == nil)
+    }
+
+    @Test func selectMoveAndDuplicateColumns() {
+        let columns = QueryRibbonContext(selectedColumns: ["B", "C"], allColumns: ["A", "B", "C", "D"])
+        #expect(QueryRibbonCommand.chooseColumns.stepCommand(context: columns) == .selectColumns(["B", "C"]))
+        #expect(QueryRibbonCommand.moveLeft.stepCommand(context: columns) == .reorderColumns(["B", "C", "A", "D"]))
+        #expect(QueryRibbonCommand.moveRight.stepCommand(context: columns) == .reorderColumns(["A", "D", "B", "C"]))
+        #expect(QueryRibbonCommand.duplicateColumn.stepCommand(context: columns) == nil)
+        let copy = QueryRibbonContext(selectedColumns: ["B"], allColumns: ["A", "B", "C"])
+        #expect(QueryRibbonCommand.duplicateColumn.stepCommand(context: copy) == .duplicateColumn(column: "B", newName: "B - Copy"))
     }
 
     @Test func testReverseRows() {
@@ -254,6 +324,28 @@ import MEngine
         #expect(cmd.stepCommand(context: invalidCountCtx) == nil)
     }
 
+    @Test func splitByPositionsValidatesInputAndKeepsExistingColumns() {
+        var context = QueryRibbonContext(
+            selectedColumns: ["Code"], columnTypes: ["Code": .string], allColumns: ["Code", "Code.1"]
+        )
+        let positions = QueryRibbonCommand.splitByPositions
+        let transition = QueryRibbonCommand.splitDigitToNonDigit
+        #expect(positions.isEnabled(context: context))
+        for input in [[-1, 2], [0, 3, 3], [0, 5, 2], [0]] {
+            context.splitPositions = input
+            #expect(positions.stepCommand(context: context) == nil)
+        }
+
+        context.splitPositions = [0, 2, 4]
+        #expect(positions.stepCommand(context: context) ==
+                .splitByPositions(column: "Code", positions: [0, 2, 4], into: ["Code.2", "Code.3", "Code.4"]))
+        #expect(transition.stepCommand(context: context) == .splitByTransition(column: "Code", transition: .digitToNonDigit))
+
+        context.columnTypes["Code"] = .integer
+        #expect(!positions.isEnabled(context: context))
+        #expect(!transition.isEnabled(context: context))
+    }
+
     @Test func testUnavailableCommands() {
         let groupBy = QueryRibbonCommand.groupByCount
         let unpivot = QueryRibbonCommand.unpivotOtherColumns
@@ -263,10 +355,50 @@ import MEngine
         #expect(unpivot.isAvailable)
         #expect(pivot.isAvailable)
 
-        let ctx = QueryRibbonContext(selectedColumns: ["Product", "Value"])
+        let ctx = QueryRibbonContext(selectedColumns: ["Product", "Value"], allColumns: ["Product", "Value", "ID"])
         #expect(groupBy.isEnabled(context: ctx))
         #expect(unpivot.isEnabled(context: ctx))
-        #expect(pivot.isEnabled(context: ctx))
+        #expect(!pivot.isEnabled(context: ctx))
+    }
+
+    @Test func unpivotCommandsPreserveTheCorrectColumnsAndAvoidNameCollisions() {
+        let context = QueryRibbonContext(selectedColumns: ["Feb", "Jan"], allColumns: ["Attribute", "Jan", "Feb", "Value"])
+        #expect(QueryRibbonCommand.unpivotColumns.stepCommand(context: context) ==
+                .unpivotColumns(keep: ["Attribute", "Value"], attribute: "Attribute1", value: "Value1"))
+        #expect(QueryRibbonCommand.unpivotOtherColumns.stepCommand(context: context) == .unpivotOtherColumns(keep: ["Jan", "Feb"]))
+        #expect(QueryRibbonCommand.unpivotSelectedColumns.stepCommand(context: context) ==
+                .unpivotSelectedColumns(["Jan", "Feb"], attribute: "Attribute1", value: "Value1"))
+
+        let allSelected = QueryRibbonContext(selectedColumns: ["Jan", "Feb"], allColumns: ["Jan", "Feb"])
+        #expect(QueryRibbonCommand.unpivotColumns.stepCommand(context: allSelected) == .unpivotColumns(keep: []))
+        #expect(!QueryRibbonCommand.unpivotOtherColumns.isEnabled(context: allSelected))
+        #expect(!QueryRibbonCommand.unpivotSelectedColumns.isEnabled(context: QueryRibbonContext(selectedColumns: ["Missing"], allColumns: ["Jan"])))
+    }
+
+    @Test func pivotRequiresOneAttributeAndASeparateValuesColumn() {
+        let command = QueryRibbonCommand.pivot
+        var context = QueryRibbonContext(selectedColumns: ["Month"], columnTypes: ["Month": .integer, "Amount": .double, "Note": .string],
+                                         allColumns: ["Month", "Amount", "Note"])
+        #expect(command.needsParameters)
+        #expect(command.isEnabled(context: context))
+        #expect(command.stepCommand(context: context) == nil)
+
+        context.pivotValueColumn = "Amount"
+        context.pivotAggregation = .countNonNull
+        #expect(command.stepCommand(context: context) ==
+                .pivot(attributeColumn: "Month", valueColumn: "Amount", aggregation: .countNonNull,
+                       convertAttributeToText: true))
+
+        context.pivotValueColumn = "Month"
+        #expect(command.stepCommand(context: context) == nil)
+
+        context.pivotValueColumn = "Note"
+        context.pivotAggregation = .sum
+        #expect(command.stepCommand(context: context) == nil)
+        context.pivotAggregation = .noAggregation
+        #expect(command.stepCommand(context: context) ==
+                .pivot(attributeColumn: "Month", valueColumn: "Note", aggregation: .noAggregation,
+                       convertAttributeToText: true))
     }
 
     @Test func testAddIndexColumn() {

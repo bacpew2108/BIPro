@@ -31,6 +31,57 @@ final class PowerQueryTests: BIProTestCase {
         XCTAssertEqual(tableRowCount(table), 100, "Sau Close & Apply số dòng đổi")
     }
 
+    /// UI-PQ-010: Apply ghi thay đổi vào mô hình và vẫn giữ editor mở.
+    func testApplyKeepsEditorOpen() throws {
+        let table = try openEditor()
+        let closeApply = closeAndApply
+        let home = app.buttons["Home"].firstMatch
+        app.buttons["Transform"].firstMatch.click()
+        let reverse = app.buttons["Reverse Rows"].firstMatch
+        XCTAssertTrue(reverse.waitUntilExists(Timeouts.ui))
+        reverse.click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilExists(Timeouts.load))
+        home.click()
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(element(IDs.pqPending("later")).waitUntilExists(Timeouts.dialog))
+        require(IDs.pqPending("cancel")).click()
+        XCTAssertTrue(stepLabel("Reversed Rows").exists)
+        menu("More close options", item: "Apply")
+        XCTAssertTrue(waitFor(Timeouts.load) { closeApply.exists && closeApply.isEnabled })
+        XCTAssertTrue(stepLabel("Reversed Rows").exists, "Apply làm mất bước vừa thêm")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(closeAndApply.waitUntilGone(Timeouts.load), "Close hỏi lại thay đổi sau Apply")
+        XCTAssertEqual(tableRowCount(table), 100)
+    }
+
+    /// UI-PQ-018: Chưa áp dụng giữ bản nháp và cho áp dụng từ cửa sổ báo cáo.
+    func testNotNowKeepsDraftAndAppliesFromReport() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        require(IDs.pqCommand("transform.reverseRows")).click()
+        let step = stepLabel("Reversed Rows")
+        XCTAssertTrue(step.waitUntilExists(Timeouts.load))
+        let transform = element(IDs.ribbonCommand("transformData"))
+        let applyDraft = element(IDs.pqPending("apply"))
+
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        require(IDs.pqPending("later")).click()
+        XCTAssertTrue(applyDraft.waitUntilExists(Timeouts.load))
+        XCTAssertTrue(element(IDs.pqPending("discard")).exists)
+        transform.click()
+        XCTAssertTrue(step.waitUntilExists(Timeouts.load))
+
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        require(IDs.pqPending("later")).click()
+        XCTAssertTrue(applyDraft.waitUntilExists(Timeouts.load))
+        applyDraft.click()
+        XCTAssertTrue(applyDraft.waitUntilGone(Timeouts.load))
+        transform.click()
+        XCTAssertTrue(step.waitUntilExists(Timeouts.load))
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(closeAndApply.waitUntilGone(Timeouts.load))
+    }
+
     /// UI-PQ-002: Esc (nút Close, chưa sửa gì) đóng editor ngay.
     func testEscClosesUnchangedEditor() throws {
         _ = try openEditor()
@@ -74,7 +125,7 @@ final class PowerQueryTests: BIProTestCase {
     }
 
     /// UI-PQ-006 (NB-013): gõ chuỗi M có dấu nháy kép vào Advanced Editor, chữ giữ nguyên `"` (không đổi thành “ ”).
-    /// Không bấm Done: app cố ý từ chối thay các bước nguồn bị khoá; Esc đóng.
+    /// Esc đóng bỏ nội dung vừa gõ.
     func testAdvancedEditorKeepsStraightQuotes() throws {
         _ = try openEditor()
         XCTAssertTrue(advancedButton.waitUntilExists(Timeouts.ui), "Không thấy nút Advanced Editor")
@@ -111,6 +162,24 @@ final class PowerQueryTests: BIProTestCase {
         XCTAssertTrue(editor.waitUntilGone(Timeouts.dialog), "Esc không đóng hộp Custom Column")
     }
 
+    /// UI-PQ-009 (NB-013): thanh công thức mở rộng giữ dấu nháy thẳng trong mã M.
+    func testExpandedFormulaBarKeepsStraightQuotes() throws {
+        _ = try openEditor()
+        app.buttons["Transform"].firstMatch.click()
+        let reverse = app.buttons["Reverse Rows"].firstMatch
+        XCTAssertTrue(reverse.waitUntilExists(Timeouts.ui))
+        reverse.click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilExists(Timeouts.load))
+        require(IDs.pqFormulaBarExpand).click()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitUntilExists(Timeouts.ui))
+        editor.click()
+        app.typeKey("a", modifierFlags: .command)
+        let formula = #"= Table.SelectRows(#"Changed Type", each [Region] = "North")"#
+        editor.typeText(formula)
+        XCTAssertEqual(editor.value as? String, formula)
+    }
+
     private func stepLabel(_ name: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", name, name)).firstMatch
     }
@@ -130,10 +199,179 @@ final class PowerQueryTests: BIProTestCase {
                           app.staticTexts.matching(match).firstMatch]
         XCTAssertTrue(waitFor(Timeouts.ui) { candidates.contains { $0.exists } }, "Không thấy menu \(title)")
         guard let button = candidates.first(where: { $0.exists }) else { return }
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()   // menu trong thẻ cuộn: XCUITest báo "not hittable"
         let entry = app.menuItems[item].firstMatch
+        // Trong ribbon cuộn, tâm phần tử AX đôi khi rơi vào khoảng trống giữa biểu tượng và nhãn.
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        if !entry.waitUntilExists(Timeouts.quick) {
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.5)).click()
+        }
         XCTAssertTrue(entry.waitUntilExists(Timeouts.ui), "Menu \(title) không có mục \(item) (menu tắt hoặc bấm trượt)")
         entry.click()
+    }
+
+    /// UI-PQ-011: Choose Columns, Move và Duplicate Column tạo bước và cập nhật lưới.
+    func testChooseMoveAndDuplicateColumns() throws {
+        _ = try openEditor()
+        let choose = app.buttons["Choose Columns"].firstMatch
+        XCTAssertTrue(choose.waitUntilExists(Timeouts.ui))
+        choose.click()
+        let product = app.checkBoxes["Product"].firstMatch
+        XCTAssertTrue(product.waitUntilExists(Timeouts.dialog))
+        product.click()
+        app.buttons["OK"].firstMatch.click()
+        XCTAssertTrue(stepLabel("Removed Other Columns").waitUntilExists(Timeouts.load))
+
+        app.buttons["Transform"].firstMatch.click()
+        selectColumn("Region")
+        menu("Move", item: "To Beginning")
+        XCTAssertTrue(stepLabel("Reordered Columns").waitUntilExists(Timeouts.load))
+
+        app.buttons["Add Column"].firstMatch.click()
+        selectColumn("Region")
+        let duplicate = app.buttons["Duplicate Column"].firstMatch
+        XCTAssertTrue(duplicate.waitUntilExists(Timeouts.ui))
+        duplicate.click()
+        XCTAssertTrue(stepLabel("Duplicated Column").waitUntilExists(Timeouts.load))
+        XCTAssertTrue(app.staticTexts["Region - Copy"].firstMatch.waitUntilExists(Timeouts.ui))
+    }
+
+    /// UI-PQ-012: chọn một cột, chọn Values Column và phép tổng hợp rồi kiểm công thức M.
+    func testPivotColumnChoosesValuesAndAggregation() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        selectColumn("Region")
+        let pivot = require(IDs.pqCommand("transform.pivot"))
+        XCTAssertTrue(pivot.isEnabled)
+        let values = element(IDs.pqPivotValues)
+        let window = app.windows.firstMatch
+        // Đích cuộn có thể báo vùng chạm khác vùng vẽ. Bấm theo khung cửa sổ
+        // để XCUITest giữ đúng vị trí trên Ribbon khi chọn cột.
+        let frame = pivot.frame
+        let origin = window.frame.origin
+        window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX - origin.x - 12, dy: frame.midY - origin.y))
+            .click()
+        XCTAssertTrue(values.waitUntilExists(Timeouts.dialog), "Pivot Column không mở bộ chọn cột giá trị")
+        guard values.exists else { return }
+        values.click()
+        let qty = app.menuItems["Qty"].firstMatch
+        XCTAssertTrue(qty.waitUntilExists(Timeouts.dialog))
+        qty.click()
+        let aggregation = element(IDs.pqPivotAggregation)
+        XCTAssertTrue(aggregation.waitUntilExists(Timeouts.dialog))
+        guard aggregation.exists else { return }
+        aggregation.click()
+        let maximum = app.menuItems["Maximum"].firstMatch
+        XCTAssertTrue(maximum.waitUntilExists(Timeouts.dialog))
+        maximum.click()
+        app.buttons["OK"].firstMatch.click()
+
+        XCTAssertTrue(stepLabel("Pivoted Column").waitUntilExists(Timeouts.load))
+        let formula = app.textFields.matching(NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@",
+                                                           "\"Region\", \"Qty\"", "List.Max")).firstMatch
+        XCTAssertTrue(formula.waitUntilExists(Timeouts.ui))
+    }
+
+    /// UI-PQ-013: các mục Unpivot sinh đúng lời gọi M và có thể hoàn tác.
+    func testUnpivotColumnsIncludesFutureColumns() throws {
+        try checkUnpivot(column: "Qty", item: "Unpivot Columns", step: "Unpivoted Columns", function: "Table.UnpivotOtherColumns(",
+                         expectedColumns: 9, expectedRows: 100)
+    }
+
+    func testUnpivotOtherColumnsKeepsSelectedColumn() throws {
+        try checkUnpivot(column: "Region", item: "Unpivot Other Columns", step: "Unpivoted Other Columns", function: "Table.UnpivotOtherColumns(",
+                         expectedColumns: 3, expectedRows: 700)
+    }
+
+    func testUnpivotOnlySelectedColumnsLocksColumnList() throws {
+        try checkUnpivot(column: "Qty", item: "Unpivot Only Selected Columns", step: "Unpivoted Columns", function: "Table.Unpivot(",
+                         expectedColumns: 9, expectedRows: 100)
+    }
+
+    private func checkUnpivot(column: String, item: String, step: String, function: String,
+                              expectedColumns: Int, expectedRows: Int) throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        selectColumn(column)
+        menu("Unpivot Columns", item: item)
+        let appliedStep = stepLabel(step)
+        XCTAssertTrue(appliedStep.waitUntilExists(Timeouts.load))
+        let formula = app.textFields.matching(NSPredicate(format: "value CONTAINS %@", function)).firstMatch
+        XCTAssertTrue(formula.waitUntilExists(Timeouts.ui))
+        let status = app.staticTexts[IDs.pqStatusLeft].firstMatch
+        XCTAssertTrue(waitFor(Timeouts.load) {
+            status.exists && (status.value as? String ?? status.label) == "\(expectedColumns) COLUMNS, \(expectedRows) ROWS"
+        })
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(appliedStep.waitUntilGone(Timeouts.ui))
+    }
+
+    /// UI-PQ-014: nhập phạm vi dòng bắt đầu tại dòng thứ ba, sinh offset 2 trong mã M.
+    func testKeepRangeOfRowsConvertsOneBasedPosition() throws {
+        _ = try openEditor()
+        menu("Keep Rows", item: "Keep Range of Rows…")
+        enterParameter("First row", "3")
+        enterParameter("Number of rows", "2")
+        app.buttons["OK"].firstMatch.click()
+        checkRowStep("Kept Range of Rows", expression: "Table.Range", arguments: ",2,2)", rows: 2)
+    }
+
+    /// UI-PQ-015: giữ các dòng lẻ bằng cách xoá xen kẽ từ dòng thứ hai.
+    func testRemoveAlternateRowsUsesRepeatingPattern() throws {
+        _ = try openEditor()
+        menu("Remove Rows", item: "Remove Alternate Rows…")
+        enterParameter("First row to remove", "2")
+        XCTAssertTrue(app.textFields["Number of rows to remove"].firstMatch.exists)
+        XCTAssertTrue(app.textFields["Number of rows to keep"].firstMatch.exists)
+        app.buttons["OK"].firstMatch.click()
+        checkRowStep("Removed Alternate Rows", expression: "Table.AlternateRows", arguments: ",1,1,1)", rows: 50)
+    }
+
+    private func enterParameter(_ title: String, _ value: String) {
+        let field = app.textFields[title].firstMatch
+        XCTAssertTrue(field.waitUntilExists(Timeouts.dialog))
+        field.click()
+        app.typeKey("a", modifierFlags: .command)
+        field.typeText(value)
+    }
+
+    private func checkRowStep(_ name: String, expression: String, arguments: String, rows: Int) {
+        XCTAssertTrue(stepLabel(name).waitUntilExists(Timeouts.load))
+        let formula = app.textFields.matching(NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", expression, arguments)).firstMatch
+        XCTAssertTrue(formula.waitUntilExists(Timeouts.ui))
+        let status = app.staticTexts[IDs.pqStatusLeft].firstMatch
+        XCTAssertTrue(waitFor(Timeouts.ui) {
+            status.exists && (status.value as? String ?? status.label) == "8 COLUMNS, \(rows) ROWS"
+        })
+    }
+
+    /// UI-PQ-016: tách theo vị trí tạo ba cột và giữ nguyên số dòng.
+    func testSplitByPositionsCreatesThreeColumns() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        selectColumn("Region")
+        menu("Split Column", item: "By Positions…")
+        enterParameter("Positions", "0,2,4")
+        app.buttons["OK"].firstMatch.click()
+        checkSplitPreview(step: "Split Column by Positions", column: "Region.3", columns: 10)
+    }
+
+    /// UI-PQ-017: tách văn bản tiếng Việt tại chỗ chuyển từ chữ hoa sang chữ thường.
+    func testSplitByCharacterTransitionUpdatesPreview() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        selectColumn("Product")
+        menu("Split Column", item: "By Uppercase to Lowercase")
+        checkSplitPreview(step: "Split Column by Uppercase to Lowercase", column: "Product.2", columns: 9)
+    }
+
+    private func checkSplitPreview(step: String, column: String, columns: Int) {
+        XCTAssertTrue(stepLabel(step).waitUntilExists(Timeouts.load))
+        XCTAssertTrue(app.staticTexts[column].firstMatch.waitUntilExists(Timeouts.ui))
+        let status = app.staticTexts[IDs.pqStatusLeft].firstMatch
+        XCTAssertTrue(waitFor(Timeouts.load) {
+            status.exists && (status.value as? String ?? status.label) == "\(columns) COLUMNS, 100 ROWS"
+        })
     }
 
     /// UI-PQ-008: bước Text (UPPERCASE), Date (Year), Replace Errors và Split Column vào Applied Steps; hộp tham số nhận Enter (OK).

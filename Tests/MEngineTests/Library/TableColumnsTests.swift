@@ -62,6 +62,56 @@ import ColumnStore
         #expect(t.value(row: 0, column: 1) == .double(3))
     }
 
+    @Test func transformColumnTypesUsesExplicitCulture() async throws {
+        let m = """
+        let
+            Source = #table({"Total", "Day"}, {{"1.234,50", "04/03/2026"}, {"abc", "abc"}}),
+            Numeric = Table.TransformColumnTypes(Source, {{"Total", type number}}, "vi-VN"),
+            British = Table.TransformColumnTypes(Numeric, {{"Day", type date}}, [Culture = "en-GB"]),
+            American = Table.TransformColumnTypes(Numeric, {{"Day", type date}}, "en-US")
+        in
+            [BritishResult = British, AmericanResult = American]
+        """
+        guard case .record(let fields) = try await eval(m),
+              case .table(let british) = fields.first(where: { $0.name == "BritishResult" })?.value,
+              case .table(let american) = fields.first(where: { $0.name == "AmericanResult" })?.value else {
+            Issue.record("Expected converted tables")
+            return
+        }
+        #expect(british.value(row: 0, column: 0) == .double(1234.5))
+        #expect(british.value(row: 0, column: 1) == .dateTime(try #require(MDates.serial(year: 2026, month: 3, day: 4))))
+        #expect(american.value(row: 0, column: 1) == .dateTime(try #require(MDates.serial(year: 2026, month: 4, day: 3))))
+        #expect(british.error(row: 1, column: 0)?.contains("DataFormat.Error") == true)
+        #expect(british.error(row: 1, column: 1)?.contains("DataFormat.Error") == true)
+    }
+
+    @Test func typedReplacementsAndFilterMatchDesktop() async throws {
+        let m = """
+        let
+            Input = #table({"Day", "Stamp", "Amount", "Flag"}, {
+                {"2025-01-01", #datetime(2025,1,1,0,0,0), 10.5, true}, {"2025-01-02", null, 12, false}}),
+            Typed = Table.TransformColumnTypes(Input, {{"Day", type date}, {"Stamp", type datetime}}, "en-US"),
+            Renamed = Table.RenameColumns(Typed, {{"Day", "OrderDate"}}),
+            Replaced = Table.ReplaceValue(Renamed, #date(2025,1,1), #date(2025,2,1), Replacer.ReplaceValue, {"OrderDate"}),
+            Amount = Table.ReplaceValue(Replaced, 10.5, 0.25, Replacer.ReplaceValue, {"Amount"}),
+            Flag = Table.ReplaceValue(Amount, true, false, Replacer.ReplaceValue, {"Flag"}),
+            Filtered = Table.SelectRows(Flag, each [OrderDate] = #date(2025,2,1))
+        in
+            Filtered
+        """
+        guard case .table(let table) = try await eval(m) else {
+            Issue.record("Expected a table")
+            return
+        }
+        try #require(table.rowCount == 1)
+        let date = try #require(MDates.serial(year: 2025, month: 2, day: 1))
+        let stamp = try #require(MDates.serial(year: 2025, month: 1, day: 1))
+        #expect(MTables.cell(table, row: 0, column: 0) == .date(date))
+        #expect(MTables.cell(table, row: 0, column: 1) == .dateTime(stamp))
+        #expect(table.value(row: 0, column: 2) == .double(0.25))
+        #expect(table.value(row: 0, column: 3) == .boolean(false))
+    }
+
     @Test func selectReorderDuplicateColumns() async throws {
         let m = """
         let
@@ -117,6 +167,33 @@ import ColumnStore
         #expect(t.value(row: 0, column: 2) == .string("East"))
         #expect(t.value(row: 1, column: 1) == .string("Bac"))
         #expect(t.value(row: 1, column: 2) == .blank) // thiếu phần 2 -> null
+    }
+
+    @Test func dynamicSplitKeepsExistingColumnsAndCellErrors() async throws {
+        let m = """
+        let
+            Source = #table({"Code", "Code.1", "Details"}, {
+                {"ab", "kept", [x = 1]}, {"ab3cd4ef5", "kept", [x = 2]},
+                {error "broken", "kept", [x = 3]}, {null, "kept", [x = 4]}}),
+            Split = Table.SplitColumn(Source, "Code",
+                Splitter.SplitTextByCharacterTransition(each not List.Contains({"0".."9"}, _), {"0".."9"}))
+        in
+            Split
+        """
+        guard case .table(let table) = try await eval(m) else { Issue.record("Expected a split table"); return }
+        #expect(table.columns.map(\.name) == ["Code.2", "Code.3", "Code.4", "Code.5", "Code.1", "Details"])
+        #expect(table.value(row: 0, column: 0) == .string("ab"))
+        #expect(table.value(row: 0, column: 1) == .blank)
+        #expect((0..<4).map { table.value(row: 1, column: $0) } == ["ab", "3cd", "4ef", "5"].map(StoredValue.string))
+        #expect((0..<4).allSatisfy { table.error(row: 2, column: $0)?.contains("broken") == true })
+        #expect((0..<4).allSatisfy { table.value(row: 3, column: $0) == .blank })
+        #expect(table.value(row: 1, column: 4) == .string("kept"))
+        guard case .record(let details) = MTables.cell(table, row: 1, column: 5) else {
+            Issue.record("Expected the original record column")
+            return
+        }
+        #expect(details.first?.name == "x")
+        #expect(details.first?.value == .number(2))
     }
 
     @Test func combineColumns() async throws {

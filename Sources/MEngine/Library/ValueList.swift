@@ -71,6 +71,19 @@ enum ValueList {
             return .number(Double(list.count))
         },
 
+        MFunction(name: "List.NonNullCount", parameters: [MParameter(name: "list")], observed: false) { args in
+            let list = try args.list(0, "List.NonNullCount")
+            var count = 0
+            for item in list {
+                switch item {
+                case .null: continue
+                case .error(let error): throw error
+                default: count += 1
+                }
+            }
+            return .number(Double(count))
+        },
+
         // [SUY ĐOÁN]
         MFunction(
             name: "List.Distinct",

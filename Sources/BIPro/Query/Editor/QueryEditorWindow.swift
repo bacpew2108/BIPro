@@ -5,7 +5,7 @@ import MEngine
 public struct QueryEditorWindow: View {
     public let state: QueryEditorState
     public let existingTableNames: Set<String>
-    public let onApply: () -> Void
+    public let onApply: (_ closeAfterApplying: Bool) -> Void
     public let onClose: () -> Void
     public var scrollable: Bool = true
 
@@ -53,7 +53,7 @@ public struct QueryEditorWindow: View {
     public init(
         state: QueryEditorState,
         existingTableNames: Set<String>,
-        onApply: @escaping () -> Void,
+        onApply: @escaping (_ closeAfterApplying: Bool) -> Void,
         onClose: @escaping () -> Void,
         scrollable: Bool = true,
         initialTab: QueryRibbonTab = .home,
@@ -191,6 +191,8 @@ public struct QueryEditorWindow: View {
             // Kích thước cố định chỉ để xuất ảnh PNG; trong cửa sổ thật (sheet) bố cục co giãn theo khung.
             .modifier(FixedImageFrame(enabled: !scrollable))
             .background(DS.Palette.canvas)
+            .disabled(state.isApplying)
+            .allowsHitTesting(!state.isApplying)
 
             // Overlays / Dialogs
             if let popover = activePopover {
@@ -514,16 +516,18 @@ public struct QueryEditorWindow: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(AXID.pqPending("cancel"))
 
-                Button(bi("Bỏ thay đổi", "Discard Changes")) {
+                Button(bi("Chưa áp dụng", "Not Now")) {
                     showUnappliedChangesDialog = false
                     onClose()
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier(AXID.pqPending("later"))
 
                 Button(bi("Áp dụng", "Apply")) {
                     showUnappliedChangesDialog = false
-                    onApply()
+                    onApply(true)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
@@ -545,11 +549,13 @@ public struct QueryEditorWindow: View {
         for c in cols {
             types[c.name] = c.data.type
         }
-        return QueryRibbonContext(
+        var context = QueryRibbonContext(
             selectedColumns: selectedColumns,
             columnTypes: types,
             allColumns: cols.map(\.name)
         )
+        context.dateColumns = Set(cols.filter { $0.sourceType == .date }.map(\.name))
+        return context
     }
 
     private var singleSelectedColumnProfile: ColumnProfile? {
@@ -569,18 +575,28 @@ public struct QueryEditorWindow: View {
 
         if command.needsParameters {
             switch command {
-            case .keepTopRows:
-                activePopover = PopoverInfo(command: command, type: .keepTopRows)
-            case .removeTopRows:
-                activePopover = PopoverInfo(command: command, type: .removeTopRows)
+            case .keepTopRows, .keepBottomRows, .removeTopRows, .removeBottomRows:
+                activePopover = PopoverInfo(command: command, type: .rowCount)
+            case .keepRowRange:
+                activePopover = PopoverInfo(command: command, type: .rowRange)
+            case .removeAlternateRows:
+                activePopover = PopoverInfo(command: command, type: .alternateRows)
             case .replaceValue:
                 activePopover = PopoverInfo(command: command, type: .replaceValue)
             case .replaceErrors:
                 activePopover = PopoverInfo(command: command, type: .replaceErrors)
+            case .chooseColumns:
+                activePopover = PopoverInfo(command: command, type: .chooseColumns)
+            case .changeTypeUsingLocale:
+                activePopover = PopoverInfo(command: command, type: .changeTypeUsingLocale)
+            case .pivot:
+                activePopover = PopoverInfo(command: command, type: .pivot)
             case .splitByDelimiter:
                 activePopover = PopoverInfo(command: command, type: .splitByDelimiter)
             case .splitByNumberOfChars:
                 activePopover = PopoverInfo(command: command, type: .splitByNumberOfChars)
+            case .splitByPositions:
+                activePopover = PopoverInfo(command: command, type: .splitByPositions)
             case .extractFirstChars, .extractLastChars, .addExtractFirstChars, .addExtractLastChars:
                 activePopover = PopoverInfo(command: command, type: .charCount)
             case .extractBeforeDelimiter, .extractAfterDelimiter, .addExtractBeforeDelimiter, .addExtractAfterDelimiter:
@@ -592,11 +608,7 @@ public struct QueryEditorWindow: View {
             case .groupByCount:
                 activeSheet = .groupBy
             case .filterEquals:
-                if let name = selectedColumns.first,
-                   let profile = state.profiles.first(where: { $0.columnName == name }),
-                   let colType = ribbonContext.columnTypes[name] {
-                    activePopover = PopoverInfo(command: command, type: .filterEquals(distribution: profile.distribution, columnType: colType))
-                }
+                if let name = selectedColumns.first { openFilterPopover(for: name) }
             default:
                 break
             }
@@ -608,11 +620,27 @@ public struct QueryEditorWindow: View {
     }
 
     private func openFilterPopover(for columnName: String) {
+        guard let table = state.preview, let column = table.columns.firstIndex(where: { $0.name == columnName }),
+              table.structured[column] == nil, table.nested[column] == nil else { return }
         selectedColumns = [columnName]
-        if let profile = state.profiles.first(where: { $0.columnName == columnName }),
-           let colType = ribbonContext.columnTypes[columnName] {
-            activePopover = PopoverInfo(command: .filterEquals, type: .filterEquals(distribution: profile.distribution, columnType: colType))
+        var counts: [StoredValue: Int] = [:]
+        var values: [StoredValue] = []
+        for row in 0..<table.rowCount where table.error(row: row, column: column) == nil {
+            let value = table.value(row: row, column: column)
+            if counts[value] == nil { values.append(value) }
+            counts[value, default: 0] += 1
         }
+        let dateOnly = table.columns[column].sourceType == .date
+        let options = values.compactMap { value -> QueryFilterValue? in
+            guard let literal = MLiteral(value, dateOnly: dateOnly), let count = counts[value] else { return nil }
+            let label = switch value {
+            case .blank: "(null)"
+            case .string(""): biN("(chuỗi rỗng)", "(empty string)")
+            default: NavigatorFormat.cell(value)
+            }
+            return QueryFilterValue(label: label, literal: literal, count: count)
+        }
+        activePopover = PopoverInfo(command: .filterEquals, type: .filterEquals(options))
     }
 
     @discardableResult
@@ -629,14 +657,10 @@ public struct QueryEditorWindow: View {
         return outcome
     }
 
-    private func handleApplyAndClose() {
-        onApply()
-    }
-
     private func handleRibbonAction(_ action: PQAction) {
         switch action {
-        case .closeAndApply: handleApplyAndClose()
-        case .apply: onApply()
+        case .closeAndApply: onApply(true)
+        case .apply: onApply(false)
         case .close: handleCloseAttempt()
         case .merge: activeSheet = .merge
         case .append: activeSheet = .append
@@ -653,6 +677,7 @@ public struct QueryEditorWindow: View {
     }
 
     private func handleCloseAttempt() {
+        guard !state.isApplying else { return }
         if state.hasPendingChanges || state.hasUnappliedQueries {
             showUnappliedChangesDialog = true
         } else {

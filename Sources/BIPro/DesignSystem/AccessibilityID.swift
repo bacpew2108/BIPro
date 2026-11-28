@@ -90,8 +90,11 @@ enum AXID {
     static let pqQueriesCollapse = "bipro.pq.queries.collapse"
     static let pqSettingsClose = "bipro.pq.settings.close"
     static let pqFormulaBarExpand = "bipro.pq.formulabar.expand"
+    static let pqPivotValues = "bipro.pq.pivot.values"
+    static let pqPivotAggregation = "bipro.pq.pivot.aggregation"
     static let pqStatusLeft = "bipro.pq.status.left"
     static let pqStatusRight = "bipro.pq.status.right"
+    static func pqPending(_ action: String) -> String { "bipro.pq.pending.\(action)" }
     static func modelCardRow(table: String, column: String) -> String { "bipro.model.card.\(table).row.\(column)" }
     static func modelLine(from: String, fromColumn: String, to: String, toColumn: String) -> String {
         "bipro.model.line.\(from).\(fromColumn).\(to).\(toColumn)"

@@ -42,17 +42,23 @@ struct QueryEditorFlowTests {
 
         state.showQueryEditor(loaded: loaded)
         let editor = try #require(state.queryEditorState)
-        #expect(editor.queries.count == 1 && editor.selectedQuery?.loadedTableName == nil)
+        #expect(editor.queries.count == 12)
+        #expect(editor.selectedQuery?.name == name && editor.selectedQuery?.loadedTableName == nil)
         #expect(editor.perform(.keepTopRows(100)) == .applied)
 
-        state.applyQueryEditor()
-        try await waitUntilClosed(state)
-        #expect(state.queryEditorState == nil)
+        state.applyQueryEditor(closeAfterApplying: false)
+        for _ in 0..<400 where editor.isApplying { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(state.queryEditorState === editor)
         #expect(editor.applyMessage == nil && !editor.isApplying)
+        #expect(!editor.hasPendingChanges && !editor.hasUnappliedQueries)
         #expect(state.workspace.rowCount(name) == 100)
         #expect(state.layout.undoDepth == before + 1)
         #expect(state.workspace.metadata?.partitionQueries[name]?.contains("Table.FirstN") == true)
 
+        state.applyQueryEditor()
+        try await waitUntilClosed(state)
+        #expect(state.queryEditorState == nil)
+        #expect(state.layout.undoDepth == before + 1)
         state.layout.undo()
         #expect(state.workspace.metadata?.userTables.contains { $0.name == name } == false)
     }

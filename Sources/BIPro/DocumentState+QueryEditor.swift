@@ -10,34 +10,47 @@ extension DocumentState {
     /// Lý do nút "Biến đổi dữ liệu" chưa dùng được, nil khi dùng được.
     var queryEditorBlocker: String? {
         if getDataBlocker != nil { return biN("File không có mô hình dữ liệu để biến đổi", "The file has no data model to transform") }
+        if deferredQueryEditorState?.isApplying == true { return biN("Đang áp dụng truy vấn", "Applying queries") }
         return queryEditorState == nil ? nil : biN("Query Editor đang mở", "Query Editor is open")
     }
 
-    /// Mở Query Editor. `loaded` rỗng: liệt kê truy vấn của bảng trong file; có `loaded` (từ Get Data): chỉ các truy vấn mới đó.
+    /// Mở Query Editor với truy vấn đã có và chọn truy vấn mới nhất từ Get Data.
     func showQueryEditor(loaded: [LoadedTable] = []) {
-        guard queryEditorState == nil, getDataBlocker == nil else { return }
-        let editor = QueryEditorState()
-        if loaded.isEmpty {
-            if let metadata = workspace.metadata {
-                // Bảng nền dựng lười và ngoài luồng chính: bảng lớn (hàng triệu dòng) không làm đứng cửa sổ lúc mở.
-                editor.addQueries(from: metadata) { [workspace] name in
-                    (try? workspace.table(name)).flatMap(TableDataEncoding.tableData(from:))
-                }
+        guard queryEditorBlocker == nil else { return }
+        let editor = deferredQueryEditorState ?? QueryEditorState()
+        if deferredQueryEditorState == nil, let metadata = workspace.metadata {
+            // Dựng bảng nền lười để mở Query Editor nhanh ngay cả khi có bảng lớn.
+            editor.addQueries(from: metadata) { [workspace] name in
+                let dateColumns = Set(metadata.columns.lazy.filter {
+                    $0.tableName == name && ($0.formatString == "Long Date" || $0.formatString == "Short Date")
+                }.map(\.name))
+                return (try? workspace.table(name)).flatMap { TableDataEncoding.tableData(from: $0, dateColumns: dateColumns) }
             }
-        } else {
-            for table in loaded { editor.addQuery(from: table) }
         }
+        let firstNewQuery = editor.queries.count
+        for table in loaded { editor.addQuery(from: table) }
+        if editor.queries.indices.contains(firstNewQuery) { editor.selectQuery(editor.queries[firstNewQuery].id) }
+        deferredQueryEditorState = nil
         queryEditorState = editor
     }
 
-    /// Đóng Query Editor mà không áp dụng (người dùng đã xác nhận bỏ thay đổi nếu có).
+    /// Đóng editor, giữ bản nháp để mở lại hoặc ra quyết định ngoài editor.
     func closeQueryEditor() {
+        guard let editor = queryEditorState, !editor.isApplying else { return }
+        if editor.hasPendingChanges || editor.hasUnappliedQueries {
+            deferredQueryEditorState = editor
+        }
         queryEditorState = nil
     }
 
-    /// "Close & Apply": áp dụng mọi truy vấn vào mô hình rồi đóng; bị từ chối thì giữ cửa sổ và ghi lý do vào `applyMessage`.
-    func applyQueryEditor() {
-        guard let editor = queryEditorState, !editor.isApplying else { return }
+    func discardDeferredQueryChanges() {
+        guard deferredQueryEditorState?.isApplying != true else { return }
+        deferredQueryEditorState = nil
+    }
+
+    /// Áp dụng mọi truy vấn vào mô hình. Chỉ đóng khi người dùng chọn áp dụng và đóng.
+    func applyQueryEditor(closeAfterApplying: Bool = true) {
+        guard let editor = queryEditorState ?? deferredQueryEditorState, !editor.isApplying else { return }
         editor.isApplying = true
         editor.applyMessage = nil
         Task { @MainActor in
@@ -45,9 +58,14 @@ extension DocumentState {
             editor.isApplying = false
             if let reason {
                 editor.applyMessage = reason
+                if deferredQueryEditorState === editor {
+                    deferredQueryEditorState = nil
+                    queryEditorState = editor
+                }
             } else {
                 if table == nil { table = workspace.userTables.first?.name }
-                queryEditorState = nil
+                if deferredQueryEditorState === editor { deferredQueryEditorState = nil }
+                if closeAfterApplying { queryEditorState = nil }
             }
         }
     }

@@ -2,12 +2,29 @@
 // (`docs/phase-f-evidence/vm-f3/QUAN-SAT.md` mục 1, golden `chuoi-1.m`, `chuoi-2.m`). Lệnh chưa quan sát ghi [SUY ĐOÁN] bên dưới.
 
 import Foundation
+import ColumnStore
 
 public enum MLiteral: Sendable, Equatable {
     case null
     case logical(Bool)
     case number(Double)
     case text(String)
+    case date(Double)
+    case dateTime(Double)
+
+    public init?(_ value: StoredValue, dateOnly: Bool = false) {
+        switch value {
+        case .blank: self = .null
+        case .integer(let number): self = .number(Double(number))
+        case .double(let number) where number.isFinite: self = .number(number)
+        case .currency(let scaled): self = .number(Double(scaled) / 10_000)
+        case .string(let text): self = .text(text)
+        case .boolean(let value): self = .logical(value)
+        case .dateTime(let serial) where Self.validDateSerial(serial):
+            self = dateOnly ? .date(serial) : .dateTime(serial)
+        default: return nil
+        }
+    }
 
     var m: String {
         switch self {
@@ -15,7 +32,30 @@ public enum MLiteral: Sendable, Equatable {
         case .logical(let b): b ? "true" : "false"
         case .number(let d): d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
         case .text(let s): StepFactory.quote(s)
+        case .date(let serial): Self.dateExpression(serial)
+        case .dateTime(let serial): Self.dateTimeExpression(serial)
         }
+    }
+
+    private static func dateExpression(_ serial: Double) -> String {
+        guard validDateSerial(serial) else { return "error \"Invalid date\"" }
+        let civil = ValueDateHelper.civilFromSerial(floor(serial))
+        return "#date(\(civil.year), \(civil.month), \(civil.day))"
+    }
+
+    private static func dateTimeExpression(_ serial: Double) -> String {
+        guard validDateSerial(serial) else { return "error \"Invalid date or time\"" }
+        let day = floor(serial)
+        let elapsed = (serial - day) * 86_400
+        let hours = Int(elapsed / 3600)
+        let minutes = Int(elapsed / 60) % 60
+        let seconds = elapsed - Double(hours * 3600 + minutes * 60)
+        let civil = ValueDateHelper.civilFromSerial(day)
+        return "#datetime(\(civil.year), \(civil.month), \(civil.day), \(hours), \(minutes), \(MLiteral.number(seconds).m))"
+    }
+
+    private static func validDateSerial(_ serial: Double) -> Bool {
+        serial >= -693_593 && serial < 2_958_466
     }
 }
 
@@ -38,7 +78,7 @@ public struct ErrorReplacement: Sendable, Equatable {
 }
 
 /// Kiểu cột của lệnh Data Type. Quan sát: `wholeNumber`, `decimal`, `date`, `text`; còn lại [SUY ĐOÁN] theo tài liệu M.
-public enum MColumnType: Sendable, Equatable {
+public enum MColumnType: Sendable, Hashable {
     case text, wholeNumber, decimal, fixedDecimal, percentage, date, dateTime, dateTimeZone, time, duration, logical, binary
 
     var m: String {
@@ -99,6 +139,43 @@ public enum JoinChoice: String, Sendable, Equatable, CaseIterable {
 /// Phép tổng hợp của Group By.
 public enum GroupOperation: Sendable, Equatable {
     case sum, average, median, min, max, countRows, countDistinctRows
+}
+
+public enum PivotAggregation: String, CaseIterable, Sendable {
+    case noAggregation
+    case countAll = "List.Count"
+    case countNonNull = "List.NonNullCount"
+    case minimum = "List.Min"
+    case maximum = "List.Max"
+    case median = "List.Median"
+    case sum = "List.Sum"
+    case average = "List.Average"
+}
+
+public enum TextSplitTransition: Sendable, Equatable {
+    case lowercaseToUppercase, uppercaseToLowercase, digitToNonDigit, nonDigitToDigit
+
+    var stepName: String {
+        switch self {
+        case .lowercaseToUppercase: "Split Column by Lowercase to Uppercase"
+        case .uppercaseToLowercase: "Split Column by Uppercase to Lowercase"
+        case .digitToNonDigit: "Split Column by Digit to Non-Digit"
+        case .nonDigitToDigit: "Split Column by Non-Digit to Digit"
+        }
+    }
+
+    var arguments: String {
+        let lower = "each Text.Lower(_) = _ and Text.Upper(_) <> _"
+        let upper = "each Text.Upper(_) = _ and Text.Lower(_) <> _"
+        let digits = #"{"0".."9"}"#
+        let nonDigits = "each not List.Contains(\(digits), _)"
+        switch self {
+        case .lowercaseToUppercase: return "\(lower), \(upper)"
+        case .uppercaseToLowercase: return "\(upper), \(lower)"
+        case .digitToNonDigit: return "\(digits), \(nonDigits)"
+        case .nonDigitToDigit: return "\(nonDigits), \(digits)"
+        }
+    }
 }
 
 public struct GroupAggregate: Sendable, Equatable {
@@ -226,9 +303,12 @@ public enum DateExtractKind: String, Sendable, Equatable, CaseIterable {
 
 public enum StepCommand: Sendable, Equatable {
     case promoteHeaders
-    case changeType([ColumnTypeChange])
+    case changeType([ColumnTypeChange], culture: String? = nil)
     case sortRows([SortKey])
     case removeColumns([String])
+    case selectColumns([String])
+    case reorderColumns([String])
+    case duplicateColumn(column: String, newName: String)
     case renameColumns([ColumnRename])
     case replaceValue(old: MLiteral, new: MLiteral, columns: [String])
     /// Lọc theo danh sách giá trị (mũi tên cột): `[Cột] = v1 or [Cột] = v2`.
@@ -240,14 +320,27 @@ public enum StepCommand: Sendable, Equatable {
     /// [SUY ĐOÁN] tên bước "Filled Up".
     case fillUp([String])
     case splitByDelimiter(column: String, delimiter: String, into: [String])
+    case splitByPositions(column: String, positions: [Int], into: [String])
+    case splitByTransition(column: String, transition: TextSplitTransition)
     case format(TextFormat, columns: [String])
     /// Group By cơ bản, Count Rows.
     case groupByCount(keys: [String], newColumn: String)
-    case unpivotOtherColumns(keep: [String])
-    case pivot(attributeColumn: String, valueColumn: String)
+    case unpivotColumns(keep: [String], attribute: String = "Attribute", value: String = "Value")
+    case unpivotOtherColumns(keep: [String], attribute: String = "Attribute", value: String = "Value")
+    case unpivotSelectedColumns([String], attribute: String = "Attribute", value: String = "Value")
+    case pivot(attributeColumn: String, valueColumn: String, aggregation: PivotAggregation = .sum,
+               convertAttributeToText: Bool = false)
     case removeDuplicates([String])
+    case keepDuplicates([String])
     case keepTopRows(Int)
+    case keepBottomRows(Int)
+    case keepRowRange(offset: Int, count: Int)
     case removeTopRows(Int)
+    case removeBottomRows(Int)
+    case removeAlternateRows(offset: Int, remove: Int, keep: Int)
+    case removeBlankRows
+    case keepErrorRows([String])
+    case removeErrorRows([String])
     case replaceErrors([ErrorReplacement])
     /// Merge Queries (Desktop 2.159, VM-F4): `Table.NestedJoin` với truy vấn khác, cột lồng tên `newColumn`; bước `Merged Queries`.
     case merge(otherQuery: String, leftKeys: [String], rightKeys: [String], kind: JoinChoice, newColumn: String)
@@ -280,17 +373,31 @@ public enum StepFactory {
             MStep(name: uniqueName(base, existing: existingNames.union(taken)), expression: expression)
         }
         func list(_ names: [String]) -> String { "{" + names.map(quote).joined(separator: ", ") + "}" }
+        func namedSplit(_ name: String, column: String, splitter: String, into: [String]) -> [MStep] {
+            let split = make(name, "Table.SplitColumn(\(p), \(quote(column)), \(splitter), \(list(into)))")
+            let changes = typePairs(into.map { ColumnTypeChange(column: $0, type: .text) })
+            let retype = make("Changed Type", "Table.TransformColumnTypes(\(MQuery.reference(to: split.name)),\(changes))",
+                              taken: [split.name])
+            return [split, retype]
+        }
 
         switch command {
         case .promoteHeaders:
             return [make("Promoted Headers", "Table.PromoteHeaders(\(p), [PromoteAllScalars=true])")]
-        case .changeType(let changes):
-            return [make("Changed Type", "Table.TransformColumnTypes(\(p),\(typePairs(changes)))")]
+        case .changeType(let changes, let culture):
+            let argument = culture.map { ",\(quote($0))" } ?? ""
+            return [make("Changed Type", "Table.TransformColumnTypes(\(p),\(typePairs(changes))\(argument))")]
         case .sortRows(let keys):
             let pairs = keys.map { "{\(quote($0.column)), \($0.descending ? "Order.Descending" : "Order.Ascending")}" }
             return [make("Sorted Rows", "Table.Sort(\(p),{\(pairs.joined(separator: ", "))})")]
         case .removeColumns(let columns):
             return [make("Removed Columns", "Table.RemoveColumns(\(p),\(list(columns)))")]
+        case .selectColumns(let columns):
+            return [make("Removed Other Columns", "Table.SelectColumns(\(p),\(list(columns)))")]
+        case .reorderColumns(let columns):
+            return [make("Reordered Columns", "Table.ReorderColumns(\(p),\(list(columns)))")]
+        case .duplicateColumn(let column, let newName):
+            return [make("Duplicated Column", "Table.DuplicateColumn(\(p),\(quote(column)), \(quote(newName)))")]
         case .renameColumns(let renames):
             let pairs = renames.map { "{\(quote($0.old)), \(quote($0.new))}" }
             return [make("Renamed Columns", "Table.RenameColumns(\(p),{\(pairs.joined(separator: ", "))})")]
@@ -299,7 +406,8 @@ public enum StepFactory {
             if case .text = old, case .text = new { replacer = "Replacer.ReplaceText" }
             return [make("Replaced Value", "Table.ReplaceValue(\(p),\(old.m),\(new.m),\(replacer),\(list(columns)))")]
         case .filterEquals(let column, let values):
-            let condition = values.map { "[\(column)] = \($0.m)" }.joined(separator: " or ")
+            let field = column.contains(where: { "[]#\"".contains($0) }) ? "#\(quote(column))" : column
+            let condition = values.map { "[\(field)] = \($0.m)" }.joined(separator: " or ")
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
         case .addIndexColumn(let start, let step):
             return [make("Added Index", "Table.AddIndexColumn(\(p), \"Index\", \(start), \(step), Int64.Type)")]
@@ -312,28 +420,86 @@ public enum StepFactory {
         case .fillUp(let columns):
             return [make("Filled Up", "Table.FillUp(\(p),\(list(columns)))")]
         case .splitByDelimiter(let column, let delimiter, let into):
-            let split = make("Split Column by Delimiter",
-                             "Table.SplitColumn(\(p), \(quote(column)), Splitter.SplitTextByDelimiter(\(quote(delimiter)), QuoteStyle.Csv), \(list(into)))")
-            // Desktop gán lại kiểu `text` cho các cột mới ở bước kế tiếp (QUAN-SAT mục 1).
-            let retype = make("Changed Type", "Table.TransformColumnTypes(\(MQuery.reference(to: split.name)),\(typePairs(into.map { ColumnTypeChange(column: $0, type: .text) })))",
-                              taken: [split.name])
-            return [split, retype]
+            return namedSplit("Split Column by Delimiter", column: column,
+                              splitter: "Splitter.SplitTextByDelimiter(\(quote(delimiter)), QuoteStyle.Csv)", into: into)
+        case .splitByPositions(let column, let positions, let into):
+            let offsets = positions.map(String.init).joined(separator: ", ")
+            return namedSplit("Split Column by Positions", column: column,
+                              splitter: "Splitter.SplitTextByPositions({\(offsets)})", into: into)
+        case .splitByTransition(let column, let transition):
+            let splitter = uniqueName("SplitText", existing: existingNames)
+            let inputValues = uniqueName("SplitInput", existing: existingNames)
+            let width = uniqueName("SplitWidth", existing: existingNames)
+            let existingColumns = uniqueName("ExistingColumns", existing: existingNames)
+            let candidates = uniqueName("AvailableNames", existing: existingNames)
+            let names = uniqueName("SplitNames", existing: existingNames)
+            let expression = """
+                let
+                    \(splitter) = Splitter.SplitTextByCharacterTransition(\(transition.arguments)),
+                    \(inputValues) = \(p)[#\(quote(column))],
+                    \(width) = List.Max({1} & List.Transform(List.Numbers(0, Table.RowCount(\(p))), each try List.Count(\(splitter)(\(inputValues){_})) otherwise 0)),
+                    \(existingColumns) = Table.ColumnNames(\(p)),
+                    \(candidates) = List.Select(List.Transform(List.Numbers(1, \(width) + List.Count(\(existingColumns))), each \(quote(column + ".")) & Text.From(_)), each not List.Contains(\(existingColumns), _)),
+                    \(names) = List.Transform(List.Numbers(0, \(width)), each \(candidates){_})
+                in
+                    Table.SplitColumn(\(p), \(quote(column)), \(splitter), \(names))
+                """
+            return [make(transition.stepName, expression)]
         case .format(let format, let columns):
             let pairs = columns.map { "{\(quote($0)), \(format.function), type text}" }
             return [make(format.stepName, "Table.TransformColumns(\(p),{\(pairs.joined(separator: ", "))})")]
         case .groupByCount(let keys, let newColumn):
             return [make("Grouped Rows", "Table.Group(\(p), \(list(keys)), {{\(quote(newColumn)), each Table.RowCount(_), Int64.Type}})")]
-        case .unpivotOtherColumns(let keep):
-            return [make("Unpivoted Other Columns", "Table.UnpivotOtherColumns(\(p), \(list(keep)), \"Attribute\", \"Value\")")]
-        case .pivot(let attribute, let value):
+        case .unpivotColumns(let keep, let attribute, let value), .unpivotOtherColumns(let keep, let attribute, let value):
+            let name = if case .unpivotOtherColumns = command { "Unpivoted Other Columns" } else { "Unpivoted Columns" }
+            return [make(name, "Table.UnpivotOtherColumns(\(p), \(list(keep)), \(quote(attribute)), \(quote(value)))")]
+        case .unpivotSelectedColumns(let columns, let attribute, let value):
+            return [make("Unpivoted Columns", "Table.Unpivot(\(p), \(list(columns)), \(quote(attribute)), \(quote(value)))")]
+        case .pivot(let attribute, let value, let aggregation, let convertAttributeToText):
+            let source = convertAttributeToText
+                ? "Table.TransformColumnTypes(\(p),{{\(quote(attribute)), type text}})"
+                : p
+            let field = MQuery.reference(to: attribute)
+            let function = aggregation == .noAggregation ? "" : ", \(aggregation.rawValue)"
             return [make("Pivoted Column",
-                         "Table.Pivot(\(p), List.Distinct(\(p)[\(attribute)]), \(quote(attribute)), \(quote(value)), List.Sum)")]
+                         "Table.Pivot(\(source), List.Distinct(\(source)[\(field)]), \(quote(attribute)), \(quote(value))\(function))")]
         case .removeDuplicates(let columns):
             return [make("Removed Duplicates", "Table.Distinct(\(p), \(list(columns)))")]
+        case .keepDuplicates(let columns):
+            let keys = list(columns)
+            let count = uniqueName("Count", existing: Set(columns))
+            let groups = "Table.Group(\(p), \(keys), {{\(quote(count)), each Table.RowCount(_), Int64.Type}})"
+            let duplicates = "Table.SelectRows(\(groups), each [\(count)] > 1)"
+            let existingColumns = uniqueName("ExistingColumns", existing: existingNames)
+            let match = uniqueName("MatchColumn", existing: existingNames)
+            let expression = """
+                let
+                    \(existingColumns) = Table.ColumnNames(\(p)),
+                    \(match) = List.First(List.Select(List.Transform(List.Numbers(1, List.Count(\(existingColumns)) + 1), each "Duplicate Match." & Text.From(_)), each not List.Contains(\(existingColumns), _)))
+                in
+                    Table.RemoveColumns(Table.NestedJoin(\(p), \(keys), \(duplicates), \(keys), \(match), JoinKind.Inner), {\(match)})
+                """
+            return [make("Kept Duplicates", expression)]
         case .keepTopRows(let n):
             return [make("Kept First Rows", "Table.FirstN(\(p),\(n))")]
+        case .keepBottomRows(let n):
+            return [make("Kept Last Rows", "Table.LastN(\(p),\(n))")]
+        case .keepRowRange(let offset, let count):
+            return [make("Kept Range of Rows", "Table.Range(\(p),\(offset),\(count))")]
         case .removeTopRows(let n):
             return [make("Removed Top Rows", "Table.Skip(\(p),\(n))")]
+        case .removeBottomRows(let n):
+            return [make("Removed Bottom Rows", "Table.RemoveLastN(\(p),\(n))")]
+        case .removeAlternateRows(let offset, let remove, let keep):
+            return [make("Removed Alternate Rows", "Table.AlternateRows(\(p),\(offset),\(remove),\(keep))")]
+        case .removeBlankRows:
+            let keepRow = #"(row) => List.Count(List.Select(Record.FieldNames(row), (field) => try (let value = Record.Field(row, field) in value <> null and value <> "") otherwise true)) > 0"#
+            return [make("Removed Blank Rows", "Table.SelectRows(\(p), \(keepRow))")]
+        case .keepErrorRows(let columns), .removeErrorRows(let columns):
+            let keep = if case .keepErrorRows = command { true } else { false }
+            let function = keep ? "Table.SelectRowsWithErrors" : "Table.RemoveRowsWithErrors"
+            let arguments = columns.isEmpty ? p : "\(p), \(list(columns))"
+            return [make(keep ? "Kept Errors" : "Removed Errors", "\(function)(\(arguments))")]
         case .replaceErrors(let replacements):
             let pairs = replacements.map { "{\(quote($0.column)), \($0.value.m)}" }
             return [make("Replaced Errors", "Table.ReplaceErrorValues(\(p), {\(pairs.joined(separator: ", "))})")]
@@ -354,11 +520,8 @@ public enum StepFactory {
         case .groupBy(let keys, let aggregates):
             return [make("Grouped Rows", "Table.Group(\(p), \(list(keys)), {\(aggregates.map(\.m).joined(separator: ", "))})")]
         case .splitByRepeatedLengths(let column, let length, let into):
-            let split = make("Split Column by Position",
-                             "Table.SplitColumn(\(p), \(quote(column)), Splitter.SplitTextByRepeatedLengths(\(length)), \(list(into)))")
-            let retype = make("Changed Type", "Table.TransformColumnTypes(\(MQuery.reference(to: split.name)),\(typePairs(into.map { ColumnTypeChange(column: $0, type: .text) })))",
-                              taken: [split.name])
-            return [split, retype]
+            return namedSplit("Split Column by Position", column: column,
+                              splitter: "Splitter.SplitTextByRepeatedLengths(\(length))", into: into)
         case .extractText(let column, let kind, let newColumnName):
             if let colName = newColumnName {
                 let expr = kind.transformExpression("[\(column)]")
@@ -397,6 +560,17 @@ public enum StepFactory {
             }
         }
         return out + "\""
+    }
+
+    public static func splitColumnNames(for column: String, count: Int, existing: [String]) -> [String] {
+        guard count > 0 else { return [] }
+        let used = Set(existing)
+        var suffix = 1
+        return (0..<count).map { _ in
+            while used.contains("\(column).\(suffix)") { suffix += 1 }
+            defer { suffix += 1 }
+            return "\(column).\(suffix)"
+        }
     }
 
     private static func typePairs(_ changes: [ColumnTypeChange]) -> String {

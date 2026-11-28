@@ -77,7 +77,7 @@ import MEngine
         let view = QueryEditorWindow(
             state: state,
             existingTableNames: [],
-            onApply: {},
+            onApply: { _ in },
             onClose: {},
             scrollable: false,
             initialTab: .home,
@@ -105,7 +105,7 @@ import MEngine
         let view = QueryEditorWindow(
             state: state,
             existingTableNames: [],
-            onApply: {},
+            onApply: { _ in },
             onClose: {},
             scrollable: false,
             initialTab: .transform,
@@ -135,7 +135,7 @@ import MEngine
         let view = QueryEditorWindow(
             state: state,
             existingTableNames: [],
-            onApply: {},
+            onApply: { _ in },
             onClose: {},
             scrollable: false,
             initialTab: .home,

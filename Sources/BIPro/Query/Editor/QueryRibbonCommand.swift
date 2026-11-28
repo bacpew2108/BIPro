@@ -42,6 +42,14 @@ public struct QueryRibbonContext: Sendable {
     public var replaceErrorText: String?
     public var customColumnName: String?
     public var customColumnFormula: String?
+    public var localeColumnType: MColumnType?
+    public var culture: String?
+    public var pivotValueColumn: String?
+    public var pivotAggregation: PivotAggregation?
+    public var firstRow: Int?
+    public var alternateKeepRows: Int?
+    public var splitPositions: [Int]?
+    public var dateColumns: Set<String> = []
 
     public init(
         selectedColumns: [String] = [],
@@ -79,10 +87,19 @@ public struct QueryRibbonContext: Sendable {
 public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     // Trang chủ (Home)
     case removeColumns
+    case chooseColumns
     case sortAscending
     case sortDescending
     case keepTopRows
+    case keepBottomRows
+    case keepRowRange
+    case keepDuplicates
+    case keepErrorRows
     case removeTopRows
+    case removeBottomRows
+    case removeAlternateRows
+    case removeBlankRows
+    case removeErrorRows
     case removeDuplicates
     case promoteHeaders
     case changeTypeWholeNumber
@@ -91,6 +108,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     case changeTypeDate
     case changeTypeDateTime
     case changeTypeLogical
+    case changeTypeUsingLocale
     case replaceValue
     case filterEquals
 
@@ -106,6 +124,11 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     case formatClean
     case splitByDelimiter
     case splitByNumberOfChars
+    case splitByPositions
+    case splitLowercaseToUppercase
+    case splitUppercaseToLowercase
+    case splitDigitToNonDigit
+    case splitNonDigitToDigit
     case extractLength
     case extractFirstChars
     case extractLastChars
@@ -121,13 +144,17 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     case dateStartOfMonth
     case dateEndOfMonth
     case groupByCount
+    case unpivotColumns
     case unpivotOtherColumns
+    case unpivotSelectedColumns
     case pivot
+    case moveLeft, moveRight, moveToBeginning, moveToEnd
 
     // Thêm cột (Add Column)
     case addIndexColumnFrom0
     case addIndexColumnFrom1
     case addCustomColumn
+    case duplicateColumn
     case addExtractLength
     case addExtractFirstChars
     case addExtractLastChars
@@ -151,10 +178,19 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         let en = language == .en
         switch self {
         case .removeColumns: return en ? "Remove Columns" : "Xoá cột"
+        case .chooseColumns: return en ? "Choose Columns" : "Chọn cột"
         case .sortAscending: return en ? "Sort Ascending" : "Sắp xếp tăng dần"
         case .sortDescending: return en ? "Sort Descending" : "Sắp xếp giảm dần"
         case .keepTopRows: return en ? "Keep Top Rows" : "Giữ N dòng đầu"
+        case .keepBottomRows: return en ? "Keep Bottom Rows" : "Giữ N dòng cuối"
+        case .keepRowRange: return en ? "Keep Range of Rows" : "Giữ một khoảng dòng"
+        case .keepDuplicates: return en ? "Keep Duplicates" : "Giữ dòng trùng"
+        case .keepErrorRows: return en ? "Keep Errors" : "Giữ dòng lỗi"
         case .removeTopRows: return en ? "Remove Top Rows" : "Xoá N dòng đầu"
+        case .removeBottomRows: return en ? "Remove Bottom Rows" : "Xoá N dòng cuối"
+        case .removeAlternateRows: return en ? "Remove Alternate Rows" : "Xoá dòng xen kẽ"
+        case .removeBlankRows: return en ? "Remove Blank Rows" : "Xoá dòng trống"
+        case .removeErrorRows: return en ? "Remove Errors" : "Xoá dòng lỗi"
         case .removeDuplicates: return en ? "Remove Duplicates" : "Xoá dòng trùng"
         case .promoteHeaders: return en ? "Use First Row\nas Headers" : "Dùng dòng đầu\nlàm tiêu đề"
         case .changeTypeWholeNumber: return en ? "Whole Number" : "Số nguyên"
@@ -164,6 +200,12 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .changeTypeDateTime: return en ? "Date/Time" : "Ngày giờ"
         case .changeTypeLogical: return en ? "True/False" : "Đúng-Sai"
         case .replaceValue: return en ? "Replace Values" : "Thay giá trị"
+        case .changeTypeUsingLocale: return en ? "Using Locale" : "Dùng thiết đặt vùng"
+        case .moveLeft: return en ? "Left" : "Sang trái"
+        case .moveRight: return en ? "Right" : "Sang phải"
+        case .moveToBeginning: return en ? "To Beginning" : "Về đầu"
+        case .moveToEnd: return en ? "To End" : "Về cuối"
+        case .duplicateColumn: return en ? "Duplicate Column" : "Nhân đôi cột"
         case .filterEquals: return en ? "Filter Rows" : "Lọc theo giá trị"
         case .reverseRows: return en ? "Reverse Rows" : "Đảo thứ tự dòng"
         case .fillDown: return en ? "Fill Down" : "Điền xuống"
@@ -176,6 +218,11 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .formatClean: return en ? "Clean" : "Làm sạch"
         case .splitByDelimiter: return en ? "By Delimiter" : "Theo dấu phân cách"
         case .splitByNumberOfChars: return en ? "By Number of Characters" : "Theo số ký tự"
+        case .splitByPositions: return en ? "By Positions" : "Theo vị trí"
+        case .splitLowercaseToUppercase: return en ? "By Lowercase to Uppercase" : "Từ chữ thường sang chữ hoa"
+        case .splitUppercaseToLowercase: return en ? "By Uppercase to Lowercase" : "Từ chữ hoa sang chữ thường"
+        case .splitDigitToNonDigit: return en ? "By Digit to Non-Digit" : "Từ chữ số sang ký tự khác"
+        case .splitNonDigitToDigit: return en ? "By Non-Digit to Digit" : "Từ ký tự khác sang chữ số"
         case .extractLength, .addExtractLength: return en ? "Length" : "Độ dài"
         case .extractFirstChars, .addExtractFirstChars: return en ? "First Characters" : "Ký tự đầu"
         case .extractLastChars, .addExtractLastChars: return en ? "Last Characters" : "Ký tự cuối"
@@ -191,7 +238,9 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .dateStartOfMonth, .addDateStartOfMonth: return en ? "Start of Month" : "Đầu tháng"
         case .dateEndOfMonth, .addDateEndOfMonth: return en ? "End of Month" : "Cuối tháng"
         case .groupByCount: return en ? "Group By" : "Nhóm theo"
+        case .unpivotColumns: return en ? "Unpivot Columns" : "Bỏ xoay cột"
         case .unpivotOtherColumns: return en ? "Unpivot Other Columns" : "Bỏ xoay các cột khác"
+        case .unpivotSelectedColumns: return en ? "Unpivot Only Selected Columns" : "Chỉ bỏ xoay cột đã chọn"
         case .pivot: return en ? "Pivot Column" : "Xoay cột"
         case .addIndexColumnFrom0: return en ? "From 0" : "Từ 0"
         case .addIndexColumnFrom1: return en ? "From 1" : "Từ 1"
@@ -201,18 +250,22 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
 
     public var tab: QueryRibbonTab {
         switch self {
-        case .removeColumns, .sortAscending, .sortDescending, .keepTopRows, .removeTopRows,
+        case .removeColumns, .chooseColumns, .sortAscending, .sortDescending, .keepTopRows, .keepBottomRows,
+             .keepRowRange, .keepDuplicates, .keepErrorRows, .removeTopRows, .removeBottomRows, .removeAlternateRows,
+             .removeBlankRows, .removeErrorRows,
              .removeDuplicates, .promoteHeaders, .changeTypeWholeNumber, .changeTypeDecimal,
              .changeTypeText, .changeTypeDate, .changeTypeDateTime, .changeTypeLogical,
-             .replaceValue, .filterEquals:
+             .replaceValue, .filterEquals, .changeTypeUsingLocale:
             return .home
         case .reverseRows, .fillDown, .fillUp, .replaceErrors, .formatLowercase, .formatUppercase,
-             .formatCapitalizeEachWord, .formatTrim, .formatClean, .splitByDelimiter, .splitByNumberOfChars,
+             .formatCapitalizeEachWord, .formatTrim, .formatClean, .splitByDelimiter, .splitByNumberOfChars, .splitByPositions,
+             .splitLowercaseToUppercase, .splitUppercaseToLowercase, .splitDigitToNonDigit, .splitNonDigitToDigit,
              .extractLength, .extractFirstChars, .extractLastChars, .extractBeforeDelimiter, .extractAfterDelimiter, .extractBetweenDelimiters,
              .dateYear, .dateQuarter, .dateMonth, .dateMonthName, .dateDay, .dateDayName, .dateStartOfMonth, .dateEndOfMonth,
-             .groupByCount, .unpivotOtherColumns, .pivot:
+             .groupByCount, .unpivotColumns, .unpivotOtherColumns, .unpivotSelectedColumns, .pivot,
+             .moveLeft, .moveRight, .moveToBeginning, .moveToEnd:
             return .transform
-        case .addIndexColumnFrom0, .addIndexColumnFrom1, .addCustomColumn,
+        case .addIndexColumnFrom0, .addIndexColumnFrom1, .addCustomColumn, .duplicateColumn,
              .addExtractLength, .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters,
              .addDateYear, .addDateQuarter, .addDateMonth, .addDateMonthName, .addDateDay, .addDateDayName, .addDateStartOfMonth, .addDateEndOfMonth:
             return .addColumn
@@ -226,11 +279,13 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     public var symbol: String {
         switch self {
         case .removeColumns: return "xmark.bin"
+        case .chooseColumns: return "rectangle.grid.1x2"
         case .sortAscending: return "arrow.up"
         case .sortDescending: return "arrow.down"
-        case .keepTopRows: return "arrow.up.to.line"
-        case .removeTopRows: return "arrow.down.to.line"
-        case .removeDuplicates: return "person.2.slash"
+        case .keepTopRows, .keepBottomRows, .keepRowRange: return "arrow.up.to.line"
+        case .removeTopRows, .removeBottomRows, .removeAlternateRows, .removeBlankRows: return "arrow.down.to.line"
+        case .removeDuplicates, .keepDuplicates: return "person.2.slash"
+        case .removeErrorRows, .keepErrorRows: return "exclamationmark.circle"
         case .promoteHeaders: return "tablecells.fill"
         case .changeTypeWholeNumber: return "number"
         case .changeTypeDecimal: return "number.circle"
@@ -238,6 +293,9 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .changeTypeDate: return "calendar"
         case .changeTypeDateTime: return "calendar.badge.clock"
         case .changeTypeLogical: return "checkmark.square"
+        case .changeTypeUsingLocale: return "globe"
+        case .moveLeft, .moveRight, .moveToBeginning, .moveToEnd: return "arrow.left.arrow.right"
+        case .duplicateColumn: return "plus.square.on.square"
         case .replaceValue: return "arrow.triangle.2.circlepath"
         case .filterEquals: return "line.3.horizontal.decrease.circle"
         case .reverseRows: return "arrow.up.arrow.down"
@@ -246,7 +304,9 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .replaceErrors: return "exclamationmark.arrow.triangle.2.circlepath"
         case .formatLowercase, .formatUppercase, .formatCapitalizeEachWord, .formatTrim, .formatClean:
             return "textformat"
-        case .splitByDelimiter, .splitByNumberOfChars: return "rectangle.split.2x1"
+        case .splitByDelimiter, .splitByNumberOfChars, .splitByPositions,
+             .splitLowercaseToUppercase, .splitUppercaseToLowercase, .splitDigitToNonDigit, .splitNonDigitToDigit:
+            return "rectangle.split.2x1"
         case .extractLength, .extractFirstChars, .extractLastChars, .extractBeforeDelimiter, .extractAfterDelimiter, .extractBetweenDelimiters,
              .addExtractLength, .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters:
             return "scissors"
@@ -254,7 +314,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
              .addDateYear, .addDateQuarter, .addDateMonth, .addDateMonthName, .addDateDay, .addDateDayName, .addDateStartOfMonth, .addDateEndOfMonth:
             return "calendar"
         case .groupByCount: return "rectangle.3.group"
-        case .unpivotOtherColumns: return "tablecells.badge.ellipsis"
+        case .unpivotColumns, .unpivotOtherColumns, .unpivotSelectedColumns: return "tablecells.badge.ellipsis"
         case .pivot: return "tablecells"
         case .addIndexColumnFrom0, .addIndexColumnFrom1: return "list.number"
         case .addCustomColumn: return "plus.rectangle"
@@ -263,11 +323,12 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
 
     public var needsParameters: Bool {
         switch self {
-        case .keepTopRows, .removeTopRows, .replaceValue, .replaceErrors, .filterEquals,
-             .splitByDelimiter, .splitByNumberOfChars,
+        case .keepTopRows, .keepBottomRows, .keepRowRange, .removeTopRows, .removeBottomRows, .removeAlternateRows,
+             .replaceValue, .replaceErrors, .filterEquals, .chooseColumns, .changeTypeUsingLocale,
+             .splitByDelimiter, .splitByNumberOfChars, .splitByPositions,
              .extractFirstChars, .extractLastChars, .extractBeforeDelimiter, .extractAfterDelimiter, .extractBetweenDelimiters,
              .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters,
-             .addCustomColumn, .groupByCount:
+             .addCustomColumn, .groupByCount, .pivot:
             return true
         default:
             return false
@@ -280,6 +341,20 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             guard !context.selectedColumns.isEmpty else { return nil }
             return .removeColumns(context.selectedColumns)
 
+        case .chooseColumns:
+            let selected = Set(context.selectedColumns)
+            let kept = context.allColumns.filter { selected.contains($0) }
+            guard !kept.isEmpty, kept != context.allColumns else { return nil }
+            return .selectColumns(kept)
+
+        case .moveLeft, .moveRight, .moveToBeginning, .moveToEnd:
+            return reorderedColumns(context: context)
+
+        case .duplicateColumn:
+            guard context.selectedColumns.count == 1, let name = context.selectedColumns.first else { return nil }
+            let copy = StepFactory.uniqueName("\(name) - Copy", existing: Set(context.allColumns))
+            return .duplicateColumn(column: name, newName: copy)
+
         case .sortAscending:
             guard !context.selectedColumns.isEmpty else { return nil }
             return .sortRows(context.selectedColumns.map { SortKey(column: $0, descending: false) })
@@ -291,10 +366,36 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .keepTopRows:
             guard let n = context.rowCount, n >= 1 else { return nil }
             return .keepTopRows(n)
+        case .keepBottomRows:
+            guard let n = context.rowCount, n >= 1 else { return nil }
+            return .keepBottomRows(n)
+        case .keepRowRange:
+            guard let first = context.firstRow, first >= 1, let count = context.rowCount, count >= 1 else { return nil }
+            return .keepRowRange(offset: first - 1, count: count)
 
         case .removeTopRows:
             guard let n = context.rowCount, n >= 1 else { return nil }
             return .removeTopRows(n)
+        case .removeBottomRows:
+            guard let n = context.rowCount, n >= 1 else { return nil }
+            return .removeBottomRows(n)
+        case .removeAlternateRows:
+            guard let first = context.firstRow, first >= 1, let remove = context.rowCount, remove >= 1,
+                  let keep = context.alternateKeepRows, keep >= 1 else { return nil }
+            return .removeAlternateRows(offset: first - 1, remove: remove, keep: keep)
+        case .removeBlankRows:
+            return context.allColumns.isEmpty ? nil : .removeBlankRows
+
+        case .keepErrorRows, .removeErrorRows:
+            guard !context.allColumns.isEmpty else { return nil }
+            let selected = Set(context.selectedColumns)
+            let columns = context.allColumns.filter { selected.contains($0) }
+            return self == .keepErrorRows ? .keepErrorRows(columns) : .removeErrorRows(columns)
+
+        case .keepDuplicates:
+            let selected = Set(context.selectedColumns)
+            let columns = context.allColumns.filter { selected.contains($0) }
+            return columns.isEmpty ? nil : .keepDuplicates(columns)
 
         case .removeDuplicates:
             guard !context.selectedColumns.isEmpty else { return nil }
@@ -327,11 +428,22 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             guard !context.selectedColumns.isEmpty else { return nil }
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .logical) })
 
+        case .changeTypeUsingLocale:
+            guard !context.selectedColumns.isEmpty, let target = context.localeColumnType,
+                  let culture = context.culture, !culture.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: target) }, culture: culture)
+
         case .replaceValue:
-            guard !context.selectedColumns.isEmpty,
+            let types = Set(context.selectedColumns.map { context.columnTypes[$0] ?? .string })
+            let dateColumns = context.dateColumns.intersection(context.selectedColumns)
+            let dateOnly = !dateColumns.isEmpty
+            guard types.count == 1, let type = types.first,
+                  !dateOnly || dateColumns.count == context.selectedColumns.count,
                   let old = context.replaceOld,
-                  let new = context.replaceNew else { return nil }
-            return .replaceValue(old: .text(old), new: .text(new), columns: context.selectedColumns)
+                  let new = context.replaceNew,
+                  let oldLiteral = Self.replacementLiteral(old, type: type, dateOnly: dateOnly),
+                  let newLiteral = Self.replacementLiteral(new, type: type, dateOnly: dateOnly) else { return nil }
+            return .replaceValue(old: oldLiteral, new: newLiteral, columns: context.selectedColumns)
 
         case .filterEquals:
             guard context.selectedColumns.count == 1,
@@ -353,20 +465,13 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
 
         case .replaceErrors:
             guard !context.selectedColumns.isEmpty, let raw = context.replaceErrorText else { return nil }
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let lit: MLiteral
-            if trimmed.isEmpty || trimmed.lowercased() == "null" {
-                lit = .null
-            } else if let num = Double(trimmed) {
-                lit = .number(num)
-            } else if trimmed.lowercased() == "true" {
-                lit = .logical(true)
-            } else if trimmed.lowercased() == "false" {
-                lit = .logical(false)
-            } else {
-                lit = .text(raw)
+            let replacements = context.selectedColumns.compactMap { column -> ErrorReplacement? in
+                guard let literal = Self.replacementLiteral(raw, type: context.columnTypes[column] ?? .double,
+                                                            dateOnly: context.dateColumns.contains(column)) else { return nil }
+                return ErrorReplacement(column: column, value: literal)
             }
-            return .replaceErrors(context.selectedColumns.map { ErrorReplacement(column: $0, value: lit) })
+            guard replacements.count == context.selectedColumns.count else { return nil }
+            return .replaceErrors(replacements)
 
         case .formatLowercase:
             guard !context.selectedColumns.isEmpty,
@@ -399,7 +504,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
                   context.columnTypes[col] == .string,
                   let d = context.delimiter, !d.isEmpty,
                   let n = context.splitColumnCount, n >= 2 else { return nil }
-            let into = (1...n).map { "\(col).\($0)" }
+            let into = StepFactory.splitColumnNames(for: col, count: n, existing: context.allColumns)
             return .splitByDelimiter(column: col, delimiter: d, into: into)
 
         case .splitByNumberOfChars:
@@ -408,8 +513,27 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
                   context.columnTypes[col] == .string,
                   let len = context.charCount, len >= 1,
                   let n = context.splitColumnCount, n >= 2 else { return nil }
-            let into = (1...n).map { "\(col).\($0)" }
+            let into = StepFactory.splitColumnNames(for: col, count: n, existing: context.allColumns)
             return .splitByRepeatedLengths(column: col, length: len, into: into)
+
+        case .splitByPositions:
+            guard context.selectedColumns.count == 1, let column = context.selectedColumns.first,
+                  context.columnTypes[column] == .string, let positions = context.splitPositions,
+                  positions.count >= 2, positions[0] >= 0,
+                  zip(positions, positions.dropFirst()).allSatisfy({ $0.0 < $0.1 }) else { return nil }
+            let names = StepFactory.splitColumnNames(for: column, count: positions.count, existing: context.allColumns)
+            return .splitByPositions(column: column, positions: positions, into: names)
+
+        case .splitLowercaseToUppercase, .splitUppercaseToLowercase, .splitDigitToNonDigit, .splitNonDigitToDigit:
+            guard context.selectedColumns.count == 1, let column = context.selectedColumns.first,
+                  context.columnTypes[column] == .string else { return nil }
+            let transition: TextSplitTransition = switch self {
+            case .splitLowercaseToUppercase: .lowercaseToUppercase
+            case .splitUppercaseToLowercase: .uppercaseToLowercase
+            case .splitDigitToNonDigit: .digitToNonDigit
+            default: .nonDigitToDigit
+            }
+            return .splitByTransition(column: column, transition: transition)
 
         case .extractLength, .addExtractLength:
             guard context.selectedColumns.count == 1, let col = context.selectedColumns.first, context.columnTypes[col] == .string else { return nil }
@@ -476,13 +600,18 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             guard !context.selectedColumns.isEmpty else { return nil }
             return .groupByCount(keys: context.selectedColumns, newColumn: "Count")
 
-        case .unpivotOtherColumns:
-            guard !context.selectedColumns.isEmpty else { return nil }
-            return .unpivotOtherColumns(keep: context.selectedColumns)
+        case .unpivotColumns, .unpivotOtherColumns, .unpivotSelectedColumns:
+            return unpivotCommand(context: context)
 
         case .pivot:
-            guard context.selectedColumns.count >= 2 else { return nil }
-            return .pivot(attributeColumn: context.selectedColumns[0], valueColumn: context.selectedColumns[1])
+            guard context.selectedColumns.count == 1, let attribute = context.selectedColumns.first,
+                  context.allColumns.contains(attribute),
+                  let value = context.pivotValueColumn, value != attribute, context.allColumns.contains(value),
+                  let aggregation = context.pivotAggregation,
+                  aggregation.isAvailable(for: context.columnTypes[value]) else { return nil }
+            let needsText = context.columnTypes[attribute].map { $0 != .string } ?? false
+            return .pivot(attributeColumn: attribute, valueColumn: value, aggregation: aggregation,
+                          convertAttributeToText: needsText)
 
         case .addIndexColumnFrom0:
             return .addIndexColumn(start: 0, step: 1)
@@ -499,17 +628,98 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         }
     }
 
+    private func unpivotCommand(context: QueryRibbonContext) -> StepCommand? {
+        let selection = Set(context.selectedColumns)
+        let selected = context.allColumns.filter { selection.contains($0) }
+        guard !selected.isEmpty else { return nil }
+        let unselected = context.allColumns.filter { !selection.contains($0) }
+        let kept = self == .unpivotOtherColumns ? selected : unselected
+        let attribute = StepFactory.uniqueName("Attribute", existing: Set(kept))
+        let value = StepFactory.uniqueName("Value", existing: Set(kept))
+        switch self {
+        case .unpivotColumns:
+            return .unpivotColumns(keep: kept, attribute: attribute, value: value)
+        case .unpivotOtherColumns:
+            guard !unselected.isEmpty else { return nil }
+            return .unpivotOtherColumns(keep: kept, attribute: attribute, value: value)
+        case .unpivotSelectedColumns:
+            return .unpivotSelectedColumns(selected, attribute: attribute, value: value)
+        default: return nil
+        }
+    }
+
+    private func reorderedColumns(context: QueryRibbonContext) -> StepCommand? {
+        let selected = Set(context.selectedColumns)
+        var columns = context.allColumns
+        switch self {
+        case .moveLeft:
+            for index in columns.indices.dropFirst() where selected.contains(columns[index]) && !selected.contains(columns[index - 1]) {
+                columns.swapAt(index, index - 1)
+            }
+        case .moveRight:
+            for index in columns.indices.dropLast().reversed() where selected.contains(columns[index]) && !selected.contains(columns[index + 1]) {
+                columns.swapAt(index, index + 1)
+            }
+        case .moveToBeginning, .moveToEnd:
+            let moved = columns.filter { selected.contains($0) }
+            let remaining = columns.filter { !selected.contains($0) }
+            columns = self == .moveToBeginning ? moved + remaining : remaining + moved
+        default: return nil
+        }
+        return columns == context.allColumns ? nil : .reorderColumns(columns)
+    }
+
+    static func replacementLiteral(_ raw: String, type: DAXType, dateOnly: Bool = false) -> MLiteral? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed == "(null)" { return .null }
+        if type == .string { return .text(raw) }
+        if trimmed.isEmpty || trimmed.lowercased() == "null" { return .null }
+        switch type {
+        case .integer: return Int64(trimmed).map { .number(Double($0)) }
+        case .double, .currency:
+            guard let number = Double(trimmed), number.isFinite else { return nil }
+            return .number(number)
+        case .boolean:
+            switch trimmed.lowercased() {
+            case "true": return .logical(true)
+            case "false": return .logical(false)
+            default: return nil
+            }
+        case .dateTime:
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            let formats = dateOnly ? ["yyyy-MM-dd"] : ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss"]
+            for format in formats {
+                formatter.dateFormat = format
+                if let date = formatter.date(from: trimmed), formatter.string(from: date) == trimmed {
+                    return MLiteral(.dateTime(date.timeIntervalSince1970 / 86_400 + 25_569), dateOnly: dateOnly)
+                }
+            }
+            return nil
+        case .string: return .text(raw)
+        }
+    }
+
     public func isEnabled(context: QueryRibbonContext) -> Bool {
         guard isAvailable else { return false }
         if needsParameters {
             switch self {
-            case .keepTopRows, .removeTopRows, .addCustomColumn, .groupByCount:
+            case .keepTopRows, .keepBottomRows, .keepRowRange, .removeTopRows, .removeBottomRows, .removeAlternateRows,
+                 .addCustomColumn, .groupByCount:
                 return true
+            case .chooseColumns:
+                return !context.allColumns.isEmpty
+            case .changeTypeUsingLocale:
+                return !context.selectedColumns.isEmpty
             case .replaceValue, .replaceErrors:
                 return !context.selectedColumns.isEmpty
             case .filterEquals:
                 return context.selectedColumns.count == 1
-            case .splitByDelimiter, .splitByNumberOfChars,
+            case .pivot:
+                guard context.selectedColumns.count == 1, let attribute = context.selectedColumns.first else { return false }
+                return context.allColumns.contains(attribute) && context.allColumns.count > 1
+            case .splitByDelimiter, .splitByNumberOfChars, .splitByPositions,
                  .extractFirstChars, .extractLastChars, .extractBeforeDelimiter, .extractAfterDelimiter, .extractBetweenDelimiters,
                  .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters:
                 guard context.selectedColumns.count == 1, let col = context.selectedColumns.first else { return false }
@@ -519,6 +729,30 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             }
         } else {
             return stepCommand(context: context) != nil
+        }
+    }
+}
+
+extension PivotAggregation {
+    func isAvailable(for type: DAXType?) -> Bool {
+        switch self {
+        case .sum, .average, .median:
+            return type == .integer || type == .double || type == .currency
+        default:
+            return true
+        }
+    }
+
+    @MainActor var localizedTitle: String {
+        switch self {
+        case .noAggregation: bi("Không tổng hợp", "Don't aggregate")
+        case .countAll: bi("Đếm tất cả", "Count (all)")
+        case .countNonNull: bi("Đếm giá trị không rỗng", "Count (not blank)")
+        case .minimum: bi("Nhỏ nhất", "Minimum")
+        case .maximum: bi("Lớn nhất", "Maximum")
+        case .median: bi("Trung vị", "Median")
+        case .sum: bi("Tổng", "Sum")
+        case .average: bi("Trung bình", "Average")
         }
     }
 }

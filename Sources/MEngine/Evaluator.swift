@@ -221,9 +221,21 @@ final class Interpreter: @unchecked Sendable {
         for item in items {
             try MCancellation.check()
             if case .range(let from, let to) = item {
-                guard case .number(let a) = try evaluate(from, in: scope), case .number(let b) = try evaluate(to, in: scope),
-                      a == a.rounded(), b == b.rounded() else { throw MError.expression(lt("Khoảng a..b phải là số nguyên", "The range a..b must be integers")) }
-                if b >= a { values.append(contentsOf: stride(from: a, through: b, by: 1).map { .number($0) }) }
+                switch (try evaluate(from, in: scope), try evaluate(to, in: scope)) {
+                case (.number(let a), .number(let b)) where a.isFinite && b.isFinite && a == a.rounded() && b == b.rounded():
+                    if b >= a { values.append(contentsOf: stride(from: a, through: b, by: 1).map { .number($0) }) }
+                case (.text(let a), .text(let b)) where a.unicodeScalars.count == 1 && b.unicodeScalars.count == 1:
+                    let first = a.unicodeScalars[a.unicodeScalars.startIndex].value
+                    let last = b.unicodeScalars[b.unicodeScalars.startIndex].value
+                    if first <= last {
+                        values.append(contentsOf: (first...last).compactMap { scalar in
+                            Unicode.Scalar(scalar).map { MValue.text(String($0)) }
+                        })
+                    }
+                default:
+                    throw MError.expression(lt("Hai đầu khoảng a..b phải là số nguyên hoặc ký tự đơn",
+                                               "The range a..b must have integer or single-character endpoints"))
+                }
             } else {
                 do { values.append(try evaluate(item, in: scope)) } catch let e as MError { values.append(.error(e)) }
             }

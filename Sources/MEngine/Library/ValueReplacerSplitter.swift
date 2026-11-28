@@ -4,6 +4,31 @@ import Foundation
 import ColumnStore
 
 enum ValueReplacerSplitter {
+    private static func characterPredicate(_ value: MValue) throws -> @Sendable (String) throws -> Bool {
+        switch value {
+        case .list(let values):
+            let characters = Set(try values.map { value -> String in
+                guard case .text(let text) = value, text.count == 1 else {
+                    throw MError.expression(lt("Danh sách chuyển tiếp phải chứa các ký tự đơn.",
+                                               "A transition list must contain single characters."))
+                }
+                return text
+            })
+            return { characters.contains($0) }
+        case .function(let function):
+            return { character in
+                guard case .logical(let matches) = try function.call([.text(character)]) else {
+                    throw MError.expression(lt("Điều kiện chuyển tiếp phải trả true hoặc false.",
+                                               "A transition predicate must return true or false."))
+                }
+                return matches
+            }
+        default:
+            throw MError.expression(lt("Điều kiện chuyển tiếp phải là danh sách ký tự hoặc hàm.",
+                                       "A transition criterion must be a list of characters or a function."))
+        }
+    }
+
     static func splitCsv(input: String, delimiter: String) -> [String] {
         guard !delimiter.isEmpty else { return [input] }
         var result: [String] = []
@@ -145,6 +170,36 @@ enum ValueReplacerSplitter {
                 return .list(parts)
             }
             return .function(inner)
+        },
+
+        MFunction(
+            name: "Splitter.SplitTextByCharacterTransition",
+            parameters: [MParameter(name: "before"), MParameter(name: "after")],
+            observed: false
+        ) { args in
+            let before = try characterPredicate(args[0])
+            let after = try characterPredicate(args[1])
+            return .function(MFunction(
+                name: "Splitter.SplitTextByCharacterTransition_inner",
+                parameters: [MParameter(name: "text")],
+                observed: false
+            ) { args in
+                if case .null = args[0] { return .null }
+                let text = try args.text(0, "Splitter.SplitTextByCharacterTransition")
+                guard !text.isEmpty else { return .list([.text("")]) }
+                var segment = text.startIndex
+                var previous = text.startIndex
+                var parts: [MValue] = []
+                for current in text.indices.dropFirst() {
+                    if try before(String(text[previous])) && after(String(text[current])) {
+                        parts.append(.text(String(text[segment..<current])))
+                        segment = current
+                    }
+                    previous = current
+                }
+                parts.append(.text(String(text[segment...])))
+                return .list(parts)
+            })
         },
 
         // [SUY ĐOÁN]

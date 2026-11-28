@@ -97,6 +97,7 @@ public enum TableColumnsLibrary {
         ) { args in
             let table = try args.table(0, "Table.TransformColumnTypes")
             let transList = try args.list(1, "Table.TransformColumnTypes")
+            let locale = try TableColumnsTypesHelper.locale(from: args[2])
 
             var transforms: [String: MType] = [:]
             for item in transList {
@@ -132,6 +133,7 @@ public enum TableColumnsLibrary {
                     colIdx: colIdx,
                     targetType: targetType,
                     table: table,
+                    locale: locale,
                     newErrorMask: &newMask
                 )
                 newColumns.append(newCol)
@@ -159,7 +161,7 @@ public enum TableColumnsLibrary {
             var newColumns: [TableColumn] = []
             for col in table.columns {
                 if let newName = renameMap[col.name] {
-                    newColumns.append(TableColumn(name: newName, data: col.data))
+                    newColumns.append(TableColumn(name: newName, data: col.data, sourceType: col.sourceType))
                     renameMap.removeValue(forKey: col.name)
                 } else {
                     newColumns.append(col)
@@ -289,7 +291,8 @@ public enum TableColumnsLibrary {
             }
 
             var newColumns = table.columns
-            let dupCol = TableColumn(name: newName, data: table.columns[oldIdx].data)
+            let original = table.columns[oldIdx]
+            let dupCol = TableColumn(name: newName, data: original.data, sourceType: original.sourceType)
             newColumns.append(dupCol)
 
             var newMask = table.errorMask
@@ -361,62 +364,50 @@ public enum TableColumnsLibrary {
                 throw MError.expression(lt("Table.SplitColumn: không tìm thấy cột '\(srcName)'", "Table.SplitColumn: column '\(srcName)' not found"))
             }
 
-            let targetNames: [String]
-            if let targetArg = args.optional(3) {
-                targetNames = try TableRowsHelper.extractColumnNames(targetArg, functionName: "Table.SplitColumn")
-            } else {
-                targetNames = ["\(srcName).1", "\(srcName).2"]
+            let explicitNames = try args.optional(3).map {
+                try TableRowsHelper.extractColumnNames($0, functionName: "Table.SplitColumn")
             }
-
-            // Phân tách từng dòng
-            var splitValuesByColumn: [[String?]] = Array(repeating: [], count: targetNames.count)
-            for colIdx in 0..<targetNames.count {
-                splitValuesByColumn[colIdx].reserveCapacity(table.rowCount)
+            var splitValuesByColumn: [[String?]] = (0..<(explicitNames?.count ?? 1)).map { _ in
+                var values: [String?] = []
+                values.reserveCapacity(table.rowCount)
+                return values
             }
-
+            var splitErrors: [Int: String] = [:]
             for r in 0..<table.rowCount {
-                let cell = MTables.cell(table, row: r, column: srcIdx)
-                let splitRes = try splitter.call([cell])
                 var parts: [String] = []
-                if case .list(let items) = splitRes {
-                    for it in items {
-                        if case .text(let s) = it { parts.append(s) }
+                do {
+                    let cell = MTables.cell(table, row: r, column: srcIdx)
+                    if case .error(let error) = cell { throw error }
+                    if case .list(let items) = try splitter.call([cell]) {
+                        parts = items.compactMap { if case .text(let text) = $0 { text } else { nil } }
+                    }
+                } catch let error as MError {
+                    splitErrors[r] = error.message
+                }
+                if explicitNames == nil, parts.count > splitValuesByColumn.count {
+                    for _ in splitValuesByColumn.count..<parts.count {
+                        splitValuesByColumn.append(Array(repeating: nil, count: r))
                     }
                 }
-                for c in 0..<targetNames.count {
-                    if c < parts.count {
-                        splitValuesByColumn[c].append(parts[c])
-                    } else {
-                        splitValuesByColumn[c].append(nil) // Thiếu phần -> null
-                    }
+                for column in splitValuesByColumn.indices {
+                    splitValuesByColumn[column].append(column < parts.count ? parts[column] : nil)
                 }
             }
-
-            var newColumns: [TableColumn] = []
-            var newMask: [Int: [Int: String]] = [:]
-
-            // Cột trước srcIdx
-            for i in 0..<srcIdx {
-                let newIdx = newColumns.count
-                newColumns.append(table.columns[i])
-                if let errs = table.errorMask[i] { newMask[newIdx] = errs }
+            let names = explicitNames ?? StepFactory.splitColumnNames(for: srcName, count: splitValuesByColumn.count,
+                                                                      existing: table.columns.map(\.name))
+            let output = zip(names, splitValuesByColumn).map { name, values in
+                TableColumn(name: name, data: ColumnBuilder.strings(values))
             }
-
-            // Các cột mới thay thế tại srcIdx
-            for c in 0..<targetNames.count {
-                let newIdx = newColumns.count
-                let colData = ColumnBuilder.strings(splitValuesByColumn[c])
-                newColumns.append(TableColumn(name: targetNames[c], data: colData))
+            let before = Array(0..<srcIdx)
+            let after = Array((srcIdx + 1)..<table.columns.count)
+            let sources: [Int?] = before.map(Optional.some) + Array(repeating: nil, count: output.count) + after.map(Optional.some)
+            let columns = before.map { table.columns[$0] } + output + after.map { table.columns[$0] }
+            var errors: [Int: [Int: String]] = [:]
+            for (index, source) in sources.enumerated() {
+                if let source { errors[index] = table.errorMask[source] }
+                else if !splitErrors.isEmpty { errors[index] = splitErrors }
             }
-
-            // Cột sau srcIdx
-            for i in (srcIdx + 1)..<table.columns.count {
-                let newIdx = newColumns.count
-                newColumns.append(table.columns[i])
-                if let errs = table.errorMask[i] { newMask[newIdx] = errs }
-            }
-
-            return .table(try TableData(columns: newColumns, errorMask: newMask))
+            return .table(try table.keeping(columns: columns, sources: sources, errorMask: errors))
         },
 
         // [SUY ĐOÁN]

@@ -121,7 +121,7 @@ struct DialogSnapshotsTests {
             let view = QueryEditorWindow(
                 state: qeState,
                 existingTableNames: [],
-                onApply: {},
+                onApply: { _ in },
                 onClose: {},
                 scrollable: false,
                 initialTab: .home,

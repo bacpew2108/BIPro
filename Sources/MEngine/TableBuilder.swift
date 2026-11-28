@@ -26,7 +26,9 @@ public enum MTables {
             if let deferred = cells[row] as? MDeferred { return deferred.value }
             return .null
         }
-        return value(table.value(row: row, column: column))
+        let stored = table.value(row: row, column: column)
+        if case .dateTime(let serial) = stored, table.columns[column].sourceType == .date { return .date(serial) }
+        return value(stored)
     }
 
     /// Một hàng thành bản ghi `[Cột = giá trị, ...]`.
@@ -114,7 +116,22 @@ public enum MTables {
                 columns.append(TableColumn(name: name, data: ColumnBuilder.strings(labels)))
                 continue
             }
-            columns.append(TableColumn(name: name, data: try column(values, type: types[index], name: name)))
+            let data = try column(values, type: types[index], name: name)
+            var sourceType: MSourceType?
+            if data.type == .dateTime {
+                let declaredKind = types[index]?.kind
+                let canInfer = declaredKind == nil || declaredKind == .any || declaredKind == .anynonnull
+                let onlyDates = canInfer && values.allSatisfy {
+                    if case .date = $0 { return true }
+                    return $0 == .null
+                }
+                if declaredKind == .date || onlyDates {
+                    sourceType = .date
+                } else {
+                    sourceType = .dateTime
+                }
+            }
+            columns.append(TableColumn(name: name, data: data, sourceType: sourceType))
         }
         do {
             return try TableData(columns: columns, errorMask: mask, nested: nested, structured: structured)

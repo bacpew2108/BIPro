@@ -40,7 +40,7 @@ extension DocumentState {
         let (refreshed, initialSummary) = await RefreshCoordinator.evaluateAll(
             metadata: metadata,
             existingTable: { name in
-                (try? ws.table(name)).flatMap(TableDataEncoding.tableData(from:))
+                (try? ws.table(name)).flatMap { TableDataEncoding.tableData(from: $0) }
             },
             progress: progress
         )

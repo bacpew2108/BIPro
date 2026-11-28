@@ -1,5 +1,23 @@
 # BI Pro: trạng thái làm việc
 
+**Bản hiện tại: 0.3 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.3.0`, build `131`.
+
+**Hoàn tất plan sửa Power Query Editor, 2026-11-28.** Chưa áp dụng đóng editor và giữ bản nháp trong tài liệu đang mở, với nút Apply và Discard ở báo cáo. Replace và bộ lọc giữ riêng Date/DateTime. Đã sửa M của Keep Duplicates, Remove Blank Rows và Split theo chuyển tiếp. Desktop 2.160.1151.0 qua 17/17 phép kiểm biến đổi và mở đúng cả hai PBIX có truy vấn trung gian tắt Enable load. Qua 169 ca Swift liên quan và bốn ca XCUITest. Bản đóng gói ở `build/pq-closeout-0.3-beta/BI Pro.app`. Quan sát tại [pq-editor-closeout.md](phase-f-evidence/pq-editor-closeout.md).
+
+**Split Column, 2026-11-28.** Ribbon Home và Transform có thêm tách theo vị trí và bốn kiểu chuyển tiếp giữa chữ hoa, chữ thường, chữ số và ký tự khác. Vị trí bắt đầu từ 0. Khi tách theo chuyển tiếp, số cột được tính từ dòng có nhiều phần nhất. Tên cột mới tránh tên đã có, giá trị null và lỗi từng ô được giữ. Qua 72 ca Swift liên quan và hai ca XCUITest trên macOS. Bản đóng gói ở `build/pq-split-0.3-beta/BI Pro.app`.
+
+**Keep Rows và Remove Rows, 2026-11-28.** Thêm giữ dòng cuối, phạm vi, dòng trùng và dòng lỗi. Thêm xoá dòng cuối, xen kẽ, dòng trống và dòng lỗi. Hộp nhập vị trí đánh số từ 1 và đổi sang offset từ 0 trong M. Giữ hoặc xoá lỗi xét các cột đã chọn. Xoá dòng trống loại các dòng chỉ có null hoặc chuỗi rỗng, giữ số 0, false và ô lỗi. Qua 67 ca Swift liên quan và hai ca giao diện. Bản đóng gói ở `build/pq-rows-0.3-beta/BI Pro.app`.
+
+**Unpivot Columns, 2026-11-28.** Ribbon có đủ ba lựa chọn. Unpivot Columns và Unpivot Other Columns tự xoay thêm cột mới khi nguồn thay đổi. Unpivot Only Selected Columns lưu danh sách cột cần xoay, nên cột mới được giữ riêng. Nếu tên `Attribute` hoặc `Value` đã có trong các cột giữ lại, editor sinh tên thay thế. Giá trị từ các cột cùng kiểu giữ kiểu đó. Khi số, ngày và văn bản cùng vào `Value`, BI Pro dùng văn bản với phần số giữ độ chính xác. Qua 59 ca Swift liên quan và ba ca giao diện kiểm mã M, kích thước preview và Undo. Bản đóng gói ở `build/pq-unpivot-0.3-beta/BI Pro.app`.
+
+**Pivot Column, 2026-11-28.** Chọn một cột làm tiêu đề, sau đó chọn cột giá trị và phép tổng hợp trong cùng hộp thoại. Có Tổng, Trung bình, Trung vị, Nhỏ nhất, Lớn nhất, hai cách đếm và Không tổng hợp. Với cột tiêu đề dạng số, editor sinh M đổi giá trị sang văn bản trước khi xoay. Qua 45 ca Swift liên quan và ca giao diện `UI-PQ-012` trên macOS, xác nhận chọn `Qty` và Maximum tạo `List.Max`. Bản đóng gói ở `build/pq-pivot-0.3-beta/BI Pro.app`.
+
+**Đối chiếu Power Query trên VM, 2026-11-28.** Power BI Desktop 2.159.1231.0 mở được cả hai PBIX mẫu do BI Pro lưu trước và sau Apply. Hai bảng khớp thứ tự và kiểu cột, từng giá trị và toàn bộ mã M với PBIX gốc. Giữ hai dòng đầu của `PQSource` đổi ID của `PQDependent` từ `[2, 3]` thành `[1, 2]`, với mã M của bảng phụ thuộc giữ nguyên. Applied Steps trên Desktop hiển thị đủ bảy bước của truy vấn nguồn và preview có ba cột, hai dòng. Ca Swift `QueryDesktopRoundTripTests` tạo lại hai mẫu. Kết quả đối chiếu và ảnh ở `build/pq-desktop-check/`.
+
+**Power Query Editor, 2026-11-27.** Apply giữ editor mở, còn Close & Apply áp dụng rồi đóng. Preview đọc kết quả của bước đã chọn và cho biết khi nguồn gốc không truy cập được. Có thể sửa đường dẫn trong Advanced Editor. Ribbon có thêm Choose Columns, Move, Duplicate Column và Using Locale. Bộ lọc và Replace dùng kiểu của cột. Khi áp dụng, bảng phụ thuộc được tính lại và một lỗi truy vấn chặn cả lần cập nhật. Đã qua 116 ca Swift liên quan và ba ca giao diện Power Query. Kiểm thử bao gồm preview 1.000 dòng, áp dụng đủ dữ liệu và lưu rồi mở lại PBIX trên macOS. Bản đóng gói riêng nằm ở `build/pq-0.3-beta/BI Pro.app`.
+
+**2026-11-27:** Đã xử lý NB-002, NB-005, NB-007, NB-008, NB-010 và NB-011. Release 1.3.0 qua 8/8 mẫu Quick Measure, kiểm tooltip ba nút và hai ca hồi quy NB-013 cho thanh công thức Power Query mở rộng và ô SQL. JSON nạp 203 dòng từ `orders.json`. Ba lệnh tạo trong Model view mở đúng bản nháp ở Table view. `swift test --no-parallel` qua với 2.634 ca. Sổ phủ có 579 mục và không còn mục cách ly. PostgreSQL 16 qua kiểm thử nạp trên máy chủ cục bộ. Finder hiện Quick Look và sinh thumbnail. `automationmodetool` báo có thể bật Automation Mode mà không cần xác thực. Lượt audit trước khi người dùng thu hẹp phạm vi đạt 23/29. Năm ca visual bị gián đoạn khi XCUITest mất kết nối hoặc quyền. Sau khi chỉnh bộ quét để luôn mở Report lúc khởi động và đóng menu trước khi tiếp tục, hai ca chạy riêng Report View và Table Column Tools đều đạt. Từ đây chỉ kiểm những phần đã sửa.
+
 Cập nhật: 2026-11-25 (**đang làm Phase I, UI test bằng Xcode: Phase 1–8 xong, **Phase 9 (quét Ribbon) làm dở: sổ phủ 472 mục (82 covered, 16 quarantined), chờ người dùng quyết định (cổng 2)**, xem mục Phase I bên dưới; mốc trước: **Phase H — Giao diện giống Power BI Desktop 2.159 (v1.3.0) đã hoàn tất 86/87 tác vụ tự động**, còn cổng con người **T086** tại `build/h-out/gate/CHECKLIST.md`; qua **2 537/2 537** unit test, **119/119** golden nặng release, đóng gói `build/BI Pro.app` **v1.3.0** + `codesign --verify --deep --strict` đạt; đã commit 73e0019 + sửa 5 lỗi phát hiện khi bấm thử app thật: nút Share lặp, Ribbon cụt/đè nút `^` ở Model, lệch song ngữ, nhãn nút menu bị ngang; chưa push). 2026-11-23: sửa khởi động — mở app trực tiếp giờ hiện màn hình Khởi động (thẻ Blank report/Excel/nguồn khác) thay vì tự tạo "Không tên.pbix"; lỗi app chạy mà không có cửa sổ do `launchIsDefaultUserInfoKey` đôi khi `false` nên thêm lần kiểm chốt sau 1,5 s. Thêm hộp **Manage relationships** (danh sách quan hệ, Sửa trong sơ đồ, Xoá) vì nút cũ ở view Model không làm gì; ribbon Model giờ vừa khít 1600 pt.
 
 *(Nhật ký chi tiết Phase A–G trước ngày 2026-11-21 đã được lưu trữ nguyên văn tại `docs/HISTORY.md`.)*
@@ -83,7 +101,7 @@ Cập nhật: 2026-11-25 (**đang làm Phase I, UI test bằng Xcode: Phase 1–
   ```
 - Xuất ảnh đối chiếu Phase H: `BIPRO_H_RENDER=1 swift test --no-parallel --filter ParityRenderTests` (xuất vào `build/h-out/`).
 - Đo hiệu năng truy vấn chậm: `zsh scripts/e3-loop.sh` (so byte với `build/e3-base/`).
-- Đóng gói ứng dụng: `zsh scripts/build-app.sh release` (tạo `build/BI Pro.app` v1.3.0 kèm `AppIcon.icns` và 2 extension Quick Look).
+- Đóng gói ứng dụng bằng `zsh scripts/build-app.sh release`. Lệnh tạo `build/BI Pro.app` 0.3 Beta kèm `AppIcon.icns` và hai extension Quick Look.
 - Lỗi SIGBUS sau khi sửa struct dùng chung: xoá `.build` rồi build lại.
 
 ## Việc tiếp theo

@@ -7,9 +7,12 @@ import PBIXKit
 
 enum TableDataEncoding {
     /// `nil` khi bảng rỗng cột hoặc tên cột không hợp lệ (trùng, rỗng): khi đó Query Editor xem trước báo thiếu dữ liệu.
-    static func tableData(from columns: [DecodedColumn]) -> TableData? {
+    static func tableData(from columns: [DecodedColumn], dateColumns: Set<String> = []) -> TableData? {
         guard !columns.isEmpty else { return nil }
-        let converted = columns.map { TableColumn(name: $0.name, data: data(of: $0)) }
+        let converted = columns.map { column in
+            let sourceType: MSourceType? = column.dataType == .dateTime && dateColumns.contains(column.name) ? .date : nil
+            return TableColumn(name: column.name, data: data(of: column), sourceType: sourceType)
+        }
         return try? TableData(columns: converted)
     }
 

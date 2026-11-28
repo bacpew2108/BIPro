@@ -7,7 +7,7 @@
 // - keepTopRows, filterEquals → Home ▸ Keep Rows ⌄ · removeTopRows, removeDuplicates → Home ▸ Remove Rows ⌄
 // - changeType* → Data Type ⌄ (Home, Transform) · promoteHeaders → Use First Row as Headers (Home, Transform)
 // - replaceValue → Home ▸ Replace Values; Transform ▸ Replace Values ⌄ (cùng replaceErrors)
-// - fillDown, fillUp → Transform ▸ Fill ⌄ · unpivotOtherColumns → Transform ▸ Unpivot Columns ⌄
+// - fillDown, fillUp → Transform ▸ Fill ⌄ · các lệnh unpivot → Transform ▸ Unpivot Columns ⌄
 // - format* → Transform ▸ Format ⌄ · extract* → Transform ▸ Extract ⌄ · date* → Transform ▸ Date ⌄
 // - split* → Split Column ⌄ (Home, Transform) · groupByCount → Group By (Home, Transform)
 // - addIndexColumn* → Add Column ▸ Index Column ⌄ · addCustomColumn → Custom Column
@@ -141,11 +141,17 @@ enum PQRibbonCatalog {
         entry(.changeTypeDecimal, "Số thập phân", "Decimal Number"), entry(.changeTypeWholeNumber, "Số nguyên", "Whole Number"),
         entry(.changeTypeDateTime, "Ngày giờ", "Date/Time"), entry(.changeTypeDate, "Ngày", "Date"),
         entry(.changeTypeText, "Văn bản", "Text"), entry(.changeTypeLogical, "Đúng-Sai", "True/False"),
+        entry(.changeTypeUsingLocale, "Dùng thiết đặt vùng…", "Using Locale…", separator: true),
     ]
 
     private static let splitEntries: [PQMenuEntry] = [
         entry(.splitByDelimiter, "Theo dấu phân cách…", "By Delimiter…"),
         entry(.splitByNumberOfChars, "Theo số ký tự…", "By Number of Characters…"),
+        entry(.splitByPositions, "Theo vị trí…", "By Positions…"),
+        entry(.splitLowercaseToUppercase, "Từ chữ thường sang chữ hoa", "By Lowercase to Uppercase", separator: true),
+        entry(.splitUppercaseToLowercase, "Từ chữ hoa sang chữ thường", "By Uppercase to Lowercase"),
+        entry(.splitDigitToNonDigit, "Từ chữ số sang ký tự khác", "By Digit to Non-Digit"),
+        entry(.splitNonDigitToDigit, "Từ ký tự khác sang chữ số", "By Non-Digit to Digit"),
     ]
 
     private static func extractEntries(adding: Bool) -> [PQMenuEntry] {
@@ -222,16 +228,25 @@ enum PQRibbonCatalog {
                     b("BI Pro chưa hỗ trợ xoá hay nhân bản truy vấn", "Deleting or duplicating queries is not yet supported in BI Pro")),
             ]),
             group("home.manageColumns", "Quản lý cột", "Manage Columns", [
-                off("home.chooseColumns", "Chọn cột", "Choose Columns", "rectangle.grid.1x2", size: .large, chevron: true,
-                    b("BI Pro chưa hỗ trợ chọn cột; dùng Xoá cột", "Choosing columns is not yet supported; use Remove Columns")),
+                item("home.chooseColumns", "Chọn cột", "Choose Columns", "rectangle.grid.1x2", size: .large, .button(.command(.chooseColumns))),
                 item("home.removeColumns", "Xoá cột", "Remove Columns", "xmark.bin", size: .large, .button(.command(.removeColumns))),
             ]),
             group("home.reduceRows", "Giảm dòng", "Reduce Rows", [
                 menu("home.keepRows", "Giữ dòng", "Keep Rows", "arrow.up.to.line", size: .large, [
-                    entry(.keepTopRows, "Giữ N dòng đầu…", "Keep Top Rows…"), entry(.filterEquals, "Lọc theo giá trị…", "Filter Rows…"),
+                    entry(.keepTopRows, "Giữ N dòng đầu…", "Keep Top Rows…"),
+                    entry(.keepBottomRows, "Giữ N dòng cuối…", "Keep Bottom Rows…"),
+                    entry(.keepRowRange, "Giữ một khoảng dòng…", "Keep Range of Rows…"),
+                    entry(.keepDuplicates, "Giữ dòng trùng", "Keep Duplicates", separator: true),
+                    entry(.keepErrorRows, "Giữ dòng lỗi", "Keep Errors"),
+                    entry(.filterEquals, "Lọc theo giá trị…", "Filter Rows…", separator: true),
                 ]),
                 menu("home.removeRows", "Xoá dòng", "Remove Rows", "arrow.down.to.line", size: .large, [
-                    entry(.removeTopRows, "Xoá N dòng đầu…", "Remove Top Rows…"), entry(.removeDuplicates, "Xoá dòng trùng", "Remove Duplicates"),
+                    entry(.removeTopRows, "Xoá N dòng đầu…", "Remove Top Rows…"),
+                    entry(.removeBottomRows, "Xoá N dòng cuối…", "Remove Bottom Rows…"),
+                    entry(.removeAlternateRows, "Xoá dòng xen kẽ…", "Remove Alternate Rows…"),
+                    entry(.removeDuplicates, "Xoá dòng trùng", "Remove Duplicates", separator: true),
+                    entry(.removeBlankRows, "Xoá dòng trống", "Remove Blank Rows"),
+                    entry(.removeErrorRows, "Xoá dòng lỗi", "Remove Errors"),
                 ]),
             ]),
             group("home.sort", "Sắp xếp", "Sort", [
@@ -280,9 +295,14 @@ enum PQRibbonCatalog {
                 ]),
                 item("transform.pivot", "Xoay cột", "Pivot Column", "tablecells", .button(.command(.pivot))),
                 menu("transform.unpivot", "Bỏ xoay cột", "Unpivot Columns", "tablecells.badge.ellipsis", [
+                    entry(.unpivotColumns, "Bỏ xoay cột", "Unpivot Columns"),
                     entry(.unpivotOtherColumns, "Bỏ xoay các cột khác", "Unpivot Other Columns"),
+                    entry(.unpivotSelectedColumns, "Chỉ bỏ xoay cột đã chọn", "Unpivot Only Selected Columns"),
                 ]),
-                off("transform.move", "Di chuyển", "Move", "arrow.left.arrow.right", chevron: true, noTransform),
+                menu("transform.move", "Di chuyển", "Move", "arrow.left.arrow.right", [
+                    entry(.moveLeft, "Sang trái", "Left"), entry(.moveRight, "Sang phải", "Right"),
+                    entry(.moveToBeginning, "Về đầu", "To Beginning"), entry(.moveToEnd, "Về cuối", "To End"),
+                ]),
                 off("transform.convertToList", "Chuyển thành danh sách", "Convert to List", "list.bullet", noTransform),
             ]),
             group("transform.textColumn", "Cột văn bản", "Text Column", [
@@ -317,7 +337,7 @@ enum PQRibbonCatalog {
                 menu("add.indexColumn", "Cột chỉ mục", "Index Column", "list.number", [
                     entry(.addIndexColumnFrom0, "Từ 0", "From 0"), entry(.addIndexColumnFrom1, "Từ 1", "From 1"),
                 ]),
-                off("add.duplicateColumn", "Nhân đôi cột", "Duplicate Column", "plus.square.on.square", noTransform),
+                item("add.duplicateColumn", "Nhân đôi cột", "Duplicate Column", "plus.square.on.square", .button(.command(.duplicateColumn))),
             ]),
             group("add.text", "Chung", "General", [
                 off("add.format", "Định dạng", "Format", "textformat", size: .large, chevron: true, noTransform),

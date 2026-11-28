@@ -19,6 +19,9 @@ struct ShellView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 RibbonView(state: state)
+                if let editor = state.deferredQueryEditorState {
+                    pendingQueryBanner(isApplying: editor.isApplying)
+                }
                 HStack(spacing: 0) {
                     Rail(state: state)
                     workspace
@@ -83,7 +86,7 @@ struct ShellView: View {
         .sheet(isPresented: Binding(get: { state.queryEditorState != nil }, set: { if !$0 { state.closeQueryEditor() } })) {
             if let editor = state.queryEditorState {
                 QueryEditorWindow(state: editor, existingTableNames: state.existingTableNames,
-                                  onApply: { state.applyQueryEditor() }, onClose: { state.closeQueryEditor() })
+                                  onApply: { state.applyQueryEditor(closeAfterApplying: $0) }, onClose: { state.closeQueryEditor() })
                     .frame(width: QueryEditorSizing.size(for: state.windowSize).width, height: QueryEditorSizing.size(for: state.windowSize).height)
                     .preferredColorScheme(preferences.preferredColorScheme)
                     // SC-008: chỉ đóng qua nút "Đóng" (Esc), nút này hỏi "Pending changes" khi còn thay đổi chưa áp dụng.
@@ -126,6 +129,28 @@ struct ShellView: View {
             }
         }
         .modifier(Wave4SheetsModifier(state: state, colorScheme: preferences.preferredColorScheme))
+    }
+
+    private func pendingQueryBanner(isApplying: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(DS.Palette.warning)
+                .accessibilityHidden(true)
+            Text(isApplying ? bi("Đang áp dụng truy vấn…", "Applying queries…")
+                            : bi("Có thay đổi truy vấn chưa áp dụng.", "Query changes are pending."))
+                .font(DS.Typeface.body)
+            Spacer()
+            Button(bi("Áp dụng thay đổi", "Apply Changes")) { state.applyQueryEditor() }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier(AXID.pqPending("apply"))
+            Button(bi("Bỏ thay đổi", "Discard Changes")) { state.discardDeferredQueryChanges() }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier(AXID.pqPending("discard"))
+        }
+        .disabled(isApplying)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(DS.Palette.warning.opacity(0.10))
     }
 
     @ViewBuilder private var workspace: some View {

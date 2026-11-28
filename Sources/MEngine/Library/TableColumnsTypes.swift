@@ -4,16 +4,82 @@ import Foundation
 import ColumnStore
 
 enum TableColumnsTypesHelper {
+    private static let localeNames = Set(Locale.availableIdentifiers.map { $0.lowercased().replacingOccurrences(of: "-", with: "_") })
+
+    static func locale(from value: MValue) throws -> Locale? {
+        let culture: MValue
+        if case .record(let fields) = value {
+            culture = fields.first { $0.name == "Culture" }?.value ?? .null
+        } else {
+            culture = value
+        }
+        if case .null = culture { return nil }
+        guard case .text(let identifier) = culture,
+              identifier.isEmpty || localeNames.contains(identifier.lowercased().replacingOccurrences(of: "-", with: "_")) else {
+            throw MError.expression(lt("Table.TransformColumnTypes: thiết đặt vùng không hợp lệ", "Table.TransformColumnTypes: invalid culture"))
+        }
+        return Locale(identifier: identifier.isEmpty ? "en_US_POSIX" : identifier)
+    }
+
     static func transformColumn(
         col: TableColumn,
         colIdx: Int,
         targetType: MType,
         table: TableData,
+        locale: Locale?,
         newErrorMask: inout [Int: [Int: String]]
     ) throws -> TableColumn {
         let rowCount = table.rowCount
         let existingErrors = table.errorMask[colIdx] ?? [:]
         var colErrors: [Int: String] = existingErrors
+
+        func number(_ text: String) -> Double? {
+            let grouping = locale?.groupingSeparator ?? ","
+            let decimal = locale?.decimalSeparator ?? "."
+            let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: grouping, with: "")
+                .replacingOccurrences(of: decimal, with: ".")
+            guard let number = Double(normalized), number.isFinite else { return nil }
+            return number
+        }
+
+        let dateFormats: [DateFormatter]
+        if let locale, targetType.kind == .date || targetType.kind == .datetime || targetType.kind == .datetimezone {
+            dateFormats = [DateFormatter.Style.medium, .short, .none].map { timeStyle in
+                let formatter = DateFormatter()
+                formatter.locale = locale
+                formatter.calendar = Calendar(identifier: .gregorian)
+                formatter.timeZone = TimeZone(secondsFromGMT: 0)
+                formatter.dateStyle = .short
+                formatter.timeStyle = timeStyle
+                return formatter
+            }
+        } else {
+            dateFormats = []
+        }
+
+        let isoDateFormats: [DateFormatter]
+        if !dateFormats.isEmpty {
+            isoDateFormats = ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd", "yyyy/MM/dd"].map { format in
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = TimeZone(secondsFromGMT: 0)
+                formatter.dateFormat = format
+                return formatter
+            }
+        } else {
+            isoDateFormats = []
+        }
+
+        func dateSerial(_ text: String) -> Double? {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if locale == nil { return ValueDateHelper.parseDateString(trimmed) }
+            let startsWithYear = trimmed.prefix(while: \.isNumber).count == 4
+            for formatter in (startsWithYear ? isoDateFormats : dateFormats) {
+                if let date = formatter.date(from: trimmed) { return date.timeIntervalSince1970 / 86_400 + 25_569 }
+            }
+            return nil
+        }
 
         let newColumnData: ColumnData
 
@@ -52,8 +118,7 @@ enum TableColumnsTypesHelper {
                     if trimmed.isEmpty {
                         vals.append(nil)
                     } else {
-                        let cleaned = trimmed.replacingOccurrences(of: ",", with: "")
-                        if let d = Double(cleaned), d == d.rounded() && abs(d) < 9.2e18 {
+                        if let d = number(trimmed), d == d.rounded() && abs(d) < 9.2e18 {
                             vals.append(Int64(d))
                         } else {
                             colErrors[r] = "DataFormat.Error: We couldn't convert to Number. Details: \(s)"
@@ -92,8 +157,7 @@ enum TableColumnsTypesHelper {
                     if trimmed.isEmpty {
                         vals.append(nil)
                     } else {
-                        let cleaned = trimmed.replacingOccurrences(of: ",", with: "")
-                        if let d = Double(cleaned) {
+                        if let d = number(trimmed) {
                             vals.append(d)
                         } else {
                             colErrors[r] = "DataFormat.Error: We couldn't convert to Number. Details: \(s)"
@@ -124,11 +188,12 @@ enum TableColumnsTypesHelper {
                 case .currency(let c):
                     vals.append(c)
                 case .number(let d):
-                    vals.append(Int64((d * 10_000).rounded()))
+                    let scaled = Int64(exactly: (d * 10_000).rounded())
+                    if scaled == nil { colErrors[r] = "DataFormat.Error: We couldn't convert to Currency. Details: \(d)" }
+                    vals.append(scaled)
                 case .text(let s):
-                    let cleaned = s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
-                    if let d = Double(cleaned) {
-                        vals.append(Int64((d * 10_000).rounded()))
+                    if let d = number(s), let scaled = Int64(exactly: (d * 10_000).rounded()) {
+                        vals.append(scaled)
                     } else {
                         colErrors[r] = "DataFormat.Error: We couldn't convert to Currency. Details: \(s)"
                         vals.append(nil)
@@ -157,7 +222,7 @@ enum TableColumnsTypesHelper {
                 case .dateTime(let d):
                     vals.append(floor(d)) // [SUY ĐOÁN phần giờ]: bỏ phần giờ
                 case .text(let s):
-                    if let serial = ValueDateHelper.parseDateString(s) {
+                    if let serial = dateSerial(s) {
                         vals.append(floor(serial))
                     } else {
                         colErrors[r] = "DataFormat.Error: We couldn't convert to Date. Details: \(s)"
@@ -185,7 +250,7 @@ enum TableColumnsTypesHelper {
                 case .dateTime(let d), .date(let d):
                     vals.append(d)
                 case .text(let s):
-                    if let serial = ValueDateHelper.parseDateString(s) {
+                    if let serial = dateSerial(s) {
                         vals.append(serial)
                     } else {
                         colErrors[r] = "DataFormat.Error: We couldn't convert to DateTime. Details: \(s)"
@@ -286,6 +351,11 @@ enum TableColumnsTypesHelper {
             newErrorMask.removeValue(forKey: colIdx)
         }
 
-        return TableColumn(name: col.name, data: newColumnData)
+        let sourceType: MSourceType? = switch targetType.kind {
+        case .date: .date
+        case .datetime: .dateTime
+        default: nil
+        }
+        return TableColumn(name: col.name, data: newColumnData, sourceType: sourceType)
     }
 }

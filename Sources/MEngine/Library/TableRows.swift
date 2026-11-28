@@ -267,8 +267,33 @@ public enum TableRowsLibrary {
             let start = min(offset, table.rowCount)
             let count = try args.optional(2).flatMap(MOperators.number).map { try MInt.from($0, "Table.Range") } ?? (table.rowCount - start)
             guard count >= 0 else { throw MError.expression(lt("Table.Range: count không được âm", "Table.Range: count can't be negative")) }
-            let end = min(start + count, table.rowCount)
+            let end = start + min(count, table.rowCount - start)
             return .table(try TableRowsHelper.sliceRows(table: table, rowIndices: Array(start..<end)))
+        },
+
+        MFunction(
+            name: "Table.AlternateRows",
+            parameters: ["table", "offset", "skip", "take"].map { MParameter(name: $0) },
+            observed: false
+        ) { args in
+            let function = "Table.AlternateRows"
+            let table = try args.table(0, function)
+            let offset = try MInt.from(args.number(1, function), function)
+            let skip = try MInt.from(args.number(2, function), function)
+            let take = try MInt.from(args.number(3, function), function)
+            guard offset >= 0, skip >= 0, take >= 0, skip > 0 || take > 0 else {
+                throw MError.expression(lt("Vị trí và số dòng phải không âm, ít nhất phải giữ hoặc xoá một dòng mỗi lượt.",
+                                           "The offset and row counts must be nonnegative, with at least one row kept or removed each cycle."))
+            }
+            var start = min(offset, table.rowCount)
+            var kept = Array(0..<start)
+            while start < table.rowCount {
+                start += min(skip, table.rowCount - start)
+                let end = start + min(take, table.rowCount - start)
+                kept.append(contentsOf: start..<end)
+                start = end
+            }
+            return .table(try TableRowsHelper.sliceRows(table: table, rowIndices: kept))
         },
 
         MFunction(
@@ -363,7 +388,7 @@ public enum TableRowsLibrary {
                     }
                 }
                 let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData))
+                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
@@ -401,7 +426,7 @@ public enum TableRowsLibrary {
                     }
                 }
                 let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData))
+                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
@@ -439,7 +464,7 @@ public enum TableRowsLibrary {
                     }
                 }
                 let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData))
+                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
@@ -498,7 +523,7 @@ public enum TableRowsLibrary {
                     }
                 }
                 let newColData = try MTables.column(newVals, type: MType(col.data.type.mTypeKind), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData))
+                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
             return .table(try TableData(columns: newColumns, errorMask: newMask))

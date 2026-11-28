@@ -15,7 +15,7 @@ enum TableRowsHelper {
         for col in table.columns {
             let data = col.data
             let slicedData: ColumnData = sliceColumn(data: data, rowIndices: rowIndices)
-            newColumns.append(TableColumn(name: col.name, data: slicedData))
+            newColumns.append(TableColumn(name: col.name, data: slicedData, sourceType: col.sourceType))
         }
 
         // Dịch chuyển errorMask

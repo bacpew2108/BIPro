@@ -4,17 +4,28 @@ import MEngine
 
 // MARK: - Popover Parameter Sheet / View
 
+struct QueryFilterValue {
+    let label: String
+    let literal: MLiteral
+    let count: Int
+}
+
 enum PopoverCommandType {
-    case keepTopRows
-    case removeTopRows
+    case rowCount
+    case rowRange
+    case alternateRows
     case replaceValue
     case replaceErrors
     case splitByDelimiter
     case splitByNumberOfChars
+    case splitByPositions
     case charCount
     case singleDelimiter
     case betweenDelimiters
-    case filterEquals(distribution: [ProfileBucket], columnType: DAXType)
+    case filterEquals([QueryFilterValue])
+    case chooseColumns
+    case changeTypeUsingLocale
+    case pivot
 }
 
 struct QueryCommandPopoverView: View {
@@ -28,6 +39,8 @@ struct QueryCommandPopoverView: View {
 
     // Local form states
     @State private var rowCountText: String = "10"
+    @State private var firstRowText: String = "1"
+    @State private var rowsToKeepText: String = "1"
     @State private var replaceOldText: String = ""
     @State private var replaceNewText: String = ""
     @State private var replaceErrorText: String = "0"
@@ -35,7 +48,13 @@ struct QueryCommandPopoverView: View {
     @State private var endDelimiterText: String = ")"
     @State private var charCountText: String = "3"
     @State private var splitCountText: String = "2"
-    @State private var selectedFilterLabels: Set<String> = []
+    @State private var splitPositionsText: String = "0,3"
+    @State private var selectedFilterIndices: Set<Int> = []
+    @State private var keptColumns: Set<String> = []
+    @State private var localeColumnType: MColumnType = .decimal
+    @State private var culture = "en-US"
+    @State private var pivotValueColumn: String?
+    @State private var pivotAggregation: PivotAggregation?
 
     init(
         command: QueryRibbonCommand,
@@ -54,8 +73,15 @@ struct QueryCommandPopoverView: View {
         self.onCommit = onCommit
         self.onCancel = onCancel
 
-        if case .filterEquals(let distribution, _) = type {
-            _selectedFilterLabels = State(initialValue: Set(distribution.prefix(20).map(\.label)))
+        if case .filterEquals(let options) = type {
+            _selectedFilterIndices = State(initialValue: Set(options.indices))
+        }
+        _keptColumns = State(initialValue: Set(allColumns))
+        if case .alternateRows = type {
+            _rowCountText = State(initialValue: "1")
+        }
+        if case .pivot = type {
+            _pivotValueColumn = State(initialValue: allColumns.first { !selectedColumns.contains($0) })
         }
     }
 
@@ -66,8 +92,15 @@ struct QueryCommandPopoverView: View {
             allColumns: allColumns
         )
         switch type {
-        case .keepTopRows, .removeTopRows:
+        case .rowCount:
             ctx.rowCount = Int(rowCountText)
+        case .rowRange:
+            ctx.firstRow = Int(firstRowText)
+            ctx.rowCount = Int(rowCountText)
+        case .alternateRows:
+            ctx.firstRow = Int(firstRowText)
+            ctx.rowCount = Int(rowCountText)
+            ctx.alternateKeepRows = Int(rowsToKeepText)
         case .replaceValue:
             ctx.replaceOld = replaceOldText
             ctx.replaceNew = replaceNewText
@@ -79,6 +112,10 @@ struct QueryCommandPopoverView: View {
         case .splitByNumberOfChars:
             ctx.charCount = Int(charCountText)
             ctx.splitColumnCount = Int(splitCountText)
+        case .splitByPositions:
+            let parts = splitPositionsText.split(separator: ",", omittingEmptySubsequences: false)
+            let positions = parts.compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            if positions.count == parts.count { ctx.splitPositions = positions }
         case .charCount:
             ctx.charCount = Int(charCountText)
         case .singleDelimiter:
@@ -86,9 +123,18 @@ struct QueryCommandPopoverView: View {
         case .betweenDelimiters:
             ctx.delimiter = delimiterText
             ctx.endDelimiter = endDelimiterText
-        case .filterEquals(_, let colType):
-            let literals = buildFilterLiterals(colType: colType)
-            ctx.filterValues = literals.isEmpty ? nil : literals
+        case .filterEquals(let options):
+            if selectedFilterIndices.count != options.count {
+                ctx.filterValues = options.indices.filter { selectedFilterIndices.contains($0) }.map { options[$0].literal }
+            }
+        case .chooseColumns:
+            ctx.selectedColumns = allColumns.filter { keptColumns.contains($0) }
+        case .changeTypeUsingLocale:
+            ctx.localeColumnType = localeColumnType
+            ctx.culture = culture.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .pivot:
+            ctx.pivotValueColumn = pivotValueColumn
+            ctx.pivotAggregation = currentPivotAggregation
         }
         return ctx
     }
@@ -97,23 +143,9 @@ struct QueryCommandPopoverView: View {
         command.stepCommand(context: currentContext)
     }
 
-    private func buildFilterLiterals(colType: DAXType) -> [MLiteral] {
-        var literals: [MLiteral] = []
-        for label in selectedFilterLabels {
-            if colType == .integer || colType == .double {
-                if let d = Double(label) {
-                    literals.append(.number(d))
-                }
-            } else {
-                literals.append(.text(label))
-            }
-        }
-        return literals
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(command.title)
+            Text(bi(command.title, command.localizedTitle(language: .en)))
                 .font(DS.Typeface.headlineSmall)
                 .foregroundStyle(DS.Palette.label)
 
@@ -146,22 +178,48 @@ struct QueryCommandPopoverView: View {
 
     private var popoverWidth: CGFloat {
         switch type {
-        case .filterEquals: return 280
+        case .filterEquals, .chooseColumns, .changeTypeUsingLocale, .splitByPositions: return 300
+        case .pivot: return 360
         default: return 240
+        }
+    }
+
+    private var pivotValueType: DAXType? { pivotValueColumn.flatMap { columnTypes[$0] } }
+
+    private var currentPivotAggregation: PivotAggregation {
+        if let pivotAggregation, pivotAggregation.isAvailable(for: pivotValueType) { return pivotAggregation }
+        return PivotAggregation.sum.isAvailable(for: pivotValueType) ? .sum : .countAll
+    }
+
+    private func parameterField(_ label: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(DS.Typeface.labelSmall)
+                .foregroundStyle(DS.Palette.secondaryLabel)
+            TextField(label, text: text, prompt: Text(""))
+                .accessibilityLabel(label)
+                .textFieldStyle(.roundedBorder)
+                .font(DS.Typeface.body)
         }
     }
 
     @ViewBuilder
     private var contentFields: some View {
         switch type {
-        case .keepTopRows, .removeTopRows:
-            VStack(alignment: .leading, spacing: 4) {
-                Text(bi("Số dòng:", "Number of rows:"))
-                    .font(DS.Typeface.labelSmall)
-                    .foregroundStyle(DS.Palette.secondaryLabel)
-                TextField(bi("Ví dụ: 10", "Example: 10"), text: $rowCountText)
-                    .textFieldStyle(.roundedBorder)
-                    .font(DS.Typeface.body)
+        case .rowCount:
+            parameterField(bi("Số dòng", "Number of rows"), text: $rowCountText)
+
+        case .rowRange:
+            VStack(alignment: .leading, spacing: 8) {
+                parameterField(bi("Dòng đầu tiên", "First row"), text: $firstRowText)
+                parameterField(bi("Số dòng", "Number of rows"), text: $rowCountText)
+            }
+
+        case .alternateRows:
+            VStack(alignment: .leading, spacing: 8) {
+                parameterField(bi("Dòng đầu tiên cần xoá", "First row to remove"), text: $firstRowText)
+                parameterField(bi("Số dòng cần xoá", "Number of rows to remove"), text: $rowCountText)
+                parameterField(bi("Số dòng cần giữ", "Number of rows to keep"), text: $rowsToKeepText)
             }
 
         case .replaceValue:
@@ -186,7 +244,7 @@ struct QueryCommandPopoverView: View {
 
         case .replaceErrors:
             VStack(alignment: .leading, spacing: 4) {
-                Text(bi("Giá trị thay thế lỗi (để trống = null):", "Value to replace errors (empty = null):"))
+                Text(bi("Giá trị thay thế lỗi (nhập (null) để đặt giá trị rỗng)", "Replacement value (enter (null) for null)"))
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
                 TextField("0", text: $replaceErrorText)
@@ -234,6 +292,16 @@ struct QueryCommandPopoverView: View {
                 }
             }
 
+        case .splitByPositions:
+            VStack(alignment: .leading, spacing: 6) {
+                parameterField(bi("Vị trí", "Positions"), text: $splitPositionsText)
+                Text(bi("Nhập vị trí từ 0 theo thứ tự tăng dần, cách nhau bằng dấu phẩy. Ví dụ 0, 3, 6.",
+                        "Enter increasing positions from 0, separated by commas. Example 0, 3, 6."))
+                    .font(DS.Typeface.labelSmall)
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
         case .charCount:
             VStack(alignment: .leading, spacing: 4) {
                 Text(bi("Số ký tự:", "Count:"))
@@ -274,23 +342,22 @@ struct QueryCommandPopoverView: View {
                 }
             }
 
-        case .filterEquals(let distribution, _):
+        case .filterEquals(let options):
             VStack(alignment: .leading, spacing: 6) {
                 Text(bi("Chọn giá trị để giữ lại:", "Select values to keep:"))
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
 
-                let items = Array(distribution.prefix(20))
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(items.indices, id: \.self) { i in
-                            let bucket = items[i]
-                            let isChecked = selectedFilterLabels.contains(bucket.label)
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(options.indices, id: \.self) { i in
+                            let bucket = options[i]
+                            let isChecked = selectedFilterIndices.contains(i)
                             Button {
                                 if isChecked {
-                                    selectedFilterLabels.remove(bucket.label)
+                                    selectedFilterIndices.remove(i)
                                 } else {
-                                    selectedFilterLabels.insert(bucket.label)
+                                    selectedFilterIndices.insert(i)
                                 }
                             } label: {
                                 HStack(spacing: 6) {
@@ -314,7 +381,7 @@ struct QueryCommandPopoverView: View {
 
                 HStack {
                     Button(bi("Chọn tất cả", "Select all")) {
-                        selectedFilterLabels = Set(items.map(\.label))
+                            selectedFilterIndices = Set(options.indices)
                     }
                     .buttonStyle(.plain).biHover()
                     .font(DS.Typeface.labelSmall)
@@ -323,12 +390,59 @@ struct QueryCommandPopoverView: View {
                     Spacer()
 
                     Button(bi("Bỏ chọn", "Deselect all")) {
-                        selectedFilterLabels.removeAll()
+                            selectedFilterIndices.removeAll()
                     }
                     .buttonStyle(.plain).biHover()
                     .font(DS.Typeface.labelSmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
                 }
+            }
+
+        case .chooseColumns:
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 5) {
+                    ForEach(allColumns, id: \.self) { name in
+                        Toggle(name, isOn: Binding(get: { keptColumns.contains(name) }, set: { selected in
+                            if selected { keptColumns.insert(name) } else { keptColumns.remove(name) }
+                        }))
+                        .toggleStyle(.checkbox)
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+
+        case .changeTypeUsingLocale:
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(bi("Kiểu dữ liệu", "Data type"), selection: $localeColumnType) {
+                    Text(bi("Số thập phân", "Decimal Number")).tag(MColumnType.decimal)
+                    Text(bi("Số nguyên", "Whole Number")).tag(MColumnType.wholeNumber)
+                    Text(bi("Ngày", "Date")).tag(MColumnType.date)
+                    Text(bi("Ngày giờ", "Date/Time")).tag(MColumnType.dateTime)
+                }
+                TextField(bi("Thiết đặt vùng (ví dụ vi-VN)", "Locale (e.g. en-GB)"), text: $culture)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+        case .pivot:
+            VStack(alignment: .leading, spacing: 10) {
+                if let attribute = selectedColumns.first {
+                    Text(bi("Dùng giá trị của cột “\(attribute)” làm tiêu đề cột mới.",
+                            "Use the values in “\(attribute)” as the new column headers."))
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                }
+                Picker(bi("Cột giá trị", "Values Column"), selection: $pivotValueColumn) {
+                    ForEach(allColumns.filter { !selectedColumns.contains($0) }, id: \.self) { name in
+                        Text(name).tag(Optional(name))
+                    }
+                }
+                .axID(AXID.pqPivotValues)
+                Picker(bi("Phép tổng hợp", "Aggregate Value Function"),
+                       selection: Binding(get: { currentPivotAggregation }, set: { pivotAggregation = $0 })) {
+                    ForEach(PivotAggregation.allCases.filter { $0.isAvailable(for: pivotValueType) }, id: \.self) { aggregation in
+                        Text(aggregation.localizedTitle).tag(aggregation)
+                    }
+                }
+                .axID(AXID.pqPivotAggregation)
             }
         }
     }

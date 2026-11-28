@@ -214,6 +214,8 @@ final class DocumentState {
     var getDataState: NavigatorState?
     /// Cửa sổ Query Editor đang mở (Phase F, T060); nil khi đóng.
     var queryEditorState: QueryEditorState?
+    /// Bản nháp giữ lại khi đóng editor bằng Chưa áp dụng.
+    var deferredQueryEditorState: QueryEditorState?
     /// Hộp "Tạo bảng" (Enter Data) đang mở (đợt tồn đọng sau Phase F, T028); nil khi đóng.
     var enterData: EnterDataTable?
     /// Hộp "Tuỳ chọn tệp" đang mở (T033).

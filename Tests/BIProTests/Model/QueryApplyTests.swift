@@ -101,6 +101,49 @@ import Testing
         #expect(state.selectedQuery?.loadedTableName == nil)
     }
 
+    @Test func applyReevaluatesLoadedQueriesThatDependOnAnEditedQuery() async throws {
+        let env = try Env(); defer { env.cleanUp() }
+        let editor = modelEditor(env)
+        let state = try stateWithQuery()
+        let dependentSource = "let Source = Sales2026, Filtered = Table.LastN(Source, 4) in Filtered"
+        state.addQuery(QueryEditorState.model(name: "Dependent", source: dependentSource, tableName: nil, locked: false), base: nil)
+        let existing = Set(metadata.tables.map(\.name))
+        #expect(await state.closeAndApply(to: editor, existingTableNames: existing) == nil)
+
+        let reopened = QueryEditorState()
+        let source = try #require(state.queries.first)
+        reopened.addQuery(QueryEditorState.model(name: source.name, source: source.source, tableName: source.loadedTableName, locked: true),
+                          base: try table())
+        let dependent = QueryEditorState.model(name: "Dependent", source: dependentSource, tableName: "Dependent", locked: true)
+        reopened.addQuery(dependent, base: try table(rows: 4))
+        reopened.perform(.keepTopRows(2))
+        reopened.selectQuery(dependent.id)
+        await reopened.refresh()
+        #expect(reopened.preview?.rowCount == 2)
+        #expect(await reopened.closeAndApply(to: editor, existingTableNames: existing.union(["Sales2026", "Dependent"])) == nil)
+
+        let effective = try metadata.applying(env.editor.modelEdits)
+        #expect(env.editor.modelEdits.tableData(in: effective).values.map(\.rowCount).sorted() == [2, 2])
+        #expect(effective.partitionQueries["Dependent"] == dependent.source)
+        #expect(!reopened.hasPendingChanges && !reopened.canUndo)
+        await reopened.refresh()
+        #expect(reopened.preview?.rowCount == 2)
+    }
+
+    @Test func previewIsLimitedAndApplyUsesAllRows() async throws {
+        let env = try Env(); defer { env.cleanUp() }
+        let state = QueryEditorState()
+        state.addQuery(from: LoadedTable(name: "Sales2026", data: try table(rows: 1_005)))
+        state.perform(.reverseRows)
+        await state.refresh()
+        #expect(state.preview?.rowCount == 1_000)
+        #expect(state.preview?.value(row: 0, column: 0) == .integer(1_005))
+        #expect(await state.closeAndApply(to: modelEditor(env), existingTableNames: Set(metadata.tables.map(\.name))) == nil)
+        let effective = try metadata.applying(env.editor.modelEdits)
+        let loaded = try #require(env.editor.modelEdits.tableData(in: effective).values.first)
+        #expect(loaded.rowCount == 1_005)
+    }
+
     /// Truy vấn chưa từng nạp mà tắt Enable load không tạo bảng; nó được lưu thành truy vấn không nạp (dòng `Expression`, VM-F8), một lần duy nhất.
     @Test func truyVanTatEnableLoadChuaNapKhongTaoBang() async throws {
         let env = try Env(); defer { env.cleanUp() }

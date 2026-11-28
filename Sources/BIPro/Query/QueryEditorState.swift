@@ -145,6 +145,7 @@ public final class QueryEditorState {
     @ObservationIgnored private var baseTasks: [UUID: Task<TableData?, Never>] = [:]
     @ObservationIgnored private var caches: [UUID: MPreviewCache] = [:]
     @ObservationIgnored private var cacheSignatures: [UUID: String] = [:]
+    @ObservationIgnored private var sourcePreviewCaches: [UUID: (signature: String, cache: MPreviewCache)] = [:]
     @ObservationIgnored private var dependencyResults: [UUID: (signature: String, table: TableData)] = [:]
     @ObservationIgnored private var undoStack: [Snapshot] = []
     @ObservationIgnored private var redoStack: [Snapshot] = []
@@ -213,7 +214,8 @@ public final class QueryEditorState {
     /// Truy vấn từ bảng vừa nạp bằng Get Data: các bước đầu do nguồn tạo, khoá, kết quả là chính bảng đã nạp.
     public func addQuery(from loaded: LoadedTable) {
         let steps = loaded.initialSteps
-        let query = QueryModel(name: loaded.queryName, steps: steps.isEmpty ? [QueryStep(name: "Source", expression: "#table({}, {})", kind: StepKind.source)] : steps,
+        let name = TableNaming.uniqueName(loaded.queryName, taken: Set(queries.map(\.name)))
+        let query = QueryModel(name: name, steps: steps.isEmpty ? [QueryStep(name: "Source", expression: "#table({}, {})", kind: StepKind.source)] : steps,
                                lockedStepCount: max(steps.count, 1), loadedTableName: loaded.status == .new ? nil : loaded.name)
         addQuery(query, base: loaded.data)
     }
@@ -330,7 +332,7 @@ public final class QueryEditorState {
     /// Advanced Editor: văn bản M đầy đủ của truy vấn đang chọn.
     public var advancedSource: String { selectedQuery?.source ?? "" }
 
-    /// Áp văn bản M đã sửa ở Advanced Editor: phân tích lại thành bước. Các bước khoá phải giữ nguyên; kết quả phải là bước cuối.
+    /// Áp văn bản M đã sửa ở Advanced Editor. Khi phần nguồn thay đổi, chạy lại từ M thay cho bảng nền đã lưu.
     @discardableResult
     public func applyAdvancedSource(_ text: String) -> String? {
         guard let queryIndex = selectedQueryIndex else { return biN("Chưa có truy vấn nào được chọn.", "No query is selected.") }
@@ -340,10 +342,8 @@ public final class QueryEditorState {
             return biN("Dòng \(error.line), cột \(error.column): \(error.message)", "Line \(error.line), column \(error.column): \(error.message)")
         } catch { return "\(error)" }
         let locked = query.steps.prefix(query.lockedStepCount).map { MStep(name: $0.name, expression: $0.expression) }
-        guard Array(parsed.steps.prefix(locked.count)) == locked else {
-            return biN("Không sửa được \(locked.count) bước đầu do nguồn tạo (BI Pro chưa nạp lại nguồn từ M).", "The first \(locked.count) steps were created by the source and can't be edited (BI Pro can't reload the source from M yet).")
-        }
         guard parsed.resultName == parsed.steps.last?.name else { return biN("Kết quả sau \"in\" phải là bước cuối cùng.", "The result after \"in\" must be the last step.") }
+        if Array(parsed.steps.prefix(locked.count)) != locked { query.lockedStepCount = 0 }
         let byName = Dictionary(query.steps.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         query.steps = parsed.steps.map { step in
             if var old = byName[step.name] {
@@ -428,15 +428,23 @@ public final class QueryEditorState {
             return
         }
         let name = query.steps[index].name
-        let effective = effectiveQuery(query)
+        // Mô hình lưu kết quả cuối của phần nguồn. Muốn xem một bước sớm hơn thì chạy chính biểu thức của bước đó.
+        let readsSourceStep = index < query.lockedStepCount - 1
+        let dependentQueries = queriesWithChangedDependencies()
+        let effective = readsSourceStep || dependentQueries.contains(query.name) ? query.mquery : effectiveQuery(query)
         do {
             await ensureBase(query)
             guard mine == generation else { return }
-            let cache = try await preparedCache(for: query)
+            let cache = try await preparedCache(for: query, sourcePreview: readsSourceStep, replaying: dependentQueries)
             guard mine == generation else { return }
             let value = try await cache.preview(effective, stepIndex: index, rowLimit: ColumnProfiler.defaultRowLimit)
             guard mine == generation else { return }
-            guard case .table(let table) = value else {
+            let table: TableData
+            if case .table(let value) = value {
+                table = value
+            } else if index < query.steps.count - 1, let valueTable = try Self.sourceValuePreview(value) {
+                table = valueTable
+            } else {
                 preview = nil; profiles = []
                 errorMessage = biN("Bước \"\(name)\" không trả về bảng (\(value.kindName)).", "Step \"\(name)\" doesn't return a table (\(value.kindName)).")
                 stepErrors[name] = errorMessage
@@ -450,7 +458,13 @@ public final class QueryEditorState {
         } catch {
             guard mine == generation else { return }
             preview = nil; profiles = []
-            let message = Self.message(error, hasBase: bases[query.id] != nil, locked: index < query.lockedStepCount)
+            let message: String
+            if readsSourceStep, bases[query.id] != nil {
+                let reason = Self.message(error, hasBase: false, locked: false)
+                message = biN("Không xem trước được bước \"\(name)\": \(reason) Có thể chọn bước cuối phần nguồn để xem bảng đã lưu.", "Couldn't preview step \"\(name)\": \(reason) Select the last source step to see the saved table.")
+            } else {
+                message = Self.message(error, hasBase: bases[query.id] != nil, locked: index < query.lockedStepCount)
+            }
             errorMessage = message
             stepErrors[name] = message
         }
@@ -458,26 +472,32 @@ public final class QueryEditorState {
 
     /// "Làm mới nguồn": chạy M thật của các bước khoá (đọc lại tệp nguồn) thay cho bảng đã lưu trong file. Đọc được thì bảng nền đổi theo
     /// (khác dữ liệu cũ thì truy vấn thành "chưa áp dụng", Close & Apply sẽ thay bảng). Không đọc được (tệp mất, đổi chỗ, nằm trên máy khác)
-    /// thì giữ nguyên dữ liệu đã lưu và trả lý do tiếng Việt. Truy vấn không có bước khoá luôn đọc từ nguồn nên không cần làm mới.
+    /// thì giữ nguyên dữ liệu đã lưu và trả lý do. Truy vấn không có bước khoá sẽ bỏ kết quả xem trước cũ và chạy lại từ nguồn.
     public func refreshSource(of id: UUID) async -> String? {
         guard let index = queries.firstIndex(where: { $0.id == id }) else { return biN("Chưa có truy vấn nào được chọn.", "No query is selected.") }
         let query = queries[index]
-        guard query.lockedStepCount > 0 else { return nil }
+        guard query.lockedStepCount > 0 else {
+            invalidatePreviews()
+            scheduleRefresh()
+            return nil
+        }
         let locked = MQuery(steps: query.steps.prefix(query.lockedStepCount).map { MStep(name: $0.name, expression: $0.expression) },
                             resultName: query.steps[query.lockedStepCount - 1].name)
         let value: MValue
         do {
-            value = try await MEvaluator(environment: MEnvironment(bindings: SourceFunctions.bindings)).evaluate(source: locked.source)
+            let cache = try await preparedCache(for: query, sourcePreview: true, replaying: queriesWithChangedDependencies())
+            await cache.reset()
+            value = try await cache.preview(locked, stepIndex: locked.steps.count - 1, rowLimit: nil)
         } catch {
             return biN("Không làm mới được nguồn của \"\(query.name)\": \(Self.message(error, hasBase: true, locked: true)) Dữ liệu đã lưu trong file được giữ nguyên.", "Couldn't refresh the source of \"\(query.name)\": \(Self.message(error, hasBase: true, locked: true)) The data saved in the file was left unchanged.")
         }
         guard case .table(let fresh) = value else { return biN("Nguồn của \"\(query.name)\" không trả về bảng (\(value.kindName)).", "The source of \"\(query.name)\" doesn't return a table (\(value.kindName)).") }
         await ensureBase(query)
         // Trong lúc chờ đọc nguồn, người dùng có thể đã xoá hoặc đổi thứ tự truy vấn: tìm lại theo id, không dùng chỉ số cũ (lỗi T096).
-        guard let current = queries.firstIndex(where: { $0.id == id }) else { return nil }
+        guard let current = queries.firstIndex(where: { $0.id == id }), queries[current].source == query.source else { return nil }
         let unchanged = bases[id].map { MTables.identical($0, fresh) } ?? false
         bases[id] = fresh
-        caches.removeAll(); cacheSignatures.removeAll(); dependencyResults.removeAll()
+        invalidatePreviews()
         if !unchanged {
             queries[current].dataChanged = true
             hasPendingChanges = true
@@ -486,10 +506,34 @@ public final class QueryEditorState {
         return nil
     }
 
+    private func invalidatePreviews() {
+        caches.removeAll()
+        cacheSignatures.removeAll()
+        sourcePreviewCaches.removeAll()
+        dependencyResults.removeAll()
+    }
+
+    private static func sourceValuePreview(_ value: MValue) throws -> TableData? {
+        switch value {
+        case .list(let values):
+            return try MTables.build(names: ["Value"], types: [nil], columns: [Array(values.prefix(ColumnProfiler.defaultRowLimit))])
+        case .record(let fields):
+            let shown = fields.prefix(ColumnProfiler.defaultRowLimit)
+            return try MTables.build(names: ["Name", "Value"], types: [nil, nil], columns: [shown.map { .text($0.name) }, shown.map(\.value)])
+        case .text:
+            return try MTables.build(names: ["Value"], types: [nil], rows: [[value]])
+        default:
+            return nil
+        }
+    }
+
     /// Đánh giá đủ (không cắt dòng) kết quả của truy vấn, cho Close & Apply.
-    func evaluateFull(_ query: QueryModel, rowLimit: Int? = nil) async throws -> TableData {
+    func evaluateFull(_ query: QueryModel, rowLimit: Int? = nil, replaying: Set<String>? = nil) async throws -> TableData {
         guard !query.steps.isEmpty else { throw MError.expression(biN("Truy vấn không có bước nào.", "The query has no steps.")) }
-        let value = try await preparedCache(for: query).preview(effectiveQuery(query), stepIndex: query.steps.count - 1, rowLimit: rowLimit)
+        let dependents = replaying ?? queriesWithChangedDependencies()
+        let effective = dependents.contains(query.name) ? query.mquery : effectiveQuery(query)
+        let value = try await preparedCache(for: query, replaying: dependents)
+            .preview(effective, stepIndex: query.steps.count - 1, rowLimit: rowLimit)
         guard case .table(let table) = value else { throw MError.expression(biN("Kết quả không phải bảng (\(value.kindName)).", "The result isn't a table (\(value.kindName)).")) }
         return table
     }
@@ -550,15 +594,38 @@ public final class QueryEditorState {
     }
 
     /// Gọi sau khi Close & Apply thành công: đánh dấu các truy vấn đã áp dụng.
-    func markApplied(_ updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)]) {
+    func markApplied(_ updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)], replayed: Set<String>) {
         for index in queries.indices {
             guard let update = updates[queries[index].id] else { continue }
             queries[index].loadedTableName = update.tableName
             queries[index].appliedSource = update.source
             queries[index].savedQueryName = update.savedQueryName
             queries[index].dataChanged = false
+            if replayed.contains(queries[index].name) { queries[index].lockedStepCount = 0 }
         }
         hasPendingChanges = false
+        // Sau Apply, mốc hoàn tác ở editor bắt đầu từ dữ liệu vừa áp dụng vào mô hình.
+        undoStack.removeAll()
+        redoStack.removeAll()
+    }
+
+    /// Các truy vấn có dữ liệu đầu vào thay đổi do một truy vấn khác đã sửa.
+    func queriesWithChangedDependencies() -> Set<String> {
+        var changed = queries.filter(\.isModified).map(\.name)
+        guard !changed.isEmpty else { return [] }
+        let byName = Dictionary(queries.map { ($0.name, $0.mquery) }, uniquingKeysWith: { first, _ in first })
+        let graph = QueryDependencies.graph(byName)
+        var dependents: [String: [String]] = [:]
+        for (name, dependencies) in graph {
+            for dependency in dependencies { dependents[dependency, default: []].append(name) }
+        }
+        var affected: Set<String> = []
+        while let name = changed.popLast() {
+            for dependent in dependents[name, default: []] where affected.insert(dependent).inserted {
+                changed.append(dependent)
+            }
+        }
+        return affected
     }
 
     private func scheduleRefresh() {
@@ -578,18 +645,21 @@ public final class QueryEditorState {
 
     /// Bộ nhớ đệm xem trước của truy vấn, môi trường có bảng nền và kết quả của các truy vấn khác mà nó tham chiếu (Merge, Append, tham chiếu).
     /// Truy vấn phụ thuộc đổi thì dựng lại bộ nhớ đệm. Vòng tham chiếu ném lỗi nêu đường vòng.
-    private func preparedCache(for query: QueryModel) async throws -> MPreviewCache {
+    private func preparedCache(for query: QueryModel, sourcePreview: Bool = false, replaying: Set<String>) async throws -> MPreviewCache {
         await ensureBase(query)
         var byName: [String: MQuery] = [:]
-        for other in queries where byName[other.name] == nil { byName[other.name] = effectiveQuery(other) }
+        for other in queries where byName[other.name] == nil {
+            byName[other.name] = replaying.contains(other.name) ? other.mquery : effectiveQuery(other)
+        }
+        if sourcePreview { byName[query.name] = query.mquery }
         let graph = QueryDependencies.graph(byName)
         let order = try QueryDependencies.evaluationOrder(for: query.name, in: graph)
         var bindings: [String: MValue] = [:]
         var signature = ""
         for name in order {
-            guard let dependency = queries.first(where: { $0.name == name }) else { continue }
+            guard let dependency = queries.first(where: { $0.name == name }), let effective = byName[name] else { continue }
             await ensureBase(dependency)
-            let key = dependency.steps.map { "\($0.name)\u{2}\($0.expression)" }.joined(separator: "\u{1}")
+            let key = effective.source
             signature += "\(name)\u{3}\(key)\u{4}"
             if let cached = dependencyResults[dependency.id], cached.signature == signature {
                 bindings[name] = .table(cached.table)
@@ -598,19 +668,24 @@ public final class QueryEditorState {
             var environment = MEnvironment(bindings: bindings.merging(SourceFunctions.bindings) { own, _ in own })
             if let base = bases[dependency.id] { environment.bindings[Self.baseBinding] = .table(base) }
             let value = try await MPreviewCache(environment: environment)
-                .preview(effectiveQuery(dependency), stepIndex: dependency.steps.count - 1, rowLimit: nil)
+                .preview(effective, stepIndex: effective.steps.count - 1, rowLimit: nil)
             guard case .table(let table) = value else {
                 throw MError.expression(biN("Truy vấn \"\(name)\" không trả về bảng (\(value.kindName)).", "Query \"\(name)\" doesn't return a table (\(value.kindName))."))
             }
             dependencyResults[dependency.id] = (signature, table)
             bindings[name] = .table(table)
         }
-        if let cache = caches[query.id], cacheSignatures[query.id] == signature { return cache }
+        if sourcePreview, let previous = sourcePreviewCaches[query.id], previous.signature == signature { return previous.cache }
+        if !sourcePreview, let cache = caches[query.id], cacheSignatures[query.id] == signature { return cache }
         var environment = MEnvironment(bindings: bindings.merging(SourceFunctions.bindings) { own, _ in own })
         if let base = bases[query.id] { environment.bindings[Self.baseBinding] = .table(base) }
         let cache = MPreviewCache(environment: environment)
-        caches[query.id] = cache
-        cacheSignatures[query.id] = signature
+        if sourcePreview {
+            sourcePreviewCaches[query.id] = (signature, cache)
+        } else {
+            caches[query.id] = cache
+            cacheSignatures[query.id] = signature
+        }
         return cache
     }
 

@@ -182,6 +182,136 @@ import ColumnStore
                 == #"Table.SelectRows(Source, each ([Order Date] = 1.5))"#)
     }
 
+    @Test func filterMatchesDateTimeAndQuotesFieldName() async throws {
+        var query = try MQuery.parse(#"let Source = #table({"Date [Local]"}, {{#datetime(2026,3,4,12,1,2.25)}, {#datetime(2026,3,4,12,1,2)}}) in Source"#)
+        let cache = MPreviewCache(environment: MEnvironment())
+        guard case .table(let source) = try await cache.preview(query, stepIndex: 0) else {
+            Issue.record("Expected a table")
+            return
+        }
+        let literal = try #require(MLiteral(source.value(row: 0, column: 0)))
+        query.insert([one(.filterEquals(column: "Date [Local]", values: [literal]), after: "Source")], afterStepAt: 0)
+        guard case .table(let result) = try await cache.preview(query, stepIndex: 1) else {
+            Issue.record("Expected a filtered table")
+            return
+        }
+        #expect(result.rowCount == 1)
+        #expect(result.value(row: 0, column: 0) == source.value(row: 0, column: 0))
+    }
+
+    @Test func pivotAggregationsUseTypedHeadersAndKeepCellErrors() async throws {
+        let source = try MQuery.parse(#"let Source = #table({"Key", "Year [Code]", "Value"}, {{1, 2025, 4}, {1, 2025, null}, {1, 2026, 9}, {2, 2026, 8}}) in Source"#)
+        let cache = MPreviewCache(environment: MEnvironment())
+        for (aggregation, expected) in [(PivotAggregation.countAll, 2.0), (.countNonNull, 1.0), (.maximum, 4.0)] {
+            var query = source
+            let command = StepCommand.pivot(attributeColumn: "Year [Code]", valueColumn: "Value", aggregation: aggregation,
+                                            convertAttributeToText: true)
+            query.insert([one(command, after: "Source")], afterStepAt: 0)
+            guard case .table(let result) = try await cache.preview(query, stepIndex: 1) else {
+                Issue.record("Expected a pivot table")
+                return
+            }
+            #expect(result.columns.map(\.name) == ["Key", "2025", "2026"])
+            #expect(result.value(row: 0, column: 1) == .double(expected))
+            #expect(result.value(row: 1, column: 1) == .blank)
+        }
+
+        var query = source
+        let unaggregated = one(.pivot(attributeColumn: "Year [Code]", valueColumn: "Value", aggregation: .noAggregation,
+                                      convertAttributeToText: true), after: "Source")
+        query.insert([unaggregated], afterStepAt: 0)
+        guard case .table(let result) = try await cache.preview(query, stepIndex: 1) else {
+            Issue.record("Expected a pivot table")
+            return
+        }
+        #expect(result.error(row: 0, column: 1)?.contains("too many elements") == true)
+        #expect(result.value(row: 0, column: 2) == .double(9))
+    }
+
+    @Test func positionalRowCommandsKeepTheExpectedRows() async throws {
+        let source = #"let Source = #table({"ID"}, {{1},{2},{3},{4},{5},{6}}) in Source"#
+        let cases: [(StepCommand, [Double])] = [
+            (.keepBottomRows(2), [5, 6]),
+            (.keepRowRange(offset: 2, count: 2), [3, 4]),
+            (.keepRowRange(offset: 5, count: 100), [6]),
+            (.keepRowRange(offset: 100, count: 1), []),
+            (.removeBottomRows(2), [1, 2, 3, 4]),
+            (.removeAlternateRows(offset: 1, remove: 1, keep: 2), [1, 3, 4, 6]),
+        ]
+        for (command, ids) in cases {
+            let table = try await evaluateStep(command, source: source)
+            #expect((0..<table.rowCount).map { table.value(row: $0, column: 0) } == ids.map(StoredValue.double))
+        }
+    }
+
+    @Test func keepDuplicatesRetainsEveryMatchingRowInOrder() async throws {
+        let source = #"let Source = #table(type table [ID=number, Count=nullable text, Day=date], {{1,"a",#date(2025,1,1)},{2,"b",#date(2025,1,1)},{3,"a",#date(2025,1,1)},{4,"A",#date(2025,1,1)},{5,null,#date(2025,1,1)},{6,null,#date(2025,1,1)}}) in Source"#
+        let table = try await evaluateStep(.keepDuplicates(["Count"]), source: source)
+        #expect(table.columns.map(\.name) == ["ID", "Count", "Day"])
+        #expect(table.columns.last?.sourceType == .date)
+        #expect((0..<table.rowCount).map { table.value(row: $0, column: 0) } == [1, 3, 5, 6].map { .double(Double($0)) })
+    }
+
+    @Test func rowFiltersDistinguishBlankValuesFromErrors() async throws {
+        let source = """
+            let
+                Raw = #table({"Label", "Qty", "Flag"}, {{"", null, null}, {null, null, null},
+                    {" ", null, null}, {null, "0", null}, {null, null, false}, {null, "invalid", null},
+                    {error "Label error", null, null}}),
+                Source = Table.TransformColumnTypes(Raw, {{"Qty", Int64.Type}})
+            in
+                Source
+            """
+        let nonblank = try await evaluateStep(.removeBlankRows, source: source)
+        #expect(nonblank.rowCount == 5)
+        #expect(nonblank.value(row: 0, column: 0) == .string(" "))
+        #expect(nonblank.value(row: 1, column: 1) == .integer(0))
+        #expect(nonblank.value(row: 2, column: 2) == .boolean(false))
+        #expect(nonblank.error(row: 3, column: 1) != nil)
+        #expect(nonblank.error(row: 4, column: 0) != nil)
+
+        let kept = try await evaluateStep(.keepErrorRows(["Qty"]), source: source)
+        #expect(kept.rowCount == 1 && kept.error(row: 0, column: 1) != nil)
+        let removed = try await evaluateStep(.removeErrorRows(["Qty"]), source: source)
+        #expect(removed.rowCount == 6 && removed.error(row: 5, column: 0) != nil)
+        let allRemoved = try await evaluateStep(.removeErrorRows([]), source: source)
+        #expect(allRemoved.rowCount == 5 && allRemoved.errorMask.isEmpty)
+    }
+
+    @Test func characterTransitionStepsPreserveEveryPart() async throws {
+        let cases: [(TextSplitTransition, String, [String])] = [
+            (.lowercaseToUppercase, "đỏVàngXanh", ["đỏ", "Vàng", "Xanh"]),
+            (.uppercaseToLowercase, "AbCd", ["A", "bC", "d"]),
+            (.digitToNonDigit, "01AB2CD3", ["01", "AB2", "CD3"]),
+            (.nonDigitToDigit, "AB12-CD3EF4", ["AB", "12-CD", "3EF", "4"]),
+        ]
+        for (transition, input, parts) in cases {
+            let source = #"let Source = #table({"Code"}, {{"\#(input)"}}) in Source"#
+            let table = try await evaluateStep(.splitByTransition(column: "Code", transition: transition), source: source)
+            #expect(table.columns.map(\.name) == parts.indices.map { "Code.\($0 + 1)" })
+            #expect(table.columns.indices.map { table.value(row: 0, column: $0) } == parts.map(StoredValue.string))
+        }
+    }
+
+    @Test func splitByPositionsUsesZeroBasedOffsetsAndKeepsNulls() async throws {
+        let source = #"let Source = #table({"Code"}, {{"ABC|12345"}, {null}}) in Source"#
+        let names = ["Code.1", "Code.2", "Code.3"]
+        let table = try await evaluateStep(.splitByPositions(column: "Code", positions: [0, 3, 4], into: names), source: source)
+        #expect(table.columns.map(\.name) == names)
+        #expect(table.columns.indices.map { table.value(row: 0, column: $0) } == ["ABC", "|", "12345"].map(StoredValue.string))
+        #expect(table.columns.indices.allSatisfy { table.value(row: 1, column: $0) == .blank })
+    }
+
+    private func evaluateStep(_ command: StepCommand, source: String) async throws -> TableData {
+        var query = try MQuery.parse(source)
+        let steps = StepFactory.steps(for: command, after: query.resultName, existingNames: Set(query.steps.map(\.name)))
+        query.insert(steps, afterStepAt: query.steps.count - 1)
+        let cache = MPreviewCache(environment: MEnvironment())
+        let value = try await cache.preview(query, stepIndex: query.steps.count - 1)
+        guard case .table(let table) = value else { throw MError.expression("Expected a table") }
+        return table
+    }
+
     @Test func tatCaBuocSinhRaPhanTichDuoc() throws {
         let commands: [StepCommand] = [
             .promoteHeaders, .changeType([ColumnTypeChange(column: "A", type: .wholeNumber)]), .sortRows([SortKey(column: "A", descending: true)]),

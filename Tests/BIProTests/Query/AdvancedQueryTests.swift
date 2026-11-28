@@ -123,6 +123,41 @@ struct AdvancedQueryTests {
         #expect(editor.preview?.columns.map(\.name) == ["ID", "Name"])
     }
 
+    @Test func unpivotHandlesNewSourceColumnsAccordingToTheRibbonCommand() async throws {
+        let source = #"#table({"ID", "Jan", "Feb"}, {{1, 10, null}, {2, 20, 25}})"#
+        let expandedSource = #"#table({"ID", "Jan", "Feb", "Mar"}, {{1, 10, null, 15}, {2, 20, 25, 30}})"#
+        let modes: [(ribbon: QueryRibbonCommand, selection: [String], absorbsNewColumn: Bool)] = [
+            (.unpivotColumns, ["Jan", "Feb"], true),
+            (.unpivotOtherColumns, ["ID"], true),
+            (.unpivotSelectedColumns, ["Jan", "Feb"], false),
+        ]
+        for mode in modes {
+            let editor = QueryEditorState()
+            editor.addQuery(query("Monthly", source), base: nil)
+            let context = QueryRibbonContext(selectedColumns: mode.selection, allColumns: ["ID", "Jan", "Feb"])
+            let command = try #require(mode.ribbon.stepCommand(context: context))
+            #expect(editor.perform(command) == .applied)
+            await settle(editor)
+            #expect(editor.preview?.columns.map(\.name) == ["ID", "Attribute", "Value"])
+            #expect(editor.preview?.rowCount == 3)
+
+            #expect(editor.setExpression(at: 0, expandedSource) == nil)
+            editor.selectStep(1)
+            await settle(editor)
+            let table = try #require(editor.preview)
+            if mode.absorbsNewColumn {
+                #expect(table.columns.map(\.name) == ["ID", "Attribute", "Value"])
+                #expect(table.rowCount == 5)
+                #expect(table.value(row: 1, column: 1) == .string("Mar"))
+                #expect(table.value(row: 1, column: 2) == .double(15))
+            } else {
+                #expect(table.columns.map(\.name) == ["ID", "Mar", "Attribute", "Value"])
+                #expect(table.rowCount == 3)
+                #expect(table.value(row: 0, column: 1) == .double(15))
+            }
+        }
+    }
+
     @Test func formulaSyntaxCheck() {
         let editor = QueryEditorState()
         #expect(editor.formulaError("[Qty] * 2") == nil)

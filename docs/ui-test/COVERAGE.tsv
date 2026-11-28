@@ -366,7 +366,7 @@ area	tmdl-view	app	covered	manual	UI-TMDL-001	state:TMDL code shown; edit enable
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
 area	get-data	app	covered	manual	UI-GETDATA-001, UI-GETDATA-008	flow:Navigator loads file data and PostgreSQL SQL editor preserves straight quotes	Hồi quy NB-013
 area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	
-area	power-query	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
+area	power-query	app	covered	manual	UI-PQ-001, UI-PQ-009	flow:Close & Apply keeps 100 rows and expanded formula bar preserves straight quotes	Hồi quy NB-013
 area	advanced-editor	app	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	
 area	close-and-apply	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
 area	refresh	app	covered	manual	UI-REFRESH-001	state:⇧⌘R re-reads changed CSV (105 rows); Enter closes	
@@ -473,7 +473,7 @@ area	dax-run-shortcut	app	covered	manual	UI-DAX-002	content:⌘↩ chạy truy v
 area	dax-error	app	covered	manual	UI-DAX-003	content:truy vấn sai báo lỗi, giữ trình soạn	
 area	need-data-banner	app	covered	manual	UI-J-001	state:thêm visual vào Blank report thì ẩn Add data, hiện dải "Cần dữ liệu", ✕ đóng được; xoá visual (UI-J-002) hiện lại Add data	
 area	visual-border-default	app	covered	manual	UI-J-003	state:visual mới có công tắc Viền bật	
-pqribbon	home.closeApply	home	covered	code	UI-PQ-001	flow:Close & Apply đóng editor và áp dụng	
+pqribbon	home.closeApply	home	covered	code	UI-PQ-001, UI-PQ-010, UI-PQ-018	flow:Apply giữ editor mở, Close & Apply đóng editor, hoãn Apply giữ bản nháp	Luồng Close khi còn thay đổi có hộp xác nhận
 pqribbon	home.newSource	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
 pqribbon	home.recentSources	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
 pqribbon	home.enterData	home	disabled-by-design	code	UI-J-012	tooltip:Add sources with Get data in the main window	
@@ -484,10 +484,10 @@ pqribbon	home.refreshPreview	home	covered	code	UI-J-011	state:nút có mặt ở
 pqribbon	home.properties	home	disabled-by-design	code	UI-J-012	tooltip:Rename the query in the Query Settings pane	
 pqribbon	home.advancedEditor	home	covered	code	UI-PQ-003	dialog:Advanced Editor mở, Esc/Done đóng	
 pqribbon	home.manage	home	disabled-by-design	code	UI-J-012	tooltip:Deleting or duplicating queries is not yet supported in BI Pro	
-pqribbon	home.chooseColumns	home	disabled-by-design	code	UI-J-012	tooltip:Choosing columns is not yet supported; use Remove Columns	
+pqribbon	home.chooseColumns	home	covered	code	UI-PQ-011	state:Choose Columns thêm Removed Other Columns	Dùng bảng CSV mẫu
 pqribbon	home.removeColumns	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	home.keepRows	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	home.removeRows	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
+pqribbon	home.keepRows	home	covered	code	UI-PQ-014	flow:nhập vị trí và số dòng, kiểm bước và preview	Ca Keep Range of Rows
+pqribbon	home.removeRows	home	covered	code	UI-PQ-015	flow:nhập dòng bắt đầu, kiểm mẫu xoá và preview	Ca Remove Alternate Rows
 pqribbon	home.sortAscending	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	home.sortDescending	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	home.splitColumn	home	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
@@ -508,11 +508,11 @@ pqribbon	transform.detectType	transform	disabled-by-design	code	UI-J-012	tooltip
 pqribbon	transform.rename	transform	disabled-by-design	code	UI-J-012	tooltip:Rename a column by double-clicking its header	
 pqribbon	transform.replaceValues	transform	covered	code	UI-PQ-008	state:Replace Errors thêm bước	
 pqribbon	transform.fill	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	transform.pivot	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	transform.unpivot	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	transform.move	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	transform.pivot	transform	covered	code	UI-PQ-012	flow:chọn một cột, cột giá trị và phép tổng hợp	Ca kiểm xác nhận mã M của bước Pivoted Column
+pqribbon	transform.unpivot	transform	covered	code	UI-PQ-013	flow:ba lựa chọn Unpivot tạo đúng bước và mã M	Ca kiểm hoàn tác sau từng lựa chọn
+pqribbon	transform.move	transform	covered	code	UI-PQ-011	state:Move To Beginning thêm Reordered Columns	Dùng bảng CSV mẫu
 pqribbon	transform.convertToList	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
-pqribbon	transform.splitColumn	transform	covered	code	UI-PQ-008	state:Split by Delimiter thêm bước	
+pqribbon	transform.splitColumn	transform	covered	code	UI-PQ-008,UI-PQ-016,UI-PQ-017	state:Tách theo dấu phân cách, vị trí và chuyển tiếp cập nhật Applied Steps và preview	Ca Split Column
 pqribbon	transform.format	transform	covered	code	UI-PQ-008	state:UPPERCASE thêm bước	
 pqribbon	transform.mergeColumns	transform	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
 pqribbon	transform.extract	transform	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
@@ -533,7 +533,7 @@ pqribbon	add.customColumn	addColumn	covered	code	UI-PQ-007	dialog:Custom Column 
 pqribbon	add.invokeFunction	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
 pqribbon	add.conditionalColumn	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
 pqribbon	add.indexColumn	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
-pqribbon	add.duplicateColumn	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
+pqribbon	add.duplicateColumn	addColumn	covered	code	UI-PQ-011	state:Duplicate Column thêm cột sao chép	Dùng bảng CSV mẫu
 pqribbon	add.format	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
 pqribbon	add.mergeColumns	addColumn	disabled-by-design	code	UI-J-012	tooltip:This transform is not yet supported in BI Pro	
 pqribbon	add.extract	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	

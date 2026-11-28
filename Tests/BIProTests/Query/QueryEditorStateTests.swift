@@ -211,10 +211,13 @@ import Testing
         #expect(names(state).last == "Kept First Rows")
         await state.refresh()
         #expect(state.preview?.rowCount == 1)
-        // Sửa bước khoá bị từ chối; lỗi cú pháp có dòng cột.
-        #expect(state.applyAdvancedSource(extended.replacingOccurrences(of: "Promoted Headers", with: "Dau De")) != nil)
+        #expect(state.selectedQuery?.lockedStepCount == 3)
+        #expect(state.applyAdvancedSource(extended.replacingOccurrences(of: "Promoted Headers", with: "Dau De")) == nil)
+        #expect(state.selectedQuery?.lockedStepCount == 0)
         #expect(state.applyAdvancedSource("let A = 1,")?.contains("Dòng") == true)
         #expect(names(state).count == 4)
+        state.undo()
+        #expect(state.selectedQuery?.lockedStepCount == 3)
     }
 
     @Test func profileMotCotTrenBangXemTruoc() async throws {

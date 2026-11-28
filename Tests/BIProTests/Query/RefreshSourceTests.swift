@@ -75,6 +75,11 @@ struct RefreshSourceTests {
         #expect(reason.contains(path))
         #expect(reason.contains("Không tìm thấy tệp nguồn"))
         #expect(reason.contains("giữ nguyên"))
+        editor.selectStep(0)
+        await editor.refresh()
+        #expect(editor.preview == nil)
+        #expect(editor.errorMessage?.contains(path) == true)
+        editor.selectStep(2)
         await editor.refresh()
         #expect(editor.preview?.rowCount == 2)    // vẫn xem trước bằng dữ liệu đã lưu
         #expect(editor.queries[0].dataChanged == false)
@@ -85,15 +90,31 @@ struct RefreshSourceTests {
         let url = try tempFile("moved.csv", "ID,Name\n7,Zed\n")
         let (editor, id) = try editor(path: "C:\\nowhere\\people.csv")
         #expect(await editor.refreshSource(of: id) != nil)
-        // Người dùng đổi đường dẫn trong Advanced Editor (đổi bước khoá bị từ chối: tạo truy vấn mới từ văn bản M).
-        let fixed = QueryEditorState.model(name: "People", source: csvQuery(path: url.path), tableName: "People", locked: true)
-        var query = editor.queries[0]
-        query.steps = fixed.steps
-        editor.queries[0] = query
+        #expect(editor.applyAdvancedSource(csvQuery(path: url.path)) == nil)
+        #expect(editor.selectedQuery?.lockedStepCount == 0)
         #expect(await editor.refreshSource(of: id) == nil)
         await editor.refresh()
         #expect(editor.preview?.rowCount == 1)
         #expect(editor.preview?.value(row: 0, column: 1) == .string("Zed"))
+    }
+
+    @Test func previewUsesTheSelectedSourceStep() async throws {
+        let url = try tempFile("preview.csv", "ID,Name\n1,An\n2,Binh\n")
+        let (editor, _) = try editor(path: url.path)
+        editor.selectStep(0)
+        await editor.refresh()
+        #expect(editor.preview?.columns.map(\.name) == ["Column1", "Column2"])
+        #expect(editor.preview?.value(row: 0, column: 0) == .string("ID"))
+
+        editor.selectStep(1)
+        await editor.refresh()
+        #expect(editor.preview?.columns.map(\.name) == ["ID", "Name"])
+        #expect(editor.preview?.value(row: 0, column: 0) == .string("1"))
+
+        editor.selectStep(2)
+        await editor.refresh()
+        #expect(editor.preview?.value(row: 0, column: 0) == .integer(1))
+        #expect(!editor.hasPendingChanges)
     }
 
     @Test func excelWorkbookNavigationReadsTheSheet() async throws {
@@ -124,6 +145,9 @@ struct RefreshSourceTests {
         await editor.refresh()
         #expect(editor.errorMessage == nil)
         #expect(editor.preview?.rowCount == 1)
-        #expect(await editor.refreshSource(of: query.id) == nil)   // không có bước khoá: không có gì để làm mới
+        try "ID,Name\n7,Seven\n".write(to: url, atomically: true, encoding: .utf8)
+        #expect(await editor.refreshSource(of: query.id) == nil)
+        await editor.refresh()
+        #expect(editor.preview?.value(row: 0, column: 0) == .integer(7))
     }
 }
