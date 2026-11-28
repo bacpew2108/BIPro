@@ -36,7 +36,7 @@ So với BI Pro:
 
 [probe-a.tsv](probe-a.tsv): 15/16 đúng. Sai: `#binary({256})` Desktop không báo lỗi, `Binary.ToList` trả nguyên `256, 257, -1, 511`; BI Pro báo lỗi. Hiếm gặp.
 
-## Lượt 2: sau khi sửa D-1 đến D-3 (cùng ngày, mã chưa commit)
+## Lượt 2: sau khi sửa D-1 đến D-3 (cùng ngày, mã tại `8f19738`)
 
 Một luật chung `StepFactory.fieldSelector` cho Filter, Group By, Extract và hộp Custom Column: `[tên]` chỉ khi tên gồm chữ, chữ số, `_`, khoảng trắng ở giữa và dấu chấm nằm giữa hai phần tên, và bộ đọc M của BI Pro đọc ra đúng tên đó; còn lại `[#"…"]`. Test: `FieldSelectorDesktopTests`.
 
