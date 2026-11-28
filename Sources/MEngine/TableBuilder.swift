@@ -6,6 +6,19 @@ import Foundation
 import Synchronization
 
 public enum MTables {
+    /// Kiểu M của cột khi dựng lại từ các giá trị do `cell` trả về.
+    static func type(of column: TableColumn) -> MType {
+        let kind: MType.Kind = switch (column.sourceType, column.data.type) {
+        case (.date, .dateTime): .date
+        case (.time, .dateTime): .time
+        case (.duration, .double): .duration
+        case (.dateTimeZone, .string): .datetimezone
+        case (.binary, .string): .binary
+        default: column.data.type.mTypeKind
+        }
+        return MType(kind, isNullable: true)
+    }
+
     /// Giá trị M của một ô. Ô lỗi trả `.error`.
     public static func value(_ stored: StoredValue) -> MValue {
         switch stored {
@@ -36,8 +49,8 @@ public enum MTables {
         let stored = table.value(row: row, column: column)
         switch (table.columns[column].sourceType, stored) {
         case (.date, .dateTime(let serial)): return .date(serial)
-        case (.time, .dateTime(let serial)): return .time(serial - floor(serial))
-        case (.duration, .double(let days)): return .duration(days)
+        case (.time, .dateTime(let serial)): return .time(ColumnTypeFormats.normalizedSeconds(in: serial - floor(serial)))
+        case (.duration, .double(let days)): return .duration(ColumnTypeFormats.normalizedSeconds(in: days))
         case (.dateTimeZone, .string(let text)): return ColumnTypeFormats.zone(text) ?? .text(text)
         case (.binary, .string(let text)):
             if text.hasPrefix("\\x"), let bytes = try? BinaryLibrary.fromText.call([.text(String(text.dropFirst(2))), .number(1)]) {

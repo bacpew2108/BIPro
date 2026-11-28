@@ -53,3 +53,55 @@ Fixture Nhom6 dùng `~/Downloads/bipro-golden/Nhom6_work.pbix` vì tên gốc `N
 - `[SUY ĐOÁN]` áp cho biến thể tên trường đặc biệt, các tổ hợp And/Or chưa bấm trực tiếp trên Desktop, cách chọn offset khi đầu vào thiếu múi giờ và các biên số, literal. Có phép kiểm TRUE/FALSE riêng trong [probe.m](../phase-k-evidence/dot1/a/probe.m) và các mục đối chiếu ở [CHECKLIST.md](../phase-k-evidence/dot1/a/CHECKLIST.md).
 - Vai B dùng `stepEditability(at:)` cho trạng thái sửa bước và `QueryStep.kind == "navigation"` cho nhãn Navigation của Drill Down ô. Binding M giữ tên cột đã khử trùng.
 - Tại cổng ghép, kiểm Desktop mở lại PBIX từ ca CSV và tham số. Kiểu DateTimeZone trong mô hình sau khi lưu PBIX thuộc lượt K4-A04, còn bước đợt này kiểm giá trị và lỗi trong engine M.
+
+
+## Lượt sửa
+
+| ID | Trạng thái | Kết quả |
+|---|---|---|
+| A-F1 | Xong | Probe p1, Refresh và Làm mới nguồn đều đỏ khi gặp ô lỗi. Sau sửa, Apply nạp đủ ba dòng và ô lỗi lưu thành BLANK. Refresh và Làm mới nguồn trả bảng đủ dòng. Ca lọc dừng giữa chừng vẫn từ chối Apply và giữ bảng đã lưu. |
+| A-F2 | Xong | p7 và p9 đỏ vì khai kiểu lưu khi dựng cột từ giá trị M. Ma trận 12 phép chạy trên cả Time, Duration, DateTimeZone và Binary. Kiểm kiểu và giá trị sau Fill Down/Up, Replace Values/Errors, Append, Join, Nested Join, Expand Table/Record/List, Group By và Pivot. Time sang Date/Time lấy ngày gốc 1899-12-30. Duration sang Decimal dùng số ngày. Test giữ null và lỗi gốc khi đổi kiểu. |
+| A-F3 | Xong | p3 qua checkbox đỏ vì sinh `#datetime` cho Time. Probe của A dùng `MLiteral(_:sourceType:)` trực tiếp để lọc Time, Duration và DateTimeZone, gồm giây lẻ, khoảng thời gian âm và offset âm. Ca cột nguồn đã lưu đỏ thêm do sai số khi đổi phần ngày sang giây. Engine và literal dùng cùng cách biểu diễn phần giây. B-F4 sẽ dùng API tại các đường sinh lệnh trên giao diện. Ngoại lệ ownership chỉ thêm ba nhánh vào `ColumnFilterModel.literalKey`. |
+| A-F4 | Xong | p4 đỏ với `[#"Order Id"]`. Filter Rows, Exclude, Remove Empty, Drill Down và Filter Equals dùng chung cách sinh tên trường. Test kiểm cú pháp, giá trị và tên có dấu đặc biệt. Cách Desktop sinh M cho các tên trong probe còn [SUY ĐOÁN]. |
+| A-F5 | Xong | p8 đỏ vì Apply đòi kết quả list là bảng. Tắt nạp giờ gỡ bảng và lưu biểu thức truy vấn. Ca scalar và nguồn ném lỗi vẫn Apply được cùng một truy vấn độc lập đang bật nạp. |
+| A-F6 | Xong | Ba đường preview từng đọc lại CSV khi gọi distinct hoặc quay lại bước. Sau sửa, truy vấn ẩn, truy vấn sửa nguồn và bước nguồn sớm đều dùng lại dữ liệu đã tính. Test engine đo 4 bước lần đầu, 0 khi quét distinct đầy đủ, 0 khi quay lại bước trước và 2 khi đổi bước thứ ba. Ca binding ở sau, lỗi không dùng và `try … otherwise` kiểm đường replay lazy. |
+| A-F7 | Xong | p5 đỏ vì Remove Columns được chèn sau list. Lệnh bảng giờ từ chối kèm kiểu kết quả M của bước đang chọn, giữ nguyên truy vấn. Chọn lại bước có bảng cho phép áp lệnh. |
+| A-F8 | Xong | Binary release trước sửa tái hiện 6 assertion preview rỗng, lần chuyển chậm nhất 0,008 s. Hai bước đầu là Source và Promoted Headers, đều cần CSV chưa từng tồn tại. Benchmark kiểm riêng lý do thiếu CSV rồi đo 15 lần chuyển trên năm bước đã có kết quả, khớp phép đo T064 ban đầu và giữ ngưỡng 500 ms. |
+
+### Tệp thay đổi
+
+- Apply và Preview/Refresh trong `Sources/BIPro/Model/Edit/QueryApply.swift`, `Sources/BIPro/Query/QueryEditorState.swift` và `Sources/BIPro/Query/RefreshCoordinator.swift`.
+- Engine M trong `Sources/MEngine/{Lexer,Parser,Preview,StepFactory,TableBuilder}.swift` và `Sources/MEngine/Library/{ColumnTypeFormats,Json,TableRows,TableColumnsTypes,TableJoinGroup}.swift`.
+- Ngoại lệ A-F3 trong `Sources/BIPro/Query/Editor/Dialogs/ColumnFilterModel.swift`, giới hạn ở `literalKey`.
+- Probe hồi quy trong `Tests/BIProTests/PhaseK/Engine/PhaseKReviewTests.swift`, các test gốc dưới đây và hai tệp bằng chứng `docs/phase-k-evidence/dot1/a/{CHECKLIST.md,probe.m}`.
+
+### Test cũ cập nhật theo hành vi mới
+
+- `PhaseKPersistenceTests.refreshFromCSVWithCellErrorsDoesNotReplaceSavedTable` đổi thành `refreshFromCSVWithCellErrorsStillReturnsTheTable`, kiểm bảng và ô lỗi ở cả hai đường Refresh.
+- `PhaseKPersistenceTests.savedRowsSurviveMissingSourceFailedApplyAndUndo` đổi phần cuối để kiểm tắt nạp thành công, bảng bị gỡ và biểu thức nguồn thiếu CSV vẫn được lưu. Phần Apply khi bật nạp vẫn kiểm giữ dữ liệu cũ và Undo.
+- `QueryEditorPerformanceTests.chuyenBuocApplyStepsDuoi500ms` dùng đường dẫn CSV tạm chưa tạo, kiểm lỗi ở các bước nguồn chưa có kết quả và đo năm bước đã có kết quả.
+- `PreviewCacheTests` thêm ca đếm số bước khi xem bảng cắt dòng, quét đủ dòng và sửa bước nguồn.
+
+### Kiểm thử lượt sửa
+
+| Lệnh | Kết quả |
+|---|---|
+| `swift test --skip-update --no-parallel --filter 'PhaseKReviewTests\|refreshFromCSVWithCellErrorsStillReturnsTheTable'` | p1, p3, p4, p5, p7, p8 và p9 đỏ trước sửa. Lượt đích `Test run with 16 tests in 2 suites passed after 0.385 seconds.` |
+| `swift build` | `Build complete! (11.52s)`. Exit 0. Cảnh báo fixture Map chưa khai báo đã có từ trước. |
+| `swift test --no-parallel` | `Test run with 2735 tests in 461 suites failed after 255.702 seconds with 2 issues.` Hai assertion tại dòng 114–115 thuộc cùng một ca `QueryEditorShortcutsAndEditabilityTests.stepEditabilityDisplaySurfacesLockReason` (B-F10). Bộ test có 131 ca skip theo điều kiện. |
+| `BIPRO_HEAVY=1 swift test -c release -Xswiftc -enable-testing --scratch-path .build-1a-rel --no-parallel --filter "Nhom6\|ORA\|VIS\|ExportCSVTests\|ExportRenderTests\|QuickLookSummaryTests\|V11BDAXGoldenTests"` | `Build complete! (0.58s)` ở lượt xác nhận. `Test run with 119 tests in 40 suites passed after 196.802 seconds.` Exit 0, không skip. |
+| Release cùng scratch path, `--skip-build --no-parallel --filter chuyenBuocApplyStepsDuoi500ms` | `Test run with 1 test in 1 suite passed after 1.740 seconds.` Lần chuyển chậm nhất 0,005 s. |
+| Release cùng scratch path, `--skip-build --no-parallel --filter luuNhom6ChiT2` | `Test run with 1 test in 1 suite passed after 8.775 seconds.` Ba lần lưu 2,19, 2,25 và 2,30 s. |
+| `swift test --skip-build --no-parallel --filter layoutComputationFor1000x30IsFast` | `Test run with 1 test in 1 suite passed after 0.053 seconds.` |
+| `git diff --check` và đối chiếu ownership | Exit 0. Có 20 tệp owner A và một ngoại lệ A-F3. |
+
+Lượt chạy đồng thời build release với test debug có ca đo bố cục lưới 62,97 ms (ngưỡng 50 ms). Ca này qua khi chạy riêng và trong bộ tuần tự cuối. Golden trước bản sửa giây lẻ có ca hủy DAX quá 100 ms. Ca hủy qua trên binary cuối. Lượt golden đầu trên binary cuối có ca lưu Nhom6 chỉ T2 vượt 3 s, nhanh nhất 22,53 s. Ca đó qua khi chạy riêng trên cùng binary. Các ngưỡng giữ nguyên.
+
+Golden giữ 30/30 truy vấn DAX khớp và 66/66 truy vấn VIS chạy qua, gồm 19 ca khớp TSV và 47 ca kiểm thực thi. Bộ v1.1b qua 7/7 ca.
+
+Fixture Nhom6 dùng bản cục bộ `Nhom6_work.pbix`. Lượt tuần tự đã chạy ca `taiLieuMoiNhuBuoiVMF11` với các tệp Excel/CSV và ca `dungLaiStructVaList` với Parquet trong `build/f2-out/samples/`.
+
+### Theo dõi ở cổng ghép
+
+- A-F4 còn [SUY ĐOÁN] về cách Desktop viết tên trường. Các ca tự đủ dữ liệu và bước đối chiếu menu ở [probe.m](../phase-k-evidence/dot1/a/probe.m) và [CHECKLIST.md](../phase-k-evidence/dot1/a/CHECKLIST.md).
+- B-F4 nối literal có kiểu vào các đường vào bộ lọc. B-F5 nhận cả tên trường viết trực tiếp và tên được quote. B-F10 thuộc lượt sửa B.

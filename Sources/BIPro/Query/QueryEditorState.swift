@@ -156,6 +156,8 @@ public final class QueryEditorState {
     @ObservationIgnored private var undoStack: [Snapshot] = []
     @ObservationIgnored private var redoStack: [Snapshot] = []
     @ObservationIgnored private var generation = 0
+    /// Lưới có thể trình bày list/record/scalar dưới dạng bảng, nhưng lệnh bảng cần giá trị M gốc.
+    @ObservationIgnored private var nonTablePreview: (query: QueryModel, step: Int, kind: String)?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var distinctRequests: [UUID: Task<DistinctValues?, Never>] = [:]
 
@@ -252,6 +254,7 @@ public final class QueryEditorState {
         guard let queryIndex = selectedQueryIndex, let index = selectedStepIndex else { return .rejected(biN("Chưa có truy vấn nào được chọn.", "No query is selected.")) }
         var query = queries[queryIndex]
         guard query.steps.indices.contains(index) else { return .rejected(biN("Không có bước này.", "There is no such step.")) }
+        if let reason = tableCommandError(in: query, at: index) { return .rejected(reason) }
         if case .drillDown(let column, let row) = command {
             return drillDown(column: column, row: row, at: index, queryIndex: queryIndex, confirmed: confirmNavigation)
         }
@@ -291,6 +294,7 @@ public final class QueryEditorState {
         guard let original = selectedQuery, let index = selectedStepIndex, original.steps.indices.contains(index) else {
             return biN("Chưa có bước nào được chọn.", "No step is selected.")
         }
+        if let reason = tableCommandError(in: original, at: index) { return reason }
         let name = TableNaming.uniqueName(column, taken: Set(queries.map(\.name)).union(parameterNames))
         let prefix = original.steps.prefix(index + 1).map { QueryStep(name: $0.name, expression: $0.expression, kind: $0.kind) }
         guard let drill = Self.drillDownStep(column: column, row: row, after: prefix, queryName: name) else {
@@ -310,6 +314,12 @@ public final class QueryEditorState {
         hasPendingChanges = true
         selectQuery(copy.id)
         return nil
+    }
+
+    private func tableCommandError(in query: QueryModel, at index: Int) -> String? {
+        guard let value = nonTablePreview, value.query == query, value.step == index else { return nil }
+        return biN("Lệnh cần một bảng, nhưng bước đang chọn trả về \(value.kind).",
+                   "The command requires a table, but the selected step returns \(value.kind).")
     }
 
     private static func drillDownStep(column: String, row: Int?, after prefix: [QueryStep], queryName: String) -> QueryStep? {
@@ -501,6 +511,7 @@ public final class QueryEditorState {
         let mine = generation
         guard let query = selectedQuery, let index = selectedStepIndex, query.steps.indices.contains(index) else {
             preview = nil; profiles = []; errorMessage = nil
+            nonTablePreview = nil
             return
         }
         let name = query.steps[index].name
@@ -511,14 +522,17 @@ public final class QueryEditorState {
             guard mine == generation, !Task.isCancelled else { return }
             let table: TableData
             if case .table(let value) = value {
+                nonTablePreview = nil
                 table = value
-            } else if let valueTable = try Self.sourceValuePreview(value, isFinal: index == query.steps.count - 1) {
-                table = valueTable
             } else {
-                preview = nil; profiles = []
-                errorMessage = biN("Bước \"\(name)\" không trả về bảng (\(value.kindName)).", "Step \"\(name)\" doesn't return a table (\(value.kindName)).")
-                stepErrors[name] = errorMessage
-                return
+                nonTablePreview = (query, index, value.kindName)
+                guard let valueTable = try Self.sourceValuePreview(value, isFinal: index == query.steps.count - 1) else {
+                    preview = nil; profiles = []
+                    errorMessage = biN("Bước \"\(name)\" không trả về bảng (\(value.kindName)).", "Step \"\(name)\" doesn't return a table (\(value.kindName)).")
+                    stepErrors[name] = errorMessage
+                    return
+                }
+                table = valueTable
             }
             preview = table
             previewDate = Date()
@@ -527,6 +541,7 @@ public final class QueryEditorState {
             stepErrors[name] = nil
         } catch {
             guard mine == generation, !Task.isCancelled else { return }
+            nonTablePreview = nil
             preview = (error as? MError)?.incompleteTable?.prefix(ColumnProfiler.defaultRowLimit)
             profiles = preview.map { ColumnProfiler.profile($0).map(Self.profile) } ?? []
             if preview != nil { previewDate = Date() }
@@ -563,7 +578,6 @@ public final class QueryEditorState {
             return biN("Không làm mới được nguồn của \"\(query.name)\": \(Self.message(error, hasBase: true, locked: true)) Dữ liệu đã lưu trong file được giữ nguyên.", "Couldn't refresh the source of \"\(query.name)\": \(Self.message(error, hasBase: true, locked: true)) The data saved in the file was left unchanged.")
         }
         guard case .table(let fresh) = value else { return biN("Nguồn của \"\(query.name)\" không trả về bảng (\(value.kindName)).", "The source of \"\(query.name)\" doesn't return a table (\(value.kindName)).") }
-        if let error = fresh.errorMask.values.lazy.compactMap({ $0.values.first }).first { return error }
         await ensureBase(query)
         // Trong lúc chờ đọc nguồn, người dùng có thể đã xoá hoặc đổi thứ tự truy vấn: tìm lại theo id, không dùng chỉ số cũ (lỗi T096).
         guard let current = queries.firstIndex(where: { $0.id == id }), queries[current] == query else { return nil }
@@ -579,6 +593,7 @@ public final class QueryEditorState {
     }
 
     private func invalidatePreviews() {
+        nonTablePreview = nil
         caches.removeAll()
         cacheSignatures.removeAll()
         sourcePreviewCaches.removeAll()
@@ -619,7 +634,7 @@ public final class QueryEditorState {
         if usesSavedTable {
             return try await cache.preview(effectiveQuery(query), stepIndex: step, rowLimit: rowLimit)
         }
-        return try await cache.replay(query.mquery, upTo: query.steps[step].name, rowLimit: rowLimit)
+        return try await cache.preview(query.mquery, stepIndex: step, rowLimit: rowLimit, preserveLazyEvaluation: true)
     }
 
     func loadDistinctValues(column: String, limit: Int) async -> DistinctValues? {

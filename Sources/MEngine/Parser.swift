@@ -347,8 +347,8 @@ private struct Parser {
 
     private func nameToken(_ token: MToken) -> MToken? {
         switch token.kind {
-        case .identifier, .number: token
-        case .keyword(let k) where !k.hasPrefix("#") && !["and", "or", "in", "then", "else", "is", "as", "otherwise"].contains(k): token
+        case .identifier, .number, .symbol("."), .symbol(".."), .symbol("..."): token
+        case .keyword(let k) where !k.hasPrefix("#"): token
         default: nil
         }
     }

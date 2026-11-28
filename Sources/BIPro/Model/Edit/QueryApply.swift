@@ -39,14 +39,7 @@ extension QueryEditorState {
             // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại hoặc đổi tên (tắt nạp thì ghi lại bên dưới).
             if let saved = query.savedQueryName, query.enableLoad || saved != query.name { drops.append(.dropQuery(name: saved)) }
             if !query.enableLoad {
-                if let name = query.loadedTableName {
-                    if query.isModified || replayed.contains(query.name) {
-                        do { _ = try await validatedResult(query, replayed: replayed) } catch {
-                            return applyError(error, query: query)
-                        }
-                    }
-                    drops.append(.dropTable(name: name))
-                }
+                if let name = query.loadedTableName { drops.append(.dropTable(name: name)) }
                 if query.loadedTableName != nil || query.isModified || query.savedQueryName != query.name {
                     queryEdits.append(.setQuery(name: query.name, expression: query.source))
                     updates[query.id] = (nil, query.source, query.name)
@@ -55,7 +48,7 @@ extension QueryEditorState {
             }
             guard query.isModified || query.savedQueryName != nil || replayed.contains(query.name) else { continue }
             let data: TableData
-            do { data = try await validatedResult(query, replayed: replayed) } catch { return applyError(error, query: query) }
+            do { data = try await evaluateFull(query, replaying: replayed) } catch { return applyError(error, query: query) }
             let name = query.loadedTableName ?? TableNaming.uniqueName(query.name, taken: taken)
             taken.insert(name)
             loadedTables.append(LoadedTable(name: name, queryName: query.name, data: data,
@@ -70,14 +63,6 @@ extension QueryEditorState {
         if let reason = editor.apply(edits) { return reason }
         markApplied(updates, results: results)
         return nil
-    }
-
-    private func validatedResult(_ query: QueryModel, replayed: Set<String>) async throws -> TableData {
-        let table = try await evaluateFull(query, replaying: replayed)
-        if let cellError = table.errorMask.values.lazy.compactMap({ $0.values.first }).first {
-            throw MError.expression(cellError)
-        }
-        return table
     }
 
     private func applyError(_ error: Error, query: QueryModel) -> String {

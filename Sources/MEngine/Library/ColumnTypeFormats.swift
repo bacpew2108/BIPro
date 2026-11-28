@@ -102,6 +102,14 @@ enum ColumnTypeFormats {
         return negative ? -magnitude : magnitude
     }
 
+    /// Đưa phần lẻ về cùng cách biểu diễn với literal M, vốn nhận thành phần giây.
+    static func normalizedSeconds(in serial: Double) -> Double {
+        guard serial.isFinite else { return serial }
+        let wholeDays = serial.rounded(.towardZero)
+        let seconds = (serial - wholeDays) * secondsPerDay
+        return wholeDays + seconds / secondsPerDay
+    }
+
     static func validDuration(_ days: Double) -> Bool {
         Int64(exactly: (abs(days) * secondsPerDay * 10_000_000).rounded()) != nil
     }

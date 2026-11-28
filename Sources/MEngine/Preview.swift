@@ -8,7 +8,10 @@ public actor MPreviewCache {
     private let environment: MEnvironment
     private var entries: [Int: (signature: String, value: MValue)] = [:]
     private var generation = 0
-    /// Số bước vừa phải tính ở lần `preview` gần nhất (0 khi trúng bộ nhớ đệm). Cho test và số đo.
+    private var analyzedQuery: MQuery?
+    private var sequentialStepCount = 0
+    private var replayedValues: [Int: MValue] = [:]
+    /// Số bước tính tuần tự ở lần `preview` gần nhất (0 khi trúng bộ nhớ đệm). Cho test và số đo.
     public private(set) var lastEvaluatedStepCount = 0
 
     /// `environment` mang nguồn dữ liệu và hàm ngoài thư viện (ví dụ `Excel.Workbook` do ứng dụng gắn vào).
@@ -22,12 +25,41 @@ public actor MPreviewCache {
     }
 
     /// Giá trị của bước `stepIndex`; bảng thì cắt còn `rowLimit` dòng đầu (`nil` = đủ). Bước lỗi ném `MError`.
-    public func preview(_ query: MQuery, stepIndex: Int, rowLimit: Int? = ColumnProfiler.defaultRowLimit) async throws -> MValue {
+    public func preview(_ query: MQuery, stepIndex: Int, rowLimit: Int? = ColumnProfiler.defaultRowLimit,
+                        preserveLazyEvaluation: Bool = false) async throws -> MValue {
         guard query.steps.indices.contains(stepIndex) else {
             throw MError.expression(lt("Bước thứ \(stepIndex + 1) không có trong truy vấn", "Step \(stepIndex + 1) isn't in the query"))
         }
         generation += 1
         let mine = generation
+        if preserveLazyEvaluation {
+            if analyzedQuery != query {
+                analyzedQuery = query
+                sequentialStepCount = Self.sequentialPrefixLength(query)
+                replayedValues.removeAll()
+            }
+            if stepIndex >= sequentialStepCount || replayedValues[stepIndex] != nil {
+                return Self.limited(try await lazyValue(query, stepIndex: stepIndex, generation: mine), to: rowLimit)
+            }
+        }
+        do {
+            return Self.limited(try await sequentialValue(query, stepIndex: stepIndex, generation: mine), to: rowLimit)
+        } catch {
+            guard preserveLazyEvaluation, !Task.isCancelled else { throw error }
+            // Giữ thứ tự và thông báo lỗi của M khi một bước trong chuỗi không tính được.
+            return Self.limited(try await lazyValue(query, stepIndex: stepIndex, generation: mine), to: rowLimit)
+        }
+    }
+
+    private func lazyValue(_ query: MQuery, stepIndex: Int, generation mine: Int) async throws -> MValue {
+        if mine == generation { lastEvaluatedStepCount = 0 }
+        if analyzedQuery == query, let value = replayedValues[stepIndex] { return value }
+        let value = try await replay(query, upTo: query.steps[stepIndex].name)
+        if mine == generation, !Task.isCancelled { replayedValues[stepIndex] = value }
+        return value
+    }
+
+    private func sequentialValue(_ query: MQuery, stepIndex: Int, generation mine: Int) async throws -> MValue {
         var signatures: [String] = []
         var running = ""
         for step in query.steps { running += "\u{1}\(step.name)\u{2}\(step.expression)"; signatures.append(running) }
@@ -53,13 +85,53 @@ public actor MPreviewCache {
         guard let value = evaluated[stepIndex]?.value else {
             throw MError.expression(lt("Không có kết quả xem trước", "No preview result"))
         }
+        return value
+    }
+
+    private static func limited(_ value: MValue, to rowLimit: Int?) -> MValue {
         if let rowLimit, case .table(let table) = value { return .table(table.prefix(rowLimit)) }
         return value
+    }
+
+    /// Tính tuần tự nếu bước phải đọc bước liền trước và không trỏ tới binding hiện tại hoặc phía sau.
+    /// Dùng token để phát hiện cả tham chiếu kiểu trong `as`/`is` và tham chiếu bên trong hàm.
+    private static func sequentialPrefixLength(_ query: MQuery) -> Int {
+        var remaining = Set(query.steps.map(\.name))
+        guard remaining.count == query.steps.count else { return 0 }
+        for (index, step) in query.steps.enumerated() {
+            guard let tokens = try? MLexer.tokenize(step.expression), !tokens.contains(where: { token in
+                switch token.kind {
+                case .identifier(let name), .quotedIdentifier(let name): remaining.contains(name)
+                default: false
+                }
+            }) else { return index }
+            if index > 0 {
+                guard let expression = try? MParser.parse(step.expression),
+                      requires(query.steps[index - 1].name, in: expression) else { return index }
+            }
+            remaining.remove(step.name)
+        }
+        return query.steps.count
+    }
+
+    private static func requires(_ name: String, in expression: MExpression) -> Bool {
+        switch expression {
+        case .identifier(let reference, _):
+            reference == name
+        case .invoke(let callee, let arguments, _):
+            requires(name, in: callee) || arguments.contains { requires(name, in: $0) }
+        case .fieldAccess(let base, _, _), .itemAccess(let base, _, _), .unary(_, let base):
+            requires(name, in: base)
+        default:
+            false
+        }
     }
 
     public func reset() {
         generation += 1
         entries.removeAll()
+        analyzedQuery = nil
+        replayedValues.removeAll()
         lastEvaluatedStepCount = 0
     }
 }

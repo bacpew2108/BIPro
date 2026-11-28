@@ -181,7 +181,7 @@ enum TableColumnsTypesHelper {
                             vals.append(nil)
                         }
                     }
-                case .date(let d), .dateTime(let d):
+                case .date(let d), .dateTime(let d), .duration(let d):
                     vals.append(d)
                 default:
                     colErrors[r] = "DataFormat.Error: We couldn't convert to Number. Details: \(cell.kindName)"
@@ -265,7 +265,8 @@ enum TableColumnsTypesHelper {
                 switch cell {
                 case .null:
                     vals.append(nil)
-                case .dateTime(let d), .date(let d):
+                case .dateTime(let d), .date(let d), .time(let d):
+                    // Time chỉ có phần ngày phân số, nên DateTime dùng ngày gốc 1899-12-30.
                     vals.append(d)
                 case .text(let s):
                     if let serial = dateSerial(s) {

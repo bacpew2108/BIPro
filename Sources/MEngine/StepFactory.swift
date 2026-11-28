@@ -11,6 +11,25 @@ public enum MLiteral: Sendable, Equatable {
     case text(String)
     case date(Double)
     case dateTime(Double)
+    case time(Double)
+    case duration(Double)
+    case dateTimeZone(Double, offsetMinutes: Int)
+
+    public init?(_ value: StoredValue, sourceType: MSourceType?) {
+        switch (sourceType, value) {
+        case (.time, .dateTime(let serial)):
+            guard Self.validDateSerial(serial) else { return nil }
+            self = .time(ColumnTypeFormats.normalizedSeconds(in: serial - floor(serial)))
+        case (.duration, .double(let days)):
+            guard ColumnTypeFormats.validDuration(days) else { return nil }
+            self = .duration(ColumnTypeFormats.normalizedSeconds(in: days))
+        case (.dateTimeZone, .string(let text)):
+            guard case .dateTimeZone(let serial, let offset)? = ColumnTypeFormats.zone(text) else { return nil }
+            self = .dateTimeZone(serial, offsetMinutes: offset)
+        default:
+            self.init(value, dateOnly: sourceType == .date)
+        }
+    }
 
     public init?(_ value: StoredValue, dateOnly: Bool = false) {
         switch value {
@@ -34,6 +53,9 @@ public enum MLiteral: Sendable, Equatable {
         case .text(let s): StepFactory.quote(s)
         case .date(let serial): Self.dateExpression(serial)
         case .dateTime(let serial): Self.dateTimeExpression(serial)
+        case .time(let serial): Self.timeExpression(serial)
+        case .duration(let days): Self.durationExpression(days)
+        case .dateTimeZone(let serial, let offset): Self.dateTimeZoneExpression(serial, offset: offset)
         }
     }
 
@@ -52,6 +74,42 @@ public enum MLiteral: Sendable, Equatable {
         let seconds = elapsed - Double(hours * 3600 + minutes * 60)
         let civil = ValueDateHelper.civilFromSerial(day)
         return "#datetime(\(civil.year), \(civil.month), \(civil.day), \(hours), \(minutes), \(MLiteral.number(seconds).m))"
+    }
+
+    private static func timeExpression(_ serial: Double) -> String {
+        guard (0..<1).contains(serial) else { return "error \"Invalid time\"" }
+        let (hours, minutes, seconds) = clockParts(serial, after: 0)
+        return "#time(\(hours), \(minutes), \(MLiteral.number(seconds).m))"
+    }
+
+    private static func durationExpression(_ days: Double) -> String {
+        guard ColumnTypeFormats.validDuration(days) else { return "error \"Invalid duration\"" }
+        let magnitude = abs(days)
+        let wholeDays = floor(magnitude)
+        let (hours, minutes, seconds) = clockParts(magnitude, after: wholeDays)
+        let sign = days < 0 ? -1 : 1
+        return "#duration(\(sign * Int(wholeDays)), \(sign * hours), \(sign * minutes), \(MLiteral.number(Double(sign) * seconds).m))"
+    }
+
+    private static func dateTimeZoneExpression(_ serial: Double, offset: Int) -> String {
+        guard validDateSerial(serial), (-840...840).contains(offset) else { return "error \"Invalid datetimezone\"" }
+        let day = floor(serial)
+        let civil = ValueDateHelper.civilFromSerial(day)
+        let (hours, minutes, seconds) = clockParts(serial, after: day)
+        return "#datetimezone(\(civil.year), \(civil.month), \(civil.day), \(hours), \(minutes), \(MLiteral.number(seconds).m), \(offset / 60), \(offset % 60))"
+    }
+
+    private static func clockParts(_ serial: Double, after day: Double) -> (Int, Int, Double) {
+        let elapsed = (serial - day) * ColumnTypeFormats.secondsPerDay
+        let rounded = elapsed.rounded()
+        // Bỏ nhiễu dấu phẩy động nếu giây nguyên vẫn dựng lại đúng serial.
+        let seconds = rounded < ColumnTypeFormats.secondsPerDay && day + rounded / ColumnTypeFormats.secondsPerDay == serial
+            ? rounded
+            : elapsed
+        let wholeSeconds = Int(seconds)
+        let hours = wholeSeconds / 3600
+        let minutes = wholeSeconds / 60 % 60
+        return (hours, minutes, seconds - Double(hours * 3600 + minutes * 60))
     }
 
     private static func validDateSerial(_ serial: Double) -> Bool {
@@ -440,8 +498,8 @@ public enum StepFactory {
             if case .text = old, case .text = new { replacer = "Replacer.ReplaceText" }
             return [make("Replaced Value", "Table.ReplaceValue(\(p),\(old.m),\(new.m),\(replacer),\(list(columns)))")]
         case .filterEquals(let column, let values):
-            let field = column.contains(where: { "[]#\"".contains($0) }) ? "#\(quote(column))" : column
-            let condition = values.map { "[\(field)] = \($0.m)" }.joined(separator: " or ")
+            let field = fieldSelector(column)
+            let condition = values.map { "\(field) = \($0.m)" }.joined(separator: " or ")
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
         case .filterRows(let column, let clauses, let join):
             guard !clauses.isEmpty else { return [] }
@@ -596,8 +654,13 @@ public enum StepFactory {
     }
 
     private static func fieldSelector(_ column: String) -> String {
-        // [SUY ĐOÁN] Dùng định danh có quote cho tiêu đề đặc biệt.
-        "[\(MQuery.reference(to: column))]"
+        // [SUY ĐOÁN] Tiêu đề dạng định danh tổng quát viết trực tiếp trong ngoặc vuông.
+        let scalars = column.unicodeScalars
+        let isPlain = !scalars.isEmpty && scalars.first != " " && scalars.last != " "
+            && scalars.allSatisfy {
+                $0.properties.isAlphabetic || (48...57).contains($0.value) || $0 == "_" || $0 == "." || $0 == " "
+            }
+        return isPlain ? "[\(column)]" : "[#\(quote(column))]"
     }
 
     private static func filterPredicate(_ clause: FilterClause, column: String) -> String {

@@ -318,6 +318,9 @@ final class ColumnFilterModel {
         case .text(let s): return "str:\(s)"
         case .date(let d): return "date:\(d.bitPattern)"
         case .dateTime(let d): return "dt:\(d.bitPattern)"
+        case .time(let d): return "time:\(d.bitPattern)"
+        case .duration(let d): return "duration:\(d.bitPattern)"
+        case .dateTimeZone(let d, let offset): return "zone:\(d.bitPattern):\(offset)"
         }
     }
 }

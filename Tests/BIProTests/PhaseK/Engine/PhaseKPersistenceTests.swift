@@ -138,8 +138,9 @@ struct PhaseKPersistenceTests {
         let id = try #require(editor.selectedQueryID)
         editor.setEnableLoad(id, false)
         let dropReason = await editor.closeAndApply(to: document.modelEditor, existingTableNames: document.existingTableNames)
-        #expect(dropReason?.contains(csv.path) == true)
-        #expect(document.workspace.rowCount("Orders") == 2)
+        #expect(dropReason == nil)
+        #expect(!document.existingTableNames.contains("Orders"))
+        #expect(document.workspace.metadata?.expressionBodies["Orders"]?.contains(csv.path) == true)
     }
 
     @Test func unsupportedPrefixStaysLockedWithFunctionName() async throws {
@@ -195,7 +196,7 @@ struct PhaseKPersistenceTests {
         #expect(ids(try #require(TableDataEncoding.tableData(from: document.workspace.table("Orders")))) == [.integer(2), .integer(3)])
     }
 
-    @Test func refreshFromCSVWithCellErrorsDoesNotReplaceSavedTable() async throws {
+    @Test func refreshFromCSVWithCellErrorsStillReturnsTheTable() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-k1-refresh-error-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let (start, csv) = try makeCSVDocument(root)
@@ -203,9 +204,20 @@ struct PhaseKPersistenceTests {
         let document = try open(start)
         let metadata = try #require(document.workspace.metadata)
         let result = await RefreshCoordinator.evaluateAll(metadata: metadata, existingTable: { _ in nil })
-        #expect(result.refreshed.isEmpty)
-        #expect(result.summary.failed == 1)
-        #expect(document.workspace.rowCount("Orders") == 2)
+        #expect(result.summary.failed == 0)
+        #expect(result.summary.succeeded == 1)
+        let refreshed = result.refreshed.first?.data
+        #expect(refreshed.map(ids) == [.blank, .integer(3)])
+        #expect(refreshed?.error(row: 0, column: 0) != nil)
+
+        document.showQueryEditor()
+        let editor = try #require(document.queryEditorState)
+        let id = try #require(editor.selectedQueryID)
+        #expect(await editor.refreshSource(of: id) == nil)
+        await editor.refresh()
+        let preview = try #require(editor.preview)
+        #expect(ids(preview) == [.blank, .integer(3)])
+        #expect(preview.error(row: 0, column: 0) != nil)
     }
 
     private func makeCSVDocument(_ root: URL) throws -> (pbix: URL, csv: URL) {

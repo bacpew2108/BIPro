@@ -169,7 +169,7 @@ enum MLexer {
             let two = i + 1 < chars.count ? String(String.UnicodeScalarView(chars[i...(i + 1)])) : ""
             if three == "..." { i += 3; add(.symbol("...")); continue }
             if ["=>", "<>", "<=", ">=", ".."].contains(two) { i += 2; add(.symbol(two)); continue }
-            if "()[]{},=<>+-*/&?@!".unicodeScalars.contains(c) { i += 1; add(.symbol(String(c))); continue }
+            if "()[]{},.=<>+-*/&?@!".unicodeScalars.contains(c) { i += 1; add(.symbol(String(c))); continue }
             throw fail(lt("Ký tự không hợp lệ: \(c)", "Invalid character: \(c)"), at: i)
         }
         tokens.append(MToken(kind: .eof, line: line, column: i - lineStart + 1, start: chars.count, end: chars.count))

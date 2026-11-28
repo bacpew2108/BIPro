@@ -402,7 +402,7 @@ public enum TableRowsLibrary {
                         newValues.append(replaced)
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -440,7 +440,7 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -478,7 +478,7 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -537,7 +537,7 @@ public enum TableRowsLibrary {
                         newVals.append(MTables.cell(table, row: r, column: colIdx))
                     }
                 }
-                let newColData = try MTables.column(newVals, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newVals, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 

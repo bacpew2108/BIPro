@@ -93,6 +93,20 @@ import ColumnStore
         #expect(await cache.lastEvaluatedStepCount == 0)
     }
 
+    @Test func rawSourcePreviewCachesStepsForFullDistinctScanAndNavigation() async throws {
+        let cache = MPreviewCache(environment: MEnvironment())
+        #expect(rows(try await cache.preview(query, stepIndex: 3, rowLimit: 1, preserveLazyEvaluation: true)) == 1)
+        #expect(await cache.lastEvaluatedStepCount == 4)
+        #expect(rows(try await cache.preview(query, stepIndex: 3, rowLimit: nil, preserveLazyEvaluation: true)) == 3)
+        #expect(await cache.lastEvaluatedStepCount == 0)
+        #expect(rows(try await cache.preview(query, stepIndex: 1, preserveLazyEvaluation: true)) == 4)
+        #expect(await cache.lastEvaluatedStepCount == 0)
+        var edited = query
+        edited.steps[2].expression = "Table.FirstN(Doubled, 2)"
+        #expect(rows(try await cache.preview(edited, stepIndex: 3, preserveLazyEvaluation: true)) == 2)
+        #expect(await cache.lastEvaluatedStepCount == 2)
+    }
+
     @Test func doiMotBuocChiTinhLaiTuBuocDo() async throws {
         let cache = MPreviewCache(environment: MEnvironment())
         _ = try await cache.preview(query, stepIndex: 3)
