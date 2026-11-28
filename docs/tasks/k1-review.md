@@ -67,6 +67,42 @@ Ghi nhận, không giao lại:
 - Ngay sau Drill Down, trước khi bản xem trước tính xong, `perform` vẫn nhận lệnh bảng. Chỉ đáng kể khi nguồn chậm.
 - Đối chiếu Desktop ở cổng ghép: cột tên bắt đầu bằng số (`2024`, `1.5`, hay gặp sau Pivot), hai khoảng trắng liền, dấu chấm đầu hoặc cuối. BI Pro đọc được `[tên]`, chưa biết Desktop có nhận. `[SUY ĐOÁN]`
 
+## Kiểm lượt sửa B và chạy lại cổng ghép (2026-11-28): chưa qua
+
+| Bước | Kết quả |
+|---|---|
+| Phạm vi tệp của B | 15 tệp, đúng bảng sở hữu |
+| `swift build` | Qua |
+| `swift test --no-parallel` | 2.746 test qua hết, gồm hai ca đo giờ B báo trượt |
+| `ui_coverage.py check`, golden nặng, hiệu năng, `build-app.sh` | 581 mục 0 pending; 119 qua; 3/3 qua; đóng gói được |
+| `LeadGateProbeTests` | 9/9 qua |
+| `/code-review` (medium) trên diff lượt sửa | 7 mục, gộp vào bảng dưới |
+| UI test, đối chiếu Desktop | Chưa chạy |
+
+Test tái hiện (khẳng định hành vi đúng, đang trượt): [LeadFixBProbeTests.swift](../phase-k-evidence/dot1/lead/LeadFixBProbeTests.swift), [LeadReviewProbeTests.swift](../phase-k-evidence/dot1/lead/LeadReviewProbeTests.swift).
+
+Nên sửa trước khi ghép vào `main`:
+
+| ID | Lỗi | Nguồn gốc | Bằng chứng |
+|---|---|---|---|
+| G-1 | Chèn, đổi tên, xoá bước hay đổi tên truy vấn sửa nhầm từ thứ hai trở đi trong `[Lead Source]` (`MQuery.rewrite` chỉ bỏ qua từ ngay sau `[`). Chèn bước sau `Source` làm hỏng cú pháp; đổi tên truy vấn `Sales` thành `Revenue` biến `[Total Sales]` thành `[Total Revenue]`, trỏ sang cột khác | Có trên `main` với bộ lọc theo giá trị và M viết trần; A-F4 (luật của lead) mở rộng sang 4 lệnh | Tái hiện chèn bước (5 lệnh) và đổi tên truy vấn; xoá, đổi tên bước: đọc mã |
+| G-2 | Applied Steps hiện `Navigation` cho mọi bước JSON (`Converted to Table`, `Expanded Column1`) và che tên đã đổi, vì `JsonQuery` cũng dùng `kind == "navigation"` | Mới, do B-F9; đặc tả của lead thiếu | `jsonStepsKeepTheirNames`, `renamedNavigationStepShowsTheNewName` |
+| G-3 | Một phần giá trị Time tròn giây hiện sai (06:03:51 thành `06:03:50.1`) ở lưới và Navigator (`NavigatorFormat.sourceCell`); chọn gợi ý đó trong Filter Rows lọc sai dòng | Có trên `main` từ `c3e7651` | 123/2.000 giá trị ngẫu nhiên; `filterRowsAcceptsEveryGridSuggestion` |
+| G-4 | Delete vẫn xoá cột ngoài ý muốn: bấm ô dữ liệu rồi Delete xoá cột đang chọn sẵn, không phải cột của ô; chọn menu chuột phải ở khung bước hay truy vấn không bỏ tiêu điểm lưới | B-F1 chưa đủ; đặc tả của lead cho phép "lưới" | Đọc mã |
+
+Có thể để sau:
+
+| ID | Lỗi | Nguồn gốc |
+|---|---|---|
+| G-5 | Replace Values và Replace Errors trên Time, Duration: không tạo được lệnh; Replace Values trên DateTimeZone tạo bước lỗi | Chưa bao giờ chạy đúng; đợt review trước bỏ sót |
+| G-6 | Cột Binary chứa chuỗi không giải mã được (PostgreSQL `bytea_output = escape`) làm Fill Down lỗi; Merge, Append cùng đường mã | Mới, do A-F2 |
+| G-7 | `type [A = text, ...]` thành bản ghi có trường tên `...` thay vì báo lỗi | Mới, do A-F4 (parser) |
+| G-8 | ⌘Z trong hộp dạng sheet vẫn hoàn tác báo cáo phía sau; ⌘C sau khi bấm khung bước có thể tới lệnh Sao chép visual (chưa xác minh) | ⌘Z có sẵn; ⌘C do B-F1 |
+
+Đối chiếu Desktop thêm: tiêu đề menu và toán tử lọc của Time, Duration, DateTimeZone, định dạng nhập `d.hh:mm:ss`, thứ tự xếp giá trị chữ. B thêm các phần này mà không ghi `[SUY ĐOÁN]`.
+
+A và B đã dùng hết lượt giao lại. Cách sửa tiếp chờ người dùng quyết.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
