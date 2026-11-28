@@ -246,7 +246,7 @@ public struct GroupAggregate: Sendable, Equatable {
     }
 
     var m: String {
-        let source = column.map { "[\($0)]" } ?? "_"
+        let source = column.map(StepFactory.fieldSelector) ?? "_"
         switch operation {
         case .sum: return "{\(StepFactory.quote(name)), each List.Sum(\(source)), type nullable number}"
         case .average: return "{\(StepFactory.quote(name)), each List.Average(\(source)), type nullable number}"
@@ -638,7 +638,7 @@ public enum StepFactory {
                               splitter: "Splitter.SplitTextByRepeatedLengths(\(length))", into: into)
         case .extractText(let column, let kind, let newColumnName):
             if let colName = newColumnName {
-                let expr = kind.transformExpression("[\(column)]")
+                let expr = kind.transformExpression(fieldSelector(column))
                 return [make("Inserted \(kind.defaultColumnName)", "Table.AddColumn(\(p), \(quote(colName)), each \(expr), \(kind.resultType))")]
             } else {
                 let expr = kind.transformExpression("_")
@@ -646,21 +646,30 @@ public enum StepFactory {
             }
         case .extractDate(let column, let kind, let newColumnName):
             if let colName = newColumnName {
-                return [make("Inserted \(kind.defaultColumnName)", "Table.AddColumn(\(p), \(quote(colName)), each \(kind.functionName)([\(column)]), \(kind.resultType))")]
+                return [make("Inserted \(kind.defaultColumnName)", "Table.AddColumn(\(p), \(quote(colName)), each \(kind.functionName)(\(fieldSelector(column))), \(kind.resultType))")]
             } else {
                 return [make(kind.stepName, "Table.TransformColumns(\(p), {{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
             }
         }
     }
 
-    private static func fieldSelector(_ column: String) -> String {
-        // [SUY ĐOÁN] Tiêu đề dạng định danh tổng quát viết trực tiếp trong ngoặc vuông.
+    /// Cách viết tên trường trong M theo luật đo trên Desktop 2.160 (docs/phase-k-evidence/dot1/lead/desktop/ten-cot.tsv): `[tên]` khi
+    /// tên chỉ gồm chữ, chữ số, `_`, khoảng trắng ở giữa và dấu chấm nằm giữa hai phần tên; còn lại `[#"…"]`, luôn hợp lệ. Desktop
+    /// từ chối `[a.]`, `[a..b]` hay `[Amount (USD)]`, và một truy vấn như vậy làm cả tệp PBIX không mở được.
+    public static func fieldSelector(_ column: String) -> String {
         let scalars = column.unicodeScalars
-        let isPlain = !scalars.isEmpty && scalars.first != " " && scalars.last != " "
-            && scalars.allSatisfy {
-                $0.properties.isAlphabetic || (48...57).contains($0.value) || $0 == "_" || $0 == "." || $0 == " "
+        let compact = column.filter { $0 != " " }
+        let isName = scalars.first != " " && scalars.last != " " && scalars.allSatisfy { scalar in
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter, .letterNumber: true
+            default: (48...57).contains(scalar.value) || scalar == "_" || scalar == "." || scalar == " "
             }
-        return isPlain ? "[\(column)]" : "[#\(quote(column))]"
+        }
+        let dotsAreInside = !compact.hasPrefix(".") && !compact.hasSuffix(".") && !compact.contains("..")
+        let plain = "[\(column)]"
+        // Bộ đọc M của BI Pro cũng phải đọc ra đúng tên (ví dụ `0x` bị hiểu là số thập lục phân).
+        if isName, dotsAreInside, case .fieldAccess(_, column, _)? = try? MParser.parse(plain) { return plain }
+        return "[#\(quote(column))]"
     }
 
     private static func filterPredicate(_ clause: FilterClause, column: String) -> String {

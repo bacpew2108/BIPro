@@ -284,7 +284,7 @@ public struct CustomColumnDialogContent: View {
     }
 
     private func insertColumn(_ colName: String) {
-        let snippet = "[\(colName)]"
+        let snippet = StepFactory.fieldSelector(colName)
         if formula.isEmpty || formula.hasSuffix(" ") {
             formula += snippet
         } else {
