@@ -478,6 +478,37 @@ final class PowerQueryTests: BIProTestCase {
         XCTAssertTrue(removedStep.waitUntilGone(Timeouts.ui), "⌘Z không hoàn tác bước Removed Columns")
     }
 
+    /// UI-K1-004 (G-4): Delete chỉ xoá cột vừa bấm tiêu đề. Chưa bấm tiêu đề, bấm ô dữ liệu, bấm bước ở Applied Steps hay
+    /// hoàn tác thì Delete không xoá cột.
+    func testDeleteOnlyRemovesAColumnJustClickedOnItsHeader() throws {
+        _ = try openEditor()
+        let removedStep = stepLabel("Removed Columns")
+        func pressDelete() { app.typeKey(XCUIKeyboardKey.delete.rawValue, modifierFlags: []) }
+        func expectNothingRemoved(_ context: String) {
+            pressDelete()
+            XCTAssertFalse(removedStep.waitUntilExists(Timeouts.quick), "\(context): Delete vẫn xoá cột")
+        }
+        XCTAssertTrue(stepLabel("Changed Type").waitUntilExists(Timeouts.load), "Không thấy bước Changed Type")
+        expectNothingRemoved("Chưa bấm tiêu đề cột")
+
+        selectColumn("Product")
+        let cell = stepLabel("Đồng hồ")
+        XCTAssertTrue(cell.waitUntilExists(Timeouts.ui), "Không thấy ô dữ liệu Đồng hồ")
+        cell.click()
+        expectNothingRemoved("Sau khi bấm ô dữ liệu")
+
+        selectColumn("Product")
+        stepLabel("Changed Type").click()
+        expectNothingRemoved("Sau khi bấm bước ở Applied Steps")
+
+        selectColumn("Product")
+        pressDelete()
+        XCTAssertTrue(removedStep.waitUntilExists(Timeouts.load), "Bấm tiêu đề cột rồi Delete không xoá cột")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(removedStep.waitUntilGone(Timeouts.ui), "⌘Z không hoàn tác bước Removed Columns")
+        expectNothingRemoved("Sau khi hoàn tác")
+    }
+
     /// UI-K1-003 (K2-B07): View ▸ Go to Column mở hộp tìm cột, đảo A-Z và chọn cột.
     func testGoToColumnSearchesAndSelectsColumn() throws {
         _ = try openEditor()

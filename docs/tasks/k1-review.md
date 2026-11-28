@@ -128,6 +128,21 @@ Test cũ đã sửa: 20 lời gọi `route` trong `QueryEditorShortcutsAndEditab
 
 Còn để lại: G-5 đến G-8.
 
+## UI test Power Query (2026-11-28, tại `eee3139`): chưa qua
+
+`zsh scripts/ui-test.sh --only PowerQueryTests`: 24 ca, 17 qua, 7 trượt. Gồm một ca mới của lead cho G-4 (`testDeleteOnlyRemovesAColumnJustClickedOnItsHeader`, chưa commit). Ảnh lúc trượt ở `build/ui-test/failures/20261128T185056/`.
+
+| ID | Lỗi | Bằng chứng |
+|---|---|---|
+| U-1 | Mở Power Query Editor, thanh công thức giữ tiêu điểm bàn phím và bấm tiêu đề cột không lấy lại. Delete xoá chữ công thức, ⌘C chép công thức, ⌘Z không hoàn tác bước | `testColumnMultiSelect…`, `testAppliedStepsUndoRedo`, `testUndoRedoWorksWithQuerySettingsClosed…`, `testDeleteOnlyRemoves…`; ảnh cho thấy ô công thức đang được chọn |
+| U-2 | Sau lệnh Ribbon (Unpivot), thanh công thức vẫn hiện công thức bước cũ, nút ✓ sáng. Theo mã, nhấn Enter sẽ ghi công thức cũ đè lên bước mới (`FormulaBarView.commitExpression`) | 3 ca `testUnpivot…`; phần ghi đè mới đọc mã, chưa tái hiện |
+
+Nguyên nhân (theo mã, chưa chạy UI test trên bản cũ hơn để đối chứng): trên `main` bước nguồn bị khoá nên thanh công thức là chữ chỉ đọc. Đợt 1 mở khoá các bước đó (K1, `FormulaBarView.isCurrentStepLocked` theo `stepEditability`), ô này thành `TextField` và macOS tự đưa tiêu điểm vào. Bản sửa G-1 đến G-4 không đụng tới phần này. Hành vi G-4 trên app thật vì vậy vẫn chưa kiểm được.
+
+Chưa chạy: `PhaseJPowerQueryTests`, đối chiếu Desktop.
+
+**Quyết định (2026-11-28):** người dùng chọn ghép `k1-ghep` vào `main` ngay, sửa U-1, U-2 sau. Ca UI test mới đi cùng và đang trượt do U-1.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
