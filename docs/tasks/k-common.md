@@ -1,13 +1,13 @@
 # Phase K: quy tắc chung cho worker
 
-Bạn làm trong repo Swift **BI Pro** (ứng dụng macOS giống Power BI Desktop, Swift 6, SwiftUI), trong một git worktree riêng tách từ `main`.
+Bạn làm trong repo Swift **BI Pro** (ứng dụng macOS giống Power BI Desktop, Swift 6, SwiftUI), trong một git worktree riêng tách từ `main`. Người dùng chạy bạn ở chế độ tương tác.
 
 ## Đọc trước
 
 1. `claude.md`, `.specify/memory/constitution.md`
 2. `docs/PHASE_K_PQ_PLAN.md`, `docs/PHASE_K_TASKS.md` (đợt và vai của bạn)
-3. `docs/phase-k-ownership.tsv`
-4. `docs/phase-k-contracts/` (đợt 2–4)
+3. `docs/phase-k-ownership.tsv`, `docs/tasks/k-vm.md`
+4. `docs/phase-k-evidence/dot<N>/QUAN-SAT.md` (W0 ghi), `docs/phase-k-contracts/` (đợt 2–4)
 5. `docs/phase-f-evidence/vm-f3/`, `vm-f4/`, `vm-f7/`, `vm-f8/`, `pq-editor-closeout.md` (quan sát Desktop đã có)
 
 ## Phạm vi
@@ -15,19 +15,20 @@ Bạn làm trong repo Swift **BI Pro** (ứng dụng macOS giống Power BI Desk
 - Chỉ làm task thuộc đúng đợt và vai được giao. Chỉ sửa tệp thuộc vai của bạn trong bảng sở hữu.
 - Cần đổi tệp của vai khác hoặc đổi chữ ký hợp đồng: không sửa; ghi vào báo cáo mục "Đề xuất cho lead" và làm tiếp phần còn lại.
 - Chức năng của vai kia chưa có (stub) là bình thường: viết phần của mình theo hợp đồng và test ở mức model.
+- Gặp quyết định chỉ người dùng chốt được thì hỏi; việc khác tự làm đến hết danh sách.
 
 ## Cấm
 
 - Commit, push, đổi nhánh, tạo hay xoá worktree.
 - Cài package, `pip install`, tải từ mạng, thêm thư viện ngoài.
-- Chạy `scripts/ui-test.sh` hay `xcodebuild test` (chiếm chuột và bàn phím của người dùng).
-- Điều khiển máy ảo Windows, dịch ngược Power BI.
+- Chạy `scripts/ui-test.sh` hay `xcodebuild test` (lead chạy ở cổng ghép).
+- Dịch ngược Power BI.
 - Ghi vào `~/Downloads`; đọc hay in mật khẩu.
 - Hard-code kết quả để test qua; sửa, tắt hay xoá test có sẵn cho qua. Ngoại lệ: hành vi đổi theo task thì sửa test và liệt kê từng cái trong báo cáo.
 
 ## Quan sát Power BI
 
-Trước khi viết code cho một nhóm task, ghi `docs/phase-k-evidence/dot<N>/<a|b>/QUAN-SAT.md`: điều đã có bằng chứng (dẫn tệp) và điều **[SUY ĐOÁN]**. Hàm, tên bước, mã M chưa có bằng chứng thì chú thích `[SUY ĐOÁN]` trong mã (hàm M để `observed: false`). Gom các điểm đó thành probe trong cùng thư mục: truy vấn `.m` tự đủ dữ liệu (`#table`) trả cột TRUE/FALSE như `docs/phase-f-evidence/pq-editor-transform-checks.m`, kèm `CHECKLIST.md` các bước người dùng bấm trên Desktop.
+Quan sát trước, viết code sau. Đọc quan sát của W0; thiếu điều bạn cần thì xin người dùng lượt máy ảo và quan sát theo `k-vm.md`, ghi vào `docs/phase-k-evidence/dot<N>/<a|b>/QUAN-SAT.md`. Chỉ điều không quan sát được mới chú thích `[SUY ĐOÁN]` trong mã (hàm M để `observed: false`) và gom thành probe trong cùng thư mục: truy vấn `.m` tự đủ dữ liệu trả cột TRUE/FALSE như `docs/phase-f-evidence/pq-editor-transform-checks.m`, kèm `CHECKLIST.md`.
 
 ## Cách làm
 
@@ -37,17 +38,14 @@ Trước khi viết code cho một nhóm task, ghi `docs/phase-k-evidence/dot<N>
 - Giao diện (B): chỗ bấm được dùng `.biHover`/`.biPlain` hoặc ghi `// biHover-exempt:`; nút vô hiệu không gắn `onHover`, có tooltip lý do; mỗi điều khiển mới có mã `bipro.*` (AXID); chạy được ở Dark Mode và hai ngôn ngữ; Ribbon không cuộn ngang. Nút Ribbon mới thêm dòng vào `docs/ui-test/COVERAGE.tsv`.
 - Dữ liệu người dùng: lỗi thì giữ nguyên mô hình; không `try!`, không `fatalError`, không lập chỉ mục chưa kiểm biên.
 
-## Lệnh
-
-Chạy từng lệnh riêng, không nối bằng `&&`, `;`, `|`; không dùng `cd`, `rm`, `cp`, `mkdir`. Tạo và sửa tệp bằng công cụ tệp của bạn.
+## Lệnh build và test
 
 - `swift build`
 - `swift test --filter <tên>` khi đang làm; `swift test --no-parallel` trước khi bàn giao
 - Golden nặng (vai A, hoặc khi đụng truy vấn): `BIPRO_HEAVY=1 swift test -c release -Xswiftc -enable-testing --scratch-path .build-1a-rel --no-parallel --filter "Nhom6|ORA|VIS|ExportCSVTests|ExportRenderTests|QuickLookSummaryTests|V11BDAXGoldenTests"`
 - Sổ phủ (vai B): `python3 scripts/ui_coverage.py check`
-- `git status`, `git diff`, `git log`, `git grep`, `ls`, `grep`, `wc`, `cmp`
 
-Nếu sandbox chặn lệnh `swift`, thêm `--disable-sandbox`. Test trượt vì bị sandbox chặn, hoặc vì vai kia đang build cùng máy (ca đo giờ, `UserDefaults`): chạy riêng ca đó một lần, ghi vào báo cáo, không sửa test. Sập SIGBUS sau khi đổi struct dùng chung: build bằng `--scratch-path .build-sach`.
+Nếu sandbox chặn lệnh `swift`, xin duyệt chạy ngoài sandbox hoặc thêm `--disable-sandbox`. Test trượt vì sandbox, hoặc vì vai kia đang build cùng máy (ca đo giờ, `UserDefaults`): chạy riêng ca đó một lần, ghi vào báo cáo, không sửa test. Sập SIGBUS sau khi đổi struct dùng chung: build bằng `--scratch-path .build-sach`.
 
 ## Xong việc
 

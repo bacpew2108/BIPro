@@ -2,7 +2,7 @@
 
 **Bản hiện tại: 0.3 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.3.0`, build `131`.
 
-**Phase K (hoàn thiện Power Query Editor): đã chia task, chưa giao worker, 2026-11-28.** [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md) gồm 8 lát K0–K7; task ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md), 4 đợt, Codex (engine) song song Antigravity (giao diện) sau đợt hợp đồng W0; prompt ở [tasks/k-prompts.md](tasks/k-prompts.md). Nặng nhất: mọi bước đọc từ `.pbix` đang bị khoá. Rà bằng đọc mã, chưa chạy thử. Tiếp theo: chạy W0 đợt 1, review, ghép vào `main`, rồi chạy A và B.
+**Phase K (hoàn thiện Power Query Editor): đã chia task, chưa giao worker, 2026-11-28.** [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md) gồm 8 lát K0–K7; task ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md), 4 đợt, Codex (engine) song song Antigravity (giao diện) sau đợt hợp đồng W0; prompt ở [tasks/k-prompts.md](tasks/k-prompts.md). Nặng nhất: mọi bước đọc từ `.pbix` đang bị khoá. Rà bằng đọc mã, chưa chạy thử. Người dùng tự chạy worker và cho phép agent điều khiển máy ảo trong Phase K ([tasks/k-vm.md](tasks/k-vm.md)). Tiếp theo: chạy W0 đợt 1 (quan sát và hợp đồng), review, ghép vào `main`, rồi chạy A và B.
 
 **Hoàn tất plan sửa Power Query Editor, 2026-11-28.** Chưa áp dụng đóng editor và giữ bản nháp trong tài liệu đang mở, với nút Apply và Discard ở báo cáo. Replace và bộ lọc giữ riêng Date/DateTime. Đã sửa M của Keep Duplicates, Remove Blank Rows và Split theo chuyển tiếp. Desktop 2.160.1151.0 qua 17/17 phép kiểm biến đổi và mở đúng cả hai PBIX có truy vấn trung gian tắt Enable load. Qua 169 ca Swift liên quan và bốn ca XCUITest. Bản đóng gói ở `build/pq-closeout-0.3-beta/BI Pro.app`. Quan sát tại [pq-editor-closeout.md](phase-f-evidence/pq-editor-closeout.md).
 

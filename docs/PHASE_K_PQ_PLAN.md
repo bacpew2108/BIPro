@@ -112,4 +112,5 @@ Tạm chốt theo đề xuất khi người dùng yêu cầu chia task (2026-11-
 
 1. Phạm vi và phần loại như mục 5 và 6.
 2. Fuzzy matching và Column From Examples: làm, thuộc K5.
-3. Máy ảo: chưa được phép cho Phase K. Worker ghi `[SUY ĐOÁN]` và soạn probe; người dùng chạy probe trên Desktop ở cổng cuối mỗi đợt. Lát chỉ xong khi probe khớp. Đây là nới so với "quan sát trước khi viết code" ở điểm chưa có bằng chứng.
+3. Máy ảo: **người dùng cho phép ngày 2026-11-28**, agent (lead và worker) được điều khiển máy ảo trong Phase K, theo luật ở [tasks/k-vm.md](tasks/k-vm.md). W0 quan sát trước khi viết code; `[SUY ĐOÁN]` chỉ dùng cho điều không quan sát được.
+4. Người dùng tự chạy và trò chuyện với Codex, Antigravity; không chạy worker không tương tác.

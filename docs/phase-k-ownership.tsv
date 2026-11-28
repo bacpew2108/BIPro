@@ -1,5 +1,5 @@
 # Phase K — quyền sửa tệp. Format: owner<TAB>glob<TAB>ghi chú. Mỗi tệp một chủ trong lúc A và B chạy song song.
-# W0 chạy một mình nên được sửa mọi tệp cần để hợp đồng biên dịch; không đổi hành vi.
+# W0 chạy một mình: ghi docs/phase-k-evidence/dot*/QUAN-SAT.md và sửa mọi tệp cần để hợp đồng biên dịch; không đổi hành vi.
 A	Sources/MEngine/**	-
 A	Sources/BIPro/Query/QueryEditorState*.swift	gồm tệp extension mới
 A	Sources/BIPro/Query/SourceFunctions.swift	-

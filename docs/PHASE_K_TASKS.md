@@ -6,11 +6,11 @@ Phạm vi và lý do ở [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md). Quy tắc chu
 
 | Vai | Ai | Phần |
 |---|---|---|
-| W0 | Codex, chạy một mình đầu mỗi đợt | Hợp đồng: kiểu, case, chữ ký, stub |
+| W0 | Codex, chạy một mình đầu mỗi đợt | Quan sát Desktop cho cả đợt; hợp đồng: kiểu, case, chữ ký, stub |
 | A | Codex | Engine M, trạng thái editor, ghi PBIX |
 | B | Antigravity | Giao diện editor, hộp thoại, sổ phủ UI |
 
-Mỗi đợt: W0 → ghép vào `main` → A song song B → lead review, ghép, chạy UI test → người dùng chạy probe trên Power BI Desktop → sửa sai lệch → đợt sau.
+Mỗi đợt: W0 → ghép vào `main` → A song song B → lead review, ghép, chạy UI test → đối chiếu trên Power BI Desktop → sửa sai lệch → đợt sau. Người dùng tự chạy và trò chuyện với worker. Máy ảo dùng theo [tasks/k-vm.md](tasks/k-vm.md).
 
 | Đợt | Lát | Nút Ribbon bật |
 |---|---|---|
@@ -19,7 +19,7 @@ Mỗi đợt: W0 → ghép vào `main` → A song song B → lead review, ghép,
 | 3 | K1 Truy vấn và bước + K5 Cột nâng cao, hàm | 5 |
 | 4 | K6 Tham số, nguồn + K7 Soạn M, hồ sơ, chẩn đoán | 12 |
 
-Tên mã dưới đây (hàm M, tên bước) là gợi ý theo tài liệu công khai, **[SUY ĐOÁN]** tới khi probe trên Desktop xác nhận.
+Tên mã dưới đây (hàm M, tên bước) là gợi ý theo tài liệu công khai, **[SUY ĐOÁN]** tới khi quan sát trên Desktop xác nhận.
 
 ---
 
@@ -187,5 +187,5 @@ Mô hình tham số (tên, mô tả, bắt buộc, kiểu, danh sách gợi ý, 
 1. Lead kiểm `git diff --stat` đúng bảng sở hữu, đọc diff và báo cáo, chạy `/code-review`.
 2. Ghép A rồi B; `swift build`, `swift test --no-parallel`, golden nặng, `zsh scripts/build-app.sh`.
 3. Lead chạy UI test của phần sửa (hỏi người dùng trước vì chiếm chuột và bàn phím).
-4. Người dùng chạy probe `docs/phase-k-evidence/dot<N>/*/CHECKLIST.md` trên Desktop; kết quả ghi `QUAN-SAT.md`.
-5. Sai lệch giao lại đúng worker một lần. Lát chỉ xong khi probe khớp và Desktop mở được PBIX.
+4. Lead (hoặc người dùng) chạy trên Desktop: probe còn lại ở `docs/phase-k-evidence/dot<N>/*/` và mở PBIX do BI Pro lưu; kết quả ghi `QUAN-SAT.md`.
+5. Sai lệch giao lại đúng worker một lần. Lát chỉ xong khi đối chiếu khớp và Desktop mở được PBIX.
