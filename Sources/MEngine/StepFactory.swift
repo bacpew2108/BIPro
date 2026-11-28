@@ -301,6 +301,31 @@ public enum DateExtractKind: String, Sendable, Equatable, CaseIterable {
     }
 }
 
+public enum FilterOperator: String, Sendable, Equatable, CaseIterable {
+    case equals, notEquals, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual
+    case beginsWith, notBeginsWith, endsWith, notEndsWith, contains, notContains
+}
+
+public enum FilterJoin: Sendable, Equatable {
+    case and, or
+}
+
+public struct FilterClause: Sendable, Equatable {
+    public var op: FilterOperator
+    public var value: MLiteral
+    /// Trong Advanced, ghi đè cột mặc định của lệnh.
+    public var column: String?
+    /// Nối với mệnh đề trước. Dòng đầu bỏ qua giá trị này.
+    public var join: FilterJoin?
+
+    public init(op: FilterOperator, value: MLiteral, column: String? = nil, join: FilterJoin? = nil) {
+        self.op = op
+        self.value = value
+        self.column = column
+        self.join = join
+    }
+}
+
 public enum StepCommand: Sendable, Equatable {
     case promoteHeaders
     case changeType([ColumnTypeChange], culture: String? = nil)
@@ -313,6 +338,12 @@ public enum StepCommand: Sendable, Equatable {
     case replaceValue(old: MLiteral, new: MLiteral, columns: [String])
     /// Lọc theo danh sách giá trị (mũi tên cột): `[Cột] = v1 or [Cột] = v2`.
     case filterEquals(column: String, values: [MLiteral])
+    /// Filter Rows: dùng cột và phép nối của lệnh khi mệnh đề không ghi đè.
+    case filterRows(column: String, clauses: [FilterClause], join: FilterJoin)
+    case excludeValues(column: String, values: [MLiteral])
+    case removeEmpty(column: String)
+    /// Chỉ số dòng từ 0. Truyền nil để lấy cả cột.
+    case drillDown(column: String, row: Int?)
     case addIndexColumn(start: Int, step: Int)
     case addCustomColumn(name: String, formula: String)
     case reverseRows
@@ -409,6 +440,8 @@ public enum StepFactory {
             let field = column.contains(where: { "[]#\"".contains($0) }) ? "#\(quote(column))" : column
             let condition = values.map { "[\(field)] = \($0.m)" }.joined(separator: " or ")
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
+        case .filterRows, .excludeValues, .removeEmpty, .drillDown:
+            return []
         case .addIndexColumn(let start, let step):
             return [make("Added Index", "Table.AddIndexColumn(\(p), \"Index\", \(start), \(step), Int64.Type)")]
         case .addCustomColumn(let name, let formula):

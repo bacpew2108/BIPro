@@ -457,7 +457,7 @@ public struct MergeDialog: View {
                 if let cmd = model.command() {
                     let outcome = onCommit(cmd)
                     switch outcome {
-                    case .applied, .needsInsertConfirmation:
+                    case .applied, .needsInsertConfirmation, .needsNavigationConfirmation:
                         rejectionError = nil
                     case .rejected(let reason):
                         rejectionError = reason

@@ -1,0 +1,84 @@
+Family	Operation	InputIndex	Result
+Conversion	Fixed	1	1.2346
+Conversion	Percent	1	0.125
+Conversion	Time	1	1:04 PM
+Conversion	Zoned	1	1/2/2025 1:04:05 PM +07:00
+Conversion	Duration	1	1.02:03:04
+Conversion	Binary	1	41
+Conversion	Fixed	2	-1.23460
+Conversion	Percent	2	0.125
+Conversion	Time	2	2:45 PM
+Conversion	Zoned	2	1/2/2025 1:04:05 PM -05:30
+Conversion	Duration	2	-1.02:03:04
+Conversion	Binary	2	4142
+Conversion	Fixed	3	DataFormat.Error: We couldn't convert to Number.
+Conversion	Percent	3	DataFormat.Error: We couldn't convert to Number.
+Conversion	Time	3	Expression.Error: We couldn't parse the input provided as a Time value.
+Conversion	Zoned	3	DataFormat.Error: We couldn't parse the input provided as a DateTimeZone value.
+Conversion	Duration	3	Expression.Error: We couldn't parse the Duration literal.
+Conversion	Binary	3	a28a6c
+Conversion	Fixed	4	null
+Conversion	Percent	4	null
+Conversion	Time	4	null
+Conversion	Zoned	4	null
+Conversion	Duration	4	null
+Conversion	Binary	4	null
+Conversion	Fixed	5	Expression.Error: upstream
+Conversion	Percent	5	Expression.Error: upstream
+Conversion	Time	5	Expression.Error: upstream
+Conversion	Zoned	5	Expression.Error: upstream
+Conversion	Duration	5	Expression.Error: upstream
+Conversion	Binary	5	Expression.Error: upstream
+Text	Equals	1	true
+Text	Equals	2	false
+Text	Equals	3	false
+Text	Equals	4	false
+Text	Equals	5	Expression.Error: bad label
+Text	Does Not Equal	1	false
+Text	Does Not Equal	2	true
+Text	Does Not Equal	3	true
+Text	Does Not Equal	4	true
+Text	Does Not Equal	5	Expression.Error: bad label
+Text	Begins With	1	true
+Text	Begins With	2	false
+Text	Begins With	3	false
+Text	Begins With	4	null
+Text	Begins With	5	Expression.Error: bad label
+Text	Does Not Begin With	1	false
+Text	Does Not Begin With	2	true
+Text	Does Not Begin With	3	true
+Text	Does Not Begin With	4	null
+Text	Does Not Begin With	5	Expression.Error: bad label
+Text	Ends With	1	true
+Text	Ends With	2	false
+Text	Ends With	3	false
+Text	Ends With	4	null
+Text	Ends With	5	Expression.Error: bad label
+Text	Does Not End With	1	false
+Text	Does Not End With	2	true
+Text	Does Not End With	3	true
+Text	Does Not End With	4	null
+Text	Does Not End With	5	Expression.Error: bad label
+Text	Contains	1	true
+Text	Contains	2	true
+Text	Contains	3	false
+Text	Contains	4	null
+Text	Contains	5	Expression.Error: bad label
+Text	Does Not Contain	1	false
+Text	Does Not Contain	2	false
+Text	Does Not Contain	3	true
+Text	Does Not Contain	4	null
+Text	Does Not Contain	5	Expression.Error: bad label
+Text	Remove Empty	1	true
+Text	Remove Empty	2	true
+Text	Remove Empty	3	false
+Text	Remove Empty	4	false
+Text	Remove Empty	5	Expression.Error: bad label
+Comparison	Number = 0	1	false
+Comparison	Number <> 0	1	true
+Comparison	Number > 0	1	null
+Comparison	Number >= 0	1	null
+Comparison	Number < 0	1	null
+Comparison	Number <= 0	1	null
+Comparison	Date = DateTime	1	false
+Comparison	Date < DateTime	1	Expression.Error: We cannot apply operator < to types DateTime and Date.

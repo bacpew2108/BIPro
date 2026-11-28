@@ -112,6 +112,8 @@ public enum StepCommandOutcome: Equatable, Sendable {
     case applied
     /// Bước đang chọn không phải bước cuối: Desktop hỏi "Insert Step" trước khi chèn. Gọi lại với `confirmInsert: true` nếu đồng ý.
     case needsInsertConfirmation
+    /// Drill Down từ bước giữa: Desktop hỏi trước khi thay các bước sau.
+    case needsNavigationConfirmation
     case rejected(String)
 }
 
@@ -237,16 +239,18 @@ public final class QueryEditorState {
 
     /// Thêm bước cho lệnh Ribbon ngay sau bước đang chọn. Bước đang chọn không phải bước cuối thì cần `confirmInsert` (hộp "Insert Step").
     @discardableResult
-    public func perform(_ command: StepCommand, confirmInsert: Bool = false) -> StepCommandOutcome {
+    public func perform(_ command: StepCommand, confirmInsert: Bool = false, confirmNavigation: Bool = false) -> StepCommandOutcome {
         guard let queryIndex = selectedQueryIndex, let index = selectedStepIndex else { return .rejected(biN("Chưa có truy vấn nào được chọn.", "No query is selected.")) }
         var query = queries[queryIndex]
+        guard query.steps.indices.contains(index) else { return .rejected(biN("Không có bước này.", "There is no such step.")) }
         if index < query.lockedStepCount - 1 {
             return .rejected(biN("Bước nguồn do BI Pro tạo (\(query.lockedStepCount) bước đầu): chỉ thêm bước sau bước \"\(query.steps[query.lockedStepCount - 1].name)\".", "The source steps were created by BI Pro (first \(query.lockedStepCount) steps): you can only add steps after step \"\(query.steps[query.lockedStepCount - 1].name)\"."))
         }
-        if index < query.steps.count - 1, !confirmInsert { return .needsInsertConfirmation }
-        var mquery = query.mquery
         let new = StepFactory.steps(for: command, after: query.steps[index].name, existingNames: Set(query.steps.map(\.name)),
                                       currentQuery: query.name)
+        guard !new.isEmpty else { return .rejected(biN("Lệnh này chưa cài.", "This command is not implemented yet.")) }
+        if index < query.steps.count - 1, !confirmInsert { return .needsInsertConfirmation }
+        var mquery = query.mquery
         mquery.insert(new, afterStepAt: index)
         let kinds = Dictionary(new.map { ($0.name, StepKind.custom) }, uniquingKeysWith: { a, _ in a })
         query = reshaped(query, from: mquery, newKinds: kinds)
@@ -546,7 +550,7 @@ public final class QueryEditorState {
 
     private var selectedQueryIndex: Int? { queries.firstIndex { $0.id == selectedQueryID } }
 
-    private func lockedReason(_ query: QueryModel, _ index: Int) -> String? {
+    func lockedReason(_ query: QueryModel, _ index: Int) -> String? {
         index < query.lockedStepCount
             ? biN("Bước \"\(query.steps[index].name)\" do nguồn tạo hoặc đọc từ file: chưa sửa được (BI Pro chưa nạp lại nguồn từ M).", "Step \"\(query.steps[index].name)\" was created by the source or read from the file and can't be edited yet (BI Pro can't reload the source from M yet).")
             : nil

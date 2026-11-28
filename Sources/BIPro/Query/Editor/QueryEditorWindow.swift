@@ -651,6 +651,8 @@ public struct QueryEditorWindow: View {
             ribbonErrorMessage = nil
         case .needsInsertConfirmation:
             pendingInsertConfirmation = command
+        case .needsNavigationConfirmation:
+            break
         case .rejected(let reason):
             ribbonErrorMessage = reason
         }

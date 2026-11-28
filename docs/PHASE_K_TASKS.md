@@ -33,23 +33,44 @@ public enum FilterOperator: String, Sendable, Equatable, CaseIterable {
     case equals, notEquals, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual
     case beginsWith, notBeginsWith, endsWith, notEndsWith, contains, notContains
 }
-public struct FilterClause: Sendable, Equatable { public var op: FilterOperator; public var value: MLiteral }
 public enum FilterJoin: Sendable, Equatable { case and, or }
+public struct FilterClause: Sendable, Equatable {
+    public var op: FilterOperator
+    public var value: MLiteral
+    public var column: String?
+    public var join: FilterJoin?
+    public init(op: FilterOperator, value: MLiteral, column: String? = nil, join: FilterJoin? = nil)
+}
 // case mới của StepCommand
 case filterRows(column: String, clauses: [FilterClause], join: FilterJoin)
 case excludeValues(column: String, values: [MLiteral])
 case removeEmpty(column: String)
-case drillDown(column: String, row: Int?)   // row == nil: cả cột
+case drillDown(column: String, row: Int?)   // row từ 0, nil lấy cả cột
+
+// Sources/BIPro/Query/QueryEditorState.swift
+// case mới của StepCommandOutcome, chỉ phát sinh sau khi A cài Drill Down
+case needsNavigationConfirmation
+// B dùng confirmNavigation khi người dùng bấm Continue ở hộp Navigation Step.
+@discardableResult public func perform(_ command: StepCommand, confirmInsert: Bool = false,
+                                       confirmNavigation: Bool = false) -> StepCommandOutcome
 
 // Sources/BIPro/Query/QueryEditorState+PhaseK.swift
 public enum StepEditability: Equatable, Sendable { case editable, locked(reason: String) }
-public struct DistinctValues: Sendable, Equatable { public let values: [StoredValue]; public let isComplete: Bool }
+public struct DistinctValues: Sendable, Equatable {
+    public let values: [StoredValue]
+    public let isComplete: Bool
+    public init(values: [StoredValue], isComplete: Bool)
+}
 extension QueryEditorState {
-    public func stepEditability(at index: Int) -> StepEditability   // stub: như lockedStepCount hiện nay
+    public func stepEditability(at index: Int) -> StepEditability   // stub: khoá và báo lý do như hiện nay
     @discardableResult public func addQueryFromDrillDown(column: String, row: Int?) -> String?   // stub: trả lý do
     public func distinctValues(column: String, limit: Int) async -> DistinctValues?   // stub: nil
 }
 ```
+
+- **Filter Rows.** Basic dùng `column` và `join` cấp lệnh. Advanced cho đổi cột và And/Or ở từng dòng, nên `FilterClause.column` và `FilterClause.join` ghi đè giá trị cấp lệnh khi có. Bỏ qua join ở dòng đầu. Giữ thứ tự dòng và toán tử trong biểu thức M. Desktop sinh `each [Qty] >= 0 and [Qty] <= 3 or [Label] = "beta"`. [Quan sát Advanced](phase-k-evidence/dot1/QUAN-SAT.md#k2--lọc-nhanh-danh-sách-giá-trị-và-hộp-filter-rows)
+- **Drill Down.** Desktop mở `Navigation Step` khi còn bước sau. A trả `.needsNavigationConfirmation` và chỉ thay các bước sau khi `confirmNavigation: true`. B dùng Continue/Cancel cho hộp này. `addQueryFromDrillDown` trả nil khi tạo được truy vấn từ bản sao các bước tới bước chọn, hoặc lý do nếu thất bại. Bước điều hướng ô lấy tên binding từ cột, nhãn UI `Navigation`. [Quan sát Drill Down](phase-k-evidence/dot1/QUAN-SAT.md#k2--drill-down-và-add-as-new-query)
+- **Stub.** `StepFactory.steps(for:after:existingNames:currentQuery:)` trả `[]` cho lệnh mới. `perform` trả lý do “chưa cài” khi bộ sinh không có bước, giữ nguyên truy vấn và lịch sử. `stepEditability` báo khoá nếu không có bước; với chỉ số hợp lệ, dùng lý do khoá hiện hành. `distinctValues` đọc cột ở bước được chọn, `limit` là số giá trị phân biệt tối đa, `isComplete` cho biết đã đọc đủ danh sách. A chịu trách nhiệm bỏ kết quả đã lỗi thời khi huỷ hoặc đổi bước.
 
 ### A (Codex)
 
@@ -59,8 +80,8 @@ extension QueryEditorState {
 | K1R-A02 | Cài các hàm thiếu ở A01 | Mỗi hàm có test giá trị viết tay và ca lỗi; `observed: false` kèm `[SUY ĐOÁN]` |
 | K1R-A03 | Tham số truy vấn (`IsParameterQuery`) có trong môi trường xem trước và Apply, vẫn ẩn khỏi danh sách, M giữ nguyên byte khi lưu | Test đỏ trước: truy vấn dùng tham số chạy lại được; tham số tham chiếu tham số khác cũng chạy |
 | K1R-A04 | Gỡ khoá bước. Đổi tên bước và thêm sau bước cuối: vẫn dùng bảng đã lưu. Sửa, xoá, đổi chỗ, chèn trong phần đọc từ file: truy vấn chuyển sang chạy từ M. Nguồn không đọc được: xem trước báo lý do, Apply bị từ chối, mô hình giữ nguyên, Undo trả lại bảng đã lưu. Phần đầu dùng hàm chưa hỗ trợ (kiểm tĩnh trên AST): `.locked` nêu tên hàm | Test: tạo PBIX nguồn CSV trong thư mục tạm, lưu, mở lại, sửa và xoá bước, Apply, lưu, mở lại; ca thiếu tệp nguồn; ca hàm lạ. Test cũ về khoá được sửa theo luật mới và liệt kê trong báo cáo |
-| K1R-A05 | `filterRows`, `excludeValues`, `removeEmpty` sinh M: `each [c] <> "x"`, `Text.StartsWith`, `not Text.Contains`, nối `and`/`or` | Test M nguyên văn và kết quả cho từng toán tử, kiểu text, số, ngày, null, ô lỗi |
-| K1R-A06 | `drillDown` và `addQueryFromDrillDown`: `Prev[c]`, `Prev{row}[c]`; xem trước giá trị đơn và danh sách ở bước bất kỳ | Test state; truy vấn mới không đổi truy vấn gốc, Undo được |
+| K1R-A05 | `filterRows`, `excludeValues`, `removeEmpty` sinh M theo quan sát. Advanced dùng cột và And/Or theo từng mệnh đề. Exclude qua danh sách dùng `each ([c] <> v1 and [c] <> v2)`. Remove Empty so cả `null` và chuỗi rỗng trên Text, Number, Date. | Test M nguyên văn và kết quả cho từng toán tử, kiểu text, số, ngày, null, ô lỗi và Advanced nhiều cột |
+| K1R-A06 | `drillDown` và `addQueryFromDrillDown` sinh `Prev[c]`, `Prev{row}[c]`. Drill Down ở bước giữa thay phần sau khi xác nhận Navigation Step. Add as New Query sao chép phần đến bước chọn. Xem trước giá trị đơn và danh sách. | Test state cho xác nhận, truy vấn mới giữ nguyên truy vấn gốc, Undo được |
 | K1R-A07 | `distinctValues` trên dữ liệu đầy đủ, ngoài luồng chính, huỷ được, giới hạn `limit` | Test bảng 100.000 dòng; `isComplete` đúng |
 | K1R-A08 | `Table.TransformColumnTypes` và `StepFactory` đủ mọi `MColumnType` (fixed decimal, percentage, time, datetimezone, duration, binary) | Test chuyển đổi và lỗi từng ô cho mỗi kiểu |
 
@@ -73,14 +94,14 @@ extension QueryEditorState {
 | K1R-B03 | ⌘Z, ⇧⌘Z chạy khi khung Query Settings đóng; không cướp undo của ô nhập | Ca XCUITest viết sẵn |
 | K1R-B04 | Applied Steps và thanh công thức dùng `stepEditability`; tooltip nêu lý do | Không còn đọc `lockedStepCount` trong `Editor/` |
 | K2-B01 | Menu chuột phải tiêu đề cột (một và nhiều cột): Copy, Remove, Remove Other Columns, Duplicate, Remove Duplicates, Remove Errors, Change Type, Transform, Replace Values, Replace Errors, Split, Group By, Fill, Unpivot (3), Rename, Move, Drill Down, Add as New Query | Menu khai báo bằng dữ liệu, test từng mục ra đúng lệnh |
-| K2-B02 | Menu ô: Copy, bộ lọc Text/Number/Date theo giá trị ô, Replace Values, Drill Down, Add as New Query; ô lỗi có Remove/Replace Errors | Như trên |
+| K2-B02 | Menu ô: Copy, bộ lọc Text/Number/Date theo giá trị ô, Replace Values, Drill Down, Add as New Query. Ô lỗi dùng cùng năm mục như Desktop; Remove/Replace Errors nằm ở menu tiêu đề cột (K2-B01) | Như trên |
 | K2-B03 | Nút góc bảng: Promote Headers, Custom Column, Index, Choose Columns, Keep/Remove Rows, Merge, Append, Copy bảng | Như trên |
 | K2-B04 | Bấm biểu tượng kiểu mở menu; Data Type đủ mọi kiểu ở Home, Transform và menu cột; Using Locale đủ kiểu | Test lệnh → `MColumnType` |
 | K2-B05 | Chọn cột: bấm, ⌘ bật tắt, ⇧ chọn khoảng; phím Delete xoá cột; ⌘C chép TSV | Test model chọn; ca XCUITest |
 | K2-B06 | Kéo đổi thứ tự cột (`reorderColumns`), kéo mép đổi rộng, bấm đúp tự khít | Cuộn bảng 1.000 dòng × 30 cột không chậm hơn (đo bằng `QueryEditorPerformanceTests`) |
 | K2-B07 | View ▸ Go to Column: hộp tìm cột, cuộn tới và chọn | Nút bật, vào sổ phủ |
-| K2-B08 | Hộp lọc ở mũi tên cột: sắp xếp, xoá lọc, ô tìm, Remove Empty, báo danh sách chưa đủ và Load more (`distinctValues`) | Test model: tìm, chọn hết, bỏ ít giá trị sinh `excludeValues` |
-| K2-B09 | Hộp Text/Number/Date Filters cơ bản và nâng cao với And/Or → `filterRows` | Test model; ảnh PNG |
+| K2-B08 | Hộp lọc ở mũi tên cột: sắp xếp, xoá lọc, ô tìm, Remove Empty, báo danh sách chưa đủ và Load more (`distinctValues`). Desktop phân biệt preview chưa đủ hàng với giới hạn 1.000 giá trị phân biệt. | Test model: tìm, chọn hết, bỏ ít giá trị sinh `excludeValues`, Load more đọc giá trị ngoài preview |
+| K2-B09 | Hộp Text/Number/Date Filters cơ bản và nâng cao → `filterRows`. Advanced có cột và And/Or theo từng dòng. | Test model; ảnh PNG |
 
 ---
 
