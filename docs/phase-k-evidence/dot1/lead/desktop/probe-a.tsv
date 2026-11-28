@@ -1,0 +1,17 @@
+Ca	Pass
+Binary từ chối byte ngoài phạm vi	False
+Filter với tên có khoảng trắng và dấu chấm	True
+Drill Down với tên có khoảng trắng và dấu đặc biệt	True
+Time sang Date/Time	True
+Duration sang Decimal Number	True
+Tên trường có ngoặc và chuỗi escape	True
+And ưu tiên hơn Or	True
+Null trong And/Or	True
+Time từ ngày phân số	True
+Time từ DateTime	True
+DateTimeZone thiếu offset giữ giờ địa phương	True
+DateTimeZone so theo thời điểm UTC	True
+Duration từ ngày phân số	True
+Text.From Binary	True
+Fixed decimal tại biên Int64	True
+DateTimeZone từ chối offset ngoài phạm vi	True

@@ -6,7 +6,8 @@
 
 - U-1, U-2 (thanh công thức giữ bàn phím, chữ cũ ghi đè bước khác) và U-3 (bấm tiêu đề cột bị trễ) đã sửa 2026-11-28: 2.779 test, coverage, build-app qua; UI test `PowerQueryTests` 24/24, `PhaseJPowerQueryTests` 5/5. Còn 3 mục nhỏ ghi ở cuối mục sửa trong k1-review.
 - **G-5–G-8:** Replace Values/Errors trên Time, Duration; Binary không giải mã được; `...` trong kiểu bản ghi; phím tắt trong hộp sheet.
-- Đối chiếu Desktop đợt 1 chưa chạy (đợt 1 chỉ xong khi đối chiếu khớp và Desktop mở được PBIX). Sau đó mới tới đợt 2 (K3, K4).
+- Đối chiếu Desktop phần dòng lệnh (2026-11-28) **đạt sau khi sửa D-1–D-3** (tên cột trong M làm Desktop không mở được tệp; chưa commit): [dot1/lead/desktop/QUAN-SAT.md](phase-k-evidence/dot1/lead/desktop/QUAN-SAT.md). 2.783 test, golden 119, coverage, build-app qua.
+- **Còn phần đối chiếu phải bấm giao diện Desktop** (chiếm chuột, hỏi trước). Đợt 1 chỉ xong khi phần này khớp; sau đó mới tới đợt 2 (K3, K4).
 
 **Hoàn tất plan sửa Power Query Editor, 2026-11-28.** Chưa áp dụng đóng editor và giữ bản nháp trong tài liệu đang mở, với nút Apply và Discard ở báo cáo. Replace và bộ lọc giữ riêng Date/DateTime. Đã sửa M của Keep Duplicates, Remove Blank Rows và Split theo chuyển tiếp. Desktop 2.160.1151.0 qua 17/17 phép kiểm biến đổi và mở đúng cả hai PBIX có truy vấn trung gian tắt Enable load. Qua 169 ca Swift liên quan và bốn ca XCUITest. Bản đóng gói ở `build/pq-closeout-0.3-beta/BI Pro.app`. Quan sát tại [pq-editor-closeout.md](phase-f-evidence/pq-editor-closeout.md).
 

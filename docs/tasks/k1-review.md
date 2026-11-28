@@ -175,6 +175,14 @@ Chạy cả lớp `PowerQueryTests` sau bản sửa đó: 14/24, 10 ca không th
 
 **UI test lượt cuối: `PowerQueryTests` 24/24, `PhaseJPowerQueryTests` 5/5.**
 
+## Đối chiếu Desktop, phần dòng lệnh (2026-11-28): chưa qua
+
+Chi tiết: [dot1/lead/desktop/QUAN-SAT.md](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT.md). Desktop **không mở được** tệp BI Pro lưu khi có một truy vấn lọc cột tên `a.` (D-1). Bỏ truy vấn đó thì tệp mở, 18/18 bảng làm mới được và dữ liệu khớp (trừ DateTimeZone, đã hẹn K4-A04). Cần sửa: D-1, D-2 (Group By, Extract viết tên trần), D-3. Phần bấm giao diện Desktop chưa làm.
+
+## Sửa D-1 đến D-3 và đối chiếu lại (2026-11-28): phần dòng lệnh đạt
+
+`StepFactory.fieldSelector` thành luật chung cho Filter, Group By, Extract và Custom Column. Desktop mở tệp 23 truy vấn, làm mới 23/23, dữ liệu khớp; ca tham số và ca CSV mở được. Cổng: `swift build`, 2.783 test, `ui_coverage.py check`, golden 119, `build-app.sh` qua. UI test không chạy lại (chỉ đổi chữ M sinh ra và một chuỗi chèn ở hộp Custom Column). Còn phần đối chiếu cần bấm giao diện Desktop.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.

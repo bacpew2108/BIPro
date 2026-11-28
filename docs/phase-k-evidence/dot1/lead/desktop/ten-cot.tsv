@@ -1,0 +1,117 @@
+Ca	Kết quả Desktop
+tran [Order Id]	OK 1
+quote [Order Id]	OK 1
+tran [2024]	OK 1
+quote [2024]	OK 1
+tran [1.5]	OK 1
+quote [1.5]	OK 1
+tran [Amount (USD)]	ERR Expression.Error: [1,85-1,91] Invalid identifier.
+quote [Amount (USD)]	OK 1
+tran [A  B]	OK 1
+quote [A  B]	OK 1
+tran [a.]	ERR Expression.Error: [1,75-1,77] Invalid identifier.
+quote [a.]	OK 1
+tran [Lead Source]	OK 1
+quote [Lead Source]	OK 1
+tran [a.b]	OK 1
+quote [a.b]	OK 1
+tran [FY.Qty_1]	OK 1
+quote [FY.Qty_1]	OK 1
+tran [Order-Id]	ERR Expression.Error: [1,81-1,86] Invalid identifier.
+quote [Order-Id]	OK 1
+tran [x 1]	OK 1
+quote [x 1]	OK 1
+tran [1a]	OK 1
+quote [1a]	OK 1
+tran [2025 Sales]	OK 1
+quote [2025 Sales]	OK 1
+tran [Sales 2025]	OK 1
+quote [Sales 2025]	OK 1
+tran [_x]	OK 1
+quote [_x]	OK 1
+tran [.a]	ERR Expression.Error: [1,75-1,76] Invalid identifier.
+quote [.a]	OK 1
+tran [0x1F]	OK 1
+quote [0x1F]	OK 1
+tran [and]	OK 1
+quote [and]	OK 1
+tran [a and b]	OK 1
+quote [a and b]	OK 1
+truy van Goc	OK rows=4
+truy van F_OrderId	OK rows=3
+truy van F_2024	OK rows=3
+truy van F_Dot	OK rows=2
+truy van F_USD	OK rows=2
+truy van F_HaiCach	OK rows=2
+truy van F_ChamCuoi	ERR Expression.Error: [3,56-3,58] Invalid identifier.
+truy van F_AndOr	OK rows=3
+truy van F_Time	OK rows=3
+truy van F_TimeEq	OK rows=1
+truy van F_Duration	OK rows=3
+truy van F_Zone	OK rows=3
+truy van F_Date	OK rows=2
+truy van T_FillDown	OK rows=4
+truy van T_Doi	OK rows=4
+truy van T_Thay	OK rows=4
+truy van T_Nhom	OK rows=4
+truy van C_Chen	OK rows=2
+truy van Loi_O	OK rows=3
+truy van Lead Source	OK Web
+tran [a..b]	ERR [1,77-1,78] Invalid identifier.
+tran [.]	ERR [1,74-1,75] Invalid identifier.
+tran [..]	ERR [1,75-1,77] Invalid identifier.
+tran [...]	ERR [1,76-1,79] Invalid identifier.
+tran [a . b]	OK 1
+tran [a .b]	OK 1
+tran [a. b]	OK 1
+tran [a._b]	OK 1
+tran [a.1]	OK 1
+tran [5.]	ERR [1,75-1,76] Invalid identifier.
+tran [a.b.c]	OK 1
+tran [1.2.3]	OK 1
+tran [1 2]	OK 1
+tran [_]	OK 1
+tran [__a]	OK 1
+tran [e]	OK 1
+tran [null]	OK 1
+tran [true]	OK 1
+tran [if x then]	OK 1
+tran [section]	OK 1
+tran [shared]	OK 1
+tran [type table]	OK 1
+tran [meta]	OK 1
+tran [each]	OK 1
+tran [Số lượng]	OK 1
+tran [Thành tiền]	OK 1
+tran [数量]	OK 1
+tran [Ⅻ]	OK 1
+tran [ª]	OK 1
+tran [ー]	OK 1
+tran [Δ x]	OK 1
+tran [हिंदी]	OK 1
+tran [ก่อน]	OK 1
+tran [aͅ]	OK 1
+tran [x̣ y]	OK 1
+tran [O'Brien]	ERR [1,80-1,81] Invalid identifier.
+tran [a/b]	ERR [1,76-1,77] Invalid identifier.
+tran [a%]	ERR [1,75-1,76] Invalid identifier.
+tran [Qty#]	ERR [1,77-1,80] Invalid identifier.
+tran [x?]	ERR [1,75-1,76] Invalid identifier.
+tran [x!]	ERR [1,75-1,76] Invalid identifier.
+tran [a+b]	ERR [1,76-1,77] Invalid identifier.
+tran [a&b]	ERR [1,76-1,77] Invalid identifier.
+tran [a,b]	ERR [1,77-1,78] Token ']' expected.
+tran [a;b]	ERR [1,76-1,77] Invalid identifier.
+tran [a:b]	ERR [1,76-1,77] Invalid identifier.
+tran [a=b]	ERR [1,78-1,79] The name 'b' doesn't exist in the current context.
+tran [a*b]	ERR [1,76-1,77] Invalid identifier.
+tran [a<b]	ERR [1,76-1,77] Invalid identifier.
+tran [a@b]	ERR [1,76-1,77] Invalid identifier.
+tran [a$]	ERR [1,75-1,76] Invalid identifier.
+tran [a€]	ERR [1,75-1,77] Invalid identifier.
+tran [50%]	ERR [1,76-1,78] Invalid identifier.
+tran [Doanh số (2024)]	ERR [1,88-1,93] Invalid identifier.
+tran [a b]	ERR [1,76-1,77] Invalid identifier.
+tran [a\tb]	ERR [1,81-1,82] Invalid identifier.
+tran [ x]	ERR The field 'x' of the record wasn't found.
+tran [x ]	ERR The field 'x' of the record wasn't found.
