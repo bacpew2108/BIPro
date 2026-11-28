@@ -23,7 +23,7 @@ enum PQViewToggle: String, CaseIterable, Sendable {
 
 /// Việc trên Ribbon không phải một bước biến đổi.
 enum PQAction: String, CaseIterable, Sendable {
-    case closeAndApply, apply, close, merge, append, dependencies, advancedEditor, refreshPreview
+    case closeAndApply, apply, close, merge, append, dependencies, advancedEditor, refreshPreview, goToColumn
 }
 
 enum PQTarget: Equatable, Sendable {
@@ -137,10 +137,9 @@ enum PQRibbonCatalog {
 
     // MARK: - Menu dùng chung
 
-    private static let dataTypeEntries: [PQMenuEntry] = [
-        entry(.changeTypeDecimal, "Số thập phân", "Decimal Number"), entry(.changeTypeWholeNumber, "Số nguyên", "Whole Number"),
-        entry(.changeTypeDateTime, "Ngày giờ", "Date/Time"), entry(.changeTypeDate, "Ngày", "Date"),
-        entry(.changeTypeText, "Văn bản", "Text"), entry(.changeTypeLogical, "Đúng-Sai", "True/False"),
+    private static let dataTypeEntries: [PQMenuEntry] = MColumnTypeCatalog.orderedTypes.map { type in
+        PQMenuEntry(title: MColumnTypeCatalog.title(for: type), target: .command(MColumnTypeCatalog.ribbonCommand(for: type)))
+    } + [
         entry(.changeTypeUsingLocale, "Dùng thiết đặt vùng…", "Using Locale…", separator: true),
     ]
 
@@ -370,8 +369,7 @@ enum PQRibbonCatalog {
                     b("BI Pro chưa hỗ trợ tham số truy vấn", "Query parameters are not yet supported in BI Pro")),
             ]),
             group("view.columns", "Cột", "Columns", [
-                off("view.goToColumn", "Đi tới cột", "Go to Column", "tablecells", size: .large,
-                    b("BI Pro chưa hỗ trợ đi tới cột", "Go to Column is not yet supported in BI Pro")),
+                item("view.goToColumn", "Đi tới cột", "Go to Column", "tablecells", size: .large, .button(.action(.goToColumn))),
             ]),
             group("view.advanced", "Nâng cao", "Advanced", [
                 item("view.advancedEditor", "Trình soạn thảo nâng cao", "Advanced Editor", "curlybraces", size: .large,

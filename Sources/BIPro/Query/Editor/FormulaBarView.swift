@@ -18,10 +18,13 @@ struct FormulaBarView: View {
         return query.steps[idx]
     }
 
+    private var currentStepLockReason: String? {
+        guard let idx = state.selectedStepIndex else { return nil }
+        return StepEditabilityDisplay.lockReason(state.stepEditability(at: idx))
+    }
+
     private var isCurrentStepLocked: Bool {
-        guard let query = state.selectedQuery,
-              let idx = state.selectedStepIndex else { return false }
-        return idx < query.lockedStepCount
+        currentStepLockReason != nil
     }
 
     var body: some View {
@@ -115,6 +118,7 @@ struct FormulaBarView: View {
                     .padding(.vertical, 4)
                     .background(RoundedRectangle(cornerRadius: DS.Radius.control).fill(isCurrentStepLocked ? DS.Palette.controlFill.opacity(0.5) : DS.Palette.canvas))
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
+                    .help(currentStepLockReason ?? "")
             } else {
                 Group {
                     if isExpanded {

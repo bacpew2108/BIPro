@@ -33,6 +33,7 @@ struct QueryCommandPopoverView: View {
     let type: PopoverCommandType
     let selectedColumns: [String]
     let columnTypes: [String: DAXType]
+    let columnSourceTypes: [String: MSourceType]
     let allColumns: [String]
     let onCommit: (StepCommand) -> Void
     let onCancel: () -> Void
@@ -61,7 +62,9 @@ struct QueryCommandPopoverView: View {
         type: PopoverCommandType,
         selectedColumns: [String],
         columnTypes: [String: DAXType],
+        columnSourceTypes: [String: MSourceType] = [:],
         allColumns: [String],
+        initialReplaceOld: String? = nil,
         onCommit: @escaping (StepCommand) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -69,12 +72,20 @@ struct QueryCommandPopoverView: View {
         self.type = type
         self.selectedColumns = selectedColumns
         self.columnTypes = columnTypes
+        self.columnSourceTypes = columnSourceTypes
         self.allColumns = allColumns
         self.onCommit = onCommit
         self.onCancel = onCancel
 
+        if let initialReplaceOld {
+            _replaceOldText = State(initialValue: initialReplaceOld)
+        }
         if case .filterEquals(let options) = type {
             _selectedFilterIndices = State(initialValue: Set(options.indices))
+        }
+        if case .changeTypeUsingLocale = type, let first = selectedColumns.first {
+            let inferred = MColumnTypeCatalog.defaultType(for: columnTypes[first], sourceType: columnSourceTypes[first])
+            _localeColumnType = State(initialValue: inferred)
         }
         _keptColumns = State(initialValue: Set(allColumns))
         if case .alternateRows = type {
@@ -413,14 +424,23 @@ struct QueryCommandPopoverView: View {
 
         case .changeTypeUsingLocale:
             VStack(alignment: .leading, spacing: 8) {
-                Picker(bi("Kiểu dữ liệu", "Data type"), selection: $localeColumnType) {
-                    Text(bi("Số thập phân", "Decimal Number")).tag(MColumnType.decimal)
-                    Text(bi("Số nguyên", "Whole Number")).tag(MColumnType.wholeNumber)
-                    Text(bi("Ngày", "Date")).tag(MColumnType.date)
-                    Text(bi("Ngày giờ", "Date/Time")).tag(MColumnType.dateTime)
+                Picker(bi("Kiểu dữ liệu", "Data Type"), selection: $localeColumnType) {
+                    ForEach(MColumnTypeCatalog.orderedTypes, id: \.self) { colType in
+                        Text(MColumnTypeCatalog.title(for: colType).localized).tag(colType)
+                    }
                 }
-                TextField(bi("Thiết đặt vùng (ví dụ vi-VN)", "Locale (e.g. en-GB)"), text: $culture)
+                TextField(bi("Thiết đặt vùng (ví dụ en-US, vi-VN)", "Locale (e.g. en-US, en-GB)"), text: $culture)
                     .textFieldStyle(.roundedBorder)
+                if let samples = MColumnTypeCatalog.sampleInputs(for: localeColumnType, locale: culture.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(bi("Giá trị đầu vào mẫu:", "Sample input values:"))
+                            .font(DS.Typeface.labelSmall)
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                        Text(samples)
+                            .font(DS.Typeface.mono)
+                            .foregroundStyle(DS.Palette.tertiaryLabel)
+                    }
+                }
             }
 
         case .pivot:
