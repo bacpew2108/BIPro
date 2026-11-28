@@ -51,10 +51,12 @@ public enum QueryEditorKeyAction: Equatable, Sendable {
 }
 
 /// Vùng giao diện được bấm gần nhất trong Power Query Editor (B-F1).
-/// Phím Delete và ⌘C chỉ tác dụng khi lưới hoặc tiêu đề cột là chỗ bấm gần nhất.
+/// ⌘C chép cột đang chọn khi chỗ bấm gần nhất nằm trong lưới (`grid` là tiêu đề cột, `cells` là ô dữ liệu hay nền lưới);
+/// Delete chỉ xoá cột sau khi bấm tiêu đề cột. Mọi cú bấm chuột khác trong cửa sổ đưa về `other`.
 public enum QueryEditorInteractionRegion: Equatable, Sendable {
     case none
     case grid
+    case cells
     case queriesPane
     case stepsPane
     case other
@@ -68,8 +70,34 @@ public struct QueryEditorFocusModel: Equatable, Sendable {
         self.lastClickedRegion = lastClickedRegion
     }
 
+    /// Cột người dùng chọn, cùng truy vấn, bước và biểu thức đang xem, lúc bấm tiêu đề cột.
+    private var clickedColumns: [String] = []
+    private var clickedContent: [String] = []
+
     public var isGridFocused: Bool {
-        lastClickedRegion == .grid
+        lastClickedRegion == .grid || lastClickedRegion == .cells
+    }
+
+    /// Bấm tiêu đề cột; `columns` là các cột đang chọn sau cú bấm.
+    @MainActor public mutating func focusColumns(_ columns: [String], in state: QueryEditorState) {
+        focusGrid()
+        clickedColumns = columns
+        clickedContent = Self.content(of: state)
+    }
+
+    /// Delete chỉ xoá đúng những cột đã bấm, khi nội dung đang xem chưa đổi. Cột lưới tự chọn (sau khi xoá cột, hoàn tác hay làm
+    /// mới nguồn) và lần xoá lặp trước khi lưới cập nhật đều không thoả.
+    @MainActor public func canDeleteColumns(_ selected: [String], in state: QueryEditorState) -> Bool {
+        lastClickedRegion == .grid && selected == clickedColumns && clickedContent == Self.content(of: state)
+    }
+
+    public mutating func focusCells() {
+        lastClickedRegion = .cells
+    }
+
+    @MainActor private static func content(of state: QueryEditorState) -> [String] {
+        guard let query = state.selectedQuery else { return [] }
+        return ["\(query.id)", "\(state.selectedStepIndex ?? -1)"] + query.steps.flatMap { [$0.name, $0.expression] }
     }
 
     public mutating func focusGrid() {
@@ -99,7 +127,8 @@ public enum QueryEditorKeyRouting {
         canUndo: Bool,
         canRedo: Bool,
         hasSelectedColumns: Bool,
-        isGridFocused: Bool
+        isGridFocused: Bool,
+        canDeleteColumns: Bool
     ) -> QueryEditorKeyAction {
         guard !isTextInputFocused else { return .passThrough }
         switch key {
@@ -119,7 +148,7 @@ public enum QueryEditorKeyRouting {
             }
             return .passThrough
         case .delete, .forwardDelete:
-            if !hasModalOverlay && modifiers.isEmpty && isGridFocused && hasSelectedColumns {
+            if !hasModalOverlay && modifiers.isEmpty && canDeleteColumns && hasSelectedColumns {
                 return .deleteSelectedColumns
             }
             return .passThrough
@@ -148,6 +177,9 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
     var canRedo: Bool
     var hasSelectedColumns: Bool
     var isGridFocused: Bool
+    var canDeleteColumns: Bool
+    /// Mọi cú bấm chuột trong cửa sổ, trước khi view nhận nó: view bấm trúng lưới sẽ đặt lại tiêu điểm.
+    var onMouseDown: @MainActor () -> Void
     var onAction: @MainActor (QueryEditorKeyAction) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -185,6 +217,7 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
         var parent: QueryEditorShortcutMonitor
         weak var hostWindow: NSWindow?
         private nonisolated(unsafe) var monitor: Any?
+        private nonisolated(unsafe) var mouseMonitor: Any?
 
         init(parent: QueryEditorShortcutMonitor) {
             self.parent = parent
@@ -194,6 +227,9 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
             if let monitor {
                 NSEvent.removeMonitor(monitor)
             }
+            if let mouseMonitor {
+                NSEvent.removeMonitor(mouseMonitor)
+            }
         }
 
         func install() {
@@ -202,12 +238,20 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
                 guard let self else { return event }
                 return self.handle(event)
             }
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                if let self, let hostWindow = self.hostWindow, event.window === hostWindow { self.parent.onMouseDown() }
+                return event
+            }
         }
 
         func uninstall() {
             if let monitor {
                 NSEvent.removeMonitor(monitor)
                 self.monitor = nil
+            }
+            if let mouseMonitor {
+                NSEvent.removeMonitor(mouseMonitor)
+                self.mouseMonitor = nil
             }
         }
 
@@ -223,7 +267,8 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
                 canUndo: parent.canUndo,
                 canRedo: parent.canRedo,
                 hasSelectedColumns: parent.hasSelectedColumns,
-                isGridFocused: parent.isGridFocused
+                isGridFocused: parent.isGridFocused,
+                canDeleteColumns: parent.canDeleteColumns
             )
             switch action {
             case .passThrough:

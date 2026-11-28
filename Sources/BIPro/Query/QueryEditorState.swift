@@ -363,7 +363,10 @@ public final class QueryEditorState {
         query.sourceBeforeStepRename = query.sourceBeforeStepRename ?? query.source
         var mquery = query.mquery
         mquery.renameStep(at: index, to: name)
-        commit(reshaped(query, from: mquery, keepingIDsByIndex: true), at: queryIndex, select: index, preservesValues: true)
+        var renamed = reshaped(query, from: mquery, keepingIDsByIndex: true)
+        // Bước điều hướng đã đổi tên hiện tên người dùng đặt, không còn nhãn "Navigation".
+        if renamed.steps[index].kind == StepKind.navigation { renamed.steps[index].kind = StepKind.custom }
+        commit(renamed, at: queryIndex, select: index, preservesValues: true)
         return nil
     }
 

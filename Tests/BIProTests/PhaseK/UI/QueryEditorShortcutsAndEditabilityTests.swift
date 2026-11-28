@@ -13,14 +13,16 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: true, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: false
+            isGridFocused: false,
+            canDeleteColumns: false
         ) == .undo)
 
         #expect(QueryEditorKeyRouting.route(
             key: .character("Z"), modifiers: [.command, .shift],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: false
+            isGridFocused: false,
+            canDeleteColumns: false
         ) == .redo)
 
         // Không còn gì để hoàn tác: vẫn nuốt phím trong editor để không rò ra cửa sổ báo cáo
@@ -28,7 +30,8 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: false
+            isGridFocused: false,
+            canDeleteColumns: false
         ) == .consumeNoOp)
     }
 
@@ -45,14 +48,16 @@ struct QueryEditorShortcutsAndEditabilityTests {
                 key: key, modifiers: mods,
                 isTextInputFocused: true, hasModalOverlay: false,
                 canUndo: true, canRedo: true, hasSelectedColumns: true,
-                isGridFocused: true
+                isGridFocused: true,
+                canDeleteColumns: true
             ) == .passThrough)
 
             #expect(QueryEditorKeyRouting.route(
                 key: key, modifiers: mods,
                 isTextInputFocused: true, hasModalOverlay: true,
                 canUndo: true, canRedo: true, hasSelectedColumns: true,
-                isGridFocused: true
+                isGridFocused: true,
+                canDeleteColumns: true
             ) == .passThrough)
         }
 
@@ -61,14 +66,16 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: true,
             canUndo: true, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: true
+            isGridFocused: true,
+            canDeleteColumns: true
         ) == .consumeNoOp)
 
         #expect(QueryEditorKeyRouting.route(
             key: .character("z"), modifiers: [.command, .shift],
             isTextInputFocused: false, hasModalOverlay: true,
             canUndo: true, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: true
+            isGridFocused: true,
+            canDeleteColumns: true
         ) == .consumeNoOp)
 
         // Khi có hộp mở, Delete và ⌘C không tác động lên lưới phía dưới
@@ -81,7 +88,8 @@ struct QueryEditorShortcutsAndEditabilityTests {
                 key: key, modifiers: mods,
                 isTextInputFocused: false, hasModalOverlay: true,
                 canUndo: true, canRedo: true, hasSelectedColumns: true,
-                isGridFocused: true
+                isGridFocused: true,
+                canDeleteColumns: true
             ) == .passThrough)
         }
     }
@@ -95,13 +103,15 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
         #expect(QueryEditorKeyRouting.route(
             key: .character("c"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
 
         // Bấm lưới / tiêu đề cột -> Delete và ⌘C hoạt động
@@ -111,19 +121,22 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .deleteSelectedColumns)
         #expect(QueryEditorKeyRouting.route(
             key: .forwardDelete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .deleteSelectedColumns)
         #expect(QueryEditorKeyRouting.route(
             key: .character("c"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .copySelectedColumns)
 
         // Không có cột chọn -> kể cả đang ở lưới cũng passThrough
@@ -131,7 +144,8 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: false,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
 
         // Bấm một bước trong Applied Steps -> bỏ tiêu điểm lưới, Delete và ⌘C ngừng tác dụng lên cột
@@ -141,13 +155,15 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
         #expect(QueryEditorKeyRouting.route(
             key: .character("c"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
 
         // Quay lại lưới rồi bấm khung Queries -> cũng bỏ tiêu điểm lưới
@@ -159,7 +175,8 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
             canUndo: false, canRedo: false, hasSelectedColumns: true,
-            isGridFocused: focus.isGridFocused
+            isGridFocused: focus.isGridFocused,
+            canDeleteColumns: focus.isGridFocused
         ) == .passThrough)
     }
 
@@ -244,14 +261,16 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: true,
             canUndo: true, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: true
+            isGridFocused: true,
+            canDeleteColumns: true
         ) == .consumeNoOp)
 
         #expect(QueryEditorKeyRouting.route(
             key: .character("z"), modifiers: [.command, .shift],
             isTextInputFocused: false, hasModalOverlay: true,
             canUndo: true, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: true
+            isGridFocused: true,
+            canDeleteColumns: true
         ) == .consumeNoOp)
 
         // Khi đang gõ trong ô nhập bên trong hộp thoại thì vẫn passThrough cho ô nhập tự hoàn tác
@@ -259,7 +278,8 @@ struct QueryEditorShortcutsAndEditabilityTests {
             key: .character("z"), modifiers: .command,
             isTextInputFocused: true, hasModalOverlay: true,
             canUndo: true, canRedo: true, hasSelectedColumns: true,
-            isGridFocused: true
+            isGridFocused: true,
+            canDeleteColumns: true
         ) == .passThrough)
     }
 }

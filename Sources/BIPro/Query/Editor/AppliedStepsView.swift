@@ -1,10 +1,14 @@
+import MEngine
 import SwiftUI
 
-/// Nhãn hiển thị cho bước trong Applied Steps (B-F9):
-/// bước điều hướng (`kind == "navigation"`) hiện "Navigation" như Desktop, giữ nguyên tên binding M ở `step.name`.
+/// Nhãn hiển thị cho bước trong Applied Steps (B-F9): bước điều hướng đi vào một phần tử (`prev{…}[…]`) hiện "Navigation" như Desktop,
+/// giữ nguyên tên binding M ở `step.name`. Bước khác hiện tên của nó, gồm các bước JSON cũng mang `kind == "navigation"`
+/// (`Converted to Table`, `Expanded …`). Đổi tên bước thì `kind` không còn là điều hướng.
 public enum AppliedStepsDisplay {
     public static func stepTitle(for step: QueryStep) -> String {
-        step.kind == "navigation" ? "Navigation" : step.name
+        guard step.kind == StepKind.navigation,
+              case .fieldAccess(.itemAccess, _, _)? = try? MParser.parse(step.expression) else { return step.name }
+        return "Navigation"
     }
 }
 

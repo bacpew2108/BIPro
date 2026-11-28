@@ -38,12 +38,12 @@ enum NavigatorFormat {
         switch (source, value) {
         case (.binary, .string): return "Binary"
         case (.time, .dateTime(let d)):
-            let total = (d - d.rounded(.down)) * 86_400
-            let whole = Int(total.rounded(.down))
-            let fraction = total - Double(whole)
-            let base = String(format: "%02d:%02d:%02d", whole / 3600, whole / 60 % 60, whole % 60)
-            guard fraction > 5e-8 else { return base }
-            var digits = String(format: "%07d", Int((fraction * 1e7).rounded()))
+            // Làm tròn cả giá trị tới 100 ns trước khi tách, để sai số số thực không đẩy giờ tròn giây xuống giây trước.
+            let ticks = min(Int64(((d - d.rounded(.down)) * 86_400 * 1e7).rounded()), 863_999_999_999)
+            let whole = ticks / 10_000_000, fraction = ticks % 10_000_000
+            let base = String(format: "%02lld:%02lld:%02lld", whole / 3600, whole / 60 % 60, whole % 60)
+            guard fraction > 0 else { return base }
+            var digits = String(format: "%07lld", fraction)
             while digits.hasSuffix("0") { digits.removeLast() }
             return base + "." + digits
         case (.duration, .double(let days)):

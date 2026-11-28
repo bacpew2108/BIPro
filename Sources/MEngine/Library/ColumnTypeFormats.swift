@@ -102,11 +102,12 @@ enum ColumnTypeFormats {
         return negative ? -magnitude : magnitude
     }
 
-    /// Đưa phần lẻ về cùng cách biểu diễn với literal M, vốn nhận thành phần giây.
+    /// Đưa phần lẻ về một cách biểu diễn: làm tròn tới 100 ns (độ chính xác của M) rồi mới chia, nên giá trị nguồn lưu bằng phép
+    /// chia khác (PostgreSQL), giá trị đọc từ chữ trên lưới và literal M ra cùng một số.
     static func normalizedSeconds(in serial: Double) -> Double {
         guard serial.isFinite else { return serial }
         let wholeDays = serial.rounded(.towardZero)
-        let seconds = (serial - wholeDays) * secondsPerDay
+        let seconds = ((serial - wholeDays) * secondsPerDay * 10_000_000).rounded() / 10_000_000
         return wholeDays + seconds / secondsPerDay
     }
 

@@ -154,11 +154,9 @@ public struct QueryEditorWindow: View {
                             hasMergeCandidates: !state.mergeCandidates.isEmpty,
                             scrollToColumnRequest: scrollToColumnRequest,
                             onFilterColumn: { col in
-                                focusModel.focusGrid()
                                 openFilterPopover(for: col)
                             },
                             onExpandColumn: { col in
-                                focusModel.focusGrid()
                                 // Cột danh sách: mở thành dòng mới ngay (Desktop: "Expand to New Rows"); bảng/bản ghi: hộp chọn cột.
                                 if state.expandableKind(of: col) == .list {
                                     executeCommand(.expandList(column: col))
@@ -167,7 +165,8 @@ public struct QueryEditorWindow: View {
                                 }
                             },
                             onGridMenuAction: handleGridMenuAction,
-                            onGridInteract: { focusModel.focusGrid() }
+                            onGridInteract: { focusModel.focusColumns($0, in: state) },
+                            onCellInteract: { focusModel.focusCells() }
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -355,8 +354,8 @@ public struct QueryEditorWindow: View {
                     scrollable: scrollable,
                     onCommit: { col in
                         showGoToColumn = false
-                        focusModel.focusGrid()
                         columnSelection.selectSingle(col, availableColumns: ribbonContext.allColumns)
+                        focusModel.focusColumns([col], in: state)
                         scrollToColumnRequest = ColumnScrollRequest(column: col)
                     },
                     onCancel: {
@@ -437,6 +436,8 @@ public struct QueryEditorWindow: View {
                     canRedo: state.canRedo,
                     hasSelectedColumns: !selectedColumns.isEmpty,
                     isGridFocused: focusModel.isGridFocused,
+                    canDeleteColumns: focusModel.canDeleteColumns(selectedColumns, in: state),
+                    onMouseDown: { focusModel.focusOther() },
                     onAction: handleShortcutAction
                 )
                 .frame(width: 0, height: 0)
