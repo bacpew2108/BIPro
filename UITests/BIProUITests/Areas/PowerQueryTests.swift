@@ -421,4 +421,77 @@ final class PowerQueryTests: BIProTestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(done.waitUntilGone(Timeouts.dialog))
     }
+
+    /// UI-K1-001 (K1R-B03): ⌘Z / ⇧⌘Z vẫn chạy khi đóng khung Query Settings và không cướp undo của ô nhập thanh công thức.
+    func testUndoRedoWorksWithQuerySettingsClosedAndPreservesTextInputUndo() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        require(IDs.pqCommand("transform.reverseRows")).click()
+        let step = stepLabel("Reversed Rows")
+        XCTAssertTrue(step.waitUntilExists(Timeouts.load), "Reverse Rows không thêm bước")
+
+        // Đóng khung Query Settings rồi kiểm ⌘Z và ⇧⌘Z
+        require(IDs.pqSettingsClose).click()
+        XCTAssertTrue(step.waitUntilGone(Timeouts.ui), "Khung Query Settings không đóng")
+
+        app.typeKey("z", modifierFlags: .command)
+        require(IDs.pqTab("view")).click()
+        require(IDs.pqCommand("view.querySettings")).click()
+        XCTAssertFalse(step.waitUntilExists(Timeouts.quick), "⌘Z khi đóng Query Settings không gỡ bước Reversed Rows")
+
+        require(IDs.pqSettingsClose).click()
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        require(IDs.pqCommand("view.querySettings")).click()
+        XCTAssertTrue(step.waitUntilExists(Timeouts.ui), "⇧⌘Z khi đóng Query Settings không khôi phục bước Reversed Rows")
+
+        // Khi ô nhập công thức có tiêu điểm, ⌘Z hoàn tác chữ đang gõ, không xoá bước Reversed Rows
+        let formulaField = app.textFields.matching(NSPredicate(format: "value CONTAINS 'Table.ReverseRows'")).firstMatch
+        XCTAssertTrue(formulaField.waitUntilExists(Timeouts.ui), "Không thấy ô công thức bước Reversed Rows")
+        formulaField.click()
+        formulaField.typeText(" ")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(step.exists, "⌘Z trong ô nhập đã cướp hoàn tác và xoá bước của Applied Steps")
+    }
+
+    /// UI-K1-002 (K2-B05): chọn cột bằng bấm/⌘/⇧, chép TSV bằng ⌘C và xoá cột bằng phím Delete.
+    func testColumnMultiSelectShiftDeleteAndCopyTSV() throws {
+        _ = try openEditor()
+        selectColumn("Region")
+
+        // ⇧+bấm chọn dải cột rồi ⌘C chép TSV
+        let qtyHeader = app.staticTexts.matching(NSPredicate(format: "value == 'Qty' OR label == 'Qty'")).firstMatch
+        XCTAssertTrue(qtyHeader.waitUntilExists(Timeouts.ui))
+        XCUIElement.perform(withKeyModifiers: .shift) {
+            qtyHeader.click()
+        }
+        app.typeKey("c", modifierFlags: .command)
+        let copied = NSPasteboard.general.string(forType: .string) ?? ""
+        XCTAssertTrue(copied.contains("Region") && copied.contains("\t") && copied.contains("\r\n"),
+                      "⌘C không chép đúng định dạng TSV có tiêu đề và CRLF: \(copied.prefix(120))")
+
+        // Chọn một cột rồi bấm Delete -> sinh bước Removed Columns, ⌘Z hoàn tác được
+        selectColumn("Product")
+        app.typeKey(XCUIKeyboardKey.delete.rawValue, modifierFlags: [])
+        let removedStep = stepLabel("Removed Columns")
+        XCTAssertTrue(removedStep.waitUntilExists(Timeouts.load), "Phím Delete không tạo bước Removed Columns")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(removedStep.waitUntilGone(Timeouts.ui), "⌘Z không hoàn tác bước Removed Columns")
+    }
+
+    /// UI-K1-003 (K2-B07): View ▸ Go to Column mở hộp tìm cột, đảo A-Z và chọn cột.
+    func testGoToColumnSearchesAndSelectsColumn() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("view")).click()
+        let goToButton = require(IDs.pqCommand("view.goToColumn"))
+        XCTAssertTrue(goToButton.isEnabled, "Nút View ▸ Go to Column phải bật")
+        goToButton.click()
+
+        let search = element(IDs.pqGoToColumn("search"))
+        XCTAssertTrue(search.waitUntilExists(Timeouts.dialog), "Hộp Go to Column không mở")
+        search.click()
+        search.typeText("qty")
+        require(IDs.pqGoToColumn("sort")).click()
+        require(IDs.pqGoToColumn("ok")).click()
+        XCTAssertTrue(search.waitUntilGone(Timeouts.dialog), "OK không đóng hộp Go to Column")
+    }
 }

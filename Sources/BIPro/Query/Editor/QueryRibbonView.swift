@@ -355,23 +355,18 @@ struct QueryRibbonView: View {
 
     /// Nút Data Type ghi kèm kiểu của cột đang chọn ("Data Type: Date/Time"), như Power BI.
     private func displayTitle(_ item: PQRibbonItem) -> String {
-        guard item.id.hasSuffix(".dataType"), context.selectedColumns.count == 1,
-              let type = context.columnTypes[context.selectedColumns[0]] else { return item.title.localized }
-        let name: String = switch type {
-        case .integer: bi("Số nguyên", "Whole Number")
-        case .double: bi("Số thập phân", "Decimal Number")
-        case .currency: bi("Số thập phân cố định", "Fixed Decimal")
-        case .string: bi("Văn bản", "Text")
-        case .dateTime: bi("Ngày giờ", "Date/Time")
-        case .boolean: bi("Đúng-Sai", "True/False")
-        }
-        return "\(item.title.localized): \(name)"
+        guard item.id.hasSuffix(".dataType"), context.selectedColumns.count == 1 else { return item.title.localized }
+        let col = context.selectedColumns[0]
+        guard let type = context.columnTypes[col] else { return item.title.localized }
+        let resolved = MColumnTypeCatalog.defaultType(for: type, sourceType: context.columnSourceTypes[col])
+        return "\(item.title.localized): \(MColumnTypeCatalog.title(for: resolved).localized)"
     }
 
     private func isEnabled(_ target: PQTarget) -> Bool {
         switch target {
         case .command(let command): command.isEnabled(context: context)
         case .action(.merge), .action(.append): hasMergeCandidates
+        case .action(.goToColumn): !context.allColumns.isEmpty
         case .action: true
         }
     }
@@ -381,6 +376,7 @@ struct QueryRibbonView: View {
         if let reason = item.disabledReason { return reason.localized }
         if item.actions == [.merge], !hasMergeCandidates { return bi("Cần có truy vấn khác để gộp", "Requires another query to merge") }
         if item.actions == [.append], !hasMergeCandidates { return bi("Cần có truy vấn khác để nối", "Requires another query to append") }
+        if item.actions == [.goToColumn], context.allColumns.isEmpty { return bi("Bảng hiện chưa có cột nào", "Table has no columns") }
         let commands = item.commands
         guard !commands.isEmpty, !commands.contains(where: { $0.isEnabled(context: context) }) else { return nil }
         if commands == [.pivot] {

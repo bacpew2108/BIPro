@@ -175,7 +175,7 @@ struct AppliedStepsView: View {
                 if let query = currentQuery {
                     VStack(spacing: 2) {
                         ForEach(query.steps.indices, id: \.self) { idx in
-                            stepRow(step: query.steps[idx], index: idx, lockedCount: query.lockedStepCount)
+                            stepRow(step: query.steps[idx], index: idx, editability: state.stepEditability(at: idx))
                         }
                     }
                 }
@@ -184,18 +184,19 @@ struct AppliedStepsView: View {
         .padding(12)
     }
 
-    private func stepRow(step: QueryStep, index: Int, lockedCount: Int) -> some View {
+    private func stepRow(step: QueryStep, index: Int, editability: StepEditability) -> some View {
         let isSelected = index == state.selectedStepIndex
-        let isLocked = index < lockedCount
+        let lockReason = StepEditabilityDisplay.lockReason(editability)
+        let isLocked = lockReason != nil
         let error = state.stepErrors[step.name]
 
         return HStack(spacing: 8) {
             // Icon
-            if isLocked {
+            if let lockReason {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(isSelected ? Color.white.opacity(0.8) : DS.Palette.tertiaryLabel)
-                    .help(bi("Bước do nguồn tạo, chưa sửa được", "Source-generated step, cannot be edited"))
+                    .help(lockReason)
             } else if scrollable, let enterData = state.enterDataSource(at: index) {
                 // Enter Data (VM-F11a, ảnh a7): bánh răng bước Source mở lại hộp "Tạo bảng" (OK / Huỷ, không có ô Tên).
                 Button { editingEnterData = enterData } label: {
@@ -261,6 +262,7 @@ struct AppliedStepsView: View {
             .strokeBorder(isSelected ? Color.clear : DS.Palette.separator))
         .contentShape(Rectangle())
         .biHover(.row)
+        .help(lockReason ?? "")
         .onTapGesture {
             state.selectStep(index)
         }
@@ -312,7 +314,7 @@ struct AppliedStepsView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canUndo)
-            .keyboardShortcut("z", modifiers: .command)
+            .help(bi("Hoàn tác (⌘Z)", "Undo (⌘Z)"))
 
             Button {
                 state.redo()
@@ -325,7 +327,7 @@ struct AppliedStepsView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canRedo)
-            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .help(bi("Làm lại (⇧⌘Z)", "Redo (⇧⌘Z)"))
 
             Spacer(minLength: 0)
         }

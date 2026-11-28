@@ -88,6 +88,13 @@ enum IDs {
     static let pqStatusLeft = "bipro.pq.status.left"
     static let pqStatusRight = "bipro.pq.status.right"
     static func pqPending(_ action: String) -> String { "bipro.pq.pending.\(action)" }
+    static let pqGridCorner = "bipro.pq.grid.corner"
+    static func pqNavigation(_ action: String) -> String { "bipro.pq.navigation.\(action)" }
+    static func pqColumnTypeMenu(_ column: String) -> String { "bipro.pq.col.type.\(column)" }
+    static func pqColumnFilterButton(_ column: String) -> String { "bipro.pq.col.filter.\(column)" }
+    static func pqGoToColumn(_ part: String) -> String { "bipro.pq.gotocolumn.\(part)" }
+    static func pqColumnFilter(_ part: String) -> String { "bipro.pq.colfilter.\(part)" }
+    static func pqFilterRows(_ part: String) -> String { "bipro.pq.filterrows.\(part)" }
     static func modelCardRow(table: String, column: String) -> String { "bipro.model.card.\(table).row.\(column)" }
     static func modelLine(from: String, fromColumn: String, to: String, toColumn: String) -> String {
         "bipro.model.line.\(from).\(fromColumn).\(to).\(toColumn)"
