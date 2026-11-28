@@ -1,0 +1,65 @@
+# Review cổng ghép Đợt 1 Phase K (2026-11-28): chưa qua
+
+Đầu vào: `k1-codex` (35 tệp) và `k1-agy` (36 tệp) trên `20e2a1b`. Ghép thử A rồi B ở `../PowerBINative-k1-int`; sau review đã commit từng nhánh và ghép thành `k1-ghep` tại đó, `main` chưa nhận mã.
+
+## Kết quả cổng
+
+| Bước | Kết quả |
+|---|---|
+| 1. Phạm vi tệp, diff, `/code-review` | Đúng bảng sở hữu, không chồng tệp. 10 lỗi mức quan trọng từ review, lead thêm 5 |
+| 2. `swift build` | Qua |
+| 2. `swift test --no-parallel` | 2.719 test, 2 lỗi ở một ca của B (kỳ vọng theo stub W0) |
+| 2. Golden nặng | 119 test qua |
+| 2. `ui_coverage.py check`, `build-app.sh` | Qua |
+| Ngoài lệnh cổng: `QueryEditorPerformanceTests` (release) | 6 lỗi, **có sẵn trên `main`** cùng số lỗi. Chuyển bước tệ nhất 0,005 s |
+| 3. UI test, 4. đối chiếu Desktop | Chưa chạy vì bước 2 chưa qua |
+
+Test tái hiện: [LeadGateProbeTests.swift](../phase-k-evidence/dot1/lead/LeadGateProbeTests.swift), 9 ca, trượt cả 9 trên cây ghép. Trên `main`: `p1` qua; `p9` (chạy riêng cùng nội dung) qua.
+
+## Thứ tự sửa
+
+A sửa trước, B sửa sau, cùng ở worktree `../PowerBINative-k1-int` (nhánh ghép). Mỗi vai được giao lại một lần. Quyền tệp theo [phase-k-ownership.tsv](../phase-k-ownership.tsv).
+
+## Việc của A
+
+| ID | Lỗi | Bằng chứng | Xong khi |
+|---|---|---|---|
+| A-F1 | Một ô lỗi làm Close & Apply bị từ chối cho mọi truy vấn, Refresh và "Làm mới nguồn" thất bại (`QueryApply.swift` `validatedResult`, `RefreshCoordinator.swift`, `refreshSource`). Trước đợt này bảng được nạp, ô lỗi để trống; `specs/010-f-get-data-power-query-t3/spec.md:191` yêu cầu ô lỗi không làm hỏng việc nạp | `p1` | Bảng có ô lỗi nạp như trước. Chỉ từ chối khi nguồn không đọc được hoặc đánh giá dừng dở (`incompleteTable`, lỗi ném ra). Sửa test A đã thêm đang khẳng định ngược và liệt kê trong báo cáo |
+| A-F2 | Cột Time, Duration, DateTimeZone, Binary: `MTables.cell` trả giá trị có kiểu nhưng nơi dựng lại cột vẫn khai theo kiểu lưu (`TableRows`, `TableJoinGroup.mType`, `Json`, `TableColumnsTypes`). Fill, Replace, Merge, Append, Expand, Group By, Pivot lỗi; đổi Time sang Date/Time hay Duration sang Decimal ra ô lỗi. Cột `time` của PostgreSQL trước đây chạy được | `p7`, `p9` | Suy kiểu M từ `sourceType` và kiểu lưu; test từng phép cho bốn kiểu |
+| A-F3 | `MLiteral` không có time, duration, datetimezone nên không viết được điều kiện lọc đúng kiểu | `p3` | Thêm `public init?(_ value: StoredValue, sourceType: MSourceType?)` và các case tương ứng, sinh `#time`, `#duration`, `#datetimezone`. Được sửa `switch` trong `ColumnFilterModel.literalKey` (tệp của B) vừa đủ để biên dịch, ghi vào báo cáo |
+| A-F4 | `filterRows`, `excludeValues`, `removeEmpty`, `drillDown` viết `[#"Order Id"]`, khác `filterEquals` sẵn có (`[Order Id]`) | `p4` | Tên chỉ gồm chữ, số, `_`, `.` và khoảng trắng giữa các phần thì viết `[Order Id]`, còn lại giữ `[#"…"]`. `[SUY ĐOÁN]` tới khi đối chiếu Desktop |
+| A-F5 | Truy vấn đã nạp bị sửa thành list, scalar hoặc lỗi thì không tắt Enable load được: Apply đánh giá rồi từ chối, chặn luôn các truy vấn khác | `p8` | Tắt nạp không đòi kết quả là bảng không lỗi |
+| A-F6 | `previewValue` gọi `cache.replay` khi không dùng bảng đã lưu (truy vấn ẩn, Enter Data, đã sửa bước nguồn, bước nguồn sớm): mỗi lần bấm bước hay đọc distinct values là đọc lại nguồn và tính lại mọi bước | Đọc mã | Dùng bộ đệm từng bước; `replay` chỉ cho trường hợp cần ngữ nghĩa lazy. Test đếm số bước phải tính |
+| A-F7 | Sau Drill Down ra list, `perform` vẫn nhận lệnh bảng (ví dụ Remove Columns) và tạo bước hỏng | `p5` | Từ chối kèm lý do khi giá trị bước đang chọn không phải bảng |
+| A-F8 | Có sẵn trên `main`: `QueryEditorPerformanceTests.chuyenBuocApplyStepsDuoi500ms` trượt 6 lần. Nghi do ca chuyển cả vào bước nguồn trong khi tệp nguồn giả không tồn tại, chưa xác nhận | Chạy release trên `main` | Xác nhận nguyên nhân; nếu kỳ vọng của ca sai thì sửa và ghi vào báo cáo, nếu lỗi mã thì sửa mã |
+
+## Việc của B (sau khi A xong)
+
+| ID | Lỗi | Bằng chứng | Xong khi |
+|---|---|---|---|
+| B-F1 | Phím Delete ở bất kỳ đâu ngoài ô nhập đều xoá cột dữ liệu, vì cột đầu luôn tự được chọn. Bấm một bước rồi Delete sẽ thêm Removed Columns. ⌘C bị lấy tương tự (`QueryEditorKeyRouting`) | Đọc mã | Delete và ⌘C chỉ tác dụng khi lưới hoặc tiêu đề cột là chỗ bấm gần nhất; bấm khung bước hay truy vấn thì bỏ trạng thái đó. Test model |
+| B-F2 | ⌘Z, ⇧⌘Z khi đang mở hộp trong editor được `passThrough` tới menu và hoàn tác bố cục báo cáo phía sau | Đọc mã | Khi có hộp mở và không ở ô nhập thì nuốt phím |
+| B-F3 | Xoá điều kiện trong Filter Rows Advanced có thể văng vì `ForEach(model.rows.indices)` và binding theo chỉ số (`FilterRowsDialog.swift`) | Đọc mã, chưa tái hiện | Lặp theo id của dòng, binding tra an toàn; test xoá dòng cuối |
+| B-F4 | Lọc cột Time, Duration, DateTimeZone sinh literal `#datetime`, số hoặc chuỗi: bỏ chọn giá trị không lọc gì (cả popover, Load more, menu ô, Filter Rows) | `p3` | Dùng `MLiteral(value, sourceType:)` của A-F3 ở mọi đường |
+| B-F5 | Clear Filter mờ với cột có khoảng trắng hoặc ký tự đặc biệt (`detectStepState` chỉ tìm `[tên]`) | `p4` | Nhận cả `[tên]` và `[#"tên"]` |
+| B-F6 | Load more trên cột có ô lỗi báo "đã đạt giới hạn 1.000 giá trị" dù chỉ có vài giá trị | `p2` | Chỉ báo giới hạn khi số giá trị đạt giới hạn; còn lại báo danh sách có thể chưa đủ |
+| B-F7 | Danh sách giá trị theo thứ tự xuất hiện; Desktop xếp tăng dần, `(null)` và `(blank)` ở đầu (`filter-list.png`, `filter-number-menu.png`) | `p6` | Xếp theo kiểu cột |
+| B-F8 | Replace Values từ menu ô Date sinh `#datetime`, không thay dòng nào (`QueryCommandPopovers.currentContext` thiếu `dateColumns`) | Đọc mã | Test lệnh sinh `#date` |
+| B-F9 | Bước Drill Down ô hiện tên cột; Desktop hiện `Navigation` (`QUAN-SAT.md`, mục Drill Down). A đã đặt `QueryStep.kind == "navigation"` | Đọc mã | Applied Steps hiện nhãn `Navigation`, tên binding giữ nguyên |
+| B-F10 | `QueryEditorShortcutsAndEditabilityTests.stepEditabilityDisplaySurfacesLockReason` trượt sau ghép | `swift test` | Tạo ca khoá thật theo luật mới (bước nguồn dùng hàm chưa hỗ trợ) |
+
+## Prompt giao lại
+
+Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
+
+A (Codex):
+
+```text
+Bạn là worker A, Phase K đợt 1, lượt sửa sau review. Đọc docs/tasks/k-common.md, docs/tasks/k1-review.md và docs/phase-k-ownership.tsv. Làm A-F1 đến A-F8 theo thứ tự. Chép các ca liên quan trong docs/phase-k-evidence/dot1/lead/LeadGateProbeTests.swift vào test của bạn, thấy đỏ rồi mới sửa. Chỉ sửa tệp owner A, trừ ngoại lệ ghi ở A-F3. Xong khi swift build, swift test --no-parallel (chỉ được còn ca của B ghi ở B-F10) và golden nặng qua. Ghi thêm mục "Lượt sửa" vào docs/tasks/k1-a-report.md. Không commit, không push, không tải gì từ mạng. Trả lời bằng tiếng Việt.
+```
+
+B (Antigravity):
+
+```text
+Bạn là worker B, Phase K đợt 1, lượt sửa sau review. A đã sửa xong trong worktree này. Đọc docs/tasks/k-common.md, docs/tasks/k1-review.md và docs/phase-k-ownership.tsv. Làm B-F1 đến B-F10 theo thứ tự. Chép các ca liên quan trong docs/phase-k-evidence/dot1/lead/LeadGateProbeTests.swift vào test của bạn, thấy đỏ rồi mới sửa. Chỉ sửa tệp owner B. Xong khi swift build, swift test --no-parallel qua hết và python3 scripts/ui_coverage.py check qua. Ghi thêm mục "Lượt sửa" vào docs/tasks/k1-b-report.md. Không chạy UI test, không commit, không push, không tải gì từ mạng. Trả lời bằng tiếng Việt.
+```
