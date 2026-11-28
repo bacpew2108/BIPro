@@ -172,6 +172,7 @@ public enum StepEditabilityDisplay {
 /// Gắn bộ lắng nghe phím cục bộ trên đúng `NSWindow` của Power Query Editor,
 /// chạy kể cả khi khung Query Settings đóng và không cướp phím khi ô nhập (`NSText`) đang có tiêu điểm.
 struct QueryEditorShortcutMonitor: NSViewRepresentable {
+    var textFocus: QueryEditorTextFocus
     var hasModalOverlay: Bool
     var canUndo: Bool
     var canRedo: Bool
@@ -188,7 +189,7 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
         let view = MonitorAnchorView()
         let coordinator = context.coordinator
         view.onWindowChange = { [weak coordinator] window in
-            coordinator?.hostWindow = window
+            coordinator?.attach(to: window)
         }
         coordinator.install()
         return view
@@ -196,7 +197,7 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
 
     func updateNSView(_ nsView: MonitorAnchorView, context: Context) {
         context.coordinator.parent = self
-        context.coordinator.hostWindow = nsView.window
+        context.coordinator.attach(to: nsView.window)
     }
 
     static func dismantleNSView(_ nsView: MonitorAnchorView, coordinator: Coordinator) {
@@ -232,6 +233,11 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
             }
         }
 
+        func attach(to window: NSWindow?) {
+            hostWindow = window
+            parent.textFocus.window = window
+        }
+
         func install() {
             guard monitor == nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -239,7 +245,10 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
                 return self.handle(event)
             }
             mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-                if let self, let hostWindow = self.hostWindow, event.window === hostWindow { self.parent.onMouseDown() }
+                if let self, let hostWindow = self.hostWindow, event.window === hostWindow {
+                    self.parent.textFocus.userDidInteract()
+                    self.parent.onMouseDown()
+                }
                 return event
             }
         }
@@ -257,6 +266,7 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
 
         private func handle(_ event: NSEvent) -> NSEvent? {
             guard let hostWindow, event.window === hostWindow else { return event }
+            parent.textFocus.userDidInteract()
             guard let key = QueryEditorKey(event: event) else { return event }
             let isTextInputFocused = (hostWindow.firstResponder is NSText) || (hostWindow.firstResponder is NSTextView)
             let action = QueryEditorKeyRouting.route(

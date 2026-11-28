@@ -6,7 +6,7 @@ struct FormulaBarView: View {
     var isLocked: Bool = false
     var scrollable: Bool = true
 
-    @State private var text: String = ""
+    @State private var draft = FormulaDraft()
     @State private var isExpanded: Bool = false
     @State private var errorMessage: String? = nil
     @State private var lastStepIndex: Int? = nil
@@ -61,6 +61,9 @@ struct FormulaBarView: View {
             }
         }
         .onAppear {
+            syncFromState()
+        }
+        .onChange(of: state.selectedQueryID) { _, _ in
             syncFromState()
         }
         .onChange(of: state.selectedStepIndex) { _, _ in
@@ -122,10 +125,10 @@ struct FormulaBarView: View {
             } else {
                 Group {
                     if isExpanded {
-                        PlainCodeEditor(text: $text, fontSize: 12)
+                        PlainCodeEditor(text: $draft.text, fontSize: 12)
                             .frame(height: 70)
                     } else {
-                        TextField("", text: $text, onCommit: {
+                        TextField("", text: $draft.text, onCommit: {
                             commitExpression()
                         })
                         .textFieldStyle(.plain)
@@ -161,31 +164,19 @@ struct FormulaBarView: View {
     }
 
     private var displayText: String {
-        guard let step = currentStep else { return "" }
-        let expr = step.expression
-        return expr.hasPrefix("=") ? expr : "= " + expr
+        currentStep.map { FormulaDraft.display($0.expression) } ?? ""
     }
 
     private var hasChanges: Bool {
-        text != displayText
+        draft.text != displayText
     }
 
     private func syncFromState() {
-        text = displayText
+        draft.sync(from: state)
         errorMessage = nil
     }
 
     private func commitExpression() {
-        guard let idx = state.selectedStepIndex else { return }
-        var raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if raw.hasPrefix("=") {
-            raw = String(raw.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let err = state.setExpression(at: idx, raw) {
-            errorMessage = err
-        } else {
-            errorMessage = nil
-            syncFromState()
-        }
+        errorMessage = draft.commit(to: state)
     }
 }

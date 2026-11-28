@@ -22,6 +22,9 @@ struct AppliedStepsView: View {
     var onInteract: () -> Void = {}
 
     @State private var queryNameText: String = ""
+    /// Truy vấn mà chữ trong ô tên được lấy ra, và truy vấn có bước đang đổi tên: ô chữ ghi trễ không được áp sang truy vấn khác.
+    @State private var queryNameID: UUID? = nil
+    @State private var renamingStepQueryID: UUID? = nil
     @State private var queryNameError: String? = nil
     @State private var noticeMessage: String? = nil
     @State private var renamingStepIndex: Int? = nil
@@ -79,6 +82,9 @@ struct AppliedStepsView: View {
             syncQueryName()
         }
         .onChange(of: state.selectedQueryID) { _, _ in
+            syncQueryName()
+        }
+        .onChange(of: currentQuery?.name) { _, _ in
             syncQueryName()
         }
     }
@@ -290,12 +296,15 @@ struct AppliedStepsView: View {
         .contextMenu {
             if !isLocked {
                 Button(bi("Đổi tên…", "Rename…")) {
+                    onInteract()
+                    renamingStepQueryID = state.selectedQueryID
                     renamingStepIndex = index
                     stepRenameText = step.name
                     noticeMessage = nil
                 }
 
                 Button(bi("Xoá", "Delete")) {
+                    onInteract()
                     if let reason = state.deleteStep(at: index) {
                         noticeMessage = reason
                     } else {
@@ -304,6 +313,7 @@ struct AppliedStepsView: View {
                 }
 
                 Button(bi("Chuyển lên", "Move up")) {
+                    onInteract()
                     if let reason = state.moveStep(at: index, by: -1) {
                         noticeMessage = reason
                     } else {
@@ -312,6 +322,7 @@ struct AppliedStepsView: View {
                 }
 
                 Button(bi("Chuyển xuống", "Move down")) {
+                    onInteract()
                     if let reason = state.moveStep(at: index, by: 1) {
                         noticeMessage = reason
                     } else {
@@ -325,6 +336,7 @@ struct AppliedStepsView: View {
     private var footerActions: some View {
         HStack(spacing: 8) {
             Button {
+                onInteract()
                 state.undo()
             } label: {
                 HStack(spacing: 4) {
@@ -338,6 +350,7 @@ struct AppliedStepsView: View {
             .help(bi("Hoàn tác (⌘Z)", "Undo (⌘Z)"))
 
             Button {
+                onInteract()
                 state.redo()
             } label: {
                 HStack(spacing: 4) {
@@ -358,12 +371,13 @@ struct AppliedStepsView: View {
     }
 
     private func syncQueryName() {
+        queryNameID = currentQuery?.id
         queryNameText = currentQuery?.name ?? ""
         queryNameError = nil
     }
 
     private func commitQueryName() {
-        guard let query = currentQuery else { return }
+        guard let query = currentQuery, query.id == queryNameID else { return }
         let trimmed = queryNameText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed != query.name {
             if let err = state.renameQuery(query.id, to: trimmed, existingTableNames: existingTableNames) {
@@ -375,6 +389,12 @@ struct AppliedStepsView: View {
     }
 
     private func commitStepRename(index: Int) {
+        // Lần ghi thứ hai của cùng ô chữ, hoặc truy vấn đã đổi: bỏ.
+        guard renamingStepIndex == index else { return }
+        guard renamingStepQueryID == state.selectedQueryID else {
+            renamingStepIndex = nil
+            return
+        }
         let trimmed = stepRenameText.trimmingCharacters(in: .whitespacesAndNewlines)
         if let reason = state.renameStep(at: index, to: trimmed) {
             noticeMessage = reason

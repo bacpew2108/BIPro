@@ -167,6 +167,7 @@ struct QueryListView: View {
         }
         .contextMenu {
             Button {
+                onInteract()
                 state.setEnableLoad(query.id, !query.enableLoad)
             } label: {
                 if query.enableLoad {
@@ -177,6 +178,7 @@ struct QueryListView: View {
             }
 
             Button(bi("Đổi tên…", "Rename…")) {
+                onInteract()
                 renamingQueryID = query.id
                 renameText = query.name
                 renameError = nil
@@ -185,6 +187,8 @@ struct QueryListView: View {
     }
 
     private func commitRename(query: QueryModel) {
+        // Ô chữ ghi thêm lần nữa sau khi nhả bàn phím.
+        guard renamingQueryID == query.id else { return }
         let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed != query.name {
             if let error = state.renameQuery(query.id, to: trimmed, existingTableNames: existingTableNames) {

@@ -14,6 +14,7 @@ public struct QueryEditorWindow: View {
     @State private var activeTab: QueryRibbonTab = .home
     @State private var columnSelection: ColumnSelectionModel
     @State private var focusModel = QueryEditorFocusModel()
+    @State private var textFocus: QueryEditorTextFocus
 
     private var selectedColumns: [String] { columnSelection.selectedColumns }
 
@@ -67,7 +68,8 @@ public struct QueryEditorWindow: View {
         onClose: @escaping () -> Void,
         scrollable: Bool = true,
         initialTab: QueryRibbonTab = .home,
-        initialSelectedColumns: [String] = []
+        initialSelectedColumns: [String] = [],
+        textFocus: QueryEditorTextFocus = QueryEditorTextFocus()
     ) {
         self.state = state
         self.existingTableNames = existingTableNames
@@ -76,6 +78,7 @@ public struct QueryEditorWindow: View {
         self.scrollable = scrollable
         self._activeTab = State(initialValue: initialTab)
         self._columnSelection = State(initialValue: ColumnSelectionModel(selectedColumns: initialSelectedColumns))
+        self._textFocus = State(initialValue: textFocus)
     }
 
     public var body: some View {
@@ -133,7 +136,10 @@ public struct QueryEditorWindow: View {
                         existingTableNames: existingTableNames,
                         scrollable: scrollable,
                         collapsed: $queriesCollapsed,
-                        onInteract: { focusModel.focusQueriesPane() }
+                        onInteract: {
+                            textFocus.endEditing()
+                            focusModel.focusQueriesPane()
+                        }
                     )
                     .hairline(.trailing)
 
@@ -154,9 +160,11 @@ public struct QueryEditorWindow: View {
                             hasMergeCandidates: !state.mergeCandidates.isEmpty,
                             scrollToColumnRequest: scrollToColumnRequest,
                             onFilterColumn: { col in
+                                textFocus.endEditing()
                                 openFilterPopover(for: col)
                             },
                             onExpandColumn: { col in
+                                textFocus.endEditing()
                                 // Cột danh sách: mở thành dòng mới ngay (Desktop: "Expand to New Rows"); bảng/bản ghi: hộp chọn cột.
                                 if state.expandableKind(of: col) == .list {
                                     executeCommand(.expandList(column: col))
@@ -165,8 +173,15 @@ public struct QueryEditorWindow: View {
                                 }
                             },
                             onGridMenuAction: handleGridMenuAction,
-                            onGridInteract: { focusModel.focusColumns($0, in: state) },
-                            onCellInteract: { focusModel.focusCells() }
+                            acceptsHeaderPress: !hasModalOverlay,
+                            onGridInteract: {
+                                textFocus.endEditing()
+                                focusModel.focusColumns($0, in: state)
+                            },
+                            onCellInteract: {
+                                textFocus.endEditing()
+                                focusModel.focusCells()
+                            }
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -194,7 +209,10 @@ public struct QueryEditorWindow: View {
                             existingTableNames: existingTableNames,
                             scrollable: scrollable,
                             onClose: { options.querySettings = false },
-                            onInteract: { focusModel.focusStepsPane() }
+                            onInteract: {
+                                textFocus.endEditing()
+                                focusModel.focusStepsPane()
+                            }
                         )
                         .hairline(.leading)
                     }
@@ -431,6 +449,7 @@ public struct QueryEditorWindow: View {
         .background {
             if scrollable {
                 QueryEditorShortcutMonitor(
+                    textFocus: textFocus,
                     hasModalOverlay: hasModalOverlay,
                     canUndo: state.canUndo,
                     canRedo: state.canRedo,
@@ -855,6 +874,7 @@ public struct QueryEditorWindow: View {
     }
 
     private func handleRibbonCommand(_ command: QueryRibbonCommand) {
+        textFocus.endEditing()
         ribbonErrorMessage = nil
 
         if command.needsParameters {
@@ -994,6 +1014,7 @@ public struct QueryEditorWindow: View {
     }
 
     private func handleRibbonAction(_ action: PQAction) {
+        textFocus.endEditing()
         switch action {
         case .closeAndApply: onApply(true)
         case .apply: onApply(false)
@@ -1015,6 +1036,7 @@ public struct QueryEditorWindow: View {
 
     private func handleCloseAttempt() {
         guard !state.isApplying else { return }
+        textFocus.endEditing()
         if state.hasPendingChanges || state.hasUnappliedQueries {
             showUnappliedChangesDialog = true
         } else {

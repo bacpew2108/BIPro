@@ -18,6 +18,8 @@ struct PreviewGridView: View {
     var onFilterColumn: ((String) -> Void)? = nil
     var onExpandColumn: ((String) -> Void)? = nil
     var onGridMenuAction: ((GridMenuAction) -> Void)? = nil
+    /// `false` khi có hộp phủ lên lưới: cú nhấn trong hộp không được chọn cột phía sau.
+    var acceptsHeaderPress: Bool = true
     /// Bấm tiêu đề cột (hoặc menu của nó), kèm các cột đang chọn sau cú bấm.
     var onGridInteract: (([String]) -> Void)? = nil
     /// Bấm ô dữ liệu hoặc nền lưới.
@@ -203,8 +205,15 @@ struct PreviewGridView: View {
                         .hairline(.trailing)
                         .contentShape(Rectangle())
                         .biHover(.fill(radius: 0))
-                        .onTapGesture {
-                            handleColumnTap(col.name)
+                        // Chừa biểu tượng kiểu ở trái và nút mở rộng, mũi tên lọc ở phải: chúng có hành động riêng.
+                        .background {
+                            if scrollable {   // ảnh chụp tĩnh không vẽ được view AppKit
+                                ColumnHeaderPress(column: col.name, isEnabled: acceptsHeaderPress && renamingColumn != col.name) { modifiers in
+                                    handleColumnTap(col.name, modifiers: modifiers)
+                                }
+                                .padding(.leading, 26)
+                                .padding(.trailing, isNestedColumn(col.name) ? 38 : 22)
+                            }
                         }
                         .modifier(ColumnHeaderDragModifier(
                             enabled: scrollable,
@@ -212,6 +221,7 @@ struct PreviewGridView: View {
                             onDropColumn: { dragged in
                                 dropTargetColumn = nil
                                 if let cmd = ColumnLayoutModel.reorderCommand(columns: colNames, moving: dragged, to: col.name) {
+                                    onCellInteract?()
                                     dispatchGridMenuAction(.step(cmd))
                                 }
                             },
@@ -322,6 +332,8 @@ struct PreviewGridView: View {
                         .bold()
                         .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.label)
                         .lineLimit(1)
+                        // Chọn cột qua trợ năng. Hành động có tên giữ vai trò chữ; hành động mặc định biến chữ thành nút.
+                        .accessibilityAction(named: Text(bi("Chọn cột", "Select column"))) { handleColumnTap(name, modifiers: []) }
                         .onTapGesture(count: 2) {   // biHover-exempt: bấm đúp tên cột nằm trong tiêu đề đã có hover
                             renamingColumn = name
                             renameText = name
@@ -404,7 +416,10 @@ struct PreviewGridView: View {
             Menu {
                 GridMenuContentView(
                     items: GridContextMenuCatalog.tableCornerMenu(context: context, hasMergeCandidates: hasMergeCandidates),
-                    onSelect: dispatchGridMenuAction
+                    onSelect: { action in
+                        onCellInteract?()
+                        dispatchGridMenuAction(action)
+                    }
                 )
             } label: {
                 HStack(spacing: 2) {
@@ -626,12 +641,11 @@ struct PreviewGridView: View {
 
     // MARK: - Actions
 
-    private func handleColumnTap(_ columnName: String) {
+    private func handleColumnTap(_ columnName: String, modifiers: NSEvent.ModifierFlags) {
         let available = previewTable?.columns.map(\.name) ?? []
-        let flags = NSEvent.modifierFlags
-        if flags.contains(.shift) {
+        if modifiers.contains(.shift) {
             columnSelection.selectRange(to: columnName, availableColumns: available)
-        } else if flags.contains(.command) {
+        } else if modifiers.contains(.command) {
             columnSelection.toggle(columnName, availableColumns: available)
         } else {
             columnSelection.selectSingle(columnName, availableColumns: available)
@@ -640,6 +654,8 @@ struct PreviewGridView: View {
     }
 
     private func commitRename(oldName: String) {
+        // Ô chữ ghi thêm lần nữa sau khi nhả bàn phím.
+        guard renamingColumn == oldName else { return }
         let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty && trimmed != oldName {
             state.perform(.renameColumns([ColumnRename(old: oldName, new: trimmed)]))
