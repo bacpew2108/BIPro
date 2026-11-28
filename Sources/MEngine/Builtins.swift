@@ -3,17 +3,20 @@
 
 import PBIXKit
 import ColumnStore
+import Foundation
 
 enum MBuiltins {
-    static func value(named name: String, interpreter: Interpreter) -> MValue? {
+    static func value(named name: String) -> MValue? {
         if let type = MType.libraryConstants[name] { return .type(type) }
         if let constant = BinaryLibrary.constant(named: name) { return constant }
         switch name {
         case "#table": return .function(table)
         case "#date": return .function(date)
         case "#datetime": return .function(dateTime)
+        case "#datetimezone": return .function(dateTimeZone)
         case "#time": return .function(time)
         case "#duration": return .function(duration)
+        case "#binary": return .function(binary)
         // Hằng số của thư viện chuẩn (tài liệu M): Order.Ascending 0 / Descending 1; QuoteStyle.None 0 / Csv 1.
         case "Order.Ascending", "QuoteStyle.None": return .number(0)
         case "Order.Descending", "QuoteStyle.Csv": return .number(1)
@@ -108,6 +111,40 @@ enum MBuiltins {
     ) { args in
         let v = try ints(args, ["giờ", "phút", "giây"])
         return .time((v[0] * 3600 + v[1] * 60 + v[2]) / 86_400)
+    }
+
+    private static let dateTimeZone = MFunction(
+        name: "#datetimezone",
+        parameters: ["year", "month", "day", "hour", "minute", "second", "zoneHours", "zoneMinutes"].map { MParameter(name: $0) },
+        observed: true
+    ) { args in
+        let values = try ints(args, ["năm", "tháng", "ngày", "giờ", "phút", "giây", "giờ múi", "phút múi"])
+        let hours = Int(values[6]), minutes = Int(values[7])
+        // W0 đo offset âm gồm giờ và phút. [SUY ĐOÁN] biên offset và dấu của hai phần.
+        guard abs(minutes) < 60, !(hours < 0 && minutes > 0 || hours > 0 && minutes < 0),
+              (0..<24).contains(values[3]), (0..<60).contains(values[4]), (0..<60).contains(values[5]),
+              let day = MDates.serial(year: Int(values[0]), month: Int(values[1]), day: Int(values[2])),
+              let result = ColumnTypeFormats.zoned(day + (values[3] * 3600 + values[4] * 60 + values[5]) / 86_400,
+                                                   offset: hours * 60 + minutes) else {
+            throw MError.expression(lt("Literal DateTimeZone không hợp lệ", "Invalid DateTimeZone literal"))
+        }
+        return result
+    }
+
+    private static let binary = MFunction(
+        name: "#binary", parameters: [MParameter(name: "bytes")], observed: true
+    ) { args in
+        guard case .list(let items) = args[0] else {
+            throw MError.expression(lt("#binary cần danh sách byte", "#binary requires a list of bytes"))
+        }
+        let bytes = try items.map { item -> UInt8 in
+            if case .error(let error) = item { throw error }
+            guard let number = MOperators.number(item), let byte = UInt8(exactly: number) else {
+                throw MError.expression(lt("Byte trong #binary phải là số nguyên từ 0 tới 255", "Each #binary byte must be an integer from 0 to 255"))
+            }
+            return byte
+        }
+        return .binary(Data(bytes))
     }
 
     private static let duration = MFunction(

@@ -25,6 +25,11 @@ public struct MEnvironment: Sendable {
 }
 
 public enum MLibrary {
+    /// Dùng khi kiểm tĩnh một truy vấn. Không chạy hàm hoặc đọc nguồn.
+    public static func hasBinding(_ name: String) -> Bool {
+        functions[name] != nil || MBuiltins.value(named: name) != nil
+    }
+
     /// Tên đầy đủ ("Table.SelectRows") → hàm. Gộp các nhóm; tên trùng giữa nhóm là lỗi lập trình (test `MLibraryTests` bắt).
     public static let functions: [String: MFunction] = {
         var table: [String: MFunction] = [:]

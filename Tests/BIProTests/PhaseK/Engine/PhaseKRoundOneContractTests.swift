@@ -14,10 +14,9 @@ import Testing
         return state
     }
 
-    @Test func editabilityUsesExistingLockReason() throws {
+    @Test func editabilityAllowsSupportedStepsAndRejectsMissingIndices() throws {
         let state = makeState()
-        let reason = try #require(state.renameStep(at: 0, to: "Raw"))
-        #expect(state.stepEditability(at: 0) == .locked(reason: reason))
+        #expect(state.stepEditability(at: 0) == .editable)
         #expect(state.stepEditability(at: 1) == .editable)
         for index in [-1, 3] {
             let missing = try #require(state.renameStep(at: index, to: "Raw"))
@@ -30,26 +29,20 @@ import Testing
         #expect(!state.canUndo)
     }
 
-    @Test func newCommandsProduceNoStepsAndLeaveTheQueryUntouched() {
+    @Test func emptyFiltersLeaveTheQueryAndHistoryUntouched() {
         let state = makeState()
         state.selectStep(1)
         let original = state.queries
         let commands: [StepCommand] = [
-            .filterRows(column: "Qty", clauses: [
-                FilterClause(op: .greaterThanOrEqual, value: .number(0)),
-                FilterClause(op: .equals, value: .text("beta"), column: "Label", join: .or),
-            ], join: .and),
-            .excludeValues(column: "Qty", values: [.number(1)]),
-            .removeEmpty(column: "Qty"),
-            .drillDown(column: "Qty", row: nil),
-            .drillDown(column: "Qty", row: 0),
+            .filterRows(column: "Qty", clauses: [], join: .and),
+            .excludeValues(column: "Qty", values: []),
         ]
         for command in commands {
             #expect(StepFactory.steps(for: command, after: "Staged", existingNames: []).isEmpty)
             if case .rejected(let reason) = state.perform(command) {
                 #expect(!reason.isEmpty)
             } else {
-                Issue.record("Lệnh stub phải từ chối khi chưa sinh được bước.")
+                Issue.record("Lệnh thiếu điều kiện phải bị từ chối.")
             }
         }
         #expect(state.queries == original)
@@ -67,13 +60,11 @@ import Testing
         #expect(!state.hasPendingChanges)
     }
 
-    @Test func newStateStubsDoNotModifyTheQuery() async throws {
+    @Test func invalidDrillDownDoesNotModifyTheQuery() throws {
         let state = makeState()
         let original = state.queries
-        let reason = try #require(state.addQueryFromDrillDown(column: "Qty", row: nil))
+        let reason = try #require(state.addQueryFromDrillDown(column: "Qty", row: -1))
         #expect(!reason.isEmpty)
-        let values = await state.distinctValues(column: "Qty", limit: 10)
-        #expect(values == nil)
         #expect(state.queries == original)
         #expect(state.selectedStepIndex == 2)
         #expect(!state.hasPendingChanges)

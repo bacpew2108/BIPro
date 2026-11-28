@@ -9,20 +9,8 @@ public enum QueryDependencies {
     /// Tên trong `names` mà `query` tham chiếu tới.
     public static func references(of query: MQuery, among names: Set<String>) -> Set<String> {
         let ownSteps = Set(query.steps.map(\.name))
-        var found = Set<String>()
-        for step in query.steps {
-            guard let tokens = try? MLexer.tokenize(step.expression) else { continue }
-            for (k, token) in tokens.enumerated() {
-                let name: String
-                switch token.kind {
-                case .identifier(let n), .quotedIdentifier(let n): name = n
-                default: continue
-                }
-                if k > 0, case .symbol("[") = tokens[k - 1].kind { continue }
-                if names.contains(name), !ownSteps.contains(name) { found.insert(name) }
-            }
-        }
-        return found
+        return Set(query.steps.flatMap { (try? MParser.parse($0.expression))?.externalNames ?? [] })
+            .intersection(names).subtracting(ownSteps)
     }
 
     /// tên truy vấn → các truy vấn nó dùng (theo thứ tự tên).

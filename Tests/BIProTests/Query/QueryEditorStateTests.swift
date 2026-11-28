@@ -17,7 +17,7 @@ import Testing
         ])
     }
 
-    /// Truy vấn ba bước khoá (Source, Promoted Headers, Changed Type) trên bảng `sales`.
+    /// Truy vấn có bảng nền tại Changed Type.
     private func makeState() throws -> QueryEditorState {
         let loaded = LoadedTable(name: "Sales", data: try sales(),
                                  origin: LoadedOrigin(kind: .csv, location: "/khong/co/sales.csv", itemName: "Sales", itemKind: .file))
@@ -140,14 +140,18 @@ import Testing
         #expect(try #require(state.preview).value(row: 0, column: 0) == .integer(5))   // đảo rồi lấy 2 dòng đầu
     }
 
-    @Test func buocNguonBiKhoa() throws {
+    @Test func buocNguonSuaDuocVaUndoTraLaiBangNen() async throws {
         let state = try makeState()
         state.selectStep(0)
-        if case .rejected(let why) = state.perform(.reverseRows) { #expect(why.contains("bước đầu")) } else { Issue.record("phải từ chối") }
-        #expect(state.deleteStep(at: 1) != nil)
-        #expect(state.renameStep(at: 2, to: "X") != nil)
-        #expect(state.setExpression(at: 0, "1") != nil)
-        #expect(state.moveStep(at: 1, by: 1) != nil)
+        #expect(state.stepEditability(at: 0) == .editable)
+        #expect(state.perform(.reverseRows) == .needsInsertConfirmation)
+        #expect(state.deleteStep(at: 1) == nil)
+        await state.refresh()
+        #expect(state.errorMessage?.contains("/khong/co/sales.csv") == true)
+        state.undo()
+        state.selectStep(2)
+        await state.refresh()
+        #expect(state.preview?.rowCount == 5)
         #expect(!state.hasPendingChanges)
         #expect(state.canUndo == false)
     }

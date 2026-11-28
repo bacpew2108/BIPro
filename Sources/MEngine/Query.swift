@@ -92,7 +92,7 @@ public struct MQuery: Sendable, Equatable {
         let plain = !scalars.isEmpty && !MLexer.keywords.contains(name)
             && (scalars[0] == "_" || scalars[0].properties.isAlphabetic)
             && scalars.allSatisfy { $0 == "_" || $0.properties.isAlphabetic || ($0.value >= 48 && $0.value <= 57) }
-        return plain ? name : "#\"\(name.replacingOccurrences(of: "\"", with: "\"\""))\""
+        return plain ? name : "#\(StepFactory.quote(name))"
     }
 
     // MARK: Sửa
@@ -124,12 +124,16 @@ public struct MQuery: Sendable, Equatable {
         if resultName == name { resultName = predecessor ?? steps.first?.name ?? "" }
     }
 
-    /// Đổi tên bước và mọi tham chiếu ở bước sau và ở `in`.
+    /// Đổi tên bước và các tham chiếu tới bước đó, kể cả tham chiếu từ binding nằm trước.
     public mutating func renameStep(at index: Int, to newName: String) {
         guard steps.indices.contains(index) else { return }
         let old = steps[index].name
         steps[index].name = newName
-        for k in (index + 1)..<steps.count where index + 1 < steps.count { steps[k].expression = Self.rewrite(steps[k].expression, from: old, to: newName) }
+        for k in steps.indices where k != index {
+            if (try? MParser.parse(steps[k].expression))?.externalNames.contains(old) == true {
+                steps[k].expression = Self.rewrite(steps[k].expression, from: old, to: newName)
+            }
+        }
         if resultName == old { resultName = newName }
     }
 

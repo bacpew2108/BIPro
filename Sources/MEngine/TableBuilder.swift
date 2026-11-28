@@ -2,6 +2,7 @@
 
 import PBIXKit
 import ColumnStore
+import Foundation
 import Synchronization
 
 public enum MTables {
@@ -20,15 +21,31 @@ public enum MTables {
 
     /// Giá trị M của ô; ô có cấu trúc (bản ghi, danh sách, bảng của `TableData.structured`) trả nguyên giá trị đó.
     public static func cell(_ table: TableData, row: Int, column: Int) -> MValue {
-        if let message = table.error(row: row, column: column) { return .error(MError.expression(message)) }
+        guard table.columns.indices.contains(column) else { return .null }
+        if let message = table.error(row: row, column: column) {
+            for reason in ["DataFormat.Error", "Expression.Error"] where message.hasPrefix(reason + ": ") {
+                return .error(MError(reason: reason, message: String(message.dropFirst(reason.count + 2))))
+            }
+            return .error(MError.expression(message))
+        }
         if let cells = table.structured[column] {
             if let value = cells[row] as? MValue { return value }
             if let deferred = cells[row] as? MDeferred { return deferred.value }
             return .null
         }
         let stored = table.value(row: row, column: column)
-        if case .dateTime(let serial) = stored, table.columns[column].sourceType == .date { return .date(serial) }
-        return value(stored)
+        switch (table.columns[column].sourceType, stored) {
+        case (.date, .dateTime(let serial)): return .date(serial)
+        case (.time, .dateTime(let serial)): return .time(serial - floor(serial))
+        case (.duration, .double(let days)): return .duration(days)
+        case (.dateTimeZone, .string(let text)): return ColumnTypeFormats.zone(text) ?? .text(text)
+        case (.binary, .string(let text)):
+            if text.hasPrefix("\\x"), let bytes = try? BinaryLibrary.fromText.call([.text(String(text.dropFirst(2))), .number(1)]) {
+                return bytes
+            }
+            return Data(base64Encoded: text).map(MValue.binary) ?? .text(text)
+        default: return value(stored)
+        }
     }
 
     /// Một hàng thành bản ghi `[Cột = giá trị, ...]`.
@@ -46,6 +63,8 @@ public enum MTables {
         case .text(let s): s
         case .number(let d): d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
         case .logical(let b): b ? "TRUE" : "FALSE"
+        case .dateTimeZone(let serial, let offset): ColumnTypeFormats.zoneText(serial, offset: offset) ?? ""
+        case .binary: "Binary"
         default: ""
         }
     }
@@ -78,13 +97,18 @@ public enum MTables {
 
     /// Dựng bảng từ các hàng giá trị. `types[i] == nil` thì suy kiểu cột từ giá trị (xem `inferType`).
     public static func build(names: [String], types: [MType?], rows: [[MValue]]) throws -> TableData {
-        guard names.count == types.count else { throw MError.expression(lt("Số tên cột và số kiểu không khớp", "The number of column names doesn't match the number of types")) }
+        guard rows.allSatisfy({ $0.count == names.count }) else {
+            throw MError.expression(lt("Số ô trong hàng không khớp số cột", "The row width doesn't match the column count"))
+        }
         return try build(names: names, types: types, columns: names.indices.map { index in rows.map { $0[index] } })
     }
 
     /// Dựng bảng từ các cột giá trị. Cột có bản ghi, danh sách hoặc bảng (kiểu `any`) thành cột giữ chỗ kèm `TableData.structured` (kiểu khai
     /// báo `text` cũng nhận, vì cột giữ chỗ là cột chuỗi khi phép biến đổi khác chép lại kiểu cột).
     public static func build(names: [String], types: [MType?], columns values: [[MValue]], nested: [Int: [TableData]] = [:]) throws -> TableData {
+        guard names.count == types.count, names.count == values.count else {
+            throw MError.expression(lt("Số tên cột, số kiểu và số cột dữ liệu phải bằng nhau", "The column names, types and data must have the same count"))
+        }
         var columns: [TableColumn] = []
         var mask: [Int: [Int: String]] = [:]
         var structured: [Int: [Int: any Sendable]] = [:]
@@ -94,8 +118,15 @@ public enum MTables {
             for (row, value) in values.enumerated() {
                 if case .error(let error) = value { mask[index, default: [:]][row] = error.message; values[row] = .null }
             }
-            if values.contains(where: { placeholder($0) != nil }) {
-                let declared = types[index]?.kind
+            let declared = types[index]?.kind
+            let mixedSpecialTypes = (declared == nil || declared == .any || declared == .anynonnull)
+                && values.contains { value in
+                    switch value {
+                    case .dateTimeZone, .binary, .time, .duration: true
+                    default: false
+                    }
+                } && (try? inferType(values, name: name)) == nil
+            if mixedSpecialTypes || values.contains(where: { placeholder($0) != nil }) {
                 guard declared == nil || declared == .any || declared == .anynonnull || declared == .text || declared == .record || declared == .list || declared == .table else {
                     throw MError.expression(lt("Giá trị không khớp kiểu \(declared!.rawValue) của cột '\(name)'", "A value doesn't match type \(declared!.rawValue) of column '\(name)'"))
                 }
@@ -116,9 +147,15 @@ public enum MTables {
                 columns.append(TableColumn(name: name, data: ColumnBuilder.strings(labels)))
                 continue
             }
-            let data = try column(values, type: types[index], name: name)
+            let type = try columnType(values, declared: types[index], name: name)
+            let data = try column(values, type: type, name: name)
             var sourceType: MSourceType?
-            if data.type == .dateTime {
+            switch type.kind {
+            case .time: sourceType = .time
+            case .duration: sourceType = .duration
+            case .datetimezone: sourceType = .dateTimeZone
+            case .binary: sourceType = .binary
+            case .date, .datetime:
                 let declaredKind = types[index]?.kind
                 let canInfer = declaredKind == nil || declaredKind == .any || declaredKind == .anynonnull
                 let onlyDates = canInfer && values.allSatisfy {
@@ -130,6 +167,7 @@ public enum MTables {
                 } else {
                     sourceType = .dateTime
                 }
+            default: break
             }
             columns.append(TableColumn(name: name, data: data, sourceType: sourceType))
         }
@@ -154,6 +192,10 @@ public enum MTables {
             case .text: k = .text
             case .logical: k = .logical
             case .date, .dateTime: k = .datetime
+            case .time: k = .time
+            case .duration: k = .duration
+            case .dateTimeZone: k = .datetimezone
+            case .binary: k = .binary
             case .error(let e): throw e
             default: throw MError.unsupported(lt("cột '\(name)' chứa giá trị không phải số, chuỗi, logic hoặc ngày", "column '\(name)' contains values that aren't numbers, text, logical or dates"))
             }
@@ -163,9 +205,13 @@ public enum MTables {
         return MType(kind ?? .text, isNullable: true)
     }
 
-    static func column(_ values: [MValue], type declared: MType?, name: String) throws -> ColumnData {
+    private static func columnType(_ values: [MValue], declared: MType?, name: String) throws -> MType {
         let explicit = declared.flatMap { $0.kind == .any || $0.kind == .anynonnull ? nil : $0 }
-        let type = try explicit ?? inferType(values, name: name)
+        return try explicit ?? inferType(values, name: name)
+    }
+
+    static func column(_ values: [MValue], type declared: MType?, name: String) throws -> ColumnData {
+        let type = try columnType(values, declared: declared, name: name)
         func mismatch(_ v: MValue) -> MError { MError.expression(lt("Giá trị không khớp kiểu \(type.kind.rawValue) của cột '\(name)'", "A value doesn't match type \(type.kind.rawValue) of column '\(name)'")) }
         func number(_ v: MValue) throws -> Double? {
             switch v {
@@ -186,7 +232,12 @@ public enum MTables {
         case .number, .double, .decimal, .percentage, .any, .anynonnull:
             return ColumnBuilder.doubles(try values.map { try number($0) })
         case .currency:
-            return ColumnBuilder.currency(try values.map { v in try number(v).map { Int64(($0 * 10_000).rounded()) } })
+            return ColumnBuilder.currency(try values.map { v in
+                if case .currency(let amount) = v { return amount }
+                guard let d = try number(v) else { return nil }
+                guard let amount = Int64(exactly: (d * 10_000).rounded()) else { throw mismatch(v) }
+                return amount
+            })
         case .text:
             return ColumnBuilder.strings(try values.map { v in
                 switch v {
@@ -205,13 +256,40 @@ public enum MTables {
                 default: throw mismatch(v)
                 }
             })
-        case .date, .datetime, .datetimezone:
+        case .date, .datetime:
             return ColumnBuilder.dateTimes(try values.map { v in
                 switch v {
                 case .null: nil
                 case .date(let d), .dateTime(let d): d
                 case .error(let e): throw e
                 default: throw mismatch(v)
+                }
+            })
+        case .time:
+            return ColumnBuilder.dateTimes(try values.map { value in
+                switch value {
+                case .null: nil
+                case .time(let serial) where (0..<1).contains(serial): serial
+                default: throw mismatch(value)
+                }
+            })
+        case .duration:
+            return ColumnBuilder.doubles(try values.map { value in
+                switch value {
+                case .null: nil
+                case .duration(let days) where ColumnTypeFormats.validDuration(days): days
+                default: throw mismatch(value)
+                }
+            })
+        case .datetimezone, .binary:
+            return ColumnBuilder.strings(try values.map { value in
+                switch (type.kind, value) {
+                case (_, .null): return nil
+                case (.datetimezone, .dateTimeZone(let serial, let offset)):
+                    guard let text = ColumnTypeFormats.zoneText(serial, offset: offset) else { throw mismatch(value) }
+                    return text
+                case (.binary, .binary(let data)): return data.base64EncodedString()
+                default: throw mismatch(value)
                 }
             })
         default:

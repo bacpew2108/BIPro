@@ -144,6 +144,9 @@ enum RefreshCoordinator {
                     guard case .table(let fresh) = value else {
                         throw MError.expression(biN("Truy vấn trả về \(value.kindName), không phải bảng", "The query returned \(value.kindName), not a table"))
                     }
+                    if let cellError = fresh.errorMask.values.lazy.compactMap({ $0.values.first }).first {
+                        throw MError.expression(cellError)
+                    }
                     return .success(fresh)
                 } catch {
                     return .failure(error)
@@ -165,7 +168,7 @@ enum RefreshCoordinator {
                 summary.succeeded += 1
 
             case .failure(let error):
-                let detail = (error as? MError)?.localizedDescription ?? String(describing: error)
+                let detail = (error as? MError)?.message ?? String(describing: error)
                 items[idx].status = .failed(reason: detail)
                 progress?.updateStatus(table: tableName, .failed(reason: detail))
                 summary.failed += 1

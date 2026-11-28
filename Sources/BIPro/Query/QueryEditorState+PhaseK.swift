@@ -16,7 +16,7 @@ public struct DistinctValues: Sendable, Equatable {
 }
 
 extension QueryEditorState {
-    /// Stub Đợt 1. Dùng cùng giới hạn và lý do với các thao tác sửa bước hiện có.
+    /// Khả năng chỉnh sửa của bước đang chọn.
     public func stepEditability(at index: Int) -> StepEditability {
         guard let query = selectedQuery, query.steps.indices.contains(index) else {
             return .locked(reason: biN("Không có bước này.", "There is no such step."))
@@ -27,14 +27,14 @@ extension QueryEditorState {
         return .editable
     }
 
-    /// Stub Đợt 1. Trả lý do khi không tạo được truy vấn, nil khi thành công.
+    /// Sao chép tới bước đang chọn và thêm bước Drill Down vào truy vấn mới.
     @discardableResult
     public func addQueryFromDrillDown(column: String, row: Int?) -> String? {
-        biN("Lệnh này chưa cài.", "This command is not implemented yet.")
+        createDrillDownQuery(column: column, row: row)
     }
 
-    /// Stub Đợt 1. Trả nil khi chưa có danh sách giá trị.
+    /// Đọc từ kết quả đầy đủ của bước chọn. Huỷ khi bỏ yêu cầu hoặc khi đổi bước.
     public func distinctValues(column: String, limit: Int) async -> DistinctValues? {
-        nil
+        await loadDistinctValues(column: column, limit: limit)
     }
 }
