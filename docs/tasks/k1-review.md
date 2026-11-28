@@ -143,6 +143,38 @@ Chưa chạy: `PhaseJPowerQueryTests`, đối chiếu Desktop.
 
 **Quyết định (2026-11-28):** người dùng chọn ghép `k1-ghep` vào `main` ngay, sửa U-1, U-2 sau. Ca UI test mới đi cùng và đang trượt do U-1.
 
+## Sửa U-1, U-2, U-3 (2026-11-28): đạt
+
+Nguyên nhân đã tái hiện bằng cửa sổ editor thật đặt ngoài màn hình (`QueryEditorTextFocusTests`): khi AppKit chuyển tiêu điểm sang ô kế tiếp, ô công thức nhận bàn phím. Đo thêm: `onCommit` của ô chữ chạy **trễ** sau khi mất tiêu điểm và chạy cả khi chữ không đổi; gửi phím Return thì ghi ngay.
+
+| Phần | Sửa |
+|---|---|
+| U-1 | `QueryEditorTextFocus`: ô nhập chỉ giữ bàn phím sau khi người dùng bấm chuột hoặc gõ phím trong cửa sổ. Bấm lưới, khung bên, menu, Ribbon hay nút đóng thì ghi chữ đang gõ (Return) rồi nhả; cú bấm trong chính ô đang gõ thì giữ |
+| U-2 | `FormulaDraft`: chữ chỉ ghi vào đúng truy vấn, bước và biểu thức nó được lấy ra; chữ không đổi thì không ghi. Ô tên truy vấn, đổi tên bước, truy vấn, cột bỏ qua lần ghi trễ hoặc ghi sang đối tượng khác |
+
+`/code-review` (medium) trên bản sửa đầu: 9 mục. Đã sửa rò bộ nhớ (closure giữ view), lỗi bước khoá khi chữ không đổi, tên áp nhầm truy vấn hay bước, các đường chưa nhả bàn phím, nút X làm mất công thức đang gõ, trạng thái đổi tên bị kẹt. Không review lại lượt hai.
+
+Để lại (cùng nhóm G-5 đến G-8): công thức sai cú pháp mất chữ khi đổi sang bước khác (có từ trước); lệnh Ribbon bấm ngay sau khi sửa công thức dùng bản xem trước cũ; công cụ trợ năng đặt tiêu điểm vào ô trước khi người dùng chạm cửa sổ sẽ bị nhả.
+
+Cổng: `swift build`, `build-app.sh`, `ui_coverage.py check` qua; `swift test --no-parallel` 2.775 qua hết. Golden không chạy lại (không đụng engine).
+
+### UI test sau bản sửa (2026-11-28)
+
+| Lớp | Kết quả |
+|---|---|
+| `PowerQueryTests` | 22/24 qua (trước 17/24). Trượt `testColumnMultiSelectShiftDeleteAndCopyTSV`, `testDeleteOnlyRemovesAColumnJustClickedOnItsHeader` |
+| `PhaseJPowerQueryTests` | 5/5 qua |
+
+Hai ca trượt (U-3). Lượt sửa đầu cho rằng cử chỉ bấm đúp trên tên cột làm trễ; chạy lại 2 ca vẫn trượt, đã hoàn lại bản sửa đó.
+
+Chạy ca Shift+bấm với nhật ký tạm cho thấy: cú bấm tiêu đề chỉ có tác dụng khoảng 0,4 giây sau khi nhấn chuột. Cú bấm `Region` chạy khi Shift của cú sau đã giữ (thành chọn dải), ⌘C đến trước khi cú bấm `Qty` có tác dụng (bị bỏ qua), rồi `Qty` được chọn đơn vì Shift đã nhả. Nguồn trễ là `onTapGesture` trên tiêu đề kéo được (`draggable`) — suy ra, vì bỏ bấm đúp không hết trễ.
+
+Sửa: `ColumnHeaderPress` chọn cột ngay lúc nhấn chuột, với phím đang giữ của chính sự kiện đó; chỉ nghe, không chặn kéo, bấm đúp, menu chuột phải; tắt khi có hộp phủ lưới. Thay đổi hành vi: kéo tiêu đề để đổi thứ tự cũng chọn cột đó. `QueryEditorHeaderClickTests` (cửa sổ ngoài màn hình) bắt được một lỗi trong bản sửa đầu tiên: mọi tiêu đề nhận cú nhấn của nhau. Cổng sau sửa: 2.778 test, `ui_coverage.py check`, `build-app.sh` qua.
+
+Chạy cả lớp `PowerQueryTests` sau bản sửa đó: 14/24, 10 ca không thấy tiêu đề cột. Hồi quy do `accessibilityAction` thêm vào tiêu đề gộp cả tiêu đề thành một `AXButton`. Sửa thành hành động có tên gắn ở chữ tên cột; `columnNamesStayTextsForAccessibility` kiểm cây trợ năng ngoài màn hình. Cổng sau sửa: 2.779 test, `ui_coverage.py check`, `build-app.sh` qua.
+
+**UI test lượt cuối: `PowerQueryTests` 24/24, `PhaseJPowerQueryTests` 5/5.**
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.

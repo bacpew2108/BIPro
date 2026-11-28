@@ -4,7 +4,7 @@
 
 **Phase K (hoàn thiện Power Query Editor): đợt 1 đã ghép vào `main` (`e838916`), 2026-11-28, chưa xong.** [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md) gồm 8 lát K0–K7; task ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md), 4 đợt; prompt ở [tasks/k-prompts.md](tasks/k-prompts.md). Người dùng tự chạy worker và cho phép agent điều khiển máy ảo trong Phase K ([tasks/k-vm.md](tasks/k-vm.md)). Quan sát Desktop ở [dot1/QUAN-SAT.md](phase-k-evidence/dot1/QUAN-SAT.md). Mã trên `main` qua build, 2.765 test, golden 119, perf 3/3, coverage, build-app. Người dùng chọn ghép khi còn lỗi, **sửa sau** ([tasks/k1-review.md](tasks/k1-review.md)):
 
-- **U-1, U-2 (sửa trước):** thanh công thức giữ tiêu điểm bàn phím nên Delete xoá chữ công thức, ⌘C/⌘Z không tới editor; sau lệnh Ribbon ô vẫn giữ công thức bước cũ, Enter có thể ghi đè bước mới (đọc mã). UI test `PowerQueryTests` trượt 7/24; `PhaseJPowerQueryTests` chưa chạy. Chạy UI test phải hỏi trước.
+- U-1, U-2 (thanh công thức giữ bàn phím, chữ cũ ghi đè bước khác) và U-3 (bấm tiêu đề cột bị trễ) đã sửa 2026-11-28: 2.779 test, coverage, build-app qua; UI test `PowerQueryTests` 24/24, `PhaseJPowerQueryTests` 5/5. Còn 3 mục nhỏ ghi ở cuối mục sửa trong k1-review.
 - **G-5–G-8:** Replace Values/Errors trên Time, Duration; Binary không giải mã được; `...` trong kiểu bản ghi; phím tắt trong hộp sheet.
 - Đối chiếu Desktop đợt 1 chưa chạy (đợt 1 chỉ xong khi đối chiếu khớp và Desktop mở được PBIX). Sau đó mới tới đợt 2 (K3, K4).
 
