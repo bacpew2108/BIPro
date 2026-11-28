@@ -77,7 +77,7 @@ public struct ErrorReplacement: Sendable, Equatable {
     public init(column: String, value: MLiteral) { self.column = column; self.value = value }
 }
 
-/// Kiểu cột của lệnh Data Type. Quan sát: `wholeNumber`, `decimal`, `date`, `text`; còn lại [SUY ĐOÁN] theo tài liệu M.
+/// Kiểu cột của lệnh Data Type (Desktop, VM-F3 và Phase K W0).
 public enum MColumnType: Sendable, Hashable {
     case text, wholeNumber, decimal, fixedDecimal, percentage, date, dateTime, dateTimeZone, time, duration, logical, binary
 
@@ -416,8 +416,11 @@ public enum StepFactory {
         case .promoteHeaders:
             return [make("Promoted Headers", "Table.PromoteHeaders(\(p), [PromoteAllScalars=true])")]
         case .changeType(let changes, let culture):
-            let argument = culture.map { ",\(quote($0))" } ?? ""
-            return [make("Changed Type", "Table.TransformColumnTypes(\(p),\(typePairs(changes))\(argument))")]
+            let pairs = typePairs(changes)
+            if let culture {
+                return [make("Changed Type with Locale", "Table.TransformColumnTypes(\(p), \(pairs), \(quote(culture)))")]
+            }
+            return [make("Changed Type", "Table.TransformColumnTypes(\(p),\(pairs))")]
         case .sortRows(let keys):
             let pairs = keys.map { "{\(quote($0.column)), \($0.descending ? "Order.Descending" : "Order.Ascending")}" }
             return [make("Sorted Rows", "Table.Sort(\(p),{\(pairs.joined(separator: ", "))})")]
@@ -440,8 +443,28 @@ public enum StepFactory {
             let field = column.contains(where: { "[]#\"".contains($0) }) ? "#\(quote(column))" : column
             let condition = values.map { "[\(field)] = \($0.m)" }.joined(separator: " or ")
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
-        case .filterRows, .excludeValues, .removeEmpty, .drillDown:
-            return []
+        case .filterRows(let column, let clauses, let join):
+            guard !clauses.isEmpty else { return [] }
+            let condition = clauses.enumerated().map { index, clause in
+                let predicate = filterPredicate(clause, column: clause.column ?? column)
+                guard index > 0 else { return predicate }
+                let separator = (clause.join ?? join) == .and ? "and" : "or"
+                return "\(separator) \(predicate)"
+            }.joined(separator: " ")
+            return [make("Filtered Rows", "Table.SelectRows(\(p), each \(condition))")]
+        case .excludeValues(let column, let values):
+            guard !values.isEmpty else { return [] }
+            let field = fieldSelector(column)
+            let condition = values.map { "\(field) <> \($0.m)" }.joined(separator: " and ")
+            return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
+        case .removeEmpty(let column):
+            let field = fieldSelector(column)
+            return [make("Filtered Rows", "Table.SelectRows(\(p), each \(field) <> null and \(field) <> \"\")")]
+        case .drillDown(let column, let row):
+            guard !column.isEmpty, row.map({ $0 >= 0 }) ?? true else { return [] }
+            let item = row.map { "{\($0)}" } ?? ""
+            let queryName = currentQuery.map { Set([$0]) } ?? []
+            return [make(column, "\(p)\(item)\(fieldSelector(column))", taken: queryName)]
         case .addIndexColumn(let start, let step):
             return [make("Added Index", "Table.AddIndexColumn(\(p), \"Index\", \(start), \(step), Int64.Type)")]
         case .addCustomColumn(let name, let formula):
@@ -572,6 +595,30 @@ public enum StepFactory {
         }
     }
 
+    private static func fieldSelector(_ column: String) -> String {
+        // [SUY ĐOÁN] Dùng định danh có quote cho tiêu đề đặc biệt.
+        "[\(MQuery.reference(to: column))]"
+    }
+
+    private static func filterPredicate(_ clause: FilterClause, column: String) -> String {
+        let field = fieldSelector(column)
+        let value = clause.value.m
+        switch clause.op {
+        case .equals: return "\(field) = \(value)"
+        case .notEquals: return "\(field) <> \(value)"
+        case .greaterThan: return "\(field) > \(value)"
+        case .greaterThanOrEqual: return "\(field) >= \(value)"
+        case .lessThan: return "\(field) < \(value)"
+        case .lessThanOrEqual: return "\(field) <= \(value)"
+        case .beginsWith: return "Text.StartsWith(\(field), \(value))"
+        case .notBeginsWith: return "not Text.StartsWith(\(field), \(value))"
+        case .endsWith: return "Text.EndsWith(\(field), \(value))"
+        case .notEndsWith: return "not Text.EndsWith(\(field), \(value))"
+        case .contains: return "Text.Contains(\(field), \(value))"
+        case .notContains: return "not Text.Contains(\(field), \(value))"
+        }
+    }
+
     /// `base`, rồi `base1`, `base2`… cho đến khi không trùng (như "Changed Type1" của Desktop).
     public static func uniqueName(_ base: String, existing: Set<String>) -> String {
         guard existing.contains(base) else { return base }
@@ -583,12 +630,17 @@ public enum StepFactory {
     /// Chuỗi M: `"` nhân đôi, xuống dòng/tab dùng `#(lf)`, `#(cr)`, `#(tab)`.
     public static func quote(_ s: String) -> String {
         var out = "\""
-        for c in s.unicodeScalars {
+        let scalars = s.unicodeScalars
+        for index in scalars.indices {
+            let c = scalars[index]
             switch c {
             case "\"": out += "\"\""
             case "\n": out += "#(lf)"
             case "\r": out += "#(cr)"
             case "\t": out += "#(tab)"
+            case "#":
+                let next = scalars.index(after: index)
+                out += next != scalars.endIndex && scalars[next] == "(" ? "#(#)" : "#"
             default: out.unicodeScalars.append(c)
             }
         }

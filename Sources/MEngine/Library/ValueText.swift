@@ -5,7 +5,7 @@ import ColumnStore
 
 enum ValueText {
     /// Giá trị M thành text như `Text.From` (dùng cả khi `Table.Combine` gặp cột lẫn kiểu: Desktop nạp cột `any` thành chuỗi).
-    static func textFrom(_ value: MValue) throws -> MValue {
+    static func textFrom(_ value: MValue, culture: String? = nil) throws -> MValue {
         switch value {
         case .null:
             return .null
@@ -42,11 +42,34 @@ enum ValueText {
             let s = secs % 60
             return .text(String(format: "%04d-%02d-%02d %02d:%02d:%02d", civil.year, civil.month, civil.day, h, m, s))
         case .time(let t):
+            if let culture, (0..<1).contains(t) {
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: culture)
+                formatter.timeZone = TimeZone(secondsFromGMT: 0)
+                formatter.timeStyle = .short
+                return .text(formatter.string(from: Date(timeIntervalSinceReferenceDate: t * ColumnTypeFormats.secondsPerDay)))
+            }
             let secs = t.isFinite ? Int((t * 86_400).rounded()) : 0
             let h = (secs / 3600) % 24
             let m = (secs / 60) % 60
             let s = secs % 60
             return .text(String(format: "%02d:%02d:%02d", h, m, s))
+        case .dateTimeZone(let serial, let offset):
+            if let text = ColumnTypeFormats.zoneText(serial, offset: offset) {
+                guard let culture else { return .text(text) }
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: culture)
+                formatter.timeZone = TimeZone(secondsFromGMT: 0)
+                formatter.dateStyle = .short
+                formatter.timeStyle = .medium
+                let local = Date(timeIntervalSince1970: (serial - 25_569) * ColumnTypeFormats.secondsPerDay)
+                return .text(formatter.string(from: local) + " " + ColumnTypeFormats.zoneOffsetText(offset))
+            }
+            throw MError.expression(lt("Text.From: DateTimeZone ngoài phạm vi", "Text.From: DateTimeZone is out of range"))
+        case .duration(let days):
+            if let text = ColumnTypeFormats.durationText(days) { return .text(text) }
+            throw MError.expression(lt("Text.From: Duration ngoài phạm vi", "Text.From: Duration is out of range"))
+        case .binary(let bytes): return .text(bytes.base64EncodedString())
         default:
             throw MError.expression(lt("Text.From: chưa hỗ trợ chuyển đổi từ kiểu \(value.kindName)", "Text.From: conversion from type \(value.kindName) isn't supported yet"))
         }
@@ -213,7 +236,8 @@ enum ValueText {
             parameters: [MParameter(name: "value"), MParameter(name: "culture", isOptional: true)],
             observed: false
         ) { args in
-            return try textFrom(args[0])
+            let culture: String? = if case .text(let name) = args[1] { name } else { nil }
+            return try textFrom(args[0], culture: culture)
         },
 
         // [SUY ĐOÁN]

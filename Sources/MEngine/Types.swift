@@ -64,10 +64,11 @@ extension MType {
         case .text: if case .text = value { return true } else { return false }
         case .logical: if case .logical = value { return true } else { return false }
         case .date: if case .date = value { return true } else { return false }
-        case .datetime, .datetimezone: if case .dateTime = value { return true } else { return false }
+        case .datetime: if case .dateTime = value { return true } else { return false }
+        case .datetimezone: if case .dateTimeZone = value { return true } else { return false }
         case .time: if case .time = value { return true } else { return false }
         case .duration: if case .duration = value { return true } else { return false }
-        case .binary: return false
+        case .binary: if case .binary = value { return true } else { return false }
         case .function: if case .function = value { return true } else { return false }
         case .type: if case .type = value { return true } else { return false }
         case .list:
@@ -98,6 +99,7 @@ extension MValue {
         case .date: "date"
         case .time: "time"
         case .dateTime: "datetime"
+        case .dateTimeZone: "datetimezone"
         case .duration: "duration"
         case .list: "list"
         case .record: "record"

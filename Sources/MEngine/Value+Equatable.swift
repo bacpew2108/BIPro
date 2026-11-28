@@ -11,6 +11,8 @@ extension MValue: Equatable {
         case (.currency(let a), .currency(let b)): a == b
         case (.text(let a), .text(let b)): a == b
         case (.date(let a), .date(let b)), (.time(let a), .time(let b)), (.dateTime(let a), .dateTime(let b)), (.duration(let a), .duration(let b)): a == b
+        case (.dateTimeZone(let a, let offsetA), .dateTimeZone(let b, let offsetB)): a == b && offsetA == offsetB
+        case (.binary(let a), .binary(let b)): a == b
         case (.list(let a), .list(let b)): a == b
         case (.record(let a), .record(let b)): a == b
         case (.table(let a), .table(let b)): MTables.identical(a, b)
