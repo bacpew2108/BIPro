@@ -14,10 +14,12 @@ struct QuickMeasureSheet: View {
     @State private var secondaryMeasure: String = ""
     @State private var selectedDateCol: String = ""   // "Table|Col"
     @State private var selectedCatCol: String = ""    // "Table|Col"
+    @State private var selectedWeightGroup: String = ""
     @State private var filterText: String = ""
     @State private var rollingDaysText: String = "30"
     @State private var errorMessage: String? = nil
     @State private var isCreating: Bool = false
+    @State private var creationTask: Task<Void, Never>?
 
     private var tables: [String] { state.workspace.userTables.map(\.name) }
     private var allMeasures: [ModelMetadata.Measure] { state.workspace.metadata?.measures ?? [] }
@@ -27,6 +29,17 @@ struct QuickMeasureSheet: View {
     private var allColumns: [ModelMetadata.Column] {
         (state.workspace.metadata?.columns ?? []).filter { $0.kind != .rowNumber }
     }
+    private var categoryColumns: [ModelMetadata.Column] {
+        guard template.needsFilterLiteral else { return allColumns }
+        return allColumns.filter { QuickMeasureTemplate.supportsFilter(type: $0.dataType) }
+    }
+    private var categorySelection: String {
+        template == .weightedAverage ? selectedWeightGroup : selectedCatCol
+    }
+    private var filterType: ModelMetadata.DataType {
+        let (table, column) = splitPair(selectedCatCol)
+        return state.workspace.column(table: table, name: column)?.dataType ?? .string
+    }
 
     private func splitPair(_ key: String) -> (String, String) {
         let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
@@ -35,7 +48,7 @@ struct QuickMeasureSheet: View {
 
     private var generated: (suggestedName: String, expression: String) {
         let (dtTable, dtCol) = splitPair(selectedDateCol)
-        let (catTable, catCol) = splitPair(selectedCatCol)
+        let (catTable, catCol) = splitPair(categorySelection)
         let days = Int(rollingDaysText) ?? 30
         return template.generate(
             baseMeasure: baseMeasure,
@@ -45,6 +58,7 @@ struct QuickMeasureSheet: View {
             categoryTable: catTable.isEmpty ? targetTable : catTable,
             categoryColumn: catCol,
             filterValue: filterText,
+            filterType: filterType,
             rollingDays: days
         )
     }
@@ -57,8 +71,9 @@ struct QuickMeasureSheet: View {
     private var canSubmit: Bool {
         guard !targetTable.isEmpty, !baseMeasure.isEmpty, !isCreating else { return false }
         if template.needsDateColumn && selectedDateCol.isEmpty { return false }
-        if template.needsCategoryColumn && selectedCatCol.isEmpty { return false }
+        if template.needsCategoryColumn && !categoryColumns.contains(where: { "\($0.tableName)|\($0.name)" == categorySelection }) { return false }
         if template.needsSecondMeasureOrColumn && secondaryMeasure.isEmpty { return false }
+        if template.needsFilterLiteral && QuickMeasureTemplate.filterLiteral(filterText, type: filterType) == nil { return false }
         return true
     }
 
@@ -96,8 +111,13 @@ struct QuickMeasureSheet: View {
                     }
                 }
                 if template.needsCategoryColumn {
-                    Picker(bi("Cột phân loại:", "Category column:"), selection: $selectedCatCol) {
-                        ForEach(allColumns, id: \.id) { c in
+                    let weighted = template == .weightedAverage
+                    Picker(weighted ? biN("Nhóm theo:", "Group by:") : biN("Cột phân loại:", "Category column:"),
+                           selection: weighted ? $selectedWeightGroup : $selectedCatCol) {
+                        if weighted {
+                            Text(biN("Chọn một cột", "Select a column")).tag("")
+                        }
+                        ForEach(categoryColumns, id: \.id) { c in
                             Text("\(c.tableName)[\(c.name)]").tag("\(c.tableName)|\(c.name)")
                         }
                     }
@@ -111,6 +131,11 @@ struct QuickMeasureSheet: View {
                 }
                 if template.needsFilterLiteral {
                     TextField(bi("Giá trị lọc:", "Filter value:"), text: $filterText)
+                    if !filterText.isEmpty && QuickMeasureTemplate.filterLiteral(filterText, type: filterType) == nil {
+                        Text(biN("Nhập giá trị đúng kiểu của cột. Với ngày, dùng YYYY-MM-DD.", "Enter a value matching the column type. For dates, use YYYY-MM-DD."))
+                            .font(DS.Typeface.labelSmall)
+                            .foregroundStyle(DS.Palette.danger)
+                    }
                 }
                 if template.needsWindowLength {
                     TextField(bi("Số ngày trượt:", "Rolling days:"), text: $rollingDaysText)
@@ -120,6 +145,7 @@ struct QuickMeasureSheet: View {
             }
             .formStyle(.grouped)
             .frame(maxHeight: 270)
+            .disabled(isCreating)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(bi("Xem trước DAX:", "DAX preview:"))
@@ -141,12 +167,18 @@ struct QuickMeasureSheet: View {
             }
 
             HStack {
+                if isCreating {
+                    ProgressView(biN("Đang kiểm tra công thức…", "Checking formula…"))
+                        .controlSize(.small)
+                }
                 Spacer()
                 Button(bi("Huỷ", "Cancel")) { onDismiss() }
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button(bi("Tạo Measure", "Create Measure")) {
-                    Task { await createMeasure() }
+                    guard canSubmit else { return }
+                    isCreating = true
+                    creationTask = Task { await createMeasure() }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!canSubmit)
@@ -163,23 +195,33 @@ struct QuickMeasureSheet: View {
             if let dc = dateColumns.first { selectedDateCol = "\(dc.tableName)|\(dc.name)" }
             if let cc = allColumns.first { selectedCatCol = "\(cc.tableName)|\(cc.name)" }
         }
+        .onChange(of: template) { _, current in
+            if current.needsFilterLiteral && !categoryColumns.contains(where: { "\($0.tableName)|\($0.name)" == selectedCatCol }) {
+                selectedCatCol = categoryColumns.first.map { "\($0.tableName)|\($0.name)" } ?? ""
+            }
+            errorMessage = nil
+        }
+        .onDisappear { creationTask?.cancel() }
     }
 
     private func createMeasure() async {
-        guard canSubmit else { return }
-        isCreating = true
         errorMessage = nil
-        defer { isCreating = false }
+        defer {
+            isCreating = false
+            creationTask = nil
+        }
 
         let expr = generated.expression
         let name = effectiveName
         let ws = state.workspace
-        let check = await Task.detached(priority: .userInitiated) { () -> MeasureCheck in
+        let validation = Task.detached(priority: .userInitiated) { () -> MeasureCheck in
             guard let engine = try? ws.daxEngine() else {
                 return .failed(MeasureProblem(message: ws.modelError ?? biN("Không có engine DAX", "No DAX engine")))
             }
             return await MeasureTyping.check(expr, using: engine)
-        }.value
+        }
+        let check = await withTaskCancellationHandler { await validation.value } onCancel: { validation.cancel() }
+        guard !Task.isCancelled else { return }
 
         guard case .ok(let info) = check else {
             if case .failed(let problem) = check { errorMessage = problem.message }

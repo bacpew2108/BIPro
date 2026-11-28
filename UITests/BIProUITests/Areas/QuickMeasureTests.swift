@@ -15,15 +15,17 @@ final class QuickMeasureTests: BIProTestCase {
         XCTAssertTrue(sheet.waitUntilExists(Timeouts.dialog), "Hộp Quick Measure không mở")
     }
 
-    /// Chọn cột ngày của `Dim_Date` (bảng ngày hợp lệ) ở ô chọn thứ 4 (Calculation, Home table, Base measure, Date column); mặc định
-    /// của hộp là cột ngày của Fact_Transaction (chưa đánh dấu bảng ngày nên DAX từ chối, đúng như Power BI).
-    private func pickDateColumn() {
+    private func pickColumn(matching predicate: NSPredicate) {
         let picker = sheet.popUpButtons.element(boundBy: 3)
-        guard picker.waitUntilExists(Timeouts.quick) else { return XCTFail("Không thấy ô chọn cột ngày") }
+        XCTAssertTrue(picker.waitUntilExists(Timeouts.ui), "Không thấy ô chọn cột")
         picker.click()
-        let item = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Dim_Date['")).firstMatch
-        XCTAssertTrue(item.waitUntilExists(Timeouts.dialog), "Không thấy cột ngày của Dim_Date")
+        let item = app.menuItems.matching(predicate).firstMatch
+        XCTAssertTrue(item.waitUntilExists(Timeouts.dialog), "Không thấy cột \(predicate)")
         item.click()
+    }
+
+    private func pickDateColumn() {
+        pickColumn(matching: NSPredicate(format: "title BEGINSWITH 'Dim_Date['"))
     }
 
     private func choose(template: String) {
@@ -36,49 +38,37 @@ final class QuickMeasureTests: BIProTestCase {
     }
 
     /// Chữ lỗi đỏ của hộp (nếu có): thông báo từ engine DAX.
-    private func errorText() -> String? {
+    private func errorText() -> String {
         let texts = sheet.staticTexts.allElementsBoundByIndex.map { ($0.value as? String) ?? $0.label }
         return texts.first { $0.contains("unknown function") || $0.contains("isn't") || $0.contains("can't") || $0.contains("missing") }
             ?? "texts: " + texts.suffix(4).joined(separator: " / ")
     }
 
-    /// UI-MODEL-020: mỗi mẫu trong 8 mẫu tạo được measure (hộp đóng, không báo lỗi). Mẫu hỏng ghi `QM|mẫu|lỗi|…` rồi đóng hộp.
+    /// UI-MODEL-020: mỗi mẫu tạo được measure khi điền cột và giá trị mà phép tính cần.
     func testAllEightTemplatesCreateAMeasure() throws {
         try openNhom6()
-        var broken: [String] = []
-        for (index, template) in Self.templates.enumerated() {
+        for template in Self.templates {
             openSheet()
             choose(template: template)
             if ["Year-to-date total", "Rolling average", "Year-over-year % change"].contains(template) { pickDateColumn() }
-            let name = sheet.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS 'name' OR label CONTAINS 'name'")).firstMatch
-            if name.exists {
-                name.click()
-                name.typeText("QM_\(index)")
-            }
             let create = sheet.buttons["Create Measure"].firstMatch
+            if template == "Filtered value" || template == "Weighted average" {
+                XCTAssertFalse(create.isEnabled, "Mẫu \(template) phải chờ đủ thông tin")
+            }
+            if ["Running total", "Filtered value", "Weighted average"].contains(template) {
+                pickColumn(matching: NSPredicate(format: "title == 'Dim_Trans_Type[operation]'"))
+            }
+            if template == "Filtered value" {
+                let filter = sheet.textFields.firstMatch
+                filter.click()
+                filter.typeText("Cash Withdrawal")
+            }
             XCTAssertTrue(create.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Mẫu \(template): nút Create Measure vẫn tắt")
             create.click()
-            // Mẫu chạy được đóng hộp trong vài giây; mẫu hỏng (NB-007/008) giữ hộp mãi: chờ 20 s là đủ phân biệt.
-            if !sheet.waitUntilGone(2 * Timeouts.ui) {
-                let message = errorText() ?? "?"
-                print("QM|\(template)|error|\(message)")
-                broken.append(template)
-                app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
-                _ = sheet.waitUntilGone(Timeouts.dialog)
-            } else {
-                print("QM|\(template)|ok|")
-            }
+            XCTAssertTrue(sheet.waitUntilGone(2 * Timeouts.ui), "Mẫu \(template): \(errorText())")
+            print("QM|\(template)|ok|")
         }
-        // NB-007: các mẫu sinh DAX mà engine không chạy được. Khi sửa xong, bỏ khỏi `knownBroken`.
-        let unexpected = broken.filter { !Self.knownBroken.contains($0) }
-        XCTAssertTrue(unexpected.isEmpty, "Mẫu Quick Measure lỗi ngoài danh sách đã biết: \(unexpected)")
-        let fixed = Self.knownBroken.filter { !broken.contains($0) }
-        XCTAssertTrue(fixed.isEmpty, "Mẫu \(fixed) đã chạy được: bỏ khỏi knownBroken (NB-007)")
     }
-
-    /// Mẫu đã biết hỏng: Running total (NB-007, hàm ISONORAFTER chưa hỗ trợ); Filtered value và Weighted average (NB-008, bấm Create
-    /// mà hộp không đóng và không báo lỗi, cần kiểm tay).
-    static let knownBroken = ["Running total", "Filtered value", "Weighted average"]
 
     /// UI-MODEL-021: Esc huỷ hộp; không tạo gì.
     func testEscCancels() throws {

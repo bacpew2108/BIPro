@@ -73,9 +73,7 @@ final class GetDataTests: BIProTestCase {
     func testCSV() throws { assertRows(10_000, table: try load(kind: "csv", file: "sales_2026.csv"), kind: "csv") }
     /// Navigator Excel: Customers (50), Notes (3), Sales (500), bảng tên SalesTable (500): tích Sales.
     func testExcel() throws { assertRows(500, table: try load(kind: "excel", file: "sales_2026.xlsx", item: "Sales"), kind: "excel") }
-    /// NB-010: nạp orders.json (100 đơn, lồng bản ghi và danh sách) qua Get data: hộp dừng ở "Reading orders.json…", app rảnh nhưng
-    /// không tới Navigator. Chỉ kiểm bước tới Navigator (chờ 15 s, không chờ hết 60 s cho lỗi đã biết). Khi sửa xong, bỏ
-    /// XCTExpectFailure và đổi về `assertRows(100, table: try load(kind: "json", file: "orders.json"), kind: "json")`.
+    /// UI-GETDATA-003: JSON mở thẳng Power Query. Mở rộng danh sách trong 100 đơn tạo 203 dòng sau Close & Apply.
     func testJSON() throws {
         let source = try Fixtures.sample("orders.json", in: launcher.workDir)
         openBlankReport()
@@ -83,13 +81,33 @@ final class GetDataTests: BIProTestCase {
         require(IDs.getDataConnector("json")).click()
         app.buttons["Connect"].firstMatch.click()
         pickFile(source)
-        XCTExpectFailure("NB-010: connector JSON kẹt ở bước đọc tệp trong Get data") {
-            XCTAssertTrue(app.buttons["Load"].firstMatch.waitUntilExists(15), "json: không tới được bước Navigator (nút Load)")
-        }
+        let closeAndApply = app.buttons["Close & Apply"].firstMatch
+        XCTAssertTrue(closeAndApply.waitUntilExists(Timeouts.load), "JSON không mở Power Query Editor")
+        closeAndApply.click()
+        XCTAssertTrue(closeAndApply.waitUntilGone(Timeouts.load), "Close & Apply không đóng Power Query Editor")
+        let table = require(IDs.dataPaneTable("orders"), timeout: Timeouts.load)
+        XCTAssertEqual(tableRowCount(table), 203, "JSON: số dòng sau khi mở rộng danh sách")
     }
     /// Navigator SQLite liệt kê NorthSales (view), Customers (50), Sales (1.000): tích Sales.
     func testSQLite() throws { assertRows(1_000, table: try load(kind: "sqlite", file: "sales_2026.sqlite", item: "Sales"), kind: "sqlite") }
     func testParquet() throws { assertRows(10_000, table: try load(kind: "parquet", file: "sales_2026.parquet"), kind: "parquet") }
+
+    /// UI-GETDATA-008 (NB-013): gõ dấu nháy đơn và kép trong ô SQL ở bước địa chỉ PostgreSQL.
+    func testPostgresStatementKeepsStraightQuotes() {
+        openBlankReport()
+        openGetData()
+        require(IDs.getDataConnector("postgres")).click()
+        app.buttons["Connect"].firstMatch.click()
+        let advanced = sheet.buttons["Advanced options"].firstMatch
+        XCTAssertTrue(advanced.waitUntilExists(Timeouts.dialog), "Không thấy tuỳ chọn nâng cao PostgreSQL")
+        advanced.click()
+        let editor = sheet.textViews.firstMatch
+        XCTAssertTrue(editor.waitUntilExists(Timeouts.dialog))
+        editor.click()
+        let sql = #"SELECT 'North' AS "region""#
+        editor.typeText(sql)
+        XCTAssertEqual(editor.value as? String, sql)
+    }
 
     /// UI-GETDATA-007: tệp sai định dạng (đuôi .xlsx nhưng không phải zip) báo "Unable to open data source",
     /// không tới Navigator; huỷ hộp thì bảng đã nạp trước đó còn nguyên 100 dòng.

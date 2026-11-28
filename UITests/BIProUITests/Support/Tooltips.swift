@@ -46,7 +46,7 @@ enum TooltipText {
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return "" }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
+        request.usesLanguageCorrection = true
         request.recognitionLanguages = ["en-US"]
         try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
         return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")

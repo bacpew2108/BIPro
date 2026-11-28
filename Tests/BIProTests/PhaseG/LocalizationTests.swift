@@ -64,10 +64,12 @@ struct LocalizationTests {
         AppPreferences.shared.language = .vi
         #expect(bi("Đóng", "Close") == "Đóng")
         #expect(ConnectorCatalog.entries.first(where: { $0.kind == .excel })?.localizedTitle == "Sổ làm việc Excel")
+        #expect(WellRules.unverifiedReason.hasPrefix("Ô này chưa kiểm"))
 
         AppPreferences.shared.language = .en
         #expect(bi("Đóng", "Close") == "Close")
         #expect(ConnectorCatalog.entries.first(where: { $0.kind == .excel })?.localizedTitle == "Excel Workbook")
+        #expect(WellRules.unverifiedReason.hasPrefix("This well hasn't been verified"))
 
         #expect(dataTypeName(.string, language: .vi) == "Văn bản")
         #expect(dataTypeName(.string, language: .en) == "Text")

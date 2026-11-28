@@ -31,7 +31,7 @@ extension DocumentState {
         selectMeasure(table: table, name: name)
     }
 
-    /// Từ chế độ Báo cáo (đang Sửa): chuyển sang Table view và mở measure mới ở bảng `table`.
+    /// Từ Báo cáo (đang Sửa) hoặc Model view: chuyển sang Table view và mở measure mới ở bảng `table`.
     func newMeasureInTableView(table: String) {
         if let blocker = modelEditingBlocker { layout.noteFieldRefusal(blocker); return }
         mode = .table

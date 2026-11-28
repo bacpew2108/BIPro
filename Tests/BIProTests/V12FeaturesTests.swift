@@ -120,6 +120,23 @@ struct V12FeaturesTests {
         #expect(state.workspace.measure(table: "Sales", name: "TotalAmt") != nil)
         #expect(state.workspace.measure(table: "Sales", name: "NorthOnlyAmt") != nil)
 
+        let engine = try state.workspace.daxEngine()
+        let running = QuickMeasureTemplate.runningTotal.generate(baseMeasure: "TotalAmt", categoryTable: "Sales", categoryColumn: "Region")
+        let runningRows = try await engine.execute("EVALUATE SUMMARIZECOLUMNS(Sales[Region], \"Running\", \(running.expression)) ORDER BY Sales[Region]")
+        #expect(try runningRows.tables.first?.rows.map { try $0[1].asDouble() } == [250, 500])
+
+        let filtered = QuickMeasureTemplate.filteredValue.generate(baseMeasure: "TotalAmt", categoryTable: "Sales", categoryColumn: "Amount", filterValue: "150", filterType: .int64)
+        let filteredRows = try await engine.execute("EVALUATE ROW(\"Filtered\", \(filtered.expression))")
+        #expect(try filteredRows.tables.first?.rows.first?.first?.asDouble() == 150)
+
+        let weighted = QuickMeasureTemplate.weightedAverage.generate(baseMeasure: "MinAmt", secondaryRef: "Weight", categoryTable: "Sales", categoryColumn: "Region")
+        let weightedRows = try await engine.execute("""
+            DEFINE MEASURE Sales[MinAmt] = MIN(Sales[Amount])
+                   MEASURE Sales[Weight] = COUNTROWS(Sales)
+            EVALUATE ROW("Weighted", \(weighted.expression))
+            """)
+        #expect(try weightedRows.tables.first?.rows.first?.first?.asDouble() == 150)
+
         // 4. RLS Manage Roles + View As lọc trực tiếp kết quả visual Card qua ReportInteraction!
         let northRole = ModelMetadata.RoleDefinition(
             name: "NorthManager",

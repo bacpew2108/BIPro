@@ -148,7 +148,7 @@ enum RibbonActions {
 
         case .newMeasure:
             guard let table = state.table ?? state.workspace.userTables.first?.name else { return .noop }
-            if state.mode == .report {
+            if state.mode == .report || state.mode == .model {
                 state.newMeasureInTableView(table: table)
             } else {
                 state.beginNewMeasure(table: table)

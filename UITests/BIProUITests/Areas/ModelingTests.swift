@@ -71,27 +71,21 @@ final class ModelingTests: BIProTestCase {
         XCTAssertTrue(app.textViews.firstMatch.waitUntilExists(Timeouts.ui), "Không mở thanh công thức")
     }
 
-    /// UI-MODEL-015: ở Model view, tab Home: New measure / New column / New table phải cho người dùng thấy thanh công thức (ở Model view
-    /// hoặc sau khi chuyển sang Table view). Đo: ghi `PROBE|model home id: rail=… textView=…`.
+    /// UI-MODEL-015: mỗi lệnh tạo ở Model view ▸ Home mở đúng bản nháp trong thanh công thức của Table view.
     func testNewCommandsFromModelHome() throws {
         try openNhom6()
-        require(IDs.rail("model")).click()
-        XCTAssertTrue(element(IDs.rail("model")).waitUntil("isSelected == true", timeout: Timeouts.ui))
-        let tab = require(IDs.ribbonTab("home"))
-        if !tab.isSelected { tab.click() }
-        for id in ["newMeasure", "newColumn", "newTable"] {
-            let command = element(IDs.ribbonCommand(id))
-            XCTAssertTrue(command.waitUntilExists(Timeouts.ui), "Model view ▸ Home không có \(id)")
+        for (id, name) in [("newMeasure", "Measure"), ("newColumn", "Column"), ("newTable", "Table")] {
+            require(IDs.rail("model")).click()
+            XCTAssertTrue(element(IDs.rail("model")).waitUntil("isSelected == true", timeout: Timeouts.ui))
+            let tab = require(IDs.ribbonTab("home"))
+            if !tab.isSelected { tab.click() }
+            let command = require(IDs.ribbonCommand(id))
+            XCTAssertTrue(command.isEnabled, "Model view ▸ Home: \(id) bị vô hiệu")
             command.click()
-            _ = waitFor(Timeouts.quick) { false }
-            let tableSelected = element(IDs.rail("table")).isSelected
-            let editor = app.textViews.firstMatch.exists
-            print("PROBE|model home \(id): chuyển sang Table view=\(tableSelected) thanh công thức=\(editor)")
-            // NB-011: ở Model view lệnh chỉ đặt bản nháp, không có thanh công thức nào để thấy. Bỏ XCTExpectFailure khi sửa xong.
-            XCTExpectFailure("NB-011: New \(id) ở Model view không có tác dụng nhìn thấy") {
-                XCTAssertTrue(tableSelected || editor, "\(id) ở Model view không hiện thanh công thức và không chuyển sang Table view")
-            }
-            if tableSelected { require(IDs.rail("model")).click() }
+            XCTAssertTrue(element(IDs.rail("table")).waitUntil("isSelected == true", timeout: Timeouts.ui), "\(id) không chuyển sang Table view")
+            let editor = app.textViews.firstMatch
+            XCTAssertTrue(editor.waitUntilExists(Timeouts.ui), "\(id) không mở thanh công thức")
+            XCTAssertTrue((editor.value as? String)?.hasPrefix(name) == true, "\(id) không mở bản nháp \(name)")
         }
     }
 }

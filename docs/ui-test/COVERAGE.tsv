@@ -62,8 +62,8 @@ ribbon	pageBackground	report/design	disabled-by-design	code	UI-RIB-DIS-report	to
 ribbon	wallpaper	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Wallpaper customization is not yet implemented in BI Pro	
 ribbon	howToCreateTheme	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external Microsoft documentation	
 ribbon	pageView	report/view	covered	code	UI-RIB-report-view	opens:menu	
-ribbon	mobileLayout	report/view	quarantined	code	UI-RIB-report-view	tooltip:BI Pro doesn't support Mobile layout	NB-005: nút vô hiệu có chủ ý nhưng không thấy tooltip khi rê chuột (bộ quét không đọc được chữ)
-ribbon	gridlines	report/view	quarantined	code	UI-RIB-report-view	tooltip:Gridlines display is not yet implemented in BI Pro	NB-005: nút vô hiệu có chủ ý nhưng không thấy tooltip khi rê chuột (bộ quét không đọc được chữ)
+ribbon	mobileLayout	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Mobile layout	NB-005
+ribbon	gridlines	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Gridlines display is not yet implemented in BI Pro	NB-005
 ribbon	snapToGrid	report/view	covered	code	UI-RIB-EFF-report	state:bật/tắt trạng thái chọn	
 ribbon	lockObjects	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Lock objects is not yet implemented in BI Pro	
 ribbon	showFilters	report/view	covered	code	UI-RIB-report-view	state:toggle	
@@ -80,7 +80,7 @@ ribbon	about	report/help	covered	code	UI-RIB-report-help	opens:popover
 ribbon	guidedLearning	report/help	covered	manual	UI-RIB-EFF-report	manual:người dùng xem tay 2026-11-26: mở hướng dẫn bình thường	
 ribbon	trainingVideos	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open online training videos	
 ribbon	documentation	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external documentation	
-ribbon	support	report/help	quarantined	code	UI-RIB-report-help	tooltip:BI Pro works offline and doesn't open Microsoft Support	NB-005: nút vô hiệu có chủ ý nhưng không thấy tooltip khi rê chuột (bộ quét không đọc được chữ)
+ribbon	support	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open Microsoft Support	NB-005
 ribbon	powerBIBlog	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external links	
 ribbon	community	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external community forums	
 ribbon	powerBIForDevelopers	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
@@ -177,9 +177,9 @@ ribbon	recentSources	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip
 ribbon	transformData	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	refresh	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	manageRelationships	model/home	covered	code	UI-RIB-EFF-model	dialog:Manage relationships; Esc đóng	
-ribbon	newMeasure	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
-ribbon	newColumn	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
-ribbon	newTable	model/home	quarantined	code	UI-MODEL-015		NB-011: ở Model view, Home ▸ New measure/column/table không có tác dụng nhìn thấy (đặt bản nháp nhưng không có thanh công thức, không chuyển sang Table view)
+ribbon	newMeasure	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp measure	Hồi quy NB-011
+ribbon	newColumn	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp cột tính toán	Hồi quy NB-011
+ribbon	newTable	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp bảng tính toán	Hồi quy NB-011
 ribbon	calculationGroup	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Calculation groups are not yet implemented in BI Pro	
 ribbon	newParameter	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Parameters are not yet implemented in BI Pro	
 ribbon	manageRoles	model/home	covered	code	UI-RIB-model-home	opens:sheet	
@@ -303,10 +303,10 @@ workspace	daxQuery	app	covered	code	UI-SHELL-004	state:Rail chọn workspace
 workspace	tmdl	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 connector	csv	getdata	covered	code	UI-GETDATA-001	state:CSV 10,000 rows loaded to Data pane	
 connector	excel	getdata	covered	code	UI-GETDATA-002	state:Excel Sales sheet 500 rows (tick sheet)	
-connector	json	getdata	quarantined	code	UI-GETDATA-003		NB-010: Get data ▸ JSON kẹt ở 'Reading orders.json…' (app rảnh), không tới Navigator
+connector	json	getdata	covered	code	UI-GETDATA-003	state:Power Query mở và Close & Apply nạp 203 dòng	Hồi quy NB-010
 connector	sqlite	getdata	covered	code	UI-GETDATA-004	state:SQLite Sales 1,000 rows (tick table)	
 connector	parquet	getdata	covered	code	UI-GETDATA-005	state:Parquet 10,000 rows	
-connector	postgres	getdata	exempt	code			PostgreSQL cần máy chủ cục bộ (scripts/f2-samples/pg_seed.sh); không có máy chủ trong môi trường chạy. Kiểm tay: Get data ▸ PostgreSQL, nhập máy chủ/CSDL/tài khoản, thấy danh sách bảng
+connector	postgres	getdata	exempt	code			Runner UI mặc định không dựng máy chủ. Đã kiểm với PostgreSQL 16 cục bộ qua PostgresSourceTests. Kiểm giao diện bằng Get data ▸ PostgreSQL, nhập máy chủ/CSDL/tài khoản và xem danh sách bảng
 shortcut	escape	Model/ModelWorkspace.swift	covered	code	UI-MODEL-050	key:Esc cancels layout rename; Enter commits	
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
@@ -356,7 +356,7 @@ area	model-view	app	covered	manual	UI-MODEL-001	state:model view shows table car
 area	model-measure	app	covered	manual	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
 area	model-calculated-column	app	covered	manual	UI-MODEL-011	state:calculated column in Data pane	
 area	model-calculated-table	app	covered	manual	UI-MODEL-012	state:calculated table in Data pane	
-area	model-quick-measure	app	covered	manual	UI-MODEL-020	state:5/8 templates create a measure; NB-007/NB-008 for the rest	
+area	model-quick-measure	app	covered	manual	UI-MODEL-020	state:8/8 templates create a measure with valid inputs	Hồi quy NB-007 và NB-008
 area	model-relationships	app	covered	manual	UI-MODEL-003	state:relationship properties panel	
 area	model-manage-relationships	app	covered	manual	UI-MODEL-002	dialog:manage relationships; select, delete, Esc, undo	
 area	model-mark-date-table	app	covered	manual	UI-MODEL-030	dialog:valid date table; Enter saves; Esc	
@@ -364,7 +364,7 @@ area	model-manage-roles	app	covered	manual	UI-MODEL-040	state:role created; View
 area	model-view-as	app	covered	manual	UI-MODEL-040	state:role created; View as changes KPI; Stop viewing restores	
 area	tmdl-view	app	covered	manual	UI-TMDL-001	state:TMDL code shown; edit enables Apply TMDL (UI-TMDL-002)	
 area	dax-query-view	app	covered	manual	UI-DAX-001	content:EVALUATE ROW cho kết quả 2	
-area	get-data	app	covered	manual	UI-GETDATA-001	flow:Get data → pick file → Navigator → Load	
+area	get-data	app	covered	manual	UI-GETDATA-001, UI-GETDATA-008	flow:Navigator loads file data and PostgreSQL SQL editor preserves straight quotes	Hồi quy NB-013
 area	enter-data	app	covered	manual	UI-GETDATA-020	state:pasted table loaded (2 rows); Enter runs Load	
 area	power-query	app	covered	manual	UI-PQ-001	flow:Transform data → Close & Apply keeps 100 rows	
 area	advanced-editor	app	covered	manual	UI-PQ-003	dialog:Advanced Editor; Esc cancels; Done closes; invalid M rejected (UI-PQ-004)	

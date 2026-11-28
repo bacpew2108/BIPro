@@ -51,15 +51,24 @@ struct DatabaseConnectView: View {
             labeled(biN("Cơ sở dữ liệu", "Database")) {
                 TextField("", text: binding(\.database)).textFieldStyle(.roundedBorder).frame(width: 300)
             }
-            DisclosureGroup(biN("Tuỳ chọn nâng cao", "Advanced options"), isExpanded: $showsAdvanced) {
+            Button {
+                showsAdvanced.toggle()
+            } label: {
+                Label(biN("Tuỳ chọn nâng cao", "Advanced options"),
+                      systemImage: showsAdvanced ? "chevron.down" : "chevron.right")
+                    .font(DS.Typeface.body)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).biHover()
+            .accessibilityAddTraits(showsAdvanced ? .isSelected : [])
+
+            if showsAdvanced {
                 labeled(biN("Câu lệnh SQL (tuỳ chọn, cần cơ sở dữ liệu)", "SQL statement (optional, requires a database)")) {
                     PlainCodeEditor(text: binding(\.sql), fontSize: 11)
                         .frame(height: 90)
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator))
                 }
-                .padding(.top, 6)
             }
-            .font(DS.Typeface.body)
             warningBanner
         }
     }

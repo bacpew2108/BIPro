@@ -114,6 +114,10 @@ final class RibbonSweepTests: BIProTestCase {
 
     /// Sau một lệnh: đóng menu/popover/sheet bằng Esc. Trả `true` nếu lệnh đã làm đổi trạng thái (cần dựng lại app cho sạch).
     private func returnToBaseline(after kind: String) -> Bool {
+        // Menu đang mở có thể nằm trong số menu của thanh menu hệ thống. Đóng theo kết quả vừa quan sát.
+        if kind == "menu" {
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        }
         let baselineMenus = 1                                                      // menu của thanh menu hệ thống luôn có mặt
         for _ in 0..<3 {
             let s = signature(lightweight: true)
@@ -135,7 +139,8 @@ final class RibbonSweepTests: BIProTestCase {
     /// vào workspace/tab. `withVisual`: thêm một Card rỗng và để nó đang được chọn (nền B).
     private func prepare(workspace: String, tab: String, withVisual: Bool) throws {
         if launcher.app != nil { app.terminate() }
-        try openNhom6()
+        // Một ca có thể khởi động lại sau khi vào Table view. Trang trống luôn được tạo từ Report.
+        try openNhom6(LaunchOptions(extraArguments: ["-bipro.uitest.seed.lastWorkspace", "report"]))
         // Nút `+` của thanh trang thêm trang ngay (nút New page ở Ribbon là một menu nên không dùng).
         let addPage = app.buttons.matching(NSPredicate(format: "label == 'New page' AND NOT (identifier BEGINSWITH 'bipro.')")).firstMatch
         XCTAssertTrue(addPage.waitUntilExists(Timeouts.ui), "Không thấy nút + của thanh trang")

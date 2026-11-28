@@ -1,6 +1,7 @@
 // Wave 4B (T007): Thư viện 8 mẫu Quick Measures chuẩn Power BI sinh công thức DAX hợp lệ.
 import DAXEngine
 import Foundation
+import PBIXKit
 
 enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
     case ytdTotal
@@ -37,7 +38,7 @@ enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
 
     var needsCategoryColumn: Bool {
         switch self {
-        case .runningTotal, .percentOfGrandTotal, .filteredValue: true
+        case .runningTotal, .percentOfGrandTotal, .filteredValue, .weightedAverage: true
         default: false
         }
     }
@@ -52,6 +53,41 @@ enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
     var needsFilterLiteral: Bool { self == .filteredValue }
     var needsWindowLength: Bool { self == .rollingAverage }
 
+    static func filterLiteral(_ input: String, type: ModelMetadata.DataType) -> String? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        switch type {
+        case .string:
+            return "\"\(input.replacingOccurrences(of: "\"", with: "\"\""))\""
+        case .int64:
+            return Int64(trimmed).map { String($0) }
+        case .double, .decimal:
+            guard let value = Double(trimmed), value.isFinite else { return nil }
+            return String(value)
+        case .boolean:
+            switch trimmed.lowercased() {
+            case "true": return "TRUE()"
+            case "false": return "FALSE()"
+            default: return nil
+            }
+        case .dateTime:
+            let format = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
+            guard let date = try? format.parse(trimmed), date.formatted(format) == trimmed else { return nil }
+            let parts = trimmed.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return nil }
+            return "DATE(\(parts[0]), \(parts[1]), \(parts[2]))"
+        default:
+            return nil
+        }
+    }
+
+    static func supportsFilter(type: ModelMetadata.DataType) -> Bool {
+        switch type {
+        case .string, .int64, .double, .decimal, .boolean, .dateTime: true
+        default: false
+        }
+    }
+
     /// Sinh tên gợi ý và biểu thức DAX chuẩn cho mẫu hiện tại.
     func generate(
         baseMeasure: String,
@@ -61,6 +97,7 @@ enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
         categoryTable: String = "",
         categoryColumn: String = "",
         filterValue: String = "",
+        filterType: ModelMetadata.DataType = .string,
         rollingDays: Int = 30
     ) -> (suggestedName: String, expression: String) {
         let baseRef = DAXEngine.formatBracketIdentifier(baseMeasure)
@@ -78,11 +115,13 @@ enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
             return (
                 "\(baseMeasure) Running Total",
                 """
+                VAR __last = MAX(\(catRef))
+                RETURN
                 CALCULATE(
                     \(baseRef),
                     FILTER(
                         ALLSELECTED(\(catRef)),
-                        ISONORAFTER(\(catRef), MAX(\(catRef)), DESC)
+                        \(catRef) <= __last
                     )
                 )
                 """
@@ -104,16 +143,15 @@ enum QuickMeasureTemplate: String, CaseIterable, Identifiable, Sendable {
                 "DIVIDE(\(baseRef), CALCULATE(\(baseRef), ALLSELECTED(\(catRef))))"
             )
         case .filteredValue:
-            let escaped = filterValue.replacingOccurrences(of: "\"", with: "\"\"")
+            let literal = Self.filterLiteral(filterValue, type: filterType)
             return (
                 "\(baseMeasure) for \(filterValue.isEmpty ? "Filter" : filterValue)",
-                "CALCULATE(\(baseRef), \(catRef) = \"\(escaped)\")"
+                literal.map { "CALCULATE(\(baseRef), \(catRef) = \($0))" } ?? ""
             )
         case .weightedAverage:
-            let tblRef = DAXEngine.formatTableIdentifier(categoryTable.isEmpty ? dateTable : categoryTable)
             return (
                 "\(baseMeasure) Weighted Avg",
-                "DIVIDE(SUMX(\(tblRef), \(baseRef) * \(secRef)), SUMX(\(tblRef), \(secRef)))"
+                "DIVIDE(SUMX(VALUES(\(catRef)), \(baseRef) * \(secRef)), SUMX(VALUES(\(catRef)), \(secRef)))"
             )
         case .yoyPercentChange:
             return (

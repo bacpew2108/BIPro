@@ -111,7 +111,7 @@ enum WellRules {
 
     // MARK: Từ chối
 
-    static let unverifiedReason = biN("Ô này chưa kiểm với Power BI Desktop (buổi VM-D2), nên chưa thêm trường được.", "This well hasn't been verified against Power BI Desktop (session VM-D2), so fields can't be added yet.")
+    static var unverifiedReason: String { biN("Ô này chưa kiểm với Power BI Desktop (buổi VM-D2), nên chưa thêm trường được.", "This well hasn't been verified against Power BI Desktop (session VM-D2), so fields can't be added yet.") }
     static var aggregationReason: String { biN("Ô này cần measure: mô hình đặt \"discourage implicit measures\" (như Nhom6) nên Power BI Desktop cũng chặn cột ở ô này (VM-D2b). Hãy tạo measure, ví dụ SUM(Bảng[Cột]).", "This well needs a measure: the model sets \"discourage implicit measures\" (like Nhom6), so Power BI Desktop also blocks columns in this well (VM-D2b). Create a measure, for example SUM(Table[Column]).") }
 
     /// Lý do không thêm được `field` vào ô `role` của `visual`, hoặc nil nếu thêm được.

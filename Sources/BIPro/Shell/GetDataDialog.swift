@@ -451,17 +451,16 @@ struct GetDataFlowView: View {
         Group {
             if state.opensEditorDirectly && state.phase != .choosingSource && !isFailed {
                 // JSON: Desktop mở thẳng Power Query Editor (VM-F7a), chỉ hiện tiến độ trong lúc dựng các bước.
-                VStack(spacing: 12) {
-                    ProgressView()
-                    Text(bi("Đang đọc \(URL(fileURLWithPath: state.location).lastPathComponent)…",
-                            "Reading \(URL(fileURLWithPath: state.location).lastPathComponent)…"))
-                        .font(DS.Typeface.body)
-                        .foregroundStyle(DS.Palette.secondaryLabel)
-                }
-                .frame(width: 420, height: 160)
-                .task(id: state.phase) {
-                    guard state.phase == .ready, let onTransform else { return }
-                    if let tables = await state.loadDirectly(existingNames: existingTableNames) { onTransform(tables) }
+                if state.phase == .listingItems {
+                    readingProgress
+                } else {
+                    // Cùng một tác vụ từ .ready đến .loading. SwiftUI chỉ huỷ khi rời nhánh này.
+                    readingProgress.task {
+                        guard let onTransform, !Task.isCancelled,
+                              let tables = await state.loadDirectly(existingNames: existingTableNames),
+                              !Task.isCancelled else { return }
+                        onTransform(tables)
+                    }
                 }
             } else if state.databaseForm != nil && (state.phase == .choosingSource || state.phase == .listingItems) {
                 DatabaseConnectView(state: state, onClose: onClose)
@@ -483,5 +482,16 @@ struct GetDataFlowView: View {
                 )
             }
         }
+    }
+
+    private var readingProgress: some View {
+        let fileName = URL(fileURLWithPath: state.location).lastPathComponent
+        return VStack(spacing: 12) {
+            ProgressView()
+            Text(bi("Đang đọc \(fileName)…", "Reading \(fileName)…"))
+                .font(DS.Typeface.body)
+                .foregroundStyle(DS.Palette.secondaryLabel)
+        }
+        .frame(width: 420, height: 160)
     }
 }
