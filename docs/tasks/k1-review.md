@@ -48,6 +48,25 @@ A sửa trước, B sửa sau, cùng ở worktree `../PowerBINative-k1-int` (nh�
 | B-F9 | Bước Drill Down ô hiện tên cột; Desktop hiện `Navigation` (`QUAN-SAT.md`, mục Drill Down). A đã đặt `QueryStep.kind == "navigation"` | Đọc mã | Applied Steps hiện nhãn `Navigation`, tên binding giữ nguyên |
 | B-F10 | `QueryEditorShortcutsAndEditabilityTests.stepEditabilityDisplaySurfacesLockReason` trượt sau ghép | `swift test` | Tạo ca khoá thật theo luật mới (bước nguồn dùng hàm chưa hỗ trợ) |
 
+## Kiểm lượt sửa A (2026-11-28): đạt
+
+21 tệp, đúng bảng sở hữu; ngoại lệ A-F3 là 3 dòng trong `ColumnFilterModel.literalKey`. Test cũ được sửa khớp hành vi mới ở bảng trên.
+
+| Kiểm | Kết quả |
+|---|---|
+| `swift build` | Qua |
+| `swift test --no-parallel` | 2.735 test, 2 lỗi cùng một ca của B (B-F10) |
+| Golden nặng | 119 test qua |
+| `QueryEditorPerformanceTests` (release) | 3/3 qua |
+| `LeadGateProbeTests` | `p1`, `p4`, `p5`, `p7`, `p8`, `p9` qua; `p2`, `p3`, `p6` còn trượt, thuộc B-F6, B-F4, B-F7 |
+| Probe thêm của lead | Literal Time, Duration, DateTimeZone ngẫu nhiên khớp giá trị (2.400 giá trị mỗi lượt, 3 lượt); Apply với ô lỗi và truy vấn tham chiếu qua |
+
+Ghi nhận, không giao lại:
+
+- Cột tên `0x` sinh `[0x]` và M báo số thập lục phân không hợp lệ (51/52 tên lạ khác qua). Do luật A-F4 của lead; tên khó gặp.
+- Ngay sau Drill Down, trước khi bản xem trước tính xong, `perform` vẫn nhận lệnh bảng. Chỉ đáng kể khi nguồn chậm.
+- Đối chiếu Desktop ở cổng ghép: cột tên bắt đầu bằng số (`2024`, `1.5`, hay gặp sau Pivot), hai khoảng trắng liền, dấu chấm đầu hoặc cuối. BI Pro đọc được `[tên]`, chưa biết Desktop có nhận. `[SUY ĐOÁN]`
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
