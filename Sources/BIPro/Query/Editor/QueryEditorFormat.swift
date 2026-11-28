@@ -47,12 +47,13 @@ public enum QueryEditorFormat {
         }
     }
 
-    /// Nhãn kiểu có xét kiểu Power Query của nguồn (VM-F15): Time → "Giờ", Duration → "TG", Binary → "Bin".
+    /// Nhãn kiểu có xét kiểu Power Query của nguồn (VM-F15): Time → "Giờ", Duration → "TG", Binary → "Bin", DateTimeZone → "TZ".
     public static func typeBadge(_ type: DAXType, source: MSourceType?) -> String {
         switch source {
         case .time: biN("Giờ", "Time")
         case .duration: "TG"
         case .binary: "Bin"
+        case .dateTimeZone: "TZ"
         default: typeBadge(type)
         }
     }

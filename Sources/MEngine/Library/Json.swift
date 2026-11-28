@@ -304,7 +304,7 @@ enum JsonLibrary {
         if let duplicate = Dictionary(grouping: names, by: { $0 }).first(where: { $0.value.count > 1 })?.key {
             throw MError.expression(lt("Cột '\(duplicate)' của bảng đã có", "The table already has a column '\(duplicate)'"))
         }
-        return .table(try MTables.build(names: names, types: types(table, names: names, except: column, added: fields.count), columns: columns))
+        return .table(try MTables.build(names: names, types: types(table, except: column, added: fields.count), columns: columns))
     }
 
     /// `Table.ExpandListColumn(table, column)`: mỗi phần tử danh sách thành một dòng (các cột khác lặp lại); danh sách rỗng hoặc null cho
@@ -331,15 +331,15 @@ enum JsonLibrary {
             columns.append(index == column ? expanded : sourceRows.map { MTables.cell(table, row: $0, column: index) })
         }
         let names = table.columns.map(\.name)
-        return .table(try MTables.build(names: names, types: types(table, names: names, except: column, added: 1), columns: columns))
+        return .table(try MTables.build(names: names, types: types(table, except: column, added: 1), columns: columns))
     }
 
     /// Kiểu khai báo cho bảng dựng lại: cột giữ nguyên kiểu cũ (cột có cấu trúc để suy lại), cột mới (`added` cột ở vị trí `except`) suy từ giá trị.
-    private static func types(_ table: TableData, names: [String], except column: Int, added: Int) -> [MType?] {
+    private static func types(_ table: TableData, except column: Int, added: Int) -> [MType?] {
         var out: [MType?] = []
         for (index, col) in table.columns.enumerated() {
             if index == column { out.append(contentsOf: Array(repeating: nil, count: added)); continue }
-            out.append(table.structured[index] != nil || table.nested[index] != nil ? nil : MType(col.data.type.mTypeKind, isNullable: true))
+            out.append(table.structured[index] != nil || table.nested[index] != nil ? nil : MTables.type(of: col))
         }
         return out
     }

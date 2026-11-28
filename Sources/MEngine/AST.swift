@@ -87,3 +87,53 @@ public indirect enum MExpression: Sendable, Equatable {
     case error(MExpression)
     case type(MTypeExpr)
 }
+
+extension MExpression {
+    /// Định danh nằm ngoài phạm vi biểu thức, kể cả hàm được truyền dưới dạng giá trị.
+    public var externalNames: Set<String> { externalNames(callsOnly: false) }
+
+    /// Định danh ngoài phạm vi được gọi trực tiếp.
+    public var externalCallNames: Set<String> { externalNames(callsOnly: true) }
+
+    private func externalNames(callsOnly: Bool) -> Set<String> {
+        var names: Set<String> = []
+        func visit(_ expression: MExpression, bound: Set<String>) {
+            switch expression {
+            case .identifier(let name, _):
+                if !callsOnly, !bound.contains(name) { names.insert(name) }
+            case .invoke(let callee, let arguments, _):
+                if case .identifier(let name, _) = callee, !bound.contains(name) { names.insert(name) }
+                visit(callee, bound: bound)
+                for argument in arguments { visit(argument, bound: bound) }
+            case .letIn(let bindings, let result):
+                let local = bound.union(bindings.map(\.name))
+                for binding in bindings { visit(binding.value, bound: local) }
+                visit(result, bound: local)
+            case .record(let fields):
+                let local = bound.union(fields.map(\.name))
+                for field in fields { visit(field.value, bound: local) }
+            case .function(let parameters, _, let body):
+                visit(body, bound: bound.union(parameters.map(\.name)))
+            case .list(let items):
+                for item in items { visit(item, bound: bound) }
+            case .range(let left, let right), .binary(_, let left, let right), .itemAccess(let left, let right, _):
+                visit(left, bound: bound)
+                visit(right, bound: bound)
+            case .ifThenElse(let condition, let yes, let no):
+                visit(condition, bound: bound)
+                visit(yes, bound: bound)
+                visit(no, bound: bound)
+            case .tryOtherwise(let value, let fallback):
+                visit(value, bound: bound)
+                if let fallback { visit(fallback, bound: bound) }
+            case .fieldAccess(let value, _, _), .unary(_, let value), .isType(let value, _),
+                 .asType(let value, _), .error(let value):
+                visit(value, bound: bound)
+            case .null, .logical, .number, .text, .type:
+                break
+            }
+        }
+        visit(self, bound: [])
+        return names
+    }
+}

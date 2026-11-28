@@ -9,11 +9,26 @@ public struct MError: Error, Sendable, Equatable {
     public let reason: String
     public let message: String
     public let detail: String?
+    /// Các dòng đọc được trước khi lỗi duyệt dòng xảy ra, dành cho preview.
+    public let incompleteTable: TableData?
 
     public init(reason: String, message: String, detail: String? = nil) {
+        self.init(reason: reason, message: message, detail: detail, incompleteTable: nil)
+    }
+
+    private init(reason: String, message: String, detail: String?, incompleteTable: TableData?) {
         self.reason = reason
         self.message = message
         self.detail = detail
+        self.incompleteTable = incompleteTable
+    }
+
+    func includingPreview(_ table: TableData) -> MError {
+        MError(reason: reason, message: message, detail: detail, incompleteTable: table)
+    }
+
+    public static func == (lhs: MError, rhs: MError) -> Bool {
+        lhs.reason == rhs.reason && lhs.message == rhs.message && lhs.detail == rhs.detail
     }
 
     /// Hàm hoặc cú pháp ngoài phạm vi Phase F: báo thẳng, không trả kết quả đoán (FR-031).
@@ -49,6 +64,8 @@ public enum MValue: Sendable {
     case date(Double)
     case time(Double)
     case dateTime(Double)
+    /// Giờ địa phương (serial M) và độ lệch so với UTC tính bằng phút.
+    case dateTimeZone(Double, offsetMinutes: Int)
     case duration(Double)
     case list([MValue])
     case record([MField])

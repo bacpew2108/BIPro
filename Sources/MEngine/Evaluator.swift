@@ -141,7 +141,7 @@ final class Interpreter: @unchecked Sendable {
             if case .error(let e) = value { throw e }
             return value
         }
-        if let value = MBuiltins.value(named: name, interpreter: self) { return value }
+        if let value = MBuiltins.value(named: name) { return value }
         if let function = MLibrary.functions[name] { return .function(function) }
         if name.contains(".") || name.hasPrefix("#") { throw MError.unsupported(name, line: line) }
         throw MError.expression(lt("Tên '\(name)' chưa được khai báo", "The name '\(name)' hasn't been declared"))
@@ -179,6 +179,7 @@ final class Interpreter: @unchecked Sendable {
                 guard MOperators.number(v) != nil || { if case .null = v { true } else { false } }() else { throw MOperators.invalid("+", v) }
                 return v
             case .not:
+                if case .null = v { return .null }
                 guard case .logical(let b) = v else { throw MOperators.invalid("not", v) }
                 return .logical(!b)
             }
@@ -199,12 +200,13 @@ final class Interpreter: @unchecked Sendable {
         switch op {
         case .and, .or:
             let l = try evaluate(left, in: scope)
-            guard case .logical(let a) = l else { throw MOperators.invalid(op == .and ? "and" : "or", l) }
-            if op == .and, !a { return .logical(false) }
-            if op == .or, a { return .logical(true) }
+            let decisive = MValue.logical(op == .or)
+            guard l == .null || l == .logical(false) || l == .logical(true) else { throw MOperators.invalid(op.rawValue, l) }
+            if l == decisive { return decisive }
             let r = try evaluate(right, in: scope)
-            guard case .logical(let b) = r else { throw MOperators.invalid(op == .and ? "and" : "or", r) }
-            return .logical(b)
+            guard r == .null || r == .logical(false) || r == .logical(true) else { throw MOperators.invalid(op.rawValue, l, r) }
+            if r == decisive { return decisive }
+            return l == .null ? .null : r
         case .meta:
             let value = try evaluate(left, in: scope)
             guard case .record = try evaluate(right, in: scope) else { throw MError.expression(lt("Siêu dữ liệu sau meta phải là bản ghi", "The metadata after meta must be a record")) }

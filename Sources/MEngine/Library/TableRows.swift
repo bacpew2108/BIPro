@@ -15,8 +15,23 @@ public enum TableRowsLibrary {
             var kept: [Int] = []
             kept.reserveCapacity(table.rowCount)
             for r in 0..<table.rowCount {
+                if r.isMultiple(of: 1024) { try MCancellation.check() }
                 let rowRecord = MTables.row(table, r)
-                let res = try condition.call([rowRecord])
+                let res: MValue
+                do {
+                    res = try condition.call([rowRecord])
+                } catch let error as MError {
+                    // W0: lỗi ô làm dừng duyệt, Desktop hiện một hàng lỗi ở cuối preview.
+                    guard table.columns.indices.contains(where: { table.error(row: r, column: $0) != nil }) else { throw error }
+                    let partial = try TableRowsHelper.sliceRows(table: table, rowIndices: kept + [r])
+                    var mask = partial.errorMask
+                    for column in partial.columns.indices {
+                        mask[column, default: [:]][kept.count] = error.message
+                    }
+                    throw error.includingPreview(try TableData(columns: partial.columns, errorMask: mask,
+                                                                 nested: partial.nested, structured: partial.structured))
+                }
+                if case .null = res { continue }
                 guard case .logical(let b) = res else {
                     throw MError.expression(lt("Table.SelectRows: vị từ phải trả về true hoặc false, nhận \(res.kindName)", "Table.SelectRows: the predicate must return true or false, got \(res.kindName)"))
                 }
@@ -387,7 +402,7 @@ public enum TableRowsLibrary {
                         newValues.append(replaced)
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -425,7 +440,7 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -463,7 +478,7 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 
@@ -522,7 +537,7 @@ public enum TableRowsLibrary {
                         newVals.append(MTables.cell(table, row: r, column: colIdx))
                     }
                 }
-                let newColData = try MTables.column(newVals, type: MType(col.data.type.mTypeKind), name: col.name)
+                let newColData = try MTables.column(newVals, type: MTables.type(of: col), name: col.name)
                 newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
             }
 

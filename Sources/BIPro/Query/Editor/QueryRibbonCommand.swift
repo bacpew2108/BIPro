@@ -50,6 +50,7 @@ public struct QueryRibbonContext: Sendable {
     public var alternateKeepRows: Int?
     public var splitPositions: [Int]?
     public var dateColumns: Set<String> = []
+    public var columnSourceTypes: [String: MSourceType] = [:]
 
     public init(
         selectedColumns: [String] = [],
@@ -104,10 +105,16 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     case promoteHeaders
     case changeTypeWholeNumber
     case changeTypeDecimal
+    case changeTypeFixedDecimal
+    case changeTypePercentage
     case changeTypeText
     case changeTypeDate
     case changeTypeDateTime
+    case changeTypeTime
+    case changeTypeDateTimeZone
+    case changeTypeDuration
     case changeTypeLogical
+    case changeTypeBinary
     case changeTypeUsingLocale
     case replaceValue
     case filterEquals
@@ -195,10 +202,16 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .promoteHeaders: return en ? "Use First Row\nas Headers" : "Dùng dòng đầu\nlàm tiêu đề"
         case .changeTypeWholeNumber: return en ? "Whole Number" : "Số nguyên"
         case .changeTypeDecimal: return en ? "Decimal Number" : "Số thập phân"
+        case .changeTypeFixedDecimal: return en ? "Fixed decimal number" : "Số thập phân cố định"
+        case .changeTypePercentage: return en ? "Percentage" : "Phần trăm"
         case .changeTypeText: return en ? "Text" : "Văn bản"
         case .changeTypeDate: return en ? "Date" : "Ngày"
         case .changeTypeDateTime: return en ? "Date/Time" : "Ngày giờ"
+        case .changeTypeTime: return en ? "Time" : "Giờ"
+        case .changeTypeDateTimeZone: return en ? "Date/Time/Timezone" : "Ngày/Giờ/Múi giờ"
+        case .changeTypeDuration: return en ? "Duration" : "Khoảng thời gian"
         case .changeTypeLogical: return en ? "True/False" : "Đúng-Sai"
+        case .changeTypeBinary: return en ? "Binary" : "Nhị phân"
         case .replaceValue: return en ? "Replace Values" : "Thay giá trị"
         case .changeTypeUsingLocale: return en ? "Using Locale" : "Dùng thiết đặt vùng"
         case .moveLeft: return en ? "Left" : "Sang trái"
@@ -254,7 +267,9 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
              .keepRowRange, .keepDuplicates, .keepErrorRows, .removeTopRows, .removeBottomRows, .removeAlternateRows,
              .removeBlankRows, .removeErrorRows,
              .removeDuplicates, .promoteHeaders, .changeTypeWholeNumber, .changeTypeDecimal,
-             .changeTypeText, .changeTypeDate, .changeTypeDateTime, .changeTypeLogical,
+             .changeTypeFixedDecimal, .changeTypePercentage,
+             .changeTypeText, .changeTypeDate, .changeTypeDateTime, .changeTypeTime,
+             .changeTypeDateTimeZone, .changeTypeDuration, .changeTypeLogical, .changeTypeBinary,
              .replaceValue, .filterEquals, .changeTypeUsingLocale:
             return .home
         case .reverseRows, .fillDown, .fillUp, .replaceErrors, .formatLowercase, .formatUppercase,
@@ -289,10 +304,16 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .promoteHeaders: return "tablecells.fill"
         case .changeTypeWholeNumber: return "number"
         case .changeTypeDecimal: return "number.circle"
+        case .changeTypeFixedDecimal: return "dollarsign"
+        case .changeTypePercentage: return "percent"
         case .changeTypeText: return "textformat"
         case .changeTypeDate: return "calendar"
         case .changeTypeDateTime: return "calendar.badge.clock"
+        case .changeTypeTime: return "clock"
+        case .changeTypeDateTimeZone: return "globe.badge.chevron.backward"
+        case .changeTypeDuration: return "stopwatch"
         case .changeTypeLogical: return "checkmark.square"
+        case .changeTypeBinary: return "01.square"
         case .changeTypeUsingLocale: return "globe"
         case .moveLeft, .moveRight, .moveToBeginning, .moveToEnd: return "arrow.left.arrow.right"
         case .duplicateColumn: return "plus.square.on.square"
@@ -412,6 +433,14 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             guard !context.selectedColumns.isEmpty else { return nil }
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .decimal) })
 
+        case .changeTypeFixedDecimal:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .fixedDecimal) })
+
+        case .changeTypePercentage:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .percentage) })
+
         case .changeTypeText:
             guard !context.selectedColumns.isEmpty else { return nil }
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .text) })
@@ -424,9 +453,25 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             guard !context.selectedColumns.isEmpty else { return nil }
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .dateTime) })
 
+        case .changeTypeTime:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .time) })
+
+        case .changeTypeDateTimeZone:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .dateTimeZone) })
+
+        case .changeTypeDuration:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .duration) })
+
         case .changeTypeLogical:
             guard !context.selectedColumns.isEmpty else { return nil }
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .logical) })
+
+        case .changeTypeBinary:
+            guard !context.selectedColumns.isEmpty else { return nil }
+            return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: .binary) })
 
         case .changeTypeUsingLocale:
             guard !context.selectedColumns.isEmpty, let target = context.localeColumnType,

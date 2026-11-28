@@ -5,7 +5,7 @@ import MEngine
 
 struct PreviewGridView: View {
     let state: QueryEditorState
-    @Binding var selectedColumns: [String]
+    @Binding var columnSelection: ColumnSelectionModel
     var showColumnQuality: Bool = true
     var showColumnDistribution: Bool = true
     /// Ô "Monospaced" ở tab View: chữ đều nét cho mọi ô.
@@ -13,15 +13,29 @@ struct PreviewGridView: View {
     /// Ô "Show whitespace": bật thì giữ nguyên khoảng trắng và hiện xuống dòng bằng `⏎`; tắt thì gộp khoảng trắng. [SUY ĐOÁN]
     var showWhitespace: Bool = true
     var scrollable: Bool = true
+    var hasMergeCandidates: Bool = false
+    var scrollToColumnRequest: ColumnScrollRequest? = nil
     var onFilterColumn: ((String) -> Void)? = nil
     var onExpandColumn: ((String) -> Void)? = nil
+    var onGridMenuAction: ((GridMenuAction) -> Void)? = nil
+    /// Bấm tiêu đề cột (hoặc menu của nó), kèm các cột đang chọn sau cú bấm.
+    var onGridInteract: (([String]) -> Void)? = nil
+    /// Bấm ô dữ liệu hoặc nền lưới.
+    var onCellInteract: (() -> Void)? = nil
 
     @State private var renamingColumn: String? = nil
     @State private var renameText: String = ""
     @State private var selectedError: String? = nil
+    @State private var columnLayout = ColumnLayoutModel()
+    @State private var resizeStartWidths: [String: CGFloat] = [:]
+    @State private var dropTargetColumn: String? = nil
 
     private var previewTable: TableData? {
         state.preview
+    }
+
+    private var selectedColumns: [String] {
+        columnSelection.selectedColumns
     }
 
     var body: some View {
@@ -34,7 +48,12 @@ struct PreviewGridView: View {
                     .hairline(.top)
             }
         }
-        .background(DS.Palette.canvas)
+        .background(
+            DS.Palette.canvas
+                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, bỏ tiêu điểm cột
+                    onCellInteract?()
+                }
+        )
     }
 
     // MARK: - Top Context Bar
@@ -87,17 +106,30 @@ struct PreviewGridView: View {
                     .foregroundStyle(DS.Palette.secondaryLabel)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(DS.Palette.canvas)
+            .background(
+            DS.Palette.canvas
+                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, bỏ tiêu điểm cột
+                    onCellInteract?()
+                }
+        )
         } else if let table = previewTable {
             if scrollable {
-                ScrollView([.horizontal, .vertical]) {
-                    gridContent(table: table, rowLimit: table.rowCount)
+                ScrollViewReader { proxy in
+                    ScrollView([.horizontal, .vertical]) {
+                        gridContent(table: table, rowLimit: table.rowCount)
+                    }
+                    // Không để bề rộng của 11+ cột (dựng lười) đẩy rộng cả cửa sổ: lưới cuộn trong phần được cấp.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .clipped()
+                    // Đổi truy vấn hoặc bước thì lưới về góc trên trái (như Desktop), không giữ vị trí cuộn của bảng khác.
+                    .id("\(state.selectedQueryID?.uuidString ?? "")#\(state.selectedStepIndex ?? -1)")
+                    .onChange(of: scrollToColumnRequest) { _, req in
+                        guard let req else { return }
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            proxy.scrollTo("pq-col-\(req.column)", anchor: .center)
+                        }
+                    }
                 }
-                // Không để bề rộng của 11+ cột (dựng lười) đẩy rộng cả cửa sổ: lưới cuộn trong phần được cấp.
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                .clipped()
-                // Đổi truy vấn hoặc bước thì lưới về góc trên trái (như Desktop), không giữ vị trí cuộn của bảng khác.
-                .id("\(state.selectedQueryID?.uuidString ?? "")#\(state.selectedStepIndex ?? -1)")
             } else {
                 gridContent(table: table, rowLimit: min(table.rowCount, 16))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -130,28 +162,42 @@ struct PreviewGridView: View {
 
     @ViewBuilder
     private func gridRows(table: TableData, rowLimit: Int) -> some View {
+        let selectedSet = Set(selectedColumns)
+        let profilesByColumn = Dictionary(state.profiles.map { ($0.columnName, $0) }, uniquingKeysWith: { first, _ in first })
+        let gridContext = makeGridRibbonContext(for: table)
+        let colNames = table.columns.map(\.name)
+        let colWidths = columnLayout.widthsArray(for: colNames)
         Group {
             // Header Row
             HStack(spacing: 0) {
-                // # Column header
-                Text("#")
-                    .font(DS.Typeface.mono)
-                    .foregroundStyle(DS.Palette.tertiaryLabel)
+                // # Column header (K2-B03: nút góc bảng)
+                cornerHeaderButton(context: gridContext)
                     .frame(width: 40, height: headerHeight)
                     .background(DS.Palette.chrome)
                     .hairline(.trailing)
 
                 ForEach(0..<table.columns.count, id: \.self) { (colIdx: Int) in
                     let col = table.columns[colIdx]
-                    let isSelected = selectedColumns.contains(col.name)
-                    let profile = state.profiles.first { $0.columnName == col.name }
+                    let isSelected = selectedSet.contains(col.name)
+                    let profile = profilesByColumn[col.name]
+                    let colWidth = colWidths[colIdx]
 
                     columnHeader(name: col.name, type: col.data.type, source: col.sourceType, profile: profile, isSelected: isSelected)
-                        .frame(width: 140, height: headerHeight)
+                        .frame(width: colWidth, height: headerHeight)
                         .background(isSelected ? DS.Palette.selectionSoft : DS.Palette.chrome)
                         .overlay(alignment: .bottom) {
                             if isSelected {
                                 Rectangle().fill(DS.Palette.accent).frame(height: 2)
+                            }
+                        }
+                        .overlay(alignment: .leading) {
+                            if dropTargetColumn == col.name {
+                                Rectangle().fill(DS.Palette.accent).frame(width: 3)
+                            }
+                        }
+                        .overlay(alignment: .trailing) {
+                            if scrollable {
+                                columnResizeHandle(column: col.name, table: table)
                             }
                         }
                         .hairline(.trailing)
@@ -160,6 +206,32 @@ struct PreviewGridView: View {
                         .onTapGesture {
                             handleColumnTap(col.name)
                         }
+                        .modifier(ColumnHeaderDragModifier(
+                            enabled: scrollable,
+                            columnName: col.name,
+                            onDropColumn: { dragged in
+                                dropTargetColumn = nil
+                                if let cmd = ColumnLayoutModel.reorderCommand(columns: colNames, moving: dragged, to: col.name) {
+                                    dispatchGridMenuAction(.step(cmd))
+                                }
+                            },
+                            onTargetChange: { targeted in
+                                if targeted {
+                                    dropTargetColumn = col.name
+                                } else if dropTargetColumn == col.name {
+                                    dropTargetColumn = nil
+                                }
+                            }
+                        ))
+                        .contextMenu {
+                            GridMenuContentView(
+                                items: GridContextMenuCatalog.headerMenu(clickedColumn: col.name, context: gridContext),
+                                onSelect: { action in
+                                    handleHeaderMenuAction(action, clickedColumn: col.name, table: table)
+                                }
+                            )
+                        }
+                        .id("pq-col-\(col.name)")
                 }
             }
             .hairline(.bottom)
@@ -181,18 +253,36 @@ struct PreviewGridView: View {
                         let col = table.columns[colIdx]
                         let val = table.value(row: rowIdx, column: colIdx)
                         let error = table.error(row: rowIdx, column: colIdx)
-                        let isSelected = selectedColumns.contains(col.name)
+                        let isSelected = selectedSet.contains(col.name)
                         let isNumeric = isNumericType(col.data.type)
                         let label = cellLabel(table, row: rowIdx, column: colIdx)
 
                         dataCell(value: val, error: error, isNumeric: isNumeric, isSelected: isSelected, isOdd: isOdd, nestedText: label)
-                            .frame(width: 140, height: 26)
+                            .frame(width: colWidths[colIdx], height: 26)
                             .hairline(.trailing)
                             .contentShape(Rectangle())
-                            .onTapGesture {   // biHover-exempt: ô dữ liệu: chỉ ô lỗi bấm được, nhãn Lỗi đã nổi bật
+                            .onTapGesture {   // biHover-exempt: ô dữ liệu: bấm để bỏ tiêu điểm cột, ô lỗi mở chi tiết lỗi
+                                onCellInteract?()
                                 if let error {
                                     selectedError = error
                                 }
+                            }
+                            .contextMenu {
+                                GridMenuContentView(
+                                    items: GridContextMenuCatalog.cellMenu(
+                                        column: col.name,
+                                        row: rowIdx,
+                                        value: val,
+                                        hasError: error != nil,
+                                        daxType: col.data.type,
+                                        sourceType: col.sourceType
+                                    ),
+                                    onSelect: { action in
+                                        onCellInteract?()
+                                        columnSelection.selectSingle(col.name, availableColumns: table.columns.map(\.name))
+                                        dispatchGridMenuAction(action)
+                                    }
+                                )
                             }
                     }
                 }
@@ -217,10 +307,7 @@ struct PreviewGridView: View {
         VStack(alignment: .leading, spacing: 2) {
             // Top: Type badge, Name, Arrow
             HStack(spacing: 4) {
-                typeIcon(type: type, source: source)
-                    .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.secondaryLabel)
-                    .frame(minWidth: 18)
-                    .help(QueryEditorFormat.typeBadge(type, source: source))
+                columnTypeMenuButton(name: name, type: type, source: source, isSelected: isSelected)
 
                 if renamingColumn == name {
                     TextField("", text: $renameText, onCommit: {
@@ -261,6 +348,7 @@ struct PreviewGridView: View {
                     .onTapGesture {
                         onFilterColumn?(name)
                     }
+                    .axID(AXID.pqColumnFilterButton(name))
             }
 
             // Quality bar
@@ -300,7 +388,7 @@ struct PreviewGridView: View {
     @ViewBuilder
     private func typeIcon(type: DAXType, source: MSourceType?) -> some View {
         switch source {
-        case .time, .duration, .binary:
+        case .time, .duration, .binary, .dateTimeZone:
             Text(QueryEditorFormat.typeBadge(type, source: source)).font(DS.Typeface.labelSmall)
         default:
             switch QueryEditorFormat.typeGlyph(type) {
@@ -308,6 +396,101 @@ struct PreviewGridView: View {
             case .symbol(let name): Image(systemName: name).font(.system(size: 10))
             }
         }
+    }
+
+    @ViewBuilder
+    private func cornerHeaderButton(context: QueryRibbonContext) -> some View {
+        if scrollable {
+            Menu {
+                GridMenuContentView(
+                    items: GridContextMenuCatalog.tableCornerMenu(context: context, hasMergeCandidates: hasMergeCandidates),
+                    onSelect: dispatchGridMenuAction
+                )
+            } label: {
+                HStack(spacing: 2) {
+                    Image(systemName: "tablecells")
+                        .font(.system(size: 9))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 7, weight: .semibold))
+                }
+                .foregroundStyle(DS.Palette.secondaryLabel)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain).biHover(.fill(radius: 0))
+            .menuIndicator(.hidden)
+            .help(bi("Tuỳ chọn bảng", "Table options"))
+            .accessibilityLabel(bi("Tuỳ chọn bảng", "Table options"))
+            .axID(AXID.pqGridCorner)
+        } else {
+            Text("#")
+                .font(DS.Typeface.mono)
+                .foregroundStyle(DS.Palette.tertiaryLabel)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func columnTypeMenuButton(name: String, type: DAXType, source: MSourceType?, isSelected: Bool) -> some View {
+        let icon = typeIcon(type: type, source: source)
+            .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.secondaryLabel)
+            .frame(minWidth: 18, minHeight: 16)
+        if scrollable {
+            Menu {
+                GridMenuContentView(
+                    items: GridContextMenuCatalog.typeIconMenu(for: name),
+                    onSelect: { action in
+                        let available = previewTable?.columns.map(\.name) ?? []
+                        columnSelection.selectSingle(name, availableColumns: available)
+                        onGridInteract?(columnSelection.selectedColumns)
+                        dispatchGridMenuAction(action)
+                    }
+                )
+            } label: {
+                icon
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain).biHover(.fill(radius: 3))
+            .menuIndicator(.hidden)
+            .help(bi("Đổi kiểu dữ liệu (\(QueryEditorFormat.typeBadge(type, source: source)))",
+                     "Change data type (\(QueryEditorFormat.typeBadge(type, source: source)))"))
+            .accessibilityLabel(bi("Kiểu dữ liệu cột \(name)", "Data type for column \(name)"))
+            .axID(AXID.pqColumnTypeMenu(name))
+        } else {
+            icon
+        }
+    }
+
+    private func makeGridRibbonContext(for table: TableData) -> QueryRibbonContext {
+        var types: [String: DAXType] = [:]
+        var sources: [String: MSourceType] = [:]
+        for c in table.columns {
+            types[c.name] = c.data.type
+            if let src = c.sourceType { sources[c.name] = src }
+        }
+        var ctx = QueryRibbonContext(
+            selectedColumns: selectedColumns,
+            columnTypes: types,
+            allColumns: table.columns.map(\.name)
+        )
+        ctx.dateColumns = Set(table.columns.filter { $0.sourceType == .date }.map(\.name))
+        ctx.columnSourceTypes = sources
+        return ctx
+    }
+
+    private func handleHeaderMenuAction(_ action: GridMenuAction, clickedColumn: String, table: TableData) {
+        columnSelection.prepareForContextMenu(on: clickedColumn, availableColumns: table.columns.map(\.name))
+        onGridInteract?(columnSelection.selectedColumns)
+        dispatchGridMenuAction(action)
+    }
+
+    private func dispatchGridMenuAction(_ action: GridMenuAction) {
+        if case .renameColumn(let col) = action {
+            renamingColumn = col
+            renameText = col
+            return
+        }
+        onGridMenuAction?(action)
     }
 
     private func displayed(_ text: String) -> String {
@@ -444,16 +627,16 @@ struct PreviewGridView: View {
     // MARK: - Actions
 
     private func handleColumnTap(_ columnName: String) {
+        let available = previewTable?.columns.map(\.name) ?? []
         let flags = NSEvent.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) {
-            if let idx = selectedColumns.firstIndex(of: columnName) {
-                selectedColumns.remove(at: idx)
-            } else {
-                selectedColumns.append(columnName)
-            }
+        if flags.contains(.shift) {
+            columnSelection.selectRange(to: columnName, availableColumns: available)
+        } else if flags.contains(.command) {
+            columnSelection.toggle(columnName, availableColumns: available)
         } else {
-            selectedColumns = [columnName]
+            columnSelection.selectSingle(columnName, availableColumns: available)
         }
+        onGridInteract?(columnSelection.selectedColumns)
     }
 
     private func commitRename(oldName: String) {
@@ -464,10 +647,98 @@ struct PreviewGridView: View {
         renamingColumn = nil
     }
 
+    private func columnResizeHandle(column: String, table: TableData) -> some View {
+        Rectangle()
+            .fill(Color.clear)
+            .frame(width: 6)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .onTapGesture(count: 2) {   // biHover-exempt: mép kéo đổi rộng cột dùng con trỏ resizeLeftRight
+                columnLayout.autoFit(column: column, in: table)
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        let start = resizeStartWidths[column] ?? columnLayout.width(for: column)
+                        if resizeStartWidths[column] == nil {
+                            resizeStartWidths[column] = start
+                        }
+                        columnLayout.resize(column: column, startWidth: start, delta: value.translation.width)
+                    }
+                    .onEnded { _ in
+                        resizeStartWidths[column] = nil
+                    }
+            )
+    }
+
     private func isNumericType(_ type: DAXType) -> Bool {
         switch type {
         case .integer, .double, .currency: return true
         default: return false
+        }
+    }
+}
+
+private struct ColumnHeaderDragModifier: ViewModifier {
+    let enabled: Bool
+    let columnName: String
+    let onDropColumn: (String) -> Void
+    let onTargetChange: (Bool) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .draggable(columnName)
+                .dropDestination(for: String.self) { items, _ in
+                    guard let dragged = items.first, dragged != columnName else { return false }
+                    onDropColumn(dragged)
+                    return true
+                } isTargeted: { targeted in
+                    onTargetChange(targeted)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// Vẽ cây `GridMenuItem` thành mục SwiftUI `Button` / `Menu` cho `.contextMenu` và `Menu`.
+struct GridMenuContentView: View {
+    let items: [GridMenuItem]
+    let onSelect: (GridMenuAction) -> Void
+
+    var body: some View {
+        ForEach(items) { item in
+            if item.separatorBefore { Divider() }
+            switch item.action {
+            case .submenu(let children):
+                if item.isEnabled && !children.isEmpty {
+                    Menu(item.title.localized) {
+                        ForEach(children) { child in
+                            if child.separatorBefore { Divider() }
+                            Button(child.title.localized) {
+                                onSelect(child.action)
+                            }
+                            .disabled(!child.isEnabled)
+                        }
+                    }
+                } else {
+                    Button(item.title.localized) {}
+                        .disabled(true)
+                }
+            default:
+                Button(item.title.localized) {
+                    onSelect(item.action)
+                }
+                .disabled(!item.isEnabled)
+            }
         }
     }
 }

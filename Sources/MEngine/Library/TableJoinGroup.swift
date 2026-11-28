@@ -56,8 +56,6 @@ public enum JoinGroupLibrary {
         return (0..<table.rowCount).map { row in columns.map { Key(table.value(row: row, column: $0)) } }
     }
 
-    private static func mType(of column: TableColumn) -> MType { MType(column.data.type.mTypeKind, isNullable: true) }
-
     /// Dựng bảng từ giá trị theo cột. Giá trị `.error` thành ô trống kèm thông điệp trong `errorMask`.
     private static func assemble(names: [String], types: [MType?], columns: [[MValue]], nested: [Int: [TableData]] = [:]) throws -> TableData {
         try MTables.build(names: names, types: types, columns: columns, nested: nested)
@@ -103,8 +101,16 @@ public enum JoinGroupLibrary {
         for table in tables {
             for column in table.columns {
                 if !fixed, !names.contains(column.name) { names.append(column.name) }
-                let t = mType(of: column)
-                if let known = types[column.name] { if known.kind != t.kind { conflicting.insert(column.name) } } else { types[column.name] = t }
+                let t = MTables.type(of: column)
+                if let known = types[column.name], known.kind != t.kind {
+                    if Set([known.kind, t.kind]) == [.date, .datetime] {
+                        types[column.name] = MType(.datetime, isNullable: true)
+                    } else {
+                        conflicting.insert(column.name)
+                    }
+                } else {
+                    types[column.name] = t
+                }
             }
         }
         var columns: [[MValue]] = names.map { _ in [] }
@@ -189,11 +195,11 @@ public enum JoinGroupLibrary {
         let leftRows = pairs.map(\.0), rightRows = pairs.map(\.1)
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for (index, column) in left.columns.enumerated() {
-            names.append(column.name); types.append(mType(of: column)); columns.append(cells(left, column: index, rows: leftRows))
+            names.append(column.name); types.append(MTables.type(of: column)); columns.append(cells(left, column: index, rows: leftRows))
         }
         for (index, column) in right.columns.enumerated() {
             if names.contains(column.name) { throw MError.expression(lt("Table.Join: cột '\(column.name)' có ở cả hai bảng, hãy đổi tên trước", "Table.Join: column '\(column.name)' exists in both tables; rename it first")) }
-            names.append(column.name); types.append(mType(of: column)); columns.append(cells(right, column: index, rows: rightRows))
+            names.append(column.name); types.append(MTables.type(of: column)); columns.append(cells(right, column: index, rows: rightRows))
         }
         return .table(try assemble(names: names, types: types, columns: columns))
     }
@@ -241,7 +247,7 @@ public enum JoinGroupLibrary {
         }
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for (index, column) in left.columns.enumerated() {
-            names.append(column.name); types.append(mType(of: column)); columns.append(cells(left, column: index, rows: leftRows))
+            names.append(column.name); types.append(MTables.type(of: column)); columns.append(cells(left, column: index, rows: leftRows))
         }
         names.append(newName); types.append(MType(.text, isNullable: true)); columns.append(Array(repeating: .null, count: leftRows.count))
         let nestedTables = try groups.map { try TableRowsHelper.sliceRows(table: right, rowIndices: $0) }
@@ -290,13 +296,13 @@ public enum JoinGroupLibrary {
         }
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for (index, col) in table.columns.enumerated() where index != column {
-            names.append(col.name); types.append(mType(of: col))
+            names.append(col.name); types.append(MTables.type(of: col))
             columns.append(rowSource.map { MTables.cell(table, row: $0.row, column: index) })
         }
         for (k, newName) in renamed.enumerated() {
             if names.contains(newName) { throw MError.expression(lt("Table.ExpandTableColumn: cột '\(newName)' đã có, hãy đặt tên khác", "Table.ExpandTableColumn: column '\(newName)' already exists; choose another name")) }
             names.append(newName)
-            types.append(schema.map { mType(of: $0.columns[sourceIndex[k]]) })
+            types.append(schema.map { MTables.type(of: $0.columns[sourceIndex[k]]) })
             columns.append(rowSource.map { entry in
                 guard let inner = entry.inner else { return .null }
                 return MTables.cell(nested[entry.row], row: inner, column: sourceIndex[k])
@@ -342,7 +348,7 @@ public enum JoinGroupLibrary {
         }
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for c in keyColumns {
-            names.append(table.columns[c].name); types.append(mType(of: table.columns[c]))
+            names.append(table.columns[c].name); types.append(MTables.type(of: table.columns[c]))
             columns.append(groups.map { MTables.cell(table, row: $0[0], column: c) })
         }
         let subTables = try groups.map { MValue.table(try TableRowsHelper.sliceRows(table: table, rowIndices: $0)) }
@@ -396,10 +402,10 @@ public enum JoinGroupLibrary {
         }
         var names: [String] = [], types: [MType?] = [], columns: [[MValue]] = []
         for c in keyColumns {
-            names.append(table.columns[c].name); types.append(mType(of: table.columns[c]))
+            names.append(table.columns[c].name); types.append(MTables.type(of: table.columns[c]))
             columns.append(rows.map { MTables.cell(table, row: $0[0], column: c) })
         }
-        let valueType = mType(of: table.columns[value])
+        let valueType = MTables.type(of: table.columns[value])
         for pivotValue in pivotValues {
             names.append(pivotValue)
             var cellsOut: [MValue] = []
@@ -442,14 +448,16 @@ public enum JoinGroupLibrary {
                 values.append(cell)
             }
         }
-        var types: [MType?] = keepColumns.map { mType(of: table.columns[$0]) }
+        var types: [MType?] = keepColumns.map { MTables.type(of: table.columns[$0]) }
         names += [attributeName, valueName]
         types += [MType(.text, isNullable: true), nil]
-        let kinds = Set(pivotColumns.map { table.columns[$0].data.type })
+        let kinds = Set(pivotColumns.map { MTables.type(of: table.columns[$0]).kind })
         if kinds.count == 1, let first = pivotColumns.first {
-            types[types.count - 1] = mType(of: table.columns[first])
-        } else if kinds.count > 1, kinds.isSubset(of: [.integer, .double, .currency]) {
+            types[types.count - 1] = MTables.type(of: table.columns[first])
+        } else if kinds.count > 1, kinds.isSubset(of: [.int64, .double, .currency]) {
             types[types.count - 1] = MType(.number, isNullable: true)
+        } else if kinds == [.date, .datetime] {
+            types[types.count - 1] = MType(.datetime, isNullable: true)
         } else if kinds.count > 1, !values.contains(where: { MTables.placeholder($0) != nil }) {
             // Như Table.Combine, biểu diễn cột lẫn nhiều kiểu vô hướng bằng văn bản.
             values = try values.map { value in

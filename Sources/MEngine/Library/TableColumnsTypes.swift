@@ -33,14 +33,29 @@ enum TableColumnsTypesHelper {
         let existingErrors = table.errorMask[colIdx] ?? [:]
         var colErrors: [Int: String] = existingErrors
 
-        func number(_ text: String) -> Double? {
+        func normalizedNumber(_ text: String) -> String {
             let grouping = locale?.groupingSeparator ?? ","
             let decimal = locale?.decimalSeparator ?? "."
-            let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
                 .replacingOccurrences(of: grouping, with: "")
                 .replacingOccurrences(of: decimal, with: ".")
-            guard let number = Double(normalized), number.isFinite else { return nil }
+        }
+
+        func number(_ text: String) -> Double? {
+            guard let number = Double(normalizedNumber(text)), number.isFinite else { return nil }
             return number
+        }
+
+        func currency(_ text: String) -> Int64? {
+            let input = normalizedNumber(text)
+            guard let finite = Double(input), finite.isFinite,
+                  var decimal = Decimal(string: input, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+            var scaled = Decimal()
+            guard NSDecimalMultiplyByPowerOf10(&scaled, &decimal, 4, .bankers) == .noError else { return nil }
+            var rounded = Decimal()
+            NSDecimalRound(&rounded, &scaled, 0, .bankers)
+            guard rounded >= Decimal(Int64.min), rounded <= Decimal(Int64.max) else { return nil }
+            return NSDecimalNumber(decimal: rounded).int64Value
         }
 
         let dateFormats: [DateFormatter]
@@ -157,14 +172,16 @@ enum TableColumnsTypesHelper {
                     if trimmed.isEmpty {
                         vals.append(nil)
                     } else {
-                        if let d = number(trimmed) {
-                            vals.append(d)
+                        let percent = targetType.kind == .percentage && trimmed.hasSuffix("%")
+                        let numericText = percent ? String(trimmed.dropLast()) : trimmed
+                        if let d = number(numericText) {
+                            vals.append(percent ? d / 100 : d)
                         } else {
                             colErrors[r] = "DataFormat.Error: We couldn't convert to Number. Details: \(s)"
                             vals.append(nil)
                         }
                     }
-                case .date(let d), .dateTime(let d):
+                case .date(let d), .dateTime(let d), .duration(let d):
                     vals.append(d)
                 default:
                     colErrors[r] = "DataFormat.Error: We couldn't convert to Number. Details: \(cell.kindName)"
@@ -182,26 +199,27 @@ enum TableColumnsTypesHelper {
                     continue
                 }
                 let cell = MTables.cell(table, row: r, column: colIdx)
+                let converted: Int64?
                 switch cell {
                 case .null:
                     vals.append(nil)
+                    continue
                 case .currency(let c):
-                    vals.append(c)
+                    converted = c
                 case .number(let d):
-                    let scaled = Int64(exactly: (d * 10_000).rounded())
-                    if scaled == nil { colErrors[r] = "DataFormat.Error: We couldn't convert to Currency. Details: \(d)" }
-                    vals.append(scaled)
+                    // String(Double) dùng dấu chấm, độc lập locale nguồn.
+                    var scaled = MRounding.round(d, digits: 4, mode: 4) * 10_000
+                    scaled.round()
+                    converted = Int64(exactly: scaled)
                 case .text(let s):
-                    if let d = number(s), let scaled = Int64(exactly: (d * 10_000).rounded()) {
-                        vals.append(scaled)
-                    } else {
-                        colErrors[r] = "DataFormat.Error: We couldn't convert to Currency. Details: \(s)"
-                        vals.append(nil)
-                    }
+                    converted = currency(s)
                 default:
-                    colErrors[r] = "DataFormat.Error: We couldn't convert to Currency. Details: \(cell.kindName)"
-                    vals.append(nil)
+                    converted = nil
                 }
+                if converted == nil {
+                    colErrors[r] = "DataFormat.Error: " + lt("Không đổi được sang Number.", "We couldn't convert to Number.")
+                }
+                vals.append(converted)
             }
             newColumnData = ColumnBuilder.currency(vals)
 
@@ -235,7 +253,7 @@ enum TableColumnsTypesHelper {
             }
             newColumnData = ColumnBuilder.dateTimes(vals)
 
-        case .datetime, .datetimezone:
+        case .datetime:
             var vals: [Double?] = []
             vals.reserveCapacity(rowCount)
             for r in 0..<rowCount {
@@ -247,7 +265,8 @@ enum TableColumnsTypesHelper {
                 switch cell {
                 case .null:
                     vals.append(nil)
-                case .dateTime(let d), .date(let d):
+                case .dateTime(let d), .date(let d), .time(let d):
+                    // Time chỉ có phần ngày phân số, nên DateTime dùng ngày gốc 1899-12-30.
                     vals.append(d)
                 case .text(let s):
                     if let serial = dateSerial(s) {
@@ -262,6 +281,23 @@ enum TableColumnsTypesHelper {
                 }
             }
             newColumnData = ColumnBuilder.dateTimes(vals)
+
+        case .time, .datetimezone, .duration, .binary:
+            let convert = ColumnTypeFormats.converter(for: targetType.kind, locale: locale)
+            var values: [MValue] = []
+            values.reserveCapacity(rowCount)
+            for row in 0..<rowCount {
+                if row.isMultiple(of: 1024) { try MCancellation.check() }
+                if existingErrors[row] != nil {
+                    values.append(.null)
+                } else if let value = convert(MTables.cell(table, row: row, column: colIdx)) {
+                    values.append(value)
+                } else {
+                    colErrors[row] = ColumnTypeFormats.conversionError(targetType.kind)
+                    values.append(.null)
+                }
+            }
+            newColumnData = try MTables.column(values, type: targetType, name: col.name)
 
         case .text:
             var vals: [String?] = []
@@ -306,6 +342,13 @@ enum TableColumnsTypesHelper {
                     let m = (secs / 60) % 60
                     let s = secs % 60
                     vals.append(String(format: "%04d-%02d-%02d %02d:%02d:%02d", civil.year, civil.month, civil.day, h, m, s))
+                case .time, .dateTimeZone, .duration, .binary:
+                    if case .text(let formatted) = try? ValueText.textFrom(cell) {
+                        vals.append(formatted)
+                    } else {
+                        colErrors[r] = "DataFormat.Error: " + lt("Không đổi được sang Text.", "We couldn't convert to Text.")
+                        vals.append(nil)
+                    }
                 default:
                     vals.append(String(describing: cell))
                 }
@@ -354,6 +397,10 @@ enum TableColumnsTypesHelper {
         let sourceType: MSourceType? = switch targetType.kind {
         case .date: .date
         case .datetime: .dateTime
+        case .time: .time
+        case .datetimezone: .dateTimeZone
+        case .duration: .duration
+        case .binary: .binary
         default: nil
         }
         return TableColumn(name: col.name, data: newColumnData, sourceType: sourceType)

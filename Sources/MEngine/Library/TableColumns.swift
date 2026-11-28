@@ -124,7 +124,11 @@ public enum TableColumnsLibrary {
                     sources.append(colIdx)
                     continue
                 }
-                if table.structured[colIdx] != nil || table.nested[colIdx] != nil {
+                let hasCompoundValues = table.structured[colIdx]?.values.contains { stored in
+                    guard let value = stored as? MValue else { return true }
+                    return MTables.placeholder(value) != nil
+                } ?? false
+                if hasCompoundValues || table.nested[colIdx] != nil {
                     throw MError.expression(lt("Table.TransformColumnTypes: cột '\(col.name)' chứa bản ghi, danh sách hoặc bảng; hãy mở rộng trước khi đổi kiểu", "Table.TransformColumnTypes: column '\(col.name)' contains records, lists or tables; expand it before changing the type"))
                 }
                 sources.append(nil)

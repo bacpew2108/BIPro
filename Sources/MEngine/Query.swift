@@ -92,7 +92,7 @@ public struct MQuery: Sendable, Equatable {
         let plain = !scalars.isEmpty && !MLexer.keywords.contains(name)
             && (scalars[0] == "_" || scalars[0].properties.isAlphabetic)
             && scalars.allSatisfy { $0 == "_" || $0.properties.isAlphabetic || ($0.value >= 48 && $0.value <= 57) }
-        return plain ? name : "#\"\(name.replacingOccurrences(of: "\"", with: "\"\""))\""
+        return plain ? name : "#\(StepFactory.quote(name))"
     }
 
     // MARK: Sửa
@@ -124,12 +124,16 @@ public struct MQuery: Sendable, Equatable {
         if resultName == name { resultName = predecessor ?? steps.first?.name ?? "" }
     }
 
-    /// Đổi tên bước và mọi tham chiếu ở bước sau và ở `in`.
+    /// Đổi tên bước và các tham chiếu tới bước đó, kể cả tham chiếu từ binding nằm trước.
     public mutating func renameStep(at index: Int, to newName: String) {
         guard steps.indices.contains(index) else { return }
         let old = steps[index].name
         steps[index].name = newName
-        for k in (index + 1)..<steps.count where index + 1 < steps.count { steps[k].expression = Self.rewrite(steps[k].expression, from: old, to: newName) }
+        for k in steps.indices where k != index {
+            if (try? MParser.parse(steps[k].expression))?.externalNames.contains(old) == true {
+                steps[k].expression = Self.rewrite(steps[k].expression, from: old, to: newName)
+            }
+        }
         if resultName == old { resultName = newName }
     }
 
@@ -138,10 +142,11 @@ public struct MQuery: Sendable, Equatable {
         rewrite(expression, from: old, to: new)
     }
 
-    /// Thay tham chiếu định danh `old` bằng `new` trong một biểu thức. Tên trường sau `[` không bị đổi.
+    /// Thay tham chiếu định danh `old` bằng `new` trong một biểu thức. Tên trường trong `[...]` không bị đổi.
     static func rewrite(_ expression: String, from old: String, to new: String) -> String {
         guard let tokens = try? MLexer.tokenize(expression) else { return expression }
         let chars = Array(expression.unicodeScalars)
+        let fieldNames = fieldNameTokens(tokens)
         var out = String.UnicodeScalarView()
         var cursor = 0
         for (k, token) in tokens.enumerated() {
@@ -150,13 +155,45 @@ public struct MQuery: Sendable, Equatable {
             case .identifier(let n), .quotedIdentifier(let n): name = n
             default: continue
             }
-            if case .symbol("[") = k > 0 ? tokens[k - 1].kind : .eof { continue }
-            guard name == old else { continue }
+            guard name == old, !fieldNames.contains(k) else { continue }
             out.append(contentsOf: chars[cursor..<token.start])
             out.append(contentsOf: reference(to: new).unicodeScalars)
             cursor = token.end
         }
         out.append(contentsOf: chars[cursor...])
         return String(out)
+    }
+
+    /// Chỉ số các token thuộc tên trường: dãy từ (tên có thể nhiều từ) ngay sau `[`, hoặc sau dấu phẩy nằm trực tiếp trong `[...]`
+    /// (bản ghi, kiểu bản ghi, kiểu bảng).
+    private static func fieldNameTokens(_ tokens: [MToken]) -> Set<Int> {
+        var result: Set<Int> = []
+        var open: [String] = []   // dấu mở đang chờ đóng; `let` cũng tính, vì dấu phẩy của nó không mở tên trường
+        var inName = false
+        for (k, token) in tokens.enumerated() {
+            if inName {
+                switch token.kind {
+                case .identifier, .quotedIdentifier, .number, .symbol("."), .symbol(".."), .symbol("..."):
+                    result.insert(k)
+                    continue
+                case .keyword(let word) where !word.hasPrefix("#"):
+                    continue
+                default:
+                    inName = false
+                }
+            }
+            switch token.kind {
+            case .symbol("["):
+                open.append("[")
+                inName = true
+            case .symbol("{"): open.append("{")
+            case .symbol("("): open.append("(")
+            case .keyword("let"): open.append("let")
+            case .symbol("]"), .symbol("}"), .symbol(")"), .keyword("in"): _ = open.popLast()
+            case .symbol(","): inName = open.last == "["
+            default: break
+            }
+        }
+        return result
     }
 }

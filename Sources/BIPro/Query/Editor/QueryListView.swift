@@ -6,6 +6,8 @@ struct QueryListView: View {
     var scrollable: Bool = true
     /// Phase J: nút `<` thu gọn khung Queries thành dải hẹp, như Power BI.
     @Binding var collapsed: Bool
+    /// B-F1: thông báo người dùng vừa bấm trong khung Queries để bỏ tiêu điểm lưới.
+    var onInteract: () -> Void = {}
 
     @State private var renamingQueryID: UUID? = nil
     @State private var renameText: String = ""
@@ -87,7 +89,12 @@ struct QueryListView: View {
             }
         }
         .frame(width: 180)
-        .background(DS.Palette.chrome)
+        .background(
+            DS.Palette.chrome
+                .onTapGesture {   // biHover-exempt: vùng trống khung truy vấn, bỏ tiêu điểm lưới
+                    onInteract()
+                }
+        )
     }
 
     private var header: some View {
@@ -155,6 +162,7 @@ struct QueryListView: View {
         .contentShape(Rectangle())
         .biHover(.row)
         .onTapGesture {
+            onInteract()
             state.selectQuery(query.id)
         }
         .contextMenu {

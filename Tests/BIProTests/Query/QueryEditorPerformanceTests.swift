@@ -38,8 +38,9 @@ struct QueryEditorPerformanceTests {
 
     @Test func chuyenBuocApplyStepsDuoi500ms() async throws {
         let state = QueryEditorState()
+        let missingCSV = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-perf-\(UUID()).csv").path
         state.addQuery(from: LoadedTable(name: "Big", data: try millionRows(),
-                                         origin: LoadedOrigin(kind: .csv, location: "/khong/co/big.csv", itemName: "Big", itemKind: .file)))
+                                         origin: LoadedOrigin(kind: .csv, location: missingCSV, itemName: "Big", itemKind: .file)))
         await state.refresh()
         #expect(state.preview?.rowCount == 1000)
 
@@ -61,18 +62,29 @@ struct QueryEditorPerformanceTests {
         }
         for (label, t) in addTimes { print("BENCHMARK QE 1M [thêm bước \(label)]: \(String(format: "%.3f", t)) s") }
 
-        // Chuyển qua lại giữa các bước đã tính: SC-003 < 500 ms mỗi lần.
-        let steps = try #require(state.selectedQuery?.steps.count)
+        let query = try #require(state.selectedQuery)
+        let lastSourceIndex = query.lockedStepCount - 1
+        try #require(query.steps.indices.contains(lastSourceIndex))
+        // Các bước nguồn trước bảng đã lưu cần đọc CSV. Fixture này chỉ có bảng đã nạp sẵn.
+        for index in 0..<lastSourceIndex {
+            state.selectStep(index)
+            await state.refresh()
+            #expect(state.preview == nil)
+            #expect(state.errorMessage?.contains(missingCSV) == true, "bước \(query.steps[index].name)")
+        }
+
+        // Chuyển qua lại giữa bảng đã lưu và bốn bước đã tính: SC-003 < 500 ms mỗi lần.
         var worst = 0.0
         for round in 0..<3 {
-            for index in (0..<steps).reversed() {
+            for index in (lastSourceIndex..<query.steps.count).reversed() {
                 let t = await seconds {
                     state.selectStep(index)
                     await state.refresh()
                 }
                 worst = max(worst, t)
-                #expect(state.preview != nil && state.errorMessage == nil)
-                #expect(t < 0.5, "vòng \(round), bước \(index): \(t) s")
+                #expect(state.preview != nil && state.errorMessage == nil,
+                        "vòng \(round), bước \(query.steps[index].name): \(state.errorMessage ?? "")")
+                #expect(t < 0.5, "vòng \(round), bước \(query.steps[index].name): \(t) s")
             }
         }
         print("BENCHMARK QE 1M [chuyển bước, tệ nhất]: \(String(format: "%.3f", worst)) s")

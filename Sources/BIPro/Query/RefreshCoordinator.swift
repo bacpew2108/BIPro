@@ -165,7 +165,7 @@ enum RefreshCoordinator {
                 summary.succeeded += 1
 
             case .failure(let error):
-                let detail = (error as? MError)?.localizedDescription ?? String(describing: error)
+                let detail = (error as? MError)?.message ?? String(describing: error)
                 items[idx].status = .failed(reason: detail)
                 progress?.updateStatus(table: tableName, .failed(reason: detail))
                 summary.failed += 1

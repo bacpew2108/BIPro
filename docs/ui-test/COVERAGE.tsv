@@ -313,8 +313,10 @@ shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:�
 shortcut	cmd+.	Query/QueryResultsView.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+.	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
 shortcut	cmd+return	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
-shortcut	cmd+z	Query/Editor/AppliedStepsView.swift	covered	code	UI-PQ-005	state:⌘Z removes added step	
-shortcut	cmd+shift+z	Query/Editor/AppliedStepsView.swift	covered	code	UI-PQ-005	state:⇧⌘Z restores step	
+shortcut	cmd+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⌘Z removes added step even with Query Settings closed; preserves text input undo	
+shortcut	cmd+shift+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⇧⌘Z restores step even with Query Settings closed	
+shortcut	delete	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-K1-002	state:Delete removes selected columns	
+shortcut	cmd+c	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-K1-002	content:⌘C copies selected columns as TSV	
 shortcut	leftArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích visual sang trái	
 shortcut	rightArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích sang phải; ⇧ nhích bước lớn	
 shortcut	upArrow	Report/ReportCanvas.swift	covered	code	UI-KEY-006	state:nhích lên	
@@ -555,7 +557,7 @@ pqribbon	view.columnQuality	view	covered	code	UI-J-011	state:nút có mặt ở 
 pqribbon	view.columnDistribution	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	view.columnProfile	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	view.alwaysAllow	view	disabled-by-design	code	UI-J-012	tooltip:Query parameters are not yet supported in BI Pro	
-pqribbon	view.goToColumn	view	disabled-by-design	code	UI-J-012	tooltip:Go to Column is not yet supported in BI Pro	
+pqribbon	view.goToColumn	view	covered	code	UI-K1-003	dialog:Go to Column opens, searches, and selects column	
 pqribbon	view.advancedEditor	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	view.queryDependencies	view	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	
 pqribbon	tools.diagnoseStep	tools	disabled-by-design	code	UI-J-012	tooltip:Query diagnostics are not yet supported in BI Pro	

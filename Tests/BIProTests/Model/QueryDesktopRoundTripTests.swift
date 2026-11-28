@@ -113,7 +113,7 @@ struct QueryDesktopRoundTripTests {
         #expect(partitions["PQDependent"] == dependent.source)
         let steps = try MQuery.parse(try #require(partitions["PQSource"])).steps
         #expect(steps.map(\.name) == ["Source", "Typed ID", "Removed Other Columns", "Reordered Columns",
-                                     "Changed Type", "Duplicated Column", "Kept First Rows"])
+                                     "Changed Type with Locale", "Duplicated Column", "Kept First Rows"])
 
         try exportFixtures([baseline, updated])
     }

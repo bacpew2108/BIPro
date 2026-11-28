@@ -1,4 +1,16 @@
+import MEngine
 import SwiftUI
+
+/// Nhãn hiển thị cho bước trong Applied Steps (B-F9): bước điều hướng đi vào một phần tử (`prev{…}[…]`) hiện "Navigation" như Desktop,
+/// giữ nguyên tên binding M ở `step.name`. Bước khác hiện tên của nó, gồm các bước JSON cũng mang `kind == "navigation"`
+/// (`Converted to Table`, `Expanded …`). Đổi tên bước thì `kind` không còn là điều hướng.
+public enum AppliedStepsDisplay {
+    public static func stepTitle(for step: QueryStep) -> String {
+        guard step.kind == StepKind.navigation,
+              case .fieldAccess(.itemAccess, _, _)? = try? MParser.parse(step.expression) else { return step.name }
+        return "Navigation"
+    }
+}
 
 struct AppliedStepsView: View {
     let state: QueryEditorState
@@ -6,6 +18,8 @@ struct AppliedStepsView: View {
     var scrollable: Bool = true
     /// Phase J: ✕ đóng khung Query Settings (mở lại ở tab View), như Power BI.
     var onClose: () -> Void = {}
+    /// B-F1: thông báo người dùng vừa bấm trong khung Applied Steps để bỏ tiêu điểm lưới.
+    var onInteract: () -> Void = {}
 
     @State private var queryNameText: String = ""
     @State private var queryNameError: String? = nil
@@ -44,7 +58,12 @@ struct AppliedStepsView: View {
                 .hairline(.top)
         }
         .frame(width: 220)
-        .background(DS.Palette.chrome)
+        .background(
+            DS.Palette.chrome
+                .onTapGesture {   // biHover-exempt: vùng trống khung bước, bỏ tiêu điểm lưới
+                    onInteract()
+                }
+        )
         .sheet(isPresented: Binding(get: { editingEnterData != nil }, set: { if !$0 { editingEnterData = nil } })) {
             if let table = editingEnterData {
                 EnterDataView(table: table, mode: .edit, onCommit: { edited in
@@ -175,7 +194,7 @@ struct AppliedStepsView: View {
                 if let query = currentQuery {
                     VStack(spacing: 2) {
                         ForEach(query.steps.indices, id: \.self) { idx in
-                            stepRow(step: query.steps[idx], index: idx, lockedCount: query.lockedStepCount)
+                            stepRow(step: query.steps[idx], index: idx, editability: state.stepEditability(at: idx))
                         }
                     }
                 }
@@ -184,18 +203,19 @@ struct AppliedStepsView: View {
         .padding(12)
     }
 
-    private func stepRow(step: QueryStep, index: Int, lockedCount: Int) -> some View {
+    private func stepRow(step: QueryStep, index: Int, editability: StepEditability) -> some View {
         let isSelected = index == state.selectedStepIndex
-        let isLocked = index < lockedCount
+        let lockReason = StepEditabilityDisplay.lockReason(editability)
+        let isLocked = lockReason != nil
         let error = state.stepErrors[step.name]
 
         return HStack(spacing: 8) {
             // Icon
-            if isLocked {
+            if let lockReason {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(isSelected ? Color.white.opacity(0.8) : DS.Palette.tertiaryLabel)
-                    .help(bi("Bước do nguồn tạo, chưa sửa được", "Source-generated step, cannot be edited"))
+                    .help(lockReason)
             } else if scrollable, let enterData = state.enterDataSource(at: index) {
                 // Enter Data (VM-F11a, ảnh a7): bánh răng bước Source mở lại hộp "Tạo bảng" (OK / Huỷ, không có ô Tên).
                 Button { editingEnterData = enterData } label: {
@@ -219,7 +239,7 @@ struct AppliedStepsView: View {
                 .textFieldStyle(.plain)
                 .font(DS.Typeface.body)
             } else {
-                Text(step.name)
+                Text(AppliedStepsDisplay.stepTitle(for: step))
                     .font(isSelected ? DS.Typeface.headlineSmall : DS.Typeface.body)
                     .foregroundStyle(isSelected ? .white : DS.Palette.label)
                     .lineLimit(1)
@@ -238,6 +258,7 @@ struct AppliedStepsView: View {
             // Delete button on selected unlocked step
             if isSelected && !isLocked {
                 Button {
+                    onInteract()
                     if let reason = state.deleteStep(at: index) {
                         noticeMessage = reason
                     } else {
@@ -261,7 +282,9 @@ struct AppliedStepsView: View {
             .strokeBorder(isSelected ? Color.clear : DS.Palette.separator))
         .contentShape(Rectangle())
         .biHover(.row)
+        .help(lockReason ?? "")
         .onTapGesture {
+            onInteract()
             state.selectStep(index)
         }
         .contextMenu {
@@ -312,7 +335,7 @@ struct AppliedStepsView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canUndo)
-            .keyboardShortcut("z", modifiers: .command)
+            .help(bi("Hoàn tác (⌘Z)", "Undo (⌘Z)"))
 
             Button {
                 state.redo()
@@ -325,7 +348,7 @@ struct AppliedStepsView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(!state.canRedo)
-            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .help(bi("Làm lại (⇧⌘Z)", "Redo (⇧⌘Z)"))
 
             Spacer(minLength: 0)
         }

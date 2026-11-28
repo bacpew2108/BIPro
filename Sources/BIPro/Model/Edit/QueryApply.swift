@@ -19,15 +19,23 @@ extension QueryEditorState {
     /// Áp dụng mọi truy vấn vào mô hình. Trả lý do (tiếng Việt) khi bị từ chối hoặc có truy vấn lỗi (không đổi gì), `nil` khi xong.
     @MainActor
     func closeAndApply(to editor: ModelEditor, existingTableNames: Set<String>) async -> String? {
+        let pendingQueries = queries
+        let parameters = parameterNames
+        let reserved = Set(parameters.map { $0.lowercased() })
+        if let conflict = pendingQueries.first(where: { reserved.contains($0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }) {
+            return biN("Truy vấn \"\(conflict.name)\" trùng tên tham số.", "Query \"\(conflict.name)\" has the same name as a parameter.")
+        }
         var taken = existingTableNames
-        for query in queries { if let name = query.loadedTableName { taken.remove(name) } }
+        for query in pendingQueries { if let name = query.loadedTableName { taken.remove(name) } }
+        taken.formUnion(parameters)
         var loadedTables: [LoadedTable] = []
         var drops: [ModelEdit] = []
         var queryEdits: [ModelEdit] = []
         var updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)] = [:]
+        var results: [UUID: TableData] = [:]
         let replayed = queriesWithChangedDependencies()
 
-        for query in queries {
+        for query in pendingQueries {
             // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại hoặc đổi tên (tắt nạp thì ghi lại bên dưới).
             if let saved = query.savedQueryName, query.enableLoad || saved != query.name { drops.append(.dropQuery(name: saved)) }
             if !query.enableLoad {
@@ -40,18 +48,25 @@ extension QueryEditorState {
             }
             guard query.isModified || query.savedQueryName != nil || replayed.contains(query.name) else { continue }
             let data: TableData
-            do { data = try await evaluateFull(query, replaying: replayed) } catch {
-                return biN("Truy vấn \"\(query.name)\" lỗi: \(message(for: error, in: query))", "Query \"\(query.name)\" has an error: \(message(for: error, in: query))")
-            }
+            do { data = try await evaluateFull(query, replaying: replayed) } catch { return applyError(error, query: query) }
             let name = query.loadedTableName ?? TableNaming.uniqueName(query.name, taken: taken)
             taken.insert(name)
             loadedTables.append(LoadedTable(name: name, queryName: query.name, data: data,
                                             status: query.loadedTableName == nil ? .new : .replaced, queryText: query.source))
             updates[query.id] = (name, query.source, nil)
+            results[query.id] = data
+        }
+        guard queries == pendingQueries, !Task.isCancelled else {
+            return biN("Bản nháp đã thay đổi hoặc Apply đã bị huỷ.", "The draft changed or Apply was cancelled.")
         }
         let edits = drops + TableLoader.edits(for: loadedTables) + queryEdits
         if let reason = editor.apply(edits) { return reason }
-        markApplied(updates, replayed: replayed)
+        markApplied(updates, results: results)
         return nil
+    }
+
+    private func applyError(_ error: Error, query: QueryModel) -> String {
+        let detail = message(for: error, in: query)
+        return biN("Truy vấn \"\(query.name)\" lỗi: \(detail)", "Query \"\(query.name)\" has an error: \(detail)")
     }
 }

@@ -2,12 +2,10 @@ import SwiftUI
 
 struct AdvancedEditorContent: View {
     let queryName: String
-    @State private var sourceText: String
+    @State private var model: AdvancedEditorModel
     var scrollable: Bool = true
     let onApply: (String) -> String?
     let onCancel: () -> Void
-
-    @State private var errorMessage: String? = nil
 
     init(
         queryName: String,
@@ -17,10 +15,17 @@ struct AdvancedEditorContent: View {
         onCancel: @escaping () -> Void
     ) {
         self.queryName = queryName
-        self._sourceText = State(initialValue: initialSource)
+        self._model = State(initialValue: AdvancedEditorModel(initialSource: initialSource))
         self.scrollable = scrollable
         self.onApply = onApply
         self.onCancel = onCancel
+    }
+
+    private var sourceBinding: Binding<String> {
+        Binding(
+            get: { model.sourceText },
+            set: { model.updateSource($0) }
+        )
     }
 
     var body: some View {
@@ -46,11 +51,11 @@ struct AdvancedEditorContent: View {
             // Editor body
             Group {
                 if scrollable {
-                    PlainCodeEditor(text: $sourceText, fontSize: 12)
+                    PlainCodeEditor(text: sourceBinding, fontSize: 12)
                         .padding(12)
                 } else {
                     // Non-scrollable for ImageRenderer
-                    Text(sourceText)
+                    Text(model.sourceText)
                         .font(DS.Typeface.monoMedium)
                         .foregroundStyle(DS.Palette.label)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -62,26 +67,29 @@ struct AdvancedEditorContent: View {
 
             // Status bar
             HStack(spacing: 6) {
-                if let error = errorMessage {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(DS.Palette.danger)
-                    Text(error)
-                        .font(DS.Typeface.labelSmall)
-                        .foregroundStyle(DS.Palette.danger)
-                        .lineLimit(2)
-                } else {
+                if model.showsNoSyntaxErrorsBadge {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(DS.Palette.success)
                     Text(bi("Không có lỗi cú pháp", "No syntax errors"))
                         .font(DS.Typeface.labelSmall)
                         .foregroundStyle(DS.Palette.success)
+                        .axID(AXID.pqAdvanced("status"))
+                } else if let error = model.displayedError {
+                    let isEmpty = model.applyError == nil && model.status == .empty
+                    Image(systemName: isEmpty ? "info.circle.fill" : "exclamationmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(isEmpty ? DS.Palette.warning : DS.Palette.danger)
+                    Text(error)
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(isEmpty ? DS.Palette.warning : DS.Palette.danger)
+                        .lineLimit(2)
+                        .axID(AXID.pqAdvanced("status"))
                 }
                 Spacer()
             }
             .padding(.horizontal, 16)
-            .frame(height: 28)
+            .frame(height: 30)
             .background(DS.Palette.chrome)
             .hairline(.top)
 
@@ -94,17 +102,20 @@ struct AdvancedEditorContent: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .keyboardShortcut(.cancelAction)
+                .axID(AXID.pqAdvanced("cancel"))
 
                 Button(bi("Xong", "Done")) {
-                    if let err = onApply(sourceText) {
-                        errorMessage = err
+                    _ = model.validateNow()
+                    if let err = onApply(model.sourceText) {
+                        model.applyError = err
                     } else {
-                        errorMessage = nil
+                        model.applyError = nil
                         onCancel()
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
+                .axID(AXID.pqAdvanced("done"))
             }
             .padding(.horizontal, 16)
             .frame(height: 48)
