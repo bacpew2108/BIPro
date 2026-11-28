@@ -63,6 +63,7 @@ final class ColumnFilterModel {
     private(set) var selectedIDs: Set<Int>
     var searchText: String = ""
     private(set) var completeness: ColumnFilterCompleteness
+    private(set) var hasLoadedMore: Bool = false
     private(set) var isLoadingMore: Bool = false
     private(set) var loadMoreError: String? = nil
 
@@ -162,27 +163,32 @@ final class ColumnFilterModel {
             options.compactMap { opt in opt.count.map { (Self.literalKey(opt.literal), $0) } },
             uniquingKeysWith: { first, _ in first }
         )
-        let dateOnly = sourceType == .date
         var seen = Set<String>()
-        var rebuilt: [ColumnFilterOption] = []
-        var newSelected = Set<Int>()
+        var rawOptions: [ColumnFilterOption] = []
 
         for value in loaded.values {
-            guard let literal = MLiteral(value, dateOnly: dateOnly) else { continue }
+            guard let literal = MLiteral(value, sourceType: sourceType) else { continue }
             let key = Self.literalKey(literal)
             guard seen.insert(key).inserted else { continue }
-            let idx = rebuilt.count
             let label = Self.displayLabel(for: value, sourceType: sourceType)
-            rebuilt.append(ColumnFilterOption(id: idx, label: label, literal: literal, count: existingCounts[key]))
-            if !uncheckedLiterals.contains(key) {
-                newSelected.insert(idx)
+            rawOptions.append(ColumnFilterOption(id: rawOptions.count, label: label, literal: literal, count: existingCounts[key]))
+        }
+
+        let sorted = Self.sortOptions(rawOptions)
+        var newSelected = Set<Int>()
+        for option in sorted {
+            if !uncheckedLiterals.contains(Self.literalKey(option.literal)) {
+                newSelected.insert(option.id)
             }
         }
 
-        options = rebuilt
+        options = sorted
         selectedIDs = newSelected
-        if !loaded.isComplete || rebuilt.count >= distinctLimit {
+        hasLoadedMore = true
+        if sorted.count >= distinctLimit || loaded.values.count >= distinctLimit {
             completeness = .distinctLimitReached(limit: distinctLimit)
+        } else if !loaded.isComplete {
+            completeness = .previewMayBeIncomplete
         } else {
             completeness = .complete
         }
@@ -224,7 +230,6 @@ final class ColumnFilterModel {
 
     static func previewOptions(from table: TableData, columnIndex: Int) -> (options: [ColumnFilterOption], hasErrors: Bool) {
         let sourceType = table.columns[columnIndex].sourceType
-        let dateOnly = sourceType == .date
         var counts: [StoredValue: Int] = [:]
         var ordered: [StoredValue] = []
         var hasErrors = false
@@ -241,36 +246,115 @@ final class ColumnFilterModel {
 
         var out: [ColumnFilterOption] = []
         for value in ordered {
-            guard let literal = MLiteral(value, dateOnly: dateOnly), let count = counts[value] else { continue }
+            guard let literal = MLiteral(value, sourceType: sourceType), let count = counts[value] else { continue }
             let label = displayLabel(for: value, sourceType: sourceType)
             out.append(ColumnFilterOption(id: out.count, label: label, literal: literal, count: count))
         }
-        return (out, hasErrors)
+        return (sortOptions(out), hasErrors)
     }
 
-    /// Kiểm tra xem bước đang chọn có phải bước sắp xếp hay lọc của riêng cột này không (khớp quan sát W0).
+    /// Xếp danh sách giá trị tăng dần theo kiểu cột như Desktop: `(null)` rồi `(blank)` ở đầu (B-F7).
+    static func sortOptions(_ options: [ColumnFilterOption]) -> [ColumnFilterOption] {
+        let sorted = options.sorted { lhs, rhs in
+            compareOptions(lhs, rhs)
+        }
+        return sorted.enumerated().map { idx, opt in
+            ColumnFilterOption(id: idx, label: opt.label, literal: opt.literal, count: opt.count)
+        }
+    }
+
+    private static func compareOptions(_ lhs: ColumnFilterOption, _ rhs: ColumnFilterOption) -> Bool {
+        let lRank = sortBucketRank(lhs.literal)
+        let rRank = sortBucketRank(rhs.literal)
+        if lRank != rRank { return lRank < rRank }
+
+        switch (lhs.literal, rhs.literal) {
+        case (.null, .null):
+            return false
+        case (.logical(let a), .logical(let b)):
+            return !a && b
+        case (.number(let a), .number(let b)):
+            return a != b ? a < b : lhs.label < rhs.label
+        case (.date(let a), .date(let b)),
+             (.dateTime(let a), .dateTime(let b)),
+             (.time(let a), .time(let b)),
+             (.duration(let a), .duration(let b)):
+            return a != b ? a < b : lhs.label < rhs.label
+        case (.dateTimeZone(let s1, let o1), .dateTimeZone(let s2, let o2)):
+            let utc1 = s1 - Double(o1) / 1440.0
+            let utc2 = s2 - Double(o2) / 1440.0
+            if utc1 != utc2 { return utc1 < utc2 }
+            if o1 != o2 { return o1 < o2 }
+            return s1 != s2 ? s1 < s2 : lhs.label < rhs.label
+        case (.text(let a), .text(let b)):
+            let cmp = a.localizedCaseInsensitiveCompare(b)
+            if cmp != .orderedSame { return cmp == .orderedAscending }
+            return a < b
+        default:
+            let lt = literalTypeRank(lhs.literal)
+            let rt = literalTypeRank(rhs.literal)
+            if lt != rt { return lt < rt }
+            return lhs.label < rhs.label
+        }
+    }
+
+    private static func sortBucketRank(_ literal: MLiteral) -> Int {
+        switch literal {
+        case .null: 0
+        case .text(""): 1
+        default: 2
+        }
+    }
+
+    private static func literalTypeRank(_ literal: MLiteral) -> Int {
+        switch literal {
+        case .null: 0
+        case .logical: 1
+        case .number: 2
+        case .date: 3
+        case .dateTime: 4
+        case .time: 5
+        case .duration: 6
+        case .dateTimeZone: 7
+        case .text: 8
+        }
+    }
+
+    /// Kiểm tra xem bước đang chọn có phải bước sắp xếp hay lọc của riêng cột này không (khớp quan sát W0, B-F5).
     static func detectStepState(stepExpression: String?, columnName: String) -> (hasSort: Bool, hasFilter: Bool) {
         guard let expr = stepExpression?.trimmingCharacters(in: .whitespacesAndNewlines), !expr.isEmpty else {
             return (false, false)
         }
-        let escapedCol = columnName.replacingOccurrences(of: "\"", with: "\"\"")
-        let isSort = expr.hasPrefix("Table.Sort(") && expr.contains("\"\(escapedCol)\"")
-        let isFilter = expr.hasPrefix("Table.SelectRows(") && expr.contains("[\(columnName)]")
+        let quotedCol = StepFactory.quote(columnName)
+        let isSort = expr.hasPrefix("Table.Sort(") && expr.contains(quotedCol)
+        let isFilter = expr.hasPrefix("Table.SelectRows(")
+            && (expr.contains("[\(columnName)]") || expr.contains("[#\(quotedCol)]"))
         return (isSort, isFilter)
     }
 
-    static func filterSubmenuTitle(for daxType: DAXType) -> Bilingual {
+    static func filterSubmenuTitle(for daxType: DAXType, sourceType: MSourceType? = nil) -> Bilingual {
+        switch sourceType {
+        case .time: return Bilingual(vi: "Bộ lọc giờ", en: "Time Filters")
+        case .duration: return Bilingual(vi: "Bộ lọc khoảng thời gian", en: "Duration Filters")
+        case .dateTimeZone: return Bilingual(vi: "Bộ lọc ngày", en: "Date Filters")
+        default: break
+        }
         switch daxType {
-        case .string: Bilingual(vi: "Bộ lọc văn bản", en: "Text Filters")
-        case .integer, .double, .currency: Bilingual(vi: "Bộ lọc số", en: "Number Filters")
-        case .dateTime: Bilingual(vi: "Bộ lọc ngày", en: "Date Filters")
-        case .boolean: Bilingual(vi: "Bộ lọc Đúng-Sai", en: "Boolean Filters")
+        case .string: return Bilingual(vi: "Bộ lọc văn bản", en: "Text Filters")
+        case .integer, .double, .currency: return Bilingual(vi: "Bộ lọc số", en: "Number Filters")
+        case .dateTime: return Bilingual(vi: "Bộ lọc ngày", en: "Date Filters")
+        case .boolean: return Bilingual(vi: "Bộ lọc Đúng-Sai", en: "Boolean Filters")
         }
     }
 
-    static func filterSubmenuEntries(for daxType: DAXType) -> [ColumnFilterOperatorMenuEntry] {
+    static func filterSubmenuEntries(for daxType: DAXType, sourceType: MSourceType? = nil) -> [ColumnFilterOperatorMenuEntry] {
         func b(_ vi: String, _ en: String) -> Bilingual { Bilingual(vi: vi, en: en) }
-        switch daxType {
+        let effectiveType: DAXType = switch sourceType {
+        case .time, .dateTimeZone: .dateTime
+        case .duration: .double
+        default: daxType
+        }
+        switch effectiveType {
         case .string:
             return [
                 ColumnFilterOperatorMenuEntry(id: "equals", title: b("Bằng…", "Equals…"), initialOperator: .equals),

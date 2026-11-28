@@ -96,10 +96,29 @@ struct QueryCommandPopoverView: View {
         }
     }
 
-    private var currentContext: QueryRibbonContext {
+    /// Dựng ngữ cảnh lệnh giữ đủ `columnSourceTypes` và `dateColumns` để Replace Values / Replace Errors
+    /// trên cột Date sinh `#date(...)` thay vì `#datetime(...)` (B-F8).
+    static func makeContext(
+        selectedColumns: [String],
+        columnTypes: [String: DAXType],
+        columnSourceTypes: [String: MSourceType] = [:],
+        allColumns: [String]
+    ) -> QueryRibbonContext {
         var ctx = QueryRibbonContext(
             selectedColumns: selectedColumns,
             columnTypes: columnTypes,
+            allColumns: allColumns
+        )
+        ctx.columnSourceTypes = columnSourceTypes
+        ctx.dateColumns = Set(columnSourceTypes.compactMap { $0.value == .date ? $0.key : nil })
+        return ctx
+    }
+
+    private var currentContext: QueryRibbonContext {
+        var ctx = Self.makeContext(
+            selectedColumns: selectedColumns,
+            columnTypes: columnTypes,
+            columnSourceTypes: columnSourceTypes,
             allColumns: allColumns
         )
         switch type {

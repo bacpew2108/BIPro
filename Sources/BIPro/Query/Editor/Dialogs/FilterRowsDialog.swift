@@ -132,11 +132,11 @@ struct FilterRowsDialog: View {
                 .foregroundStyle(DS.Palette.secondaryLabel)
 
             // Clause 1
-            if model.rows.indices.contains(0) {
+            if let firstRow = model.rows.first {
                 HStack(spacing: 8) {
-                    operatorPicker(rowIndex: 0, allowNone: false)
+                    operatorPicker(row: firstRow, allowNone: false)
                         .frame(width: 210)
-                    valueInput(rowIndex: 0)
+                    valueInput(row: firstRow, axIndex: 0)
                 }
             }
 
@@ -153,11 +153,12 @@ struct FilterRowsDialog: View {
             .padding(.vertical, 2)
 
             // Clause 2 (optional)
-            if model.rows.indices.contains(1) {
+            if model.rows.count >= 2 {
+                let secondRow = model.rows[1]
                 HStack(spacing: 8) {
-                    operatorPicker(rowIndex: 1, allowNone: true)
+                    operatorPicker(row: secondRow, allowNone: true)
                         .frame(width: 210)
-                    valueInput(rowIndex: 1)
+                    valueInput(row: secondRow, axIndex: 1)
                 }
             }
         }
@@ -217,30 +218,31 @@ struct FilterRowsDialog: View {
 
     private var advancedRowsStack: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(model.rows.indices, id: \.self) { idx in
+            ForEach(model.rows) { row in
+                let idx = model.index(of: row.id) ?? 0
                 HStack(spacing: 8) {
                     // And/Or (row 0 blank like Desktop)
                     if idx == 0 {
                         Text("")
                             .frame(width: 76, alignment: .leading)
                     } else {
-                        joinPicker(rowIndex: idx)
+                        joinPicker(row: row)
                             .frame(width: 76)
                     }
 
                     // Column picker
-                    columnPicker(rowIndex: idx)
+                    columnPicker(row: row)
                         .frame(width: 136)
 
                     // Operator picker
-                    operatorPicker(rowIndex: idx, allowNone: false)
+                    operatorPicker(row: row, allowNone: false)
                         .frame(width: 208)
 
                     // Value input
-                    valueInput(rowIndex: idx)
+                    valueInput(row: row, axIndex: idx)
 
                     // Row actions menu (...)
-                    rowActionMenu(rowIndex: idx)
+                    rowActionMenu(row: row)
                         .frame(width: 26)
                 }
             }
@@ -289,28 +291,29 @@ struct FilterRowsDialog: View {
     }
 
     @ViewBuilder
-    private func joinPicker(rowIndex: Int) -> some View {
+    private func joinPicker(row: FilterClauseRow) -> some View {
+        let currentJoin = model.row(id: row.id)?.join ?? row.join
         if scrollable {
             Picker("", selection: Binding(
-                get: { model.rows[rowIndex].join },
-                set: { model.rows[rowIndex].join = $0 }
+                get: { model.row(id: row.id)?.join ?? row.join },
+                set: { model.setJoin($0, for: row.id) }
             )) {
                 Text(bi("Và", "And")).tag(FilterJoin.and)
                 Text(bi("Hoặc", "Or")).tag(FilterJoin.or)
             }
             .labelsHidden()
         } else {
-            staticDropdownBox(model.rows[rowIndex].join == .and ? bi("Và", "And") : bi("Hoặc", "Or"))
+            staticDropdownBox(currentJoin == .and ? bi("Và", "And") : bi("Hoặc", "Or"))
         }
     }
 
     @ViewBuilder
-    private func columnPicker(rowIndex: Int) -> some View {
-        let current = model.rows[rowIndex].column
+    private func columnPicker(row: FilterClauseRow) -> some View {
+        let current = model.row(id: row.id)?.column ?? row.column
         if scrollable {
             Picker("", selection: Binding(
-                get: { model.rows[rowIndex].column },
-                set: { model.setColumn($0, at: rowIndex) }
+                get: { model.row(id: row.id)?.column ?? row.column },
+                set: { model.setColumn($0, for: row.id) }
             )) {
                 ForEach(model.columns) { col in
                     Text(col.name).tag(col.name)
@@ -323,16 +326,17 @@ struct FilterRowsDialog: View {
     }
 
     @ViewBuilder
-    private func operatorPicker(rowIndex: Int, allowNone: Bool) -> some View {
-        let colName = model.rows[rowIndex].column
+    private func operatorPicker(row: FilterClauseRow, allowNone: Bool) -> some View {
+        let currentRow = model.row(id: row.id) ?? row
+        let colName = currentRow.column
         let ops = model.operators(for: colName)
-        let currentOp = model.rows[rowIndex].op
+        let currentOp = currentRow.op
         let currentLabel = currentOp.map { model.operatorTitle($0, for: colName).localized } ?? bi("(Không chọn)", "(None)")
 
         if scrollable {
             Picker("", selection: Binding(
-                get: { model.rows[rowIndex].op },
-                set: { model.rows[rowIndex].op = $0 }
+                get: { model.row(id: row.id)?.op ?? row.op },
+                set: { model.setOperator($0, for: row.id) }
             )) {
                 if allowNone {
                     Text(bi("(Không chọn)", "(None)")).tag(Optional<FilterOperator>.none)
@@ -348,8 +352,9 @@ struct FilterRowsDialog: View {
     }
 
     @ViewBuilder
-    private func valueInput(rowIndex: Int) -> some View {
-        let colName = model.rows[rowIndex].column
+    private func valueInput(row: FilterClauseRow, axIndex: Int) -> some View {
+        let currentRow = model.row(id: row.id) ?? row
+        let colName = currentRow.column
         let placeholder = model.valuePlaceholder(for: colName)
         let suggestions = model.meta(for: colName)?.suggestions ?? []
 
@@ -358,15 +363,15 @@ struct FilterRowsDialog: View {
                 TextField(
                     placeholder,
                     text: Binding(
-                        get: { model.rows[rowIndex].valueText },
-                        set: { model.rows[rowIndex].valueText = $0 }
+                        get: { model.row(id: row.id)?.valueText ?? row.valueText },
+                        set: { model.setValueText($0, for: row.id) }
                     )
                 )
                 .textFieldStyle(.plain)
                 .font(DS.Typeface.bodySmall)
-                .axID(AXID.pqFilterRows("value.\(rowIndex)"))
+                .axID(AXID.pqFilterRows("value.\(axIndex)"))
             } else {
-                let text = model.rows[rowIndex].valueText
+                let text = currentRow.valueText
                 Text(text.isEmpty ? placeholder : text)
                     .font(DS.Typeface.bodySmall)
                     .foregroundStyle(text.isEmpty ? DS.Palette.tertiaryLabel : DS.Palette.label)
@@ -378,7 +383,7 @@ struct FilterRowsDialog: View {
                 Menu {
                     ForEach(suggestions.prefix(30), id: \.self) { sample in
                         Button(sample) {
-                            model.rows[rowIndex].valueText = sample
+                            model.setValueText(sample, for: row.id)
                         }
                     }
                 } label: {
@@ -400,19 +405,20 @@ struct FilterRowsDialog: View {
     }
 
     @ViewBuilder
-    private func rowActionMenu(rowIndex: Int) -> some View {
-        let canMoveUp = rowIndex > 0
-        let canMoveDown = rowIndex + 1 < model.rows.count
-        let canDelete = model.rows.count > 1
+    private func rowActionMenu(row: FilterClauseRow) -> some View {
+        let idx = model.index(of: row.id)
+        let canMoveUp = (idx ?? 0) > 0
+        let canMoveDown = idx.map { $0 + 1 < model.rows.count } ?? false
+        let canDelete = idx != nil && model.rows.count > 1
 
         if scrollable {
             Menu {
-                Button(bi("Chuyển lên", "Move Up")) { model.moveClauseUp(at: rowIndex) }
+                Button(bi("Chuyển lên", "Move Up")) { model.moveClauseUp(id: row.id) }
                     .disabled(!canMoveUp)
-                Button(bi("Chuyển xuống", "Move Down")) { model.moveClauseDown(at: rowIndex) }
+                Button(bi("Chuyển xuống", "Move Down")) { model.moveClauseDown(id: row.id) }
                     .disabled(!canMoveDown)
                 Divider()
-                Button(bi("Xoá điều kiện", "Delete")) { model.removeClause(at: rowIndex) }
+                Button(bi("Xoá điều kiện", "Delete")) { model.removeClause(id: row.id) }
                     .disabled(!canDelete)
             } label: {
                 Image(systemName: "ellipsis")

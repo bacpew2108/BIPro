@@ -1,11 +1,21 @@
 import SwiftUI
 
+/// Nhãn hiển thị cho bước trong Applied Steps (B-F9):
+/// bước điều hướng (`kind == "navigation"`) hiện "Navigation" như Desktop, giữ nguyên tên binding M ở `step.name`.
+public enum AppliedStepsDisplay {
+    public static func stepTitle(for step: QueryStep) -> String {
+        step.kind == "navigation" ? "Navigation" : step.name
+    }
+}
+
 struct AppliedStepsView: View {
     let state: QueryEditorState
     let existingTableNames: Set<String>
     var scrollable: Bool = true
     /// Phase J: ✕ đóng khung Query Settings (mở lại ở tab View), như Power BI.
     var onClose: () -> Void = {}
+    /// B-F1: thông báo người dùng vừa bấm trong khung Applied Steps để bỏ tiêu điểm lưới.
+    var onInteract: () -> Void = {}
 
     @State private var queryNameText: String = ""
     @State private var queryNameError: String? = nil
@@ -44,7 +54,12 @@ struct AppliedStepsView: View {
                 .hairline(.top)
         }
         .frame(width: 220)
-        .background(DS.Palette.chrome)
+        .background(
+            DS.Palette.chrome
+                .onTapGesture {   // biHover-exempt: vùng trống khung bước, bỏ tiêu điểm lưới
+                    onInteract()
+                }
+        )
         .sheet(isPresented: Binding(get: { editingEnterData != nil }, set: { if !$0 { editingEnterData = nil } })) {
             if let table = editingEnterData {
                 EnterDataView(table: table, mode: .edit, onCommit: { edited in
@@ -220,7 +235,7 @@ struct AppliedStepsView: View {
                 .textFieldStyle(.plain)
                 .font(DS.Typeface.body)
             } else {
-                Text(step.name)
+                Text(AppliedStepsDisplay.stepTitle(for: step))
                     .font(isSelected ? DS.Typeface.headlineSmall : DS.Typeface.body)
                     .foregroundStyle(isSelected ? .white : DS.Palette.label)
                     .lineLimit(1)
@@ -239,6 +254,7 @@ struct AppliedStepsView: View {
             // Delete button on selected unlocked step
             if isSelected && !isLocked {
                 Button {
+                    onInteract()
                     if let reason = state.deleteStep(at: index) {
                         noticeMessage = reason
                     } else {
@@ -264,6 +280,7 @@ struct AppliedStepsView: View {
         .biHover(.row)
         .help(lockReason ?? "")
         .onTapGesture {
+            onInteract()
             state.selectStep(index)
         }
         .contextMenu {

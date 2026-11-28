@@ -12,24 +12,27 @@ struct QueryEditorShortcutsAndEditabilityTests {
         #expect(QueryEditorKeyRouting.route(
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: true, canRedo: false, hasSelectedColumns: true
+            canUndo: true, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: false
         ) == .undo)
 
         #expect(QueryEditorKeyRouting.route(
             key: .character("Z"), modifiers: [.command, .shift],
             isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: true, hasSelectedColumns: true
+            canUndo: false, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: false
         ) == .redo)
 
         // Không còn gì để hoàn tác: vẫn nuốt phím trong editor để không rò ra cửa sổ báo cáo
         #expect(QueryEditorKeyRouting.route(
             key: .character("z"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: false, hasSelectedColumns: true
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: false
         ) == .consumeNoOp)
     }
 
-    @Test("⌘Z, ⇧⌘Z, Delete, ⌘C không cướp phím của ô nhập hay hộp thoại")
+    @Test("⌘Z, ⇧⌘Z, Delete, ⌘C không cướp phím của ô nhập; hộp mở nuốt ⌘Z/⇧⌘Z và không chạy lệnh lưới")
     func shortcutsDoNotHijackTextInputOrModals() {
         for (key, mods): (QueryEditorKey, QueryEditorKeyModifiers) in [
             (.character("z"), .command),
@@ -41,42 +44,123 @@ struct QueryEditorShortcutsAndEditabilityTests {
             #expect(QueryEditorKeyRouting.route(
                 key: key, modifiers: mods,
                 isTextInputFocused: true, hasModalOverlay: false,
-                canUndo: true, canRedo: true, hasSelectedColumns: true
+                canUndo: true, canRedo: true, hasSelectedColumns: true,
+                isGridFocused: true
             ) == .passThrough)
 
             #expect(QueryEditorKeyRouting.route(
                 key: key, modifiers: mods,
+                isTextInputFocused: true, hasModalOverlay: true,
+                canUndo: true, canRedo: true, hasSelectedColumns: true,
+                isGridFocused: true
+            ) == .passThrough)
+        }
+
+        // B-F2: khi có hộp mở và không ở ô nhập, ⌘Z / ⇧⌘Z bị nuốt (.consumeNoOp), không passThrough tới báo cáo phía sau
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("z"), modifiers: .command,
+            isTextInputFocused: false, hasModalOverlay: true,
+            canUndo: true, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: true
+        ) == .consumeNoOp)
+
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("z"), modifiers: [.command, .shift],
+            isTextInputFocused: false, hasModalOverlay: true,
+            canUndo: true, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: true
+        ) == .consumeNoOp)
+
+        // Khi có hộp mở, Delete và ⌘C không tác động lên lưới phía dưới
+        for (key, mods): (QueryEditorKey, QueryEditorKeyModifiers) in [
+            (.character("c"), .command),
+            (.delete, []),
+            (.forwardDelete, []),
+        ] {
+            #expect(QueryEditorKeyRouting.route(
+                key: key, modifiers: mods,
                 isTextInputFocused: false, hasModalOverlay: true,
-                canUndo: true, canRedo: true, hasSelectedColumns: true
+                canUndo: true, canRedo: true, hasSelectedColumns: true,
+                isGridFocused: true
             ) == .passThrough)
         }
     }
 
-    @Test("Delete xoá cột đang chọn và ⌘C chép cột đang chọn ngoài ô nhập")
-    func deleteAndCopyRouteForSelectedColumns() {
+    @Test("B-F1: Delete và ⌘C chỉ tác dụng khi lưới hoặc tiêu đề cột là chỗ bấm gần nhất")
+    func deleteAndCopyRequireGridFocus() {
+        var focus = QueryEditorFocusModel()
+        // Ban đầu (chưa bấm lưới, dù cột đầu tự được chọn) -> Delete và ⌘C không tác dụng
+        #expect(!focus.isGridFocused)
         #expect(QueryEditorKeyRouting.route(
             key: .delete, modifiers: [],
             isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: false, hasSelectedColumns: true
-        ) == .deleteSelectedColumns)
-
-        #expect(QueryEditorKeyRouting.route(
-            key: .forwardDelete, modifiers: [],
-            isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: false, hasSelectedColumns: true
-        ) == .deleteSelectedColumns)
-
-        #expect(QueryEditorKeyRouting.route(
-            key: .delete, modifiers: [],
-            isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: false, hasSelectedColumns: false
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
         ) == .passThrough)
-
         #expect(QueryEditorKeyRouting.route(
             key: .character("c"), modifiers: .command,
             isTextInputFocused: false, hasModalOverlay: false,
-            canUndo: false, canRedo: false, hasSelectedColumns: true
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .passThrough)
+
+        // Bấm lưới / tiêu đề cột -> Delete và ⌘C hoạt động
+        focus.focusGrid()
+        #expect(focus.isGridFocused)
+        #expect(QueryEditorKeyRouting.route(
+            key: .delete, modifiers: [],
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .deleteSelectedColumns)
+        #expect(QueryEditorKeyRouting.route(
+            key: .forwardDelete, modifiers: [],
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .deleteSelectedColumns)
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("c"), modifiers: .command,
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
         ) == .copySelectedColumns)
+
+        // Không có cột chọn -> kể cả đang ở lưới cũng passThrough
+        #expect(QueryEditorKeyRouting.route(
+            key: .delete, modifiers: [],
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: false,
+            isGridFocused: focus.isGridFocused
+        ) == .passThrough)
+
+        // Bấm một bước trong Applied Steps -> bỏ tiêu điểm lưới, Delete và ⌘C ngừng tác dụng lên cột
+        focus.focusStepsPane()
+        #expect(!focus.isGridFocused)
+        #expect(QueryEditorKeyRouting.route(
+            key: .delete, modifiers: [],
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .passThrough)
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("c"), modifiers: .command,
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .passThrough)
+
+        // Quay lại lưới rồi bấm khung Queries -> cũng bỏ tiêu điểm lưới
+        focus.focusGrid()
+        #expect(focus.isGridFocused)
+        focus.focusQueriesPane()
+        #expect(!focus.isGridFocused)
+        #expect(QueryEditorKeyRouting.route(
+            key: .delete, modifiers: [],
+            isTextInputFocused: false, hasModalOverlay: false,
+            canUndo: false, canRedo: false, hasSelectedColumns: true,
+            isGridFocused: focus.isGridFocused
+        ) == .passThrough)
     }
 
     // MARK: K1R-B04 stepEditability
@@ -106,16 +190,76 @@ struct QueryEditorShortcutsAndEditabilityTests {
     func stepEditabilityDisplaySurfacesLockReason() {
         let state = QueryEditorState()
         state.addQuery(QueryModel(name: "Q", steps: [
-            QueryStep(name: "Source", expression: #"#table({"ID"}, {{1}})"#),
+            QueryStep(name: "Source", expression: #"Sql.Database("server", "db")"#),
             QueryStep(name: "Next", expression: "Source"),
         ], lockedStepCount: 1), base: nil)
 
         let locked = state.stepEditability(at: 0)
         #expect(StepEditabilityDisplay.isLocked(locked))
-        #expect(!(StepEditabilityDisplay.lockReason(locked) ?? "").isEmpty)
+        let reason = StepEditabilityDisplay.lockReason(locked) ?? ""
+        #expect(!reason.isEmpty)
+        #expect(reason.contains("Sql.Database"))
 
         let editable = state.stepEditability(at: 1)
         #expect(!StepEditabilityDisplay.isLocked(editable))
         #expect(StepEditabilityDisplay.lockReason(editable) == nil)
+    }
+
+    @Test("B-F9: Bước Drill Down ô có kind == navigation hiện nhãn Navigation, giữ nguyên tên binding M")
+    @MainActor
+    func cellDrillDownDisplaysNavigationLabelAndKeepsBindingName() async throws {
+        let state = QueryEditorState()
+        state.addQuery(QueryModel(name: "Q", steps: [
+            QueryStep(name: "Source", expression: #"#table({"ID", "Day"}, {{1, #date(2025, 1, 1)}, {2, #date(2025, 1, 2)}})"#),
+        ]), base: nil)
+        await state.refresh()
+
+        // Drill Down ô (row = 1) -> kind == "navigation", nhãn hiển thị "Navigation", binding vẫn là "Day"
+        #expect(state.perform(.drillDown(column: "Day", row: 1)) == .applied)
+        let navStep = try #require(state.selectedQuery?.steps.last)
+        #expect(navStep.name == "Day")
+        #expect(navStep.kind == "navigation")
+        #expect(AppliedStepsDisplay.stepTitle(for: navStep) == "Navigation")
+
+        // Drill Down cả cột (row = nil) -> hiện tên cột "Day"
+        state.undo()
+        #expect(state.perform(.drillDown(column: "Day", row: nil)) == .applied)
+        let colStep = try #require(state.selectedQuery?.steps.last)
+        #expect(colStep.name == "Day")
+        #expect(colStep.kind != "navigation")
+        #expect(AppliedStepsDisplay.stepTitle(for: colStep) == "Day")
+
+        // Add as New Query từ ô -> bước điều hướng hiện "Navigation", binding tránh trùng tên truy vấn
+        state.undo()
+        #expect(state.addQueryFromDrillDown(column: "Day", row: 0) == nil)
+        let newQueryNavStep = try #require(state.selectedQuery?.steps.last)
+        #expect(newQueryNavStep.name == "Day1")
+        #expect(newQueryNavStep.kind == "navigation")
+        #expect(AppliedStepsDisplay.stepTitle(for: newQueryNavStep) == "Navigation")
+    }
+
+    @Test("B-F2: Khi có hộp mở và không ở ô nhập thì ⌘Z và ⇧⌘Z bị nuốt thay vì passThrough")
+    func modalOverlayConsumesUndoRedoOutsideTextInput() {
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("z"), modifiers: .command,
+            isTextInputFocused: false, hasModalOverlay: true,
+            canUndo: true, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: true
+        ) == .consumeNoOp)
+
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("z"), modifiers: [.command, .shift],
+            isTextInputFocused: false, hasModalOverlay: true,
+            canUndo: true, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: true
+        ) == .consumeNoOp)
+
+        // Khi đang gõ trong ô nhập bên trong hộp thoại thì vẫn passThrough cho ô nhập tự hoàn tác
+        #expect(QueryEditorKeyRouting.route(
+            key: .character("z"), modifiers: .command,
+            isTextInputFocused: true, hasModalOverlay: true,
+            canUndo: true, canRedo: true, hasSelectedColumns: true,
+            isGridFocused: true
+        ) == .passThrough)
     }
 }

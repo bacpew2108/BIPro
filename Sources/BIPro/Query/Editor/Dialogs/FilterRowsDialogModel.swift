@@ -52,7 +52,8 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         self.mode = initialMode
         self.basicJoin = .and
 
-        let validOps = Self.operators(for: Self.columnMeta(named: primaryColumn, in: columns)?.daxType ?? .string)
+        let primaryMeta = Self.columnMeta(named: primaryColumn, in: columns)
+        let validOps = Self.operators(for: primaryMeta?.daxType ?? .string, sourceType: primaryMeta?.sourceType)
         let firstOp = initialOperator.flatMap { validOps.contains($0) ? $0 : nil } ?? validOps.first ?? .equals
         let secondOp = secondOperator.flatMap { validOps.contains($0) ? $0 : nil }
 
@@ -117,14 +118,29 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         rows.remove(at: index)
     }
 
+    mutating func removeClause(id: UUID) {
+        guard let idx = index(of: id) else { return }
+        removeClause(at: idx)
+    }
+
     mutating func moveClauseUp(at index: Int) {
         guard index > 0, rows.indices.contains(index) else { return }
         rows.swapAt(index, index - 1)
     }
 
+    mutating func moveClauseUp(id: UUID) {
+        guard let idx = index(of: id) else { return }
+        moveClauseUp(at: idx)
+    }
+
     mutating func moveClauseDown(at index: Int) {
         guard index + 1 < rows.count, rows.indices.contains(index) else { return }
         rows.swapAt(index, index + 1)
+    }
+
+    mutating func moveClauseDown(id: UUID) {
+        guard let idx = index(of: id) else { return }
+        moveClauseDown(at: idx)
     }
 
     mutating func setColumn(_ column: String, at index: Int) {
@@ -136,12 +152,41 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         }
     }
 
+    mutating func setColumn(_ column: String, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        setColumn(column, at: idx)
+    }
+
+    mutating func setJoin(_ join: FilterJoin, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].join = join
+    }
+
+    mutating func setOperator(_ op: FilterOperator?, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].op = op
+    }
+
+    mutating func setValueText(_ text: String, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].valueText = text
+    }
+
+    func row(id: UUID) -> FilterClauseRow? {
+        rows.first { $0.id == id }
+    }
+
+    func index(of id: UUID) -> Int? {
+        rows.firstIndex { $0.id == id }
+    }
+
     func meta(for columnName: String) -> FilterRowsColumnMeta? {
         Self.columnMeta(named: columnName, in: columns)
     }
 
     func operators(for columnName: String) -> [FilterOperator] {
-        Self.operators(for: meta(for: columnName)?.daxType ?? .string)
+        let colMeta = meta(for: columnName)
+        return Self.operators(for: colMeta?.daxType ?? .string, sourceType: colMeta?.sourceType)
     }
 
     func defaultOperator(for columnName: String) -> FilterOperator {
@@ -149,19 +194,20 @@ struct FilterRowsDialogModel: Equatable, Sendable {
     }
 
     func operatorTitle(_ op: FilterOperator, for columnName: String) -> Bilingual {
-        let daxType = meta(for: columnName)?.daxType ?? .string
+        let colMeta = meta(for: columnName)
+        let isTemporal = colMeta?.daxType == .dateTime || colMeta?.sourceType == .time || colMeta?.sourceType == .dateTimeZone
         func b(_ vi: String, _ en: String) -> Bilingual { Bilingual(vi: vi, en: en) }
         switch op {
         case .equals: return b("bằng", "equals")
         case .notEquals: return b("không bằng", "does not equal")
         case .greaterThan:
-            return daxType == .dateTime ? b("sau", "is after") : b("lớn hơn", "is greater than")
+            return isTemporal ? b("sau", "is after") : b("lớn hơn", "is greater than")
         case .greaterThanOrEqual:
-            return daxType == .dateTime ? b("sau hoặc bằng", "is after or equal to") : b("lớn hơn hoặc bằng", "is greater than or equal to")
+            return isTemporal ? b("sau hoặc bằng", "is after or equal to") : b("lớn hơn hoặc bằng", "is greater than or equal to")
         case .lessThan:
-            return daxType == .dateTime ? b("trước", "is before") : b("nhỏ hơn", "is less than")
+            return isTemporal ? b("trước", "is before") : b("nhỏ hơn", "is less than")
         case .lessThanOrEqual:
-            return daxType == .dateTime ? b("trước hoặc bằng", "is before or equal to") : b("nhỏ hơn hoặc bằng", "is less than or equal to")
+            return isTemporal ? b("trước hoặc bằng", "is before or equal to") : b("nhỏ hơn hoặc bằng", "is less than or equal to")
         case .beginsWith: return b("bắt đầu bằng", "begins with")
         case .notBeginsWith: return b("không bắt đầu bằng", "does not begin with")
         case .endsWith: return b("kết thúc bằng", "ends with")
@@ -173,6 +219,12 @@ struct FilterRowsDialogModel: Equatable, Sendable {
 
     func valuePlaceholder(for columnName: String) -> String {
         guard let meta = meta(for: columnName) else { return biN("Nhập giá trị", "Enter a value") }
+        switch meta.sourceType {
+        case .time: return "HH:mm:ss"
+        case .duration: return "d.hh:mm:ss"
+        case .dateTimeZone: return "yyyy-MM-ddTHH:mm:ss+07:00"
+        default: break
+        }
         switch meta.daxType {
         case .dateTime:
             return meta.sourceType == .date ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm:ss"
@@ -246,8 +298,34 @@ struct FilterRowsDialogModel: Equatable, Sendable {
     func parseLiteral(_ raw: String, for columnName: String, op: FilterOperator) -> MLiteral? {
         let meta = meta(for: columnName)
         let daxType = meta?.daxType ?? .string
-        let dateOnly = meta?.sourceType == .date
+        let sourceType = meta?.sourceType
+        let dateOnly = sourceType == .date
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        switch sourceType {
+        case .time:
+            guard !trimmed.isEmpty else { return nil }
+            if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
+                return .null
+            }
+            guard let serial = Self.parseTimeSerial(trimmed) else { return nil }
+            return MLiteral(.dateTime(serial), sourceType: .time)
+        case .duration:
+            guard !trimmed.isEmpty else { return nil }
+            if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
+                return .null
+            }
+            guard let days = Self.parseDurationDays(trimmed) else { return nil }
+            return MLiteral(.double(days), sourceType: .duration)
+        case .dateTimeZone:
+            guard !trimmed.isEmpty else { return nil }
+            if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
+                return .null
+            }
+            return MLiteral(.string(trimmed), sourceType: .dateTimeZone)
+        default:
+            break
+        }
 
         switch daxType {
         case .string:
@@ -285,11 +363,40 @@ struct FilterRowsDialogModel: Equatable, Sendable {
                 formatter.dateFormat = format
                 if let date = formatter.date(from: trimmed) {
                     let serial = date.timeIntervalSince1970 / 86_400.0 + 25_569.0
-                    return MLiteral(.dateTime(serial), dateOnly: dateOnly)
+                    return MLiteral(.dateTime(serial), sourceType: sourceType)
                 }
             }
             return nil
         }
+    }
+
+    private static func parseTimeSerial(_ text: String) -> Double? {
+        let fields = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(fields.count),
+              let hour = Int(fields[0]), (0..<24).contains(hour),
+              let minute = Int(fields[1]), (0..<60).contains(minute) else { return nil }
+        var second = 0.0
+        if fields.count == 3 {
+            let token = fields[2]
+            guard !token.isEmpty, token.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+                  let parsed = Double(token), (0..<60).contains(parsed) else { return nil }
+            second = parsed
+        }
+        return (Double(hour * 3600 + minute * 60) + second) / 86_400.0
+    }
+
+    private static func parseDurationDays(_ text: String) -> Double? {
+        let negative = text.hasPrefix("-")
+        let body = negative || text.hasPrefix("+") ? text.dropFirst() : text[...]
+        guard body.filter({ $0 == ":" }).count == 2, let colon = body.firstIndex(of: ":") else { return nil }
+        let leading = body[..<colon].split(separator: ".", omittingEmptySubsequences: false)
+        if leading.count == 1, let fraction = parseTimeSerial(String(body)) {
+            return negative ? -fraction : fraction
+        }
+        guard leading.count == 2, let days = Int(leading[0]), days >= 0,
+              let fraction = parseTimeSerial(String(leading[1]) + body[colon...]) else { return nil }
+        let magnitude = Double(days) + fraction
+        return negative ? -magnitude : magnitude
     }
 
     private func invalidValueMessage(for columnName: String, raw: String) -> String {
@@ -297,7 +404,21 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         if trimmed.isEmpty {
             return biN("Nhập giá trị lọc cho cột “\(columnName)”.", "Enter a filter value for “\(columnName)”.")
         }
-        let daxType = meta(for: columnName)?.daxType ?? .string
+        let colMeta = meta(for: columnName)
+        switch colMeta?.sourceType {
+        case .time:
+            return biN("Giá trị “\(trimmed)” không đúng định dạng giờ (HH:mm:ss) cho cột “\(columnName)”.",
+                       "“\(trimmed)” is not a valid time (HH:mm:ss) for column “\(columnName)”.")
+        case .duration:
+            return biN("Giá trị “\(trimmed)” không đúng định dạng khoảng thời gian (d.hh:mm:ss) cho cột “\(columnName)”.",
+                       "“\(trimmed)” is not a valid duration (d.hh:mm:ss) for column “\(columnName)”.")
+        case .dateTimeZone:
+            return biN("Giá trị “\(trimmed)” không đúng định dạng ngày giờ kèm múi giờ cho cột “\(columnName)”.",
+                       "“\(trimmed)” is not a valid date/time/timezone for column “\(columnName)”.")
+        default:
+            break
+        }
+        let daxType = colMeta?.daxType ?? .string
         switch daxType {
         case .integer, .double, .currency:
             return biN("Giá trị “\(trimmed)” không phải số hợp lệ cho cột “\(columnName)”.",
@@ -312,8 +433,13 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         }
     }
 
-    static func operators(for daxType: DAXType) -> [FilterOperator] {
-        switch daxType {
+    static func operators(for daxType: DAXType, sourceType: MSourceType? = nil) -> [FilterOperator] {
+        let effectiveType: DAXType = switch sourceType {
+        case .time, .dateTimeZone: .dateTime
+        case .duration: .double
+        default: daxType
+        }
+        switch effectiveType {
         case .string:
             return [.equals, .notEquals, .beginsWith, .notBeginsWith, .endsWith, .notEndsWith, .contains, .notContains]
         case .integer, .double, .currency:

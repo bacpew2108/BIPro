@@ -18,6 +18,7 @@ struct PreviewGridView: View {
     var onFilterColumn: ((String) -> Void)? = nil
     var onExpandColumn: ((String) -> Void)? = nil
     var onGridMenuAction: ((GridMenuAction) -> Void)? = nil
+    var onGridInteract: (() -> Void)? = nil
 
     @State private var renamingColumn: String? = nil
     @State private var renameText: String = ""
@@ -44,7 +45,12 @@ struct PreviewGridView: View {
                     .hairline(.top)
             }
         }
-        .background(DS.Palette.canvas)
+        .background(
+            DS.Palette.canvas
+                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, đặt tiêu điểm lưới
+                    onGridInteract?()
+                }
+        )
     }
 
     // MARK: - Top Context Bar
@@ -97,7 +103,12 @@ struct PreviewGridView: View {
                     .foregroundStyle(DS.Palette.secondaryLabel)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(DS.Palette.canvas)
+            .background(
+            DS.Palette.canvas
+                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, đặt tiêu điểm lưới
+                    onGridInteract?()
+                }
+        )
         } else if let table = previewTable {
             if scrollable {
                 ScrollViewReader { proxy in
@@ -247,7 +258,8 @@ struct PreviewGridView: View {
                             .frame(width: colWidths[colIdx], height: 26)
                             .hairline(.trailing)
                             .contentShape(Rectangle())
-                            .onTapGesture {   // biHover-exempt: ô dữ liệu: chỉ ô lỗi bấm được, nhãn Lỗi đã nổi bật
+                            .onTapGesture {   // biHover-exempt: ô dữ liệu: bấm để đặt tiêu điểm lưới, ô lỗi mở chi tiết lỗi
+                                onGridInteract?()
                                 if let error {
                                     selectedError = error
                                 }
@@ -263,6 +275,7 @@ struct PreviewGridView: View {
                                         sourceType: col.sourceType
                                     ),
                                     onSelect: { action in
+                                        onGridInteract?()
                                         columnSelection.selectSingle(col.name, availableColumns: table.columns.map(\.name))
                                         dispatchGridMenuAction(action)
                                     }
@@ -424,6 +437,7 @@ struct PreviewGridView: View {
                 GridMenuContentView(
                     items: GridContextMenuCatalog.typeIconMenu(for: name),
                     onSelect: { action in
+                        onGridInteract?()
                         let available = previewTable?.columns.map(\.name) ?? []
                         columnSelection.selectSingle(name, availableColumns: available)
                         dispatchGridMenuAction(action)
@@ -462,6 +476,7 @@ struct PreviewGridView: View {
     }
 
     private func handleHeaderMenuAction(_ action: GridMenuAction, clickedColumn: String, table: TableData) {
+        onGridInteract?()
         columnSelection.prepareForContextMenu(on: clickedColumn, availableColumns: table.columns.map(\.name))
         dispatchGridMenuAction(action)
     }
@@ -609,6 +624,7 @@ struct PreviewGridView: View {
     // MARK: - Actions
 
     private func handleColumnTap(_ columnName: String) {
+        onGridInteract?()
         let available = previewTable?.columns.map(\.name) ?? []
         let flags = NSEvent.modifierFlags
         if flags.contains(.shift) {

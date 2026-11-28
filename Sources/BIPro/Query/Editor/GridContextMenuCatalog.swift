@@ -326,8 +326,7 @@ enum GridContextMenuCatalog {
         daxType: DAXType,
         sourceType: MSourceType?
     ) -> [GridMenuItem] {
-        let dateOnly = sourceType == .date
-        let filterTitle = cellFilterMenuTitle(daxType: daxType)
+        let filterTitle = cellFilterMenuTitle(daxType: daxType, sourceType: sourceType)
         let filterSubmenu: GridMenuItem
 
         if hasError {
@@ -338,8 +337,8 @@ enum GridContextMenuCatalog {
                 isEnabled: false,
                 disabledReason: b("Không thể lọc theo ô lỗi", "Cannot filter by an error cell")
             )
-        } else if let literal = MLiteral(value, dateOnly: dateOnly) {
-            let ops = cellFilterOperators(daxType: daxType)
+        } else if let literal = MLiteral(value, sourceType: sourceType) {
+            let ops = cellFilterOperators(daxType: daxType, sourceType: sourceType)
             let isNull = (literal == .null)
             let children = ops.map { spec in
                 let supportedForNull = !isNull || spec.op == .equals || spec.op == .notEquals
@@ -368,6 +367,8 @@ enum GridContextMenuCatalog {
             initialReplaceOld = nil
         } else if case .blank = value {
             initialReplaceOld = "(null)"
+        } else if let special = NavigatorFormat.sourceCell(value, sourceType) {
+            initialReplaceOld = special
         } else if case .string(let s) = value {
             initialReplaceOld = s
         } else {
@@ -383,12 +384,18 @@ enum GridContextMenuCatalog {
         ]
     }
 
-    private static func cellFilterMenuTitle(daxType: DAXType) -> Bilingual {
+    private static func cellFilterMenuTitle(daxType: DAXType, sourceType: MSourceType?) -> Bilingual {
+        switch sourceType {
+        case .time: return b("Bộ lọc giờ", "Time Filters")
+        case .duration: return b("Bộ lọc khoảng thời gian", "Duration Filters")
+        case .dateTimeZone: return b("Bộ lọc ngày", "Date Filters")
+        default: break
+        }
         switch daxType {
-        case .string: b("Bộ lọc văn bản", "Text Filters")
-        case .integer, .double, .currency: b("Bộ lọc số", "Number Filters")
-        case .dateTime: b("Bộ lọc ngày", "Date Filters")
-        case .boolean: b("Bộ lọc Đúng-Sai", "Boolean Filters")
+        case .string: return b("Bộ lọc văn bản", "Text Filters")
+        case .integer, .double, .currency: return b("Bộ lọc số", "Number Filters")
+        case .dateTime: return b("Bộ lọc ngày", "Date Filters")
+        case .boolean: return b("Bộ lọc Đúng-Sai", "Boolean Filters")
         }
     }
 
@@ -398,8 +405,13 @@ enum GridContextMenuCatalog {
         let title: Bilingual
     }
 
-    private static func cellFilterOperators(daxType: DAXType) -> [FilterOpSpec] {
-        switch daxType {
+    private static func cellFilterOperators(daxType: DAXType, sourceType: MSourceType?) -> [FilterOpSpec] {
+        let effectiveType: DAXType = switch sourceType {
+        case .time, .dateTimeZone: .dateTime
+        case .duration: .double
+        default: daxType
+        }
+        switch effectiveType {
         case .string:
             return [
                 FilterOpSpec(id: "equals", op: .equals, title: b("Bằng", "Equals")),

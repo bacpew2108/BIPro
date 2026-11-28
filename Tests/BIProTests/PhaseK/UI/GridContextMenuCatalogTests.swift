@@ -215,4 +215,91 @@ struct GridContextMenuCatalogTests {
         #expect(!mergeItem.isEnabled && mergeItem.disabledReason != nil)
         #expect(!appendItem.isEnabled && appendItem.disabledReason != nil)
     }
+
+    // MARK: B-F4 & B-F8
+
+    @Test("B-F4: Menu ô Time, Duration, DateTimeZone dùng MLiteral(value, sourceType:) sinh đúng literal lọc")
+    func cellMenuUsesTypedLiteralsForTimeDurationAndDateTimeZone() throws {
+        // Time
+        let timeSerial = 13.0 / 24.0
+        let timeItems = GridContextMenuCatalog.cellMenu(
+            column: "T", row: 0, value: .dateTime(timeSerial), hasError: false, daxType: .dateTime, sourceType: .time
+        )
+        let timeEq = try #require(find("filter.equals", in: timeItems))
+        guard case .step(.filterRows(_, let timeClauses, _)) = timeEq.action,
+              case .time = timeClauses.first?.value else {
+            Issue.record("Menu ô Time phải sinh MLiteral.time, nhận \(timeEq.action)"); return
+        }
+        #expect(find("replaceValues", in: timeItems)?.action == .popover(.replaceValue, initialReplaceOld: "13:00:00"))
+
+        // Duration
+        let durDays = 1.0 + (2.0 * 3600.0 + 3.0 * 60.0 + 4.0) / 86_400.0
+        let durItems = GridContextMenuCatalog.cellMenu(
+            column: "D", row: 0, value: .double(durDays), hasError: false, daxType: .double, sourceType: .duration
+        )
+        let durEq = try #require(find("filter.equals", in: durItems))
+        guard case .step(.filterRows(_, let durClauses, _)) = durEq.action,
+              case .duration = durClauses.first?.value else {
+            Issue.record("Menu ô Duration phải sinh MLiteral.duration, nhận \(durEq.action)"); return
+        }
+        #expect(find("replaceValues", in: durItems)?.action == .popover(.replaceValue, initialReplaceOld: "1.02:03:04"))
+
+        // DateTimeZone
+        let zoneItems = GridContextMenuCatalog.cellMenu(
+            column: "Z", row: 0, value: .string("2025-01-02T13:04:05+07:00"), hasError: false, daxType: .string, sourceType: .dateTimeZone
+        )
+        let zoneEq = try #require(find("filter.equals", in: zoneItems))
+        guard case .step(.filterRows(_, let zoneClauses, _)) = zoneEq.action,
+              case .dateTimeZone(_, let offset) = zoneClauses.first?.value else {
+            Issue.record("Menu ô DateTimeZone phải sinh MLiteral.dateTimeZone, nhận \(zoneEq.action)"); return
+        }
+        #expect(offset == 420)
+        // DateTimeZone dùng toán tử so sánh ngày (after/before), không dùng contains
+        #expect(find("filter.after", in: zoneItems) != nil)
+        #expect(find("filter.contains", in: zoneItems) == nil)
+    }
+
+    @Test("B-F8: Replace Values từ menu ô Date dựng ngữ cảnh đủ dateColumns và sinh #date thay đúng dòng")
+    @MainActor
+    func replaceValuesFromDateCellPopoverEmitsDateLiteral() async throws {
+        let state = QueryEditorState()
+        state.addQuery(QueryModel(name: "Q", steps: [
+            QueryStep(name: "Source", expression: #"#table(type table [Day = date], {{#date(2025, 1, 1)}, {#date(2025, 1, 2)}})"#),
+        ]), base: nil)
+        await state.refresh()
+        let table = try #require(state.preview)
+        let dayCol = try #require(table.columns.first)
+        #expect(dayCol.sourceType == .date)
+
+        let cellItems = GridContextMenuCatalog.cellMenu(
+            column: "Day", row: 0, value: table.value(row: 0, column: 0),
+            hasError: false, daxType: dayCol.data.type, sourceType: dayCol.sourceType
+        )
+        guard case .popover(.replaceValue, let initialOld) = find("replaceValues", in: cellItems)?.action else {
+            Issue.record("Mong đợi popover replaceValue từ menu ô Date"); return
+        }
+        #expect(initialOld == "2025-01-01")
+
+        var ctx = QueryCommandPopoverView.makeContext(
+            selectedColumns: ["Day"],
+            columnTypes: ["Day": dayCol.data.type],
+            columnSourceTypes: ["Day": .date],
+            allColumns: ["Day"]
+        )
+        ctx.replaceOld = initialOld
+        ctx.replaceNew = "2025-02-01"
+        let cmd = try #require(QueryRibbonCommand.replaceValue.stepCommand(context: ctx))
+        #expect(state.perform(cmd) == .applied)
+        await state.refresh()
+
+        let expression = try #require(state.selectedQuery?.steps.last?.expression)
+        #expect(expression.contains("#date(2025, 1, 1)"), "M: \(expression)")
+        #expect(expression.contains("#date(2025, 2, 1)"), "M: \(expression)")
+        #expect(!expression.contains("#datetime("), "M không được sinh #datetime: \(expression)")
+
+        // Dòng 0 thực sự đổi thành 2025-02-01 (serial 45689)
+        let replaced = try #require(state.preview)
+        #expect(NavigatorFormat.cell(replaced.value(row: 0, column: 0)) == "2025-02-01")
+        #expect(NavigatorFormat.cell(replaced.value(row: 1, column: 0)) == "2025-01-02")
+    }
 }

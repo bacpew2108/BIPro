@@ -50,6 +50,45 @@ public enum QueryEditorKeyAction: Equatable, Sendable {
     case passThrough
 }
 
+/// Vùng giao diện được bấm gần nhất trong Power Query Editor (B-F1).
+/// Phím Delete và ⌘C chỉ tác dụng khi lưới hoặc tiêu đề cột là chỗ bấm gần nhất.
+public enum QueryEditorInteractionRegion: Equatable, Sendable {
+    case none
+    case grid
+    case queriesPane
+    case stepsPane
+    case other
+}
+
+/// Theo dõi vùng tương tác gần nhất trong Query Editor, tách khỏi View để test độc lập (B-F1).
+public struct QueryEditorFocusModel: Equatable, Sendable {
+    public private(set) var lastClickedRegion: QueryEditorInteractionRegion
+
+    public init(lastClickedRegion: QueryEditorInteractionRegion = .none) {
+        self.lastClickedRegion = lastClickedRegion
+    }
+
+    public var isGridFocused: Bool {
+        lastClickedRegion == .grid
+    }
+
+    public mutating func focusGrid() {
+        lastClickedRegion = .grid
+    }
+
+    public mutating func focusQueriesPane() {
+        lastClickedRegion = .queriesPane
+    }
+
+    public mutating func focusStepsPane() {
+        lastClickedRegion = .stepsPane
+    }
+
+    public mutating func focusOther() {
+        lastClickedRegion = .other
+    }
+}
+
 /// Logic định tuyến phím tắt tách khỏi AppKit/View để test độc lập.
 public enum QueryEditorKeyRouting {
     public static func route(
@@ -59,24 +98,28 @@ public enum QueryEditorKeyRouting {
         hasModalOverlay: Bool,
         canUndo: Bool,
         canRedo: Bool,
-        hasSelectedColumns: Bool
+        hasSelectedColumns: Bool,
+        isGridFocused: Bool
     ) -> QueryEditorKeyAction {
-        guard !isTextInputFocused, !hasModalOverlay else { return .passThrough }
+        guard !isTextInputFocused else { return .passThrough }
         switch key {
         case .character(let ch):
             let lower = ch.lowercased()
             if lower == "z" && modifiers == .command {
+                if hasModalOverlay { return .consumeNoOp }
                 return canUndo ? .undo : .consumeNoOp
             }
             if lower == "z" && modifiers == [.command, .shift] {
+                if hasModalOverlay { return .consumeNoOp }
                 return canRedo ? .redo : .consumeNoOp
             }
             if lower == "c" && modifiers == .command {
-                return hasSelectedColumns ? .copySelectedColumns : .passThrough
+                guard !hasModalOverlay, isGridFocused, hasSelectedColumns else { return .passThrough }
+                return .copySelectedColumns
             }
             return .passThrough
         case .delete, .forwardDelete:
-            if modifiers.isEmpty && hasSelectedColumns {
+            if !hasModalOverlay && modifiers.isEmpty && isGridFocused && hasSelectedColumns {
                 return .deleteSelectedColumns
             }
             return .passThrough
@@ -104,6 +147,7 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
     var canUndo: Bool
     var canRedo: Bool
     var hasSelectedColumns: Bool
+    var isGridFocused: Bool
     var onAction: @MainActor (QueryEditorKeyAction) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -178,7 +222,8 @@ struct QueryEditorShortcutMonitor: NSViewRepresentable {
                 hasModalOverlay: parent.hasModalOverlay,
                 canUndo: parent.canUndo,
                 canRedo: parent.canRedo,
-                hasSelectedColumns: parent.hasSelectedColumns
+                hasSelectedColumns: parent.hasSelectedColumns,
+                isGridFocused: parent.isGridFocused
             )
             switch action {
             case .passThrough:

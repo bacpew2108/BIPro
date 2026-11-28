@@ -123,3 +123,76 @@ Không sửa, tắt hay xoá bất kỳ test cũ nào. Toàn bộ 2.701 test (g�
 
 - Không còn task nào chưa hoàn thành trong phạm vi Đợt 1 → B.
 - Các lệnh mới (`filterRows`, `excludeValues`, `removeEmpty`, `drillDown`, `addQueryFromDrillDown`, `distinctValues`) hiện nối đúng hợp đồng W0 và vẫn chạy trên stub của W0 cho tới khi ghép nhánh của worker A (đúng quy định `k-common.md`).
+
+---
+
+## Lượt sửa
+
+Ngày: 2026-11-28 (sau review cổng ghép `docs/tasks/k1-review.md`, sau khi worker A hoàn tất A-F1 đến A-F8 trên nhánh ghép).  
+Quy trình thực hiện: chép các ca probe liên quan của lead (`p2`, `p3`, `p4`, `p6` từ `docs/phase-k-evidence/dot1/lead/LeadGateProbeTests.swift`) cùng ca tái hiện B-F2 vào test của B, chạy thấy đỏ trước (`17 issues`), sau đó sửa lần lượt từ `B-F1` đến `B-F10` chỉ trên các tệp thuộc quyền sở hữu của B.
+
+### 1. Bảng từng lỗi (B-F1 → B-F10)
+
+| ID | Trạng thái | Tóm tắt sửa & kiểm chứng |
+|---|---|---|
+| `B-F1` | **Xong** | Thêm `QueryEditorInteractionRegion` và `QueryEditorFocusModel` trong `QueryEditorKeyRouting.swift`, truyền cờ `isGridFocused` vào `QueryEditorKeyRouting.route(...)` và `QueryEditorShortcutMonitor`. Chỉ cho phép `Delete` / `ForwardDelete` và `⌘C` tác dụng lên cột đang chọn khi lưới hoặc tiêu đề cột là vùng bấm gần nhất (`PreviewGridView` / `GoToColumnDialog` gọi `focusGrid()`, còn bấm `AppliedStepsView` hoặc `QueryListView` gọi `focusStepsPane()` / `focusQueriesPane()` để bỏ trạng thái đó). Test model: `QueryEditorShortcutsAndEditabilityTests.deleteAndCopyRequireGridFocus`. |
+| `B-F2` | **Xong** | Trong `QueryEditorKeyRouting.route(...)`, khi `hasModalOverlay == true` và `!isTextInputFocused`, `⌘Z` và `⇧⌘Z` trả `.consumeNoOp` (nuốt phím, không `passThrough` sang menu Undo/Redo của bố cục báo cáo phía sau), trong khi vẫn giữ `.passThrough` khi đang nhập trong ô chữ (`isTextInputFocused == true`). Test: `QueryEditorShortcutsAndEditabilityTests.modalOverlayConsumesUndoRedoOutsideTextInput` và `shortcutsDoNotHijackTextInputOrModals`. |
+| `B-F3` | **Xong** | Đổi `FilterRowsDialog.swift` từ `ForEach(model.rows.indices, id: \.self)` sang `ForEach(model.rows)` theo `row.id`; bổ sung các hàm tra và cập nhật an toàn theo `UUID` trong `FilterRowsDialogModel.swift` (`row(id:)`, `index(of:)`, `setJoin/setColumn/setOperator/setValueText(_:for:)`, `moveClauseUp/Down(id:)`, `removeClause(id:)`) để mọi binding không bao giờ lập chỉ mục vượt biên kể cả khi xoá dòng cuối. Test: `FilterModelsTests.filterRowsAdvancedDeletingLastRowByIDIsSafe`. |
+| `B-F4` | **Xong** | Chuyển toàn bộ đường lọc sang dùng `MLiteral(value, sourceType:)` của A-F3: `ColumnFilterModel.previewOptions`, `ColumnFilterModel.loadMore`, `GridContextMenuCatalog.cellMenu`, và `FilterRowsDialogModel.parseLiteral` (hỗ trợ parse định dạng `Time`, `Duration`, `DateTimeZone`, đúng toán tử so sánh, đúng nhãn menu và gợi ý `NavigatorFormat.sourceCell` trong `QueryEditorWindow.openFilterRowsDialog`). Test: `FilterModelsTests.p3UncheckingATimeValueRemovesThatRow` (từ Lead `p3`), `durationAndDateTimeZoneFilterAndLoadMore`, `filterRowsParsesTimeDurationAndDateTimeZoneLiterals`, `GridContextMenuCatalogTests.cellMenuUsesTypedLiteralsForTimeDurationAndDateTimeZone`. |
+| `B-F5` | **Xong** | Cập nhật `ColumnFilterModel.detectStepState` nhận cả `[tên]` và `[#\(StepFactory.quote(columnName))]` (cũng dùng `StepFactory.quote` cho `Table.Sort`), bật lại Clear Filter cho cột có khoảng trắng hoặc ký tự đặc biệt (`Amount ($)`, `A"B`). Test: `FilterModelsTests.p4FilterOnColumnWithSpaceAndSpecialCharsEnablesClearFilter` (từ Lead `p4`). |
+| `B-F6` | **Xong** | Sửa `ColumnFilterModel.loadMore()` chỉ đặt `.distinctLimitReached(limit:)` khi số giá trị đạt `distinctLimit`; khi `!loaded.isComplete` nhưng số giá trị nhỏ hơn giới hạn (ví dụ cột có ô lỗi), giữ `.previewMayBeIncomplete` ("Danh sách có thể chưa đầy đủ.") và đánh dấu `hasLoadedMore = true` để ẩn nút `Tải thêm` lặp lại trên `ColumnFilterPopover`. Test: `FilterModelsTests.p2LoadMoreOnColumnWithErrorCellDoesNotClaimTheLimit` (từ Lead `p2`). |
+| `B-F7` | **Xong** | Bổ sung `ColumnFilterModel.sortOptions(_:)` xếp danh sách giá trị tăng dần theo kiểu cột như Desktop: `(null)` đầu tiên, `(blank)` kế tiếp, sau đó xếp theo giá trị đúng kiểu (`logical`, `number`, `date`/`dateTime`/`time`/`duration`, `dateTimeZone` theo thời điểm UTC, `text` theo `localizedCaseInsensitiveCompare` có tie-break tất định), áp dụng ở cả `previewOptions` và `loadMore`. Test: `FilterModelsTests.p6FilterValueListIsSortedLikeDesktop` (từ Lead `p6`). |
+| `B-F8` | **Xong** | Bổ sung `QueryCommandPopoverView.makeContext(...)` truyền đầy đủ `columnSourceTypes` và `dateColumns` vào `currentContext` trong `QueryCommandPopovers.swift`, giúp `Replace Values` (và `Replace Errors`) từ menu ô Date sinh `#date(...)` thay vì `#datetime(...)`. Test: `GridContextMenuCatalogTests.replaceValuesFromDateCellPopoverEmitsDateLiteral`. |
+| `B-F9` | **Xong** | Thêm `AppliedStepsDisplay.stepTitle(for:)` trong `AppliedStepsView.swift`: hiển thị nhãn `"Navigation"` cho bước có `step.kind == "navigation"` (như Drill Down ô / Add as New Query từ ô) trong khi giữ nguyên tên binding M ở `step.name`. Test: `QueryEditorShortcutsAndEditabilityTests.cellDrillDownDisplaysNavigationLabelAndKeepsBindingName`. |
+| `B-F10` | **Xong** | Cập nhật ca `QueryEditorShortcutsAndEditabilityTests.stepEditabilityDisplaySurfacesLockReason` dùng bước nguồn có hàm M chưa hỗ trợ (`Sql.Database("server", "db")`) để tạo bước khoá thật theo luật mới của `QueryEditorState.stepEditability(at:)`. |
+
+### 2. Tệp đã sửa trong lượt sửa
+
+Toàn bộ 15 tệp đều thuộc quyền sở hữu của vai B trong `docs/phase-k-ownership.tsv`:
+- `Sources/BIPro/Query/Editor/AppliedStepsView.swift`
+- `Sources/BIPro/Query/Editor/Dialogs/ColumnFilterModel.swift`
+- `Sources/BIPro/Query/Editor/Dialogs/ColumnFilterPopover.swift`
+- `Sources/BIPro/Query/Editor/Dialogs/FilterRowsDialog.swift`
+- `Sources/BIPro/Query/Editor/Dialogs/FilterRowsDialogModel.swift`
+- `Sources/BIPro/Query/Editor/GridContextMenuCatalog.swift`
+- `Sources/BIPro/Query/Editor/PreviewGridView.swift`
+- `Sources/BIPro/Query/Editor/QueryCommandPopovers.swift`
+- `Sources/BIPro/Query/Editor/QueryEditorKeyRouting.swift`
+- `Sources/BIPro/Query/Editor/QueryEditorWindow.swift`
+- `Sources/BIPro/Query/Editor/QueryListView.swift`
+- `Tests/BIProTests/PhaseK/UI/FilterModelsTests.swift`
+- `Tests/BIProTests/PhaseK/UI/GridContextMenuCatalogTests.swift`
+- `Tests/BIProTests/PhaseK/UI/QueryEditorShortcutsAndEditabilityTests.swift`
+- `docs/tasks/k1-b-report.md`
+
+### 3. Test cũ đã sửa theo hành vi mới
+
+1. `Tests/BIProTests/PhaseK/UI/QueryEditorShortcutsAndEditabilityTests.swift`:
+   - `shortcutsDoNotHijackTextInputOrModals`: cập nhật kỳ vọng theo `B-F2` (`hasModalOverlay: true, isTextInputFocused: false` trả `.consumeNoOp` cho `⌘Z` và `⇧⌘Z` thay vì `.passThrough`), và truyền thêm tham số `isGridFocused` theo `B-F1`.
+   - `deleteAndCopyRouteForSelectedColumns` → đổi thành `deleteAndCopyRequireGridFocus`: mở rộng kiểm tra `QueryEditorFocusModel` theo `B-F1`.
+   - `stepEditabilityDisplaySurfacesLockReason`: đổi biểu thức bước `Source` sang `Sql.Database("server", "db")` theo `B-F10` để khớp luật khoá thật của A.
+
+### 4. Lệnh build, test và sổ phủ đã chạy
+
+Mọi lệnh `swift` và `ui_coverage.py check` chạy ngoài sandbox (do sandbox chặn Clang ModuleCache, đúng quy tắc `k-common.md`):
+
+1. `swift test --filter "QueryEditorShortcutsAndEditabilityTests|FilterModelsTests"` (bước thấy đỏ sau khi chép probe `p2`, `p3`, `p4`, `p6` và ca B-F2):  
+   Kết quả: `✘ Test run with 18 tests in 2 suites failed after 0.024 seconds with 17 issues.`
+2. `swift test --filter "QueryEditorShortcutsAndEditabilityTests|FilterModelsTests|GridContextMenuCatalogTests|HoverCoverageTests"` (sau khi sửa B-F1 → B-F10):  
+   Kết quả: `✔ Test run with 30 tests in 4 suites passed after 0.412 seconds.`
+3. `swift build`:  
+   Kết quả: `Build complete! (8.75s)` — 0 lỗi, 0 cảnh báo mới từ các tệp của vai B.
+4. `swift test --no-parallel`:  
+   Kết quả: `2.744 / 2.746` test trong 461 suite qua hết (`0` lỗi chức năng). Hai ca đo giờ bị vượt ngưỡng do máy đang chịu tải nền cao trong lúc chạy toàn bộ suite (cả suite mất 862–1.196 s thay vì ~162 s): `FittingVariantsTests` (6,23 s / 8,05 s > 6,0 s) và `GridInteractionAndGoToColumnTests.layoutComputationFor1000x30IsFast` (84,9 ms / 380 ms > 50 ms).
+5. Chạy riêng hai ca đo giờ theo đúng quy tắc `k-common.md` (không sửa test):  
+   `swift test --no-parallel --filter "FittingVariantsTests|layoutComputationFor1000x30IsFast"`  
+   Kết quả: `✔ Test run with 3 tests in 2 suites passed after 1.559 seconds.` (`FittingVariantsTests`: `1.482 s`; `layoutComputationFor1000x30IsFast`: `0.075 s`).
+6. `python3 scripts/ui_coverage.py check`:  
+   Kết quả: `✓ Sổ phủ khớp mã nguồn: 581 mục, 0 pending`
+7. `git status --short`:  
+   Xác nhận chỉ có đúng 15 tệp thuộc quyền sở hữu của vai B.
+
+### 5. Điểm `[SUY ĐOÁN]` & Việc còn tồn
+
+- Không phát sinh thêm điểm `[SUY ĐOÁN]` mới trong lượt sửa.
+- Không còn lỗi nào trong danh sách `B-F1` đến `B-F10`; chưa chạy UI test, chưa commit, chưa push theo đúng yêu cầu.

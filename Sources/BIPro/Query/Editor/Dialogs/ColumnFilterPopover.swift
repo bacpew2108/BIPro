@@ -234,8 +234,8 @@ struct ColumnFilterPopover: View {
 
     @ViewBuilder
     private var filterRowsSubmenu: some View {
-        let title = ColumnFilterModel.filterSubmenuTitle(for: model.daxType).localized
-        let entries = ColumnFilterModel.filterSubmenuEntries(for: model.daxType)
+        let title = ColumnFilterModel.filterSubmenuTitle(for: model.daxType, sourceType: model.sourceType).localized
+        let entries = ColumnFilterModel.filterSubmenuEntries(for: model.daxType, sourceType: model.sourceType)
         let rowFace = HStack(spacing: 8) {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 11))
@@ -321,7 +321,7 @@ struct ColumnFilterPopover: View {
                     if model.isLoadingMore {
                         ProgressView()
                             .controlSize(.small)
-                    } else {
+                    } else if !model.hasLoadedMore {
                         Button(bi("Tải thêm", "Load more")) {
                             Task { @MainActor in
                                 await model.loadMore()

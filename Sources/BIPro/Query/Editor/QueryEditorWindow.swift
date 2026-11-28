@@ -13,6 +13,7 @@ public struct QueryEditorWindow: View {
     // UI State
     @State private var activeTab: QueryRibbonTab = .home
     @State private var columnSelection: ColumnSelectionModel
+    @State private var focusModel = QueryEditorFocusModel()
 
     private var selectedColumns: [String] { columnSelection.selectedColumns }
 
@@ -131,7 +132,8 @@ public struct QueryEditorWindow: View {
                         state: state,
                         existingTableNames: existingTableNames,
                         scrollable: scrollable,
-                        collapsed: $queriesCollapsed
+                        collapsed: $queriesCollapsed,
+                        onInteract: { focusModel.focusQueriesPane() }
                     )
                     .hairline(.trailing)
 
@@ -152,9 +154,11 @@ public struct QueryEditorWindow: View {
                             hasMergeCandidates: !state.mergeCandidates.isEmpty,
                             scrollToColumnRequest: scrollToColumnRequest,
                             onFilterColumn: { col in
+                                focusModel.focusGrid()
                                 openFilterPopover(for: col)
                             },
                             onExpandColumn: { col in
+                                focusModel.focusGrid()
                                 // Cột danh sách: mở thành dòng mới ngay (Desktop: "Expand to New Rows"); bảng/bản ghi: hộp chọn cột.
                                 if state.expandableKind(of: col) == .list {
                                     executeCommand(.expandList(column: col))
@@ -162,7 +166,8 @@ public struct QueryEditorWindow: View {
                                     activeExpandColumn = col
                                 }
                             },
-                            onGridMenuAction: handleGridMenuAction
+                            onGridMenuAction: handleGridMenuAction,
+                            onGridInteract: { focusModel.focusGrid() }
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -189,7 +194,8 @@ public struct QueryEditorWindow: View {
                             state: state,
                             existingTableNames: existingTableNames,
                             scrollable: scrollable,
-                            onClose: { options.querySettings = false }
+                            onClose: { options.querySettings = false },
+                            onInteract: { focusModel.focusStepsPane() }
                         )
                         .hairline(.leading)
                     }
@@ -349,6 +355,7 @@ public struct QueryEditorWindow: View {
                     scrollable: scrollable,
                     onCommit: { col in
                         showGoToColumn = false
+                        focusModel.focusGrid()
                         columnSelection.selectSingle(col, availableColumns: ribbonContext.allColumns)
                         scrollToColumnRequest = ColumnScrollRequest(column: col)
                     },
@@ -429,6 +436,7 @@ public struct QueryEditorWindow: View {
                     canUndo: state.canUndo,
                     canRedo: state.canRedo,
                     hasSelectedColumns: !selectedColumns.isEmpty,
+                    isGridFocused: focusModel.isGridFocused,
                     onAction: handleShortcutAction
                 )
                 .frame(width: 0, height: 0)
@@ -940,6 +948,8 @@ public struct QueryEditorWindow: View {
                 let text: String
                 if case .blank = val {
                     text = "(null)"
+                } else if let special = NavigatorFormat.sourceCell(val, col.sourceType) {
+                    text = special
                 } else if case .string(let s) = val {
                     text = s
                 } else {
