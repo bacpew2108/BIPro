@@ -2,7 +2,7 @@
 
 > Spec Kit (github/spec-kit) cung cấp quy trình Spec-Driven Development (SDD) cho coding agent: mô tả **làm gì / vì sao** trước, rồi chuyển thành plan → tasks → code → kiểm chứng. Tài liệu chính thức: [https://github.github.io/spec-kit/](https://github.github.io/spec-kit/)
 >
-> **Áp dụng cho BI Pro:** quy tắc ràng buộc nằm ở mục "Spec Kit" trong `CLAUDE.md` và ở `.specify/memory/constitution.md`. Nếu chỗ nào trong hướng dẫn này khác với hai file đó, làm theo hai file đó. Đặc biệt: implement của phần lớn thường giao cho agy qua `docs/tasks/`, và dự án không dùng `specify workflow run` (mục 6).
+> **Áp dụng cho BI Pro:** quy tắc ràng buộc nằm ở mục "Spec Kit" trong `CLAUDE.md` và ở `.specify/memory/constitution.md`. Nếu chỗ nào trong hướng dẫn này khác với hai file đó, làm theo hai file đó. Đặc biệt: dự án không dùng `specify workflow run` (mục 6).
 
 ---
 
@@ -158,7 +158,7 @@ Lặp bước 2–3 cho các lát tiếp theo. Hết phase → sang phase sau, b
 
 ## 6. Chạy tự động bằng workflow (khi đã quen)
 
-> **BI Pro không dùng mục này.** Workflow chạy `claude -p` qua cả bước implement mà không có cổng review, trái với quy tắc giao việc và review trong `CLAUDE.md`. Phần dưới chỉ để tham khảo.
+> **BI Pro không dùng mục này.** Workflow chạy `claude -p` qua cả bước implement mà không có cổng review, trái với quy tắc review trong `CLAUDE.md`. Phần dưới chỉ để tham khảo.
 
 Chạy từ **terminal**:
 

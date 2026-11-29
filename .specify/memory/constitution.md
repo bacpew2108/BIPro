@@ -80,11 +80,7 @@ Chỉ hỏi người dùng khi tài liệu không trả lời được, hoặc k
 - Lệnh build/test là các lệnh ghi trong `CLAUDE.md`: `swift build`, `swift test`, golden nặng
 (`BIPRO_HEAVY=1 … --filter "Nhom6|ORA|VIS"`), `zsh scripts/build-app.sh`, UI test `zsh scripts/ui-test.sh`. Một lát chỉ xong khi
 build qua, test liên quan qua, và golden liên quan khớp.
-- Giao việc cho worker (agy qua Orca) theo các quy tắc trong `CLAUDE.md`: worktree riêng,
-mô tả việc ở `docs/tasks/<tên>.md`, báo cáo ở `docs/tasks/<tên>-report.md`, danh sách lệnh
-được phép, không `--dangerously-skip-permissions`. Worker không commit, push, cài package
-hay tải từ mạng.
-- Commit hoặc push chỉ khi người dùng bảo. Lead không tự merge, không tự xoá worktree của worker.
+- Commit hoặc push chỉ khi người dùng bảo.
 
 ## Governance
 
@@ -97,4 +93,4 @@ chi tiết. Nếu hai bên mâu thuẫn, `CLAUDE.md` thắng, và constitution p
 - `/speckit-plan` (Constitution Check), `/speckit-analyze` và review của lead PHẢI kiểm sự tuân
 thủ. Vi phạm phải được ghi rõ lý do trong plan, hoặc phải sửa.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-03 | **Last Amended**: 2026-11-21 (1.2.0 (cập nhật 2026-11-23: màu nhấn tím chàm `#5B4BDB` theo yêu cầu người dùng, tránh giống Power BI): màu nhấn và nút AI/cloud hiện vô hiệu cho Phase H, theo Q1/Q4 trong `docs/PHASE_H_UI_PARITY.md`; người dùng duyệt 2026-11-21. 1.1.0: cho phép agent lái VM khi người dùng cho phép theo phase/đợt; duyệt 2026-11-17)
+**Version**: 1.3.0 | **Ratified**: 2026-11-03 | **Last Amended**: 2026-11-29 (1.3.0: bỏ quy tắc giao việc cho worker ngoài, theo yêu cầu người dùng. 1.2.0 (cập nhật 2026-11-23: màu nhấn tím chàm `#5B4BDB` theo yêu cầu người dùng, tránh giống Power BI): màu nhấn và nút AI/cloud hiện vô hiệu cho Phase H, theo Q1/Q4 trong `docs/PHASE_H_UI_PARITY.md`; người dùng duyệt 2026-11-21. 1.1.0: cho phép agent lái VM khi người dùng cho phép theo phase/đợt; duyệt 2026-11-17)
