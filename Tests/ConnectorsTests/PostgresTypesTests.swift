@@ -30,6 +30,17 @@ import ColumnStore
         #expect(abs(c - (36_326 + 13.5 / 24)) < 1e-9)
     }
 
+    /// G-6: máy chủ đặt `bytea_output = escape` in bytea dạng `abc\001`; BI Pro lưu một dạng hex để M giải mã được.
+    @Test func byteaDangEscapeThanhDangHex() throws {
+        let builder = PostgresTableBuilder(fields: [PostgresField(name: "b", typeOID: 17, typeModifier: -1)])
+        // abc + byte 1; một dấu `\`; byte 0, 255 và dấu nháy; chữ giống Base64; rỗng; đã ở dạng hex; null.
+        for text in [#"abc\001"#, #"\\"#, #"\000\377'"#, "test", "", #"\x00ff"#, nil] { try builder.append([text]) }
+        let column = try builder.build().columns[0]
+        let stored = (0..<7).map { column.data.value(at: $0) }
+        #expect(stored == [.string(#"\x61626301"#), .string(#"\x5c"#), .string(#"\x00ff27"#), .string(#"\x74657374"#),
+                           .string(#"\x"#), .string(#"\x00ff"#), .blank])
+    }
+
     @Test func napBangKieuMoi() async throws {
         guard let (address, credential) = PGFixture.config else { return }
         let f15 = PostgresAddress(server: address.server, database: "f15")

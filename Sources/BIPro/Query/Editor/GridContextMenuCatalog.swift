@@ -91,11 +91,7 @@ enum GridContextMenuCatalog {
         let allColumnsCount = context.allColumns.count
         let canRemoveOthers = columns.count < allColumnsCount && !columns.isEmpty
 
-        let replaceSameType: Bool = {
-            let types = Set(columns.map { context.columnTypes[$0] ?? .string })
-            let dates = context.dateColumns.intersection(columns)
-            return types.count == 1 && (dates.isEmpty || dates.count == columns.count)
-        }()
+        let replaceSameType = context.sharesValueKind(columns)
 
         let fillSubmenu = GridMenuItem(
             id: "fill",

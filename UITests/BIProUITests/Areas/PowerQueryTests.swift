@@ -509,6 +509,38 @@ final class PowerQueryTests: BIProTestCase {
         expectNothingRemoved("Sau khi hoàn tác")
     }
 
+    /// UI-K1-005 (G-8): menu Edit ▸ Undo và Paste Visual bấm khi Power Query Editor đang mở không đổi báo cáo phía sau;
+    /// đóng editor thì Paste Visual dán như thường. (⌘V trong editor không tới các lệnh này nên không kiểm được lỗi.)
+    func testReportMenuCommandsDoNotRunBehindTheEditor() throws {
+        try openNhom6()
+        guard let card = visual(labelPrefix: "Card: Tổng khách hàng", timeout: Timeouts.ui) else { return XCTFail("Không thấy thẻ") }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.03)).click()
+        let tab = require(IDs.ribbonTab("home"))
+        if !tab.isSelected { tab.click() }
+        let before = canvasVisualCount()
+        element(IDs.ribbonCommand("cut")).click()
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before - 1 }, "Cut không gỡ thẻ khỏi trang")
+        func editMenu(_ title: String) {
+            app.menuBars.menuBarItems["Edit"].click()
+            let item = app.menuBars.menus.menuItems[title].firstMatch
+            XCTAssertTrue(item.waitUntilExists(Timeouts.ui), "Menu Edit không có \(title)")
+            XCTAssertTrue(item.isEnabled, "Mục \(title) bị tắt nên ca này không kiểm được gì")
+            item.click()
+        }
+
+        element(IDs.ribbonCommand("transformData")).click()
+        XCTAssertTrue(closeAndApply.waitUntilExists(Timeouts.load), "Power Query Editor không mở")
+        editMenu("Undo")
+        editMenu("Paste Visual")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(closeAndApply.waitUntilGone(Timeouts.load), "Esc không đóng editor")
+        XCTAssertFalse(waitFor(Timeouts.quick) { self.canvasVisualCount() != before - 1 },
+                       "Menu trong editor đã đổi báo cáo (\(before - 1) → \(canvasVisualCount()) visual)")
+
+        editMenu("Paste Visual")
+        XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before }, "Đóng editor rồi mà Paste Visual không dán lại thẻ")
+    }
+
     /// UI-K1-003 (K2-B07): View ▸ Go to Column mở hộp tìm cột, đảo A-Z và chọn cột.
     func testGoToColumnSearchesAndSelectsColumn() throws {
         _ = try openEditor()

@@ -371,7 +371,7 @@ private struct Parser {
             try expect(symbol: "}")
             return .list(item)
         }
-        if isSymbol("[") { return .record(try parseFieldTypes()) }
+        if isSymbol("[") { return .record(try parseFieldTypes(allowsOpenMarker: true)) }
         if isSymbol("(") {
             advance()
             let inner = try parseType()
@@ -392,14 +392,22 @@ private struct Parser {
         }
     }
 
-    mutating func parseFieldTypes() throws -> [MTypeFieldExpr] {
+    /// `allowsOpenMarker`: kiểu bản ghi được kết thúc bằng `...` (kiểu mở). Không lưu dấu này vì kiểm giá trị vốn cho thừa trường.
+    mutating func parseFieldTypes(allowsOpenMarker: Bool = false) throws -> [MTypeFieldExpr] {
         try expect(symbol: "[")
         var fields: [MTypeFieldExpr] = []
         if !isSymbol("]") {
             repeat {
+                if allowsOpenMarker, isSymbol("..."), case .symbol("]") = peek().kind {
+                    advance()
+                    break
+                }
                 var optional = false
                 if case .identifier("optional") = current.kind, nameToken(peek()) != nil || isQuoted(peek()) { advance(); optional = true }
+                let quoted = isQuoted(current)
                 let name = try parseFieldName()
+                // `...` ở chỗ khác (`optional ...`, `B ...`, trong `table [...]`) không phải tên trường.
+                if !quoted, name.contains("...") { throw unexpected() }
                 var type: MTypeExpr?
                 if accept(symbol: "=") { type = try parseType() }
                 fields.append(MTypeFieldExpr(name: name, type: type, isOptional: optional))

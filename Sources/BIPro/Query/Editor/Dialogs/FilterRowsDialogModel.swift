@@ -302,29 +302,12 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         let dateOnly = sourceType == .date
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        switch sourceType {
-        case .time:
+        if let sourceType, [.time, .duration, .dateTimeZone].contains(sourceType) {
             guard !trimmed.isEmpty else { return nil }
             if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
                 return .null
             }
-            guard let serial = Self.parseTimeSerial(trimmed) else { return nil }
-            return MLiteral(.dateTime(serial), sourceType: .time)
-        case .duration:
-            guard !trimmed.isEmpty else { return nil }
-            if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
-                return .null
-            }
-            guard let days = Self.parseDurationDays(trimmed) else { return nil }
-            return MLiteral(.double(days), sourceType: .duration)
-        case .dateTimeZone:
-            guard !trimmed.isEmpty else { return nil }
-            if (trimmed == "(null)" || trimmed.lowercased() == "null") && (op == .equals || op == .notEquals) {
-                return .null
-            }
-            return MLiteral(.string(trimmed), sourceType: .dateTimeZone)
-        default:
-            break
+            return Self.temporalLiteral(trimmed, sourceType: sourceType)
         }
 
         switch daxType {
@@ -366,6 +349,20 @@ struct FilterRowsDialogModel: Equatable, Sendable {
                     return MLiteral(.dateTime(serial), sourceType: sourceType)
                 }
             }
+            return nil
+        }
+    }
+
+    /// Giá trị Time, Duration, DateTimeZone từ chữ lưới hiển thị hoặc chữ người dùng nhập; Replace Values và Replace Errors dùng chung.
+    static func temporalLiteral(_ text: String, sourceType: MSourceType) -> MLiteral? {
+        switch sourceType {
+        case .time:
+            return parseTimeSerial(text).flatMap { MLiteral(.dateTime($0), sourceType: .time) }
+        case .duration:
+            return parseDurationDays(text).flatMap { MLiteral(.double($0), sourceType: .duration) }
+        case .dateTimeZone:
+            return MLiteral(.string(text), sourceType: .dateTimeZone)
+        default:
             return nil
         }
     }

@@ -3,7 +3,7 @@
 // bảng theo lược đồ và tên ([SUY ĐOÁN] từ một mẫu), không lược đồ hệ thống; nạp thành bảng tên `lược_đồ bảng`. Có câu SQL thì chỉ một mục
 // `Query1`. Kiểu: int2/int4/int8/oid → Int64; numeric, float4, float8 → Double; boolean; date, timestamp → DateTime; text, varchar, char,
 // name, uuid, json, jsonb, xml → chữ. VM-F15 (specs/011 T041): timestamptz → ngày giờ theo múi giờ máy (Power Query DateTime.Type);
-// time → Time (giờ trong ngày, `sourceType` time); interval → Duration (ngày, tháng = 30 ngày); bytea → Binary (chữ hex, `sourceType` binary,
+// time → Time (giờ trong ngày, `sourceType` time); interval → Duration (ngày, tháng = 30 ngày); bytea → Binary (chữ hex, kể cả khi máy chủ in dạng escape; `sourceType` binary,
 // mô hình bỏ cột); mảng → chữ dạng PostgreSQL in ra (Text.Type). Kiểu khác báo "chưa hỗ trợ" kèm tên kiểu và tên cột.
 
 import PBIXKit
@@ -196,10 +196,40 @@ struct PostgresTableBuilder {
                 let value = text.flatMap(Self.intervalDays)
                 if let text, value == nil { throw SourceError.unsupported(lt("khoảng thời gian \"\(text)\" ở cột \"\(column.field.name)\"", "time interval \"\(text)\" in column \"\(column.field.name)\"")) }
                 column.doubles.append(value)
-            case .binary, .text: column.strings.append(text)
+            case .binary: column.strings.append(text.map(Self.hexBytea))
+            case .text: column.strings.append(text)
             case .unsupported: break
             }
         }
+    }
+
+    /// bytea theo `bytea_output = escape` (`abc\001`, `\\`) → dạng hex `\x…` mặc định của máy chủ, để M giải mã được. Chuỗi đã ở
+    /// dạng hex (dạng escape không bao giờ bắt đầu bằng `\x`) hoặc không đúng dạng escape thì giữ nguyên.
+    static func hexBytea(_ text: String) -> String {
+        guard !text.hasPrefix("\\x") else { return text }
+        let input = Array(text.utf8)
+        let digits = Array("0123456789abcdef".utf8)
+        var hex = Array("\\x".utf8)
+        var index = 0
+        while index < input.count {
+            var byte = input[index]
+            var length = 1
+            if byte == UInt8(ascii: "\\") {
+                let rest = input[(index + 1)...]
+                if rest.first == byte {
+                    length = 2
+                } else if rest.count >= 3, let value = UInt8(String(decoding: rest.prefix(3), as: UTF8.self), radix: 8) {
+                    byte = value
+                    length = 4
+                } else {
+                    return text
+                }
+            }
+            hex.append(digits[Int(byte >> 4)])
+            hex.append(digits[Int(byte & 15)])
+            index += length
+        }
+        return String(decoding: hex, as: UTF8.self)
     }
 
     /// `[SUY ĐOÁN]` Desktop làm tròn giờ tới 1/100 giây khi nạp (VM-F15: time 12:34:56.789 lưu 12:34:56.79; .5 và .25 giữ nguyên).

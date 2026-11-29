@@ -83,6 +83,24 @@ public struct QueryRibbonContext: Sendable {
         self.customColumnName = customColumnName
         self.customColumnFormula = customColumnFormula
     }
+
+    /// Kiểu nguồn quyết định cách viết giá trị thay thế (ngày giờ, binary); nil cho cột thường.
+    private func literalSource(of column: String) -> MSourceType? {
+        if dateColumns.contains(column) { return .date }
+        return columnSourceTypes[column].flatMap { [.date, .time, .duration, .dateTimeZone, .binary].contains($0) ? $0 : nil }
+    }
+
+    /// Một giá trị chỉ thay chung được cho các cột cùng kiểu DAX và cùng kiểu nguồn đó.
+    func sharesValueKind(_ columns: [String]) -> Bool {
+        guard let first = columns.first else { return false }
+        return columns.allSatisfy {
+            (columnTypes[$0] ?? .string) == (columnTypes[first] ?? .string) && literalSource(of: $0) == literalSource(of: first)
+        }
+    }
+
+    func replacementLiteral(_ raw: String, for column: String, defaultType: DAXType = .string) -> MLiteral? {
+        QueryRibbonCommand.replacementLiteral(raw, type: columnTypes[column] ?? defaultType, sourceType: literalSource(of: column))
+    }
 }
 
 public enum QueryRibbonCommand: String, CaseIterable, Sendable {
@@ -479,15 +497,11 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: target) }, culture: culture)
 
         case .replaceValue:
-            let types = Set(context.selectedColumns.map { context.columnTypes[$0] ?? .string })
-            let dateColumns = context.dateColumns.intersection(context.selectedColumns)
-            let dateOnly = !dateColumns.isEmpty
-            guard types.count == 1, let type = types.first,
-                  !dateOnly || dateColumns.count == context.selectedColumns.count,
+            guard let first = context.selectedColumns.first, context.sharesValueKind(context.selectedColumns),
                   let old = context.replaceOld,
                   let new = context.replaceNew,
-                  let oldLiteral = Self.replacementLiteral(old, type: type, dateOnly: dateOnly),
-                  let newLiteral = Self.replacementLiteral(new, type: type, dateOnly: dateOnly) else { return nil }
+                  let oldLiteral = context.replacementLiteral(old, for: first),
+                  let newLiteral = context.replacementLiteral(new, for: first) else { return nil }
             return .replaceValue(old: oldLiteral, new: newLiteral, columns: context.selectedColumns)
 
         case .filterEquals:
@@ -511,8 +525,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .replaceErrors:
             guard !context.selectedColumns.isEmpty, let raw = context.replaceErrorText else { return nil }
             let replacements = context.selectedColumns.compactMap { column -> ErrorReplacement? in
-                guard let literal = Self.replacementLiteral(raw, type: context.columnTypes[column] ?? .double,
-                                                            dateOnly: context.dateColumns.contains(column)) else { return nil }
+                guard let literal = context.replacementLiteral(raw, for: column, defaultType: .double) else { return nil }
                 return ErrorReplacement(column: column, value: literal)
             }
             guard replacements.count == context.selectedColumns.count else { return nil }
@@ -714,11 +727,16 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         return columns == context.allColumns ? nil : .reorderColumns(columns)
     }
 
-    static func replacementLiteral(_ raw: String, type: DAXType, dateOnly: Bool = false) -> MLiteral? {
+    static func replacementLiteral(_ raw: String, type: DAXType, sourceType: MSourceType? = nil) -> MLiteral? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "(null)" { return .null }
-        if type == .string { return .text(raw) }
+        // DateTimeZone và Binary lưu dạng chữ nên phải xét kiểu nguồn trước kiểu DAX.
+        let special = sourceType.flatMap { [.time, .duration, .dateTimeZone, .binary].contains($0) ? $0 : nil }
+        if type == .string, special == nil { return .text(raw) }
         if trimmed.isEmpty || trimmed.lowercased() == "null" { return .null }
+        // [SUY ĐOÁN] Binary chưa có cách nhập giá trị, chỉ thay được bằng null (`temporalLiteral` trả nil). Chưa xem Desktop.
+        if let special { return FilterRowsDialogModel.temporalLiteral(trimmed, sourceType: special) }
+        let dateOnly = sourceType == .date
         switch type {
         case .integer: return Int64(trimmed).map { .number(Double($0)) }
         case .double, .currency:

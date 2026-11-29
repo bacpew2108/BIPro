@@ -47,7 +47,8 @@ extension DocumentState {
 // MARK: - Lệnh menu
 
 /// Hoàn tác / Làm lại thay cho mục hệ thống. Khi đang gõ trong ô văn bản (editor DAX, ô tìm) thì chuyển lệnh
-/// cho ô đó, để Hoàn tác của văn bản không bị mất.
+/// cho ô đó, để Hoàn tác của văn bản không bị mất. Khi một hộp dạng sheet (Power Query Editor, Get Data…) đang mở, lệnh bố cục
+/// không chạy để báo cáo phía sau không đổi.
 struct EditCommands: Commands {
     @FocusedValue(\.documentState) private var state
 
@@ -75,24 +76,24 @@ struct EditCommands: Commands {
             }
             .keyboardShortcut("v", modifiers: .command)
             Divider()
-            Button(bi("Nhân bản visual", "Duplicate Visual")) { state?.duplicateSelection() }
+            Button(bi("Nhân bản visual", "Duplicate Visual")) { onReport { $0.duplicateSelection() } }
                 .keyboardShortcut("d", modifiers: .command)
             Menu(bi("Căn lề", "Align")) {
                 ForEach(AlignCommand.allCases, id: \.self) { command in
-                    Button(command.title) { state?.align(command) }
+                    Button(command.title) { onReport { $0.align(command) } }
                         .disabled(state?.alignBlocker(command) != nil)
                 }
             }
-            Button(bi("Nhóm visual", "Group Visuals")) { state?.groupSelection() }
+            Button(bi("Nhóm visual", "Group Visuals")) { onReport { $0.groupSelection() } }
                 .keyboardShortcut("g", modifiers: .command)
                 .disabled(state?.groupBlocker != nil)
-            Button(tr(.menuUngroup)) { state?.ungroupSelection() }
+            Button(tr(.menuUngroup)) { onReport { $0.ungroupSelection() } }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(state?.ungroupBlocker != nil)
-            Button(bi("Gộp vào nhóm", "Merge into Group")) { state?.mergeSelection() }
+            Button(bi("Gộp vào nhóm", "Merge into Group")) { onReport { $0.mergeSelection() } }
                 .disabled(state?.mergeBlocker != nil)
             Divider()
-            Button(bi("Làm mới dữ liệu", "Refresh Data")) { state?.startRefreshAll() }
+            Button(bi("Làm mới dữ liệu", "Refresh Data")) { onReport { $0.startRefreshAll() } }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(state?.refreshBlocker != nil)
         }
@@ -107,8 +108,24 @@ struct EditCommands: Commands {
     @MainActor private func perform(text selector: Selector, layout: (DocumentState) -> Void) {
         if NSApp.keyWindow?.firstResponder is NSText {
             NSApp.sendAction(selector, to: nil, from: nil)
-        } else if let state {
-            layout(state)
+        } else {
+            onReport(layout)
         }
+    }
+
+    @MainActor private func onReport(_ command: (DocumentState) -> Void) {
+        // Hộp chạy kiểu modal (chọn tệp) không phải sheet của cửa sổ nào nên xét riêng.
+        guard NSApp.modalWindow == nil, !Self.isCoveredBySheet(NSApp.keyWindow), let state else { return }
+        command(state)
+    }
+
+    /// `window` là sheet, đang mang một sheet, hay là cửa sổ con (popover) của một trong hai.
+    @MainActor static func isCoveredBySheet(_ window: NSWindow?) -> Bool {
+        var current = window
+        while let candidate = current {
+            if candidate.sheetParent != nil || candidate.attachedSheet != nil { return true }
+            current = candidate.parent
+        }
+        return false
     }
 }
