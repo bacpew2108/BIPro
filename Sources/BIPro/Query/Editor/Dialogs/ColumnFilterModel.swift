@@ -24,7 +24,19 @@ enum ColumnFilterSelectAllState: Equatable, Sendable {
     case none
 }
 
+extension ColumnFilterOperatorMenuEntry {
+    func command(for column: String) -> StepCommand? {
+        extreme.map { .filterExtreme(column: column, latest: $0.latest, excludes: $0.excludes) }
+    }
+}
+
 struct ColumnFilterOperatorMenuEntry: Identifiable, Equatable, Sendable {
+    /// Is Earliest / Is Latest / Is Not …: chạy ngay, không mở hộp.
+    struct Extreme: Equatable, Sendable {
+        let latest: Bool
+        let excludes: Bool
+    }
+    var extreme: Extreme? = nil
     let id: String
     let title: Bilingual
     let initialOperator: FilterOperator
@@ -59,6 +71,19 @@ final class ColumnFilterModel {
     let hasActiveFilter: Bool
     let canClearCurrentStep: Bool
 
+    /// Bước lọc mà OK sẽ sửa tại chỗ (V-1).
+    struct RewrittenStep: Equatable, Sendable {
+        let queryID: UUID
+        let index: Int
+        let expression: String
+        let filter: ValueListFilter
+    }
+    let rewrittenStep: RewrittenStep?
+    /// `false` khi bước đang sửa là danh sách giá trị được giữ: giá trị chưa thấy không được tích, lệnh vẫn là danh sách giữ.
+    private let selectsUnseenValues: Bool
+    /// Các giá trị đang tích khi mở hộp; "Load more" đổi mã giá trị nên được tính lại cùng lúc.
+    private var initialSelectedIDs: Set<Int>
+
     private(set) var options: [ColumnFilterOption]
     private(set) var selectedIDs: Set<Int>
     var searchText: String = ""
@@ -81,13 +106,19 @@ final class ColumnFilterModel {
         hasActiveFilter: Bool = false,
         canClearCurrentStep: Bool = false,
         distinctLimit: Int = ColumnFilterModel.defaultDistinctLimit,
+        selectedIDs: Set<Int>? = nil,
+        selectsUnseenValues: Bool = true,
+        rewrittenStep: RewrittenStep? = nil,
         loadMoreHandler: (@Sendable (String, Int) async -> DistinctValues?)? = nil
     ) {
         self.columnName = columnName
         self.daxType = daxType
         self.sourceType = sourceType
         self.options = previewOptions
-        self.selectedIDs = Set(previewOptions.map(\.id))
+        self.selectedIDs = selectedIDs ?? Set(previewOptions.map(\.id))
+        self.initialSelectedIDs = selectedIDs ?? Set(previewOptions.map(\.id))
+        self.selectsUnseenValues = selectsUnseenValues
+        self.rewrittenStep = rewrittenStep
         self.hasActiveSort = hasActiveSort
         self.hasActiveFilter = hasActiveFilter
         self.canClearCurrentStep = canClearCurrentStep
@@ -102,6 +133,9 @@ final class ColumnFilterModel {
             self.completeness = .complete
         }
     }
+
+    /// Người dùng chưa đổi ô tích nào và không đang tìm.
+    var isUnchanged: Bool { !isSearching && selectedIDs == initialSelectedIDs }
 
     var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -132,10 +166,11 @@ final class ColumnFilterModel {
 
     func toggleSelectAll() {
         let visibleIDs = visibleOptions.map(\.id)
-        if selectAllState == .all {
-            for id in visibleIDs { selectedIDs.remove(id) }
-        } else {
+        // V-13: như Desktop, chỉ trạng thái chưa tích gì mới tích hết; trạng thái trung gian thì bỏ hết.
+        if selectAllState == .none {
             for id in visibleIDs { selectedIDs.insert(id) }
+        } else {
+            for id in visibleIDs { selectedIDs.remove(id) }
         }
     }
 
@@ -159,6 +194,10 @@ final class ColumnFilterModel {
         let uncheckedLiterals = Set(
             options.filter { !selectedIDs.contains($0.id) }.map { Self.literalKey($0.literal) }
         )
+        let checkedLiterals = Set(
+            options.filter { selectedIDs.contains($0.id) }.map { Self.literalKey($0.literal) }
+        )
+        let knownLiterals = Set(options.map { Self.literalKey($0.literal) })
         let existingCounts = Dictionary(
             options.compactMap { opt in opt.count.map { (Self.literalKey(opt.literal), $0) } },
             uniquingKeysWith: { first, _ in first }
@@ -174,14 +213,25 @@ final class ColumnFilterModel {
             rawOptions.append(ColumnFilterOption(id: rawOptions.count, label: label, literal: literal, count: existingCounts[key]))
         }
 
+        // Giữ giá trị đã có mà danh sách tải thêm (tối đa 1.000) không gồm, như giá trị bộ lọc đang nêu.
+        for option in options where seen.insert(Self.literalKey(option.literal)).inserted {
+            rawOptions.append(ColumnFilterOption(id: rawOptions.count, label: option.label, literal: option.literal, count: option.count))
+        }
+
         let sorted = Self.sortOptions(rawOptions)
         var newSelected = Set<Int>()
         for option in sorted {
-            if !uncheckedLiterals.contains(Self.literalKey(option.literal)) {
+            let key = Self.literalKey(option.literal)
+            if selectsUnseenValues ? !uncheckedLiterals.contains(key) : checkedLiterals.contains(key) {
                 newSelected.insert(option.id)
             }
         }
 
+        let initialLiterals = Set(options.filter { initialSelectedIDs.contains($0.id) }.map { Self.literalKey($0.literal) })
+        initialSelectedIDs = Set(sorted.filter {
+            let key = Self.literalKey($0.literal)
+            return knownLiterals.contains(key) ? initialLiterals.contains(key) : selectsUnseenValues
+        }.map(\.id))
         options = sorted
         selectedIDs = newSelected
         hasLoadedMore = true
@@ -197,7 +247,7 @@ final class ColumnFilterModel {
     /// Tạo lệnh M tương ứng khi bấm OK:
     /// - Đang tìm kiếm: `filterEquals` cho các kết quả khớp được chọn.
     /// - Không tìm kiếm: bỏ ít giá trị (số bỏ < số giữ) sinh `excludeValues`, ngược lại sinh `filterEquals`.
-    /// - Chọn hết hoặc bỏ hết: trả `nil` (vô hiệu nút OK).
+    /// - Chọn hết: trả `nil` (vô hiệu nút OK). Bỏ hết khi không tìm: bỏ mọi giá trị đang liệt kê (V-13).
     func buildCommand() -> StepCommand? {
         if isSearching {
             let chosen = visibleOptions.filter { selectedIDs.contains($0.id) }.map(\.literal)
@@ -207,7 +257,15 @@ final class ColumnFilterModel {
 
         let selected = options.filter { selectedIDs.contains($0.id) }.map(\.literal)
         let excluded = options.filter { !selectedIDs.contains($0.id) }.map(\.literal)
-        guard !selected.isEmpty, !excluded.isEmpty else { return nil }
+        if selected.isEmpty { return excluded.isEmpty ? nil : .excludeValues(column: columnName, values: excluded) }
+        if let rewrittenStep {
+            if excluded.isEmpty { return selectedIDs == initialSelectedIDs ? nil : .excludeValues(column: columnName, values: []) }
+            // Cột đã có điều kiện trong bước giữ dạng của nó: đổi `<>` thành danh sách giữ sẽ đánh rơi giá trị chưa thấy.
+            if rewrittenStep.filter.excludes(columnName) != nil {
+                return selectsUnseenValues ? .excludeValues(column: columnName, values: excluded) : .filterEquals(column: columnName, values: selected)
+            }
+        }
+        guard !excluded.isEmpty else { return nil }
         if excluded.count < selected.count {
             return .excludeValues(column: columnName, values: excluded)
         }
@@ -253,6 +311,13 @@ final class ColumnFilterModel {
         return (sortOptions(out), hasErrors)
     }
 
+    /// Thêm giá trị vào danh sách rồi xếp lại; mã giá trị được đánh lại.
+    static func adding(_ extra: [ColumnFilterOption], to options: [ColumnFilterOption]) -> [ColumnFilterOption] {
+        sortOptions((options + extra).enumerated().map { index, option in
+            ColumnFilterOption(id: index, label: option.label, literal: option.literal, count: option.count)
+        })
+    }
+
     /// Xếp danh sách giá trị tăng dần theo kiểu cột như Desktop: `(null)` rồi `(blank)` ở đầu (B-F7).
     static func sortOptions(_ options: [ColumnFilterOption]) -> [ColumnFilterOption] {
         let sorted = options.sorted { lhs, rhs in
@@ -287,14 +352,21 @@ final class ColumnFilterModel {
             if o1 != o2 { return o1 < o2 }
             return s1 != s2 ? s1 < s2 : lhs.label < rhs.label
         case (.text(let a), .text(let b)):
-            let cmp = a.localizedCaseInsensitiveCompare(b)
-            if cmp != .orderedSame { return cmp == .orderedAscending }
-            return a < b
+            // V-5: so mã ký tự sau khi đổi sang chữ hoa; bằng nhau thì giữ thứ tự gặp. [SUY ĐOÁN] suy từ một mẫu trên Desktop.
+            let left = ordinalKey(a), right = ordinalKey(b)
+            return left == right ? lhs.id < rhs.id : left.lexicographicallyPrecedes(right)
         default:
             let lt = literalTypeRank(lhs.literal)
             let rt = literalTypeRank(rhs.literal)
             if lt != rt { return lt < rt }
             return lhs.label < rhs.label
+        }
+    }
+
+    private static func ordinalKey(_ text: String) -> [UInt16] {
+        text.unicodeScalars.flatMap { scalar -> [UInt16] in
+            let upper = scalar.properties.uppercaseMapping
+            return Array((upper.unicodeScalars.count == 1 ? upper : String(scalar)).utf16)
         }
     }
 
@@ -336,7 +408,7 @@ final class ColumnFilterModel {
         switch sourceType {
         case .time: return Bilingual(vi: "Bộ lọc giờ", en: "Time Filters")
         case .duration: return Bilingual(vi: "Bộ lọc khoảng thời gian", en: "Duration Filters")
-        case .dateTimeZone: return Bilingual(vi: "Bộ lọc ngày", en: "Date Filters")
+        case .dateTimeZone: return Bilingual(vi: "Bộ lọc ngày giờ kèm múi giờ", en: "Date/Time/Timezone Filters")
         default: break
         }
         switch daxType {
@@ -348,10 +420,34 @@ final class ColumnFilterModel {
     }
 
     static func filterSubmenuEntries(for daxType: DAXType, sourceType: MSourceType? = nil) -> [ColumnFilterOperatorMenuEntry] {
+        // V-6, V-7: cột Time, ngày và ngày giờ của Desktop còn bốn mục sớm nhất, muộn nhất. [SUY ĐOÁN] M của cột ngày giống cột Time.
+        // Chưa có In the Next, In the Previous và các nhóm Year…Second (chưa xem M).
+        let entries = operatorEntries(for: daxType, sourceType: sourceType)
+        if sourceType == .time { return entries + extremeEntries }
+        guard daxType == .dateTime || sourceType == .dateTimeZone else { return entries }
+        let custom = ColumnFilterOperatorMenuEntry(id: "custom", title: Bilingual(vi: "Lọc tuỳ chỉnh…", en: "Custom Filter…"),
+                                                   initialOperator: .equals, separatorBefore: true)
+        return entries + extremeEntries + [custom]
+    }
+
+    private static var extremeEntries: [ColumnFilterOperatorMenuEntry] {
+        func entry(_ id: String, _ vi: String, _ en: String, latest: Bool, excludes: Bool, separator: Bool = false) -> ColumnFilterOperatorMenuEntry {
+            var entry = ColumnFilterOperatorMenuEntry(id: id, title: Bilingual(vi: vi, en: en), initialOperator: .equals, separatorBefore: separator)
+            entry.extreme = .init(latest: latest, excludes: excludes)
+            return entry
+        }
+        return [entry("earliest", "Sớm nhất", "Is Earliest", latest: false, excludes: false, separator: true),
+                entry("latest", "Muộn nhất", "Is Latest", latest: true, excludes: false),
+                entry("notEarliest", "Không phải sớm nhất", "Is Not Earliest", latest: false, excludes: true, separator: true),
+                entry("notLatest", "Không phải muộn nhất", "Is Not Latest", latest: true, excludes: true)]
+    }
+
+    private static func operatorEntries(for daxType: DAXType, sourceType: MSourceType?) -> [ColumnFilterOperatorMenuEntry] {
         func b(_ vi: String, _ en: String) -> Bilingual { Bilingual(vi: vi, en: en) }
+        // V-6: Desktop dùng Greater Than / Less Than cho cột Time.
         let effectiveType: DAXType = switch sourceType {
-        case .time, .dateTimeZone: .dateTime
-        case .duration: .double
+        case .dateTimeZone: .dateTime
+        case .time, .duration: .double
         default: daxType
         }
         switch effectiveType {
@@ -379,11 +475,8 @@ final class ColumnFilterModel {
         case .dateTime:
             return [
                 ColumnFilterOperatorMenuEntry(id: "equals", title: b("Bằng…", "Equals…"), initialOperator: .equals),
-                ColumnFilterOperatorMenuEntry(id: "notEquals", title: b("Không bằng…", "Does Not Equal…"), initialOperator: .notEquals),
                 ColumnFilterOperatorMenuEntry(id: "before", title: b("Trước…", "Before…"), initialOperator: .lessThan, separatorBefore: true),
-                ColumnFilterOperatorMenuEntry(id: "beforeOrEqual", title: b("Trước hoặc bằng…", "Before Or Equal To…"), initialOperator: .lessThanOrEqual),
                 ColumnFilterOperatorMenuEntry(id: "after", title: b("Sau…", "After…"), initialOperator: .greaterThan),
-                ColumnFilterOperatorMenuEntry(id: "afterOrEqual", title: b("Sau hoặc bằng…", "After Or Equal To…"), initialOperator: .greaterThanOrEqual),
                 ColumnFilterOperatorMenuEntry(id: "between", title: b("Trong khoảng…", "Between…"), initialOperator: .greaterThanOrEqual, secondOperator: .lessThanOrEqual, separatorBefore: true),
             ]
         case .boolean:

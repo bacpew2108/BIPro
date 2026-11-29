@@ -168,7 +168,10 @@ import Testing
         #expect(names(state).last == "Dao nguoc")
         #expect(state.renameStep(at: 3, to: "") != nil)
         #expect(state.renameStep(at: 3, to: "Changed Type") != nil)   // trùng
-        #expect(state.setExpression(at: 3, "Table.ReverseRows(")?.contains("Dòng") == true)
+        // V-3: công thức sai cú pháp được giữ trong bước như Desktop, bản xem trước báo lỗi.
+        #expect(state.setExpression(at: 3, "Table.ReverseRows(") == nil)
+        await state.refresh()
+        #expect(state.errorMessage?.hasPrefix("Expression.SyntaxError") == true)
         #expect(state.setExpression(at: 3, "Table.FirstN(#\"Changed Type\", 1)") == nil)
         await state.refresh()
         #expect(state.preview?.rowCount == 1)

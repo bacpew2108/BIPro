@@ -13,6 +13,10 @@ struct ColumnFilterPopover: View {
     let onOpenFilterRows: (FilterOperator, FilterOperator?) -> Void
     let onCommit: (StepCommand) -> Void
     let onCancel: () -> Void
+    /// Clear Filter; mặc định như Clear Sort.
+    var onClearFilter: (() -> Void)? = nil
+    /// Mục chạy ngay trong menu lọc theo kiểu (Is Earliest…).
+    var onRun: (StepCommand) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -69,7 +73,7 @@ struct ColumnFilterPopover: View {
                     disabledReason: bi("Cột này chưa có bộ lọc ở bước hiện tại", "No active filter on this column at the current step"),
                     axPart: "clearFilter"
                 ) {
-                    onClearStep()
+                    if let onClearFilter { onClearFilter() } else { onClearStep() }
                 }
 
                 actionRow(
@@ -143,7 +147,7 @@ struct ColumnFilterPopover: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                 }
-                .buttonStyle(.plain).biHover(.row)
+                .buttonStyle(.biPlain(.row))
                 .axID(AXID.pqColumnFilter("selectAll"))
 
                 Divider()
@@ -221,7 +225,7 @@ struct ColumnFilterPopover: View {
 
         if enabled {
             Button(action: action) { label }
-                .buttonStyle(.plain).biHover(.row)
+                .buttonStyle(.biPlain(.row))
                 .axID(AXID.pqColumnFilter(axPart))
         } else {
             Button {} label: { label }
@@ -257,14 +261,18 @@ struct ColumnFilterPopover: View {
                 ForEach(entries) { entry in
                     if entry.separatorBefore { Divider() }
                     Button(entry.title.localized) {
-                        onOpenFilterRows(entry.initialOperator, entry.secondOperator)
+                        if let command = entry.command(for: model.columnName) {
+                            onRun(command)
+                        } else {
+                            onOpenFilterRows(entry.initialOperator, entry.secondOperator)
+                        }
                     }
                 }
             } label: {
                 rowFace
             }
             .menuStyle(.button)
-            .buttonStyle(.plain).biHover(.row)
+            .buttonStyle(.biPlain(.row))
             .menuIndicator(.hidden)
             .axID(AXID.pqColumnFilter("typeFilters"))
         } else {
@@ -297,7 +305,7 @@ struct ColumnFilterPopover: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                 }
-                .buttonStyle(.plain).biHover(.row)
+                .buttonStyle(.biPlain(.row))
             }
         }
         .padding(.vertical, 2)

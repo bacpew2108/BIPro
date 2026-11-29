@@ -541,6 +541,83 @@ final class PowerQueryTests: BIProTestCase {
         XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before }, "Đóng editor rồi mà Paste Visual không dán lại thẻ")
     }
 
+    /// UI-K1-006 (V-1, V-2, V-11): lọc từ danh sách ở bước giữa chèn bước mà không hỏi; lọc tiếp sửa chính bước đó; Replace Values
+    /// ở bước giữa hỏi Insert Step trước khi mở hộp.
+    func testValueFilterEditsItsStepAndOnlyReplaceValuesAsks() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        require(IDs.pqCommand("transform.reverseRows")).click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilExists(Timeouts.load), "Reverse Rows không thêm bước")
+        stepLabel("Changed Type").click()
+        let insert = element(IDs.pqInsertStep("insert"))
+
+        func uncheck(_ value: String) {
+            require(IDs.pqColumnFilterButton("Region")).click()
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", value)).firstMatch
+            XCTAssertTrue(row.waitUntilExists(Timeouts.ui), "Hộp lọc không có giá trị \(value)")
+            row.click()
+            let ok = require(IDs.pqColumnFilter("ok"))
+            ok.click()
+            XCTAssertTrue(ok.waitUntilGone(Timeouts.ui), "OK không đóng hộp lọc")
+        }
+
+        uncheck("North")
+        XCTAssertTrue(stepLabel("Filtered Rows").waitUntilExists(Timeouts.load), "Lọc ở bước giữa không chèn Filtered Rows")
+        XCTAssertFalse(insert.waitUntilExists(Timeouts.quick), "Lọc từ danh sách ở bước giữa vẫn hỏi Insert Step")
+        uncheck("West")
+        XCTAssertFalse(stepLabel("Filtered Rows1").waitUntilExists(Timeouts.quick), "Lọc tiếp thêm bước mới thay vì sửa bước lọc")
+        let merged = "[Region] <> \"North\" and [Region] <> \"West\""
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value CONTAINS %@", merged)).firstMatch.waitUntilExists(Timeouts.ui),
+                      "Thanh công thức không có điều kiện gộp \(merged)")
+
+        require(IDs.pqTab("home")).click()
+        selectColumn("Region")
+        require(IDs.pqCommand("home.replaceValues")).click()
+        XCTAssertTrue(insert.waitUntilExists(Timeouts.ui), "Replace Values ở bước giữa không hỏi Insert Step")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "value == 'Find:' OR label == 'Find:'")).firstMatch.exists,
+                       "Hộp Replace Values mở trước khi hỏi")
+        insert.click()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value == 'Find:' OR label == 'Find:'")).firstMatch.waitUntilExists(Timeouts.ui),
+                      "Đồng ý Insert Step mà hộp Replace Values không mở")
+    }
+
+    /// UI-K1-007 (V-12 và bước lọc đã lưu): đang sửa công thức thì lệnh Ribbon mờ; mở hộp lọc trên bước lọc đã lưu thì hỏi trước
+    /// khi đọc lại nguồn.
+    func testFormulaEditingBlocksTheRibbonAndSavedFilterStepsAskBeforeReadingTheSource() throws {
+        _ = try openEditor()
+        require(IDs.pqTab("transform")).click()
+        let reverse = require(IDs.pqCommand("transform.reverseRows"))
+        reverse.click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilExists(Timeouts.load), "Reverse Rows không thêm bước")
+        let formula = app.textFields.matching(NSPredicate(format: "value CONTAINS 'Table.ReverseRows'")).firstMatch
+        XCTAssertTrue(formula.waitUntilExists(Timeouts.ui), "Không thấy ô công thức")
+        formula.click()
+        formula.typeText(" ")
+        XCTAssertTrue(reverse.waitUntil("isEnabled == false", timeout: Timeouts.ui), "Đang sửa công thức mà Reverse Rows vẫn bấm được")
+        app.buttons["Discard formula changes"].firstMatch.click()
+        XCTAssertTrue(reverse.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Huỷ sửa mà Reverse Rows vẫn mờ")
+
+        require(IDs.pqColumnFilterButton("Region")).click()
+        let north = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'North'")).firstMatch
+        XCTAssertTrue(north.waitUntilExists(Timeouts.ui), "Hộp lọc không có giá trị North")
+        north.click()
+        require(IDs.pqColumnFilter("ok")).click()
+        XCTAssertTrue(stepLabel("Filtered Rows").waitUntilExists(Timeouts.load), "Lọc không thêm Filtered Rows")
+        require(IDs.pqTab("home")).click()
+        closeAndApply.click()
+        XCTAssertTrue(closeAndApply.waitUntilGone(Timeouts.load), "Close & Apply không đóng editor")
+
+        element(IDs.ribbonCommand("transformData")).click()
+        XCTAssertTrue(closeAndApply.waitUntilExists(Timeouts.load), "Không mở lại được editor")
+        require(IDs.pqColumnFilterButton("Region")).click()
+        let read = element(IDs.pqSavedFilter("read"))
+        XCTAssertTrue(read.waitUntilExists(Timeouts.ui), "Bước lọc đã lưu mà không hỏi trước khi đọc lại nguồn")
+        read.click()
+        XCTAssertTrue(element(IDs.pqColumnFilter("ok")).waitUntilExists(Timeouts.load), "Đọc lại nguồn mà hộp lọc không mở")
+        XCTAssertTrue(north.waitUntilExists(Timeouts.ui), "Danh sách đọc từ nguồn không có giá trị đã bỏ")
+        require(IDs.pqColumnFilter("cancel")).click()
+    }
+
     /// UI-K1-003 (K2-B07): View ▸ Go to Column mở hộp tìm cột, đảo A-Z và chọn cột.
     func testGoToColumnSearchesAndSelectsColumn() throws {
         _ = try openEditor()

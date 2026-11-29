@@ -25,6 +25,8 @@ public struct QueryEditorWindow: View {
     // Popover / Sheet / Modal states
     @State private var activePopover: PopoverInfo? = nil
     @State private var activeColumnFilter: ColumnFilterModel? = nil
+    /// Yêu cầu mở hộp lọc mới nhất; hộp dựng xong muộn của yêu cầu cũ bị bỏ.
+    @State private var filterRequest: UUID? = nil
     @State private var activeFilterRows: FilterRowsDialogModel? = nil
     @State private var activeSheet: ActiveSheet? = nil
     @State private var activeExpandColumn: String? = nil
@@ -32,6 +34,15 @@ public struct QueryEditorWindow: View {
     @State private var showGoToColumn: Bool = false
     @State private var scrollToColumnRequest: ColumnScrollRequest? = nil
     @State private var pendingInsertConfirmation: StepCommand? = nil
+    /// Hộp đang chờ người dùng đồng ý "Insert Step" (V-11).
+    @State private var pendingDialog: PendingDialog? = nil
+    /// Cột đang chờ người dùng quyết có đọc lại nguồn để sửa bước lọc đã lưu không.
+    @State private var pendingSourceFilter: String? = nil
+    @State private var isEditingFormula = false
+    /// Lệnh đang chờ bản xem trước; chỉ giữ một lệnh.
+    @State private var queuedCommand: QueryRibbonCommand? = nil
+    /// Hộp đang mở đã được đồng ý chèn bước, nên OK không hỏi lại.
+    @State private var dialogInsertConfirmed = false
     @State private var pendingNavigationConfirmation: StepCommand? = nil
     @State private var showUnappliedChangesDialog: Bool = false
     @State private var ribbonErrorMessage: String? = nil
@@ -59,6 +70,10 @@ public struct QueryEditorWindow: View {
         let command: QueryRibbonCommand
         let type: PopoverCommandType
         var initialReplaceOld: String? = nil
+    }
+
+    private struct PendingDialog {
+        let open: () -> Void
     }
 
     public init(
@@ -95,6 +110,7 @@ public struct QueryEditorWindow: View {
                     options: $options,
                     hasMergeCandidates: !state.mergeCandidates.isEmpty,
                     scrollable: scrollable,
+                    isEditingFormula: isEditingFormula,
                     onCommand: handleRibbonCommand,
                     onAction: handleRibbonAction
                 )
@@ -146,7 +162,7 @@ public struct QueryEditorWindow: View {
                     // Center Column: Formula Bar + Grid + Column Profile
                     VStack(spacing: 0) {
                         if options.formulaBar {
-                            FormulaBarView(state: state, scrollable: scrollable)
+                            FormulaBarView(state: state, scrollable: scrollable, onEditingChange: { isEditingFormula = $0 })
                         }
 
                         PreviewGridView(
@@ -247,7 +263,7 @@ public struct QueryEditorWindow: View {
                     initialReplaceOld: popover.initialReplaceOld,
                     onCommit: { cmd in
                         activePopover = nil
-                        executeCommand(cmd)
+                        executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                     },
                     onCancel: {
                         activePopover = nil
@@ -284,14 +300,22 @@ public struct QueryEditorWindow: View {
                     onOpenFilterRows: { firstOp, secondOp in
                         let col = colFilter.columnName
                         activeColumnFilter = nil
-                        openFilterRowsDialog(for: col, initialOperator: firstOp, secondOperator: secondOp)
+                        present { openFilterRowsDialog(for: col, initialOperator: firstOp, secondOperator: secondOp) }
                     },
                     onCommit: { cmd in
                         activeColumnFilter = nil
-                        executeCommand(cmd)
+                        handle(state.applyColumnFilter(cmd, from: colFilter), of: cmd)
                     },
                     onCancel: {
                         activeColumnFilter = nil
+                    },
+                    onClearFilter: {
+                        activeColumnFilter = nil
+                        if let reason = state.clearColumnFilter(colFilter) { ribbonErrorMessage = reason }
+                    },
+                    onRun: { cmd in
+                        activeColumnFilter = nil
+                        executeCommand(cmd)
                     }
                 )
             }
@@ -308,7 +332,7 @@ public struct QueryEditorWindow: View {
                     scrollable: scrollable,
                     onCommit: { cmd in
                         activeFilterRows = nil
-                        executeCommand(cmd)
+                        executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                     },
                     onCancel: {
                         activeFilterRows = nil
@@ -342,7 +366,28 @@ public struct QueryEditorWindow: View {
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
 
-                insertStepDialog(command: pending)
+                insertStepDialog(onInsert: {
+                    pendingInsertConfirmation = nil
+                    executeCommand(pending, confirmInsert: true)
+                }, onCancel: { pendingInsertConfirmation = nil })
+            }
+
+            if let column = pendingSourceFilter {
+                Color.black.opacity(0.3)
+                    .ignoresSafeArea()
+
+                savedFilterDialog(column: column)
+            }
+
+            if let dialog = pendingDialog {
+                Color.black.opacity(0.3)
+                    .ignoresSafeArea()
+
+                insertStepDialog(onInsert: {
+                    pendingDialog = nil
+                    dialogInsertConfirmed = true
+                    dialog.open()
+                }, onCancel: { pendingDialog = nil })
             }
 
             if let pendingNav = pendingNavigationConfirmation {
@@ -394,7 +439,7 @@ public struct QueryEditorWindow: View {
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd)
+                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
@@ -406,7 +451,7 @@ public struct QueryEditorWindow: View {
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd)
+                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
@@ -419,7 +464,7 @@ public struct QueryEditorWindow: View {
                     initialSelectedColumns: selectedColumns,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd)
+                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
@@ -431,7 +476,7 @@ public struct QueryEditorWindow: View {
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd)
+                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
@@ -599,7 +644,7 @@ public struct QueryEditorWindow: View {
 
     // MARK: - Dialogs
 
-    private func insertStepDialog(command: StepCommand) -> some View {
+    private func insertStepDialog(onInsert: @escaping () -> Void, onCancel: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Image(systemName: "questionmark.circle.fill")
@@ -612,26 +657,35 @@ public struct QueryEditorWindow: View {
             }
 
             Text(bi("Bạn có chắc muốn chèn một bước không? Chèn bước ở giữa có thể ảnh hưởng đến các bước sau và làm truy vấn bị lỗi.",
-                    "Are you sure you want to insert a step? Inserting an intermediate step may affect subsequent steps and break the query."))
+                    "Are you sure you want to insert a step? Inserting an intermediate step may affect subsequent steps, which could cause your query to break."))
                 .font(DS.Typeface.body)
                 .foregroundStyle(DS.Palette.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if state.insertingRereadsSource {
+                Text(bi("Chèn vào giữa các bước đã lưu trong tệp sẽ đọc lại nguồn dữ liệu, và Close & Apply thay bảng đã lưu.",
+                        "Inserting between the steps saved in the file reads the data source again, and Close & Apply replaces the saved table."))
+                    .font(DS.Typeface.body)
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             HStack {
                 Spacer()
 
                 Button(bi("Huỷ", "Cancel")) {
-                    pendingInsertConfirmation = nil
+                    onCancel()
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .keyboardShortcut(.cancelAction)
+                .axID(AXID.pqInsertStep("cancel"))
 
                 Button(bi("Chèn", "Insert")) {
-                    pendingInsertConfirmation = nil
-                    executeCommand(command, confirmInsert: true)
+                    onInsert()
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
+                .axID(AXID.pqInsertStep("insert"))
             }
             .padding(.top, 4)
         }
@@ -771,6 +825,8 @@ public struct QueryEditorWindow: View {
             || isAdvancedEditorPresented
             || showGoToColumn
             || pendingInsertConfirmation != nil
+            || pendingDialog != nil
+            || pendingSourceFilter != nil
             || pendingNavigationConfirmation != nil
             || showUnappliedChangesDialog
     }
@@ -806,13 +862,13 @@ public struct QueryEditorWindow: View {
         case .step(let command):
             executeCommand(command)
         case .popover(let command, let initialReplaceOld):
-            openCommandPopover(command, initialReplaceOld: initialReplaceOld)
+            openCommandDialog(command, initialReplaceOld: initialReplaceOld)
         case .sheet(let sheet):
             switch sheet {
-            case .groupBy: activeSheet = .groupBy
-            case .customColumn: activeSheet = .customColumn
-            case .merge: activeSheet = .merge
-            case .append: activeSheet = .append
+            case .groupBy: present { activeSheet = .groupBy }
+            case .customColumn: present { activeSheet = .customColumn }
+            case .merge: present { activeSheet = .merge }
+            case .append: present { activeSheet = .append }
             }
         case .copyColumns(let columns):
             guard let table = state.preview else { return }
@@ -828,44 +884,44 @@ public struct QueryEditorWindow: View {
                 ribbonErrorMessage = reason
             }
         case .openFilterRows(let column, let op, let secondOp):
-            openFilterRowsDialog(for: column, initialOperator: op, secondOperator: secondOp)
+            present { openFilterRowsDialog(for: column, initialOperator: op, secondOperator: secondOp) }
         case .renameColumn, .submenu:
             break
         }
     }
 
-    private func openCommandPopover(_ command: QueryRibbonCommand, initialReplaceOld: String? = nil) {
+    /// Mở hộp nhập tham số của lệnh (Ribbon và menu lưới dùng chung).
+    private func openCommandDialog(_ command: QueryRibbonCommand, initialReplaceOld: String? = nil) {
+        let type: PopoverCommandType
         switch command {
-        case .keepTopRows, .keepBottomRows, .removeTopRows, .removeBottomRows:
-            activePopover = PopoverInfo(command: command, type: .rowCount)
-        case .keepRowRange:
-            activePopover = PopoverInfo(command: command, type: .rowRange)
-        case .removeAlternateRows:
-            activePopover = PopoverInfo(command: command, type: .alternateRows)
-        case .replaceValue:
-            activePopover = PopoverInfo(command: command, type: .replaceValue, initialReplaceOld: initialReplaceOld)
-        case .replaceErrors:
-            activePopover = PopoverInfo(command: command, type: .replaceErrors)
-        case .chooseColumns:
-            activePopover = PopoverInfo(command: command, type: .chooseColumns)
-        case .changeTypeUsingLocale:
-            activePopover = PopoverInfo(command: command, type: .changeTypeUsingLocale)
-        case .pivot:
-            activePopover = PopoverInfo(command: command, type: .pivot)
-        case .splitByDelimiter:
-            activePopover = PopoverInfo(command: command, type: .splitByDelimiter)
-        case .splitByNumberOfChars:
-            activePopover = PopoverInfo(command: command, type: .splitByNumberOfChars)
-        case .splitByPositions:
-            activePopover = PopoverInfo(command: command, type: .splitByPositions)
-        case .extractFirstChars, .extractLastChars, .addExtractFirstChars, .addExtractLastChars:
-            activePopover = PopoverInfo(command: command, type: .charCount)
-        case .extractBeforeDelimiter, .extractAfterDelimiter, .addExtractBeforeDelimiter, .addExtractAfterDelimiter:
-            activePopover = PopoverInfo(command: command, type: .singleDelimiter)
-        case .extractBetweenDelimiters, .addExtractBetweenDelimiters:
-            activePopover = PopoverInfo(command: command, type: .betweenDelimiters)
-        default:
-            break
+        case .keepTopRows, .keepBottomRows, .removeTopRows, .removeBottomRows: type = .rowCount
+        case .keepRowRange: type = .rowRange
+        case .removeAlternateRows: type = .alternateRows
+        case .replaceValue: type = .replaceValue
+        case .replaceErrors: type = .replaceErrors
+        case .chooseColumns: type = .chooseColumns
+        case .changeTypeUsingLocale: type = .changeTypeUsingLocale
+        case .pivot: type = .pivot
+        case .splitByDelimiter: type = .splitByDelimiter
+        case .splitByNumberOfChars: type = .splitByNumberOfChars
+        case .splitByPositions: type = .splitByPositions
+        case .extractFirstChars, .extractLastChars, .addExtractFirstChars, .addExtractLastChars: type = .charCount
+        case .extractBeforeDelimiter, .extractAfterDelimiter, .addExtractBeforeDelimiter, .addExtractAfterDelimiter: type = .singleDelimiter
+        case .extractBetweenDelimiters, .addExtractBetweenDelimiters: type = .betweenDelimiters
+        case .addCustomColumn: return present { activeSheet = .customColumn }
+        case .groupByCount: return present { activeSheet = .groupBy }
+        default: return
+        }
+        present { activePopover = PopoverInfo(command: command, type: type, initialReplaceOld: initialReplaceOld) }
+    }
+
+    /// Ở bước giữa, Desktop hỏi "Insert Step" trước khi mở hộp của lệnh (V-11).
+    private func present(_ open: @escaping () -> Void) {
+        if state.isIntermediateStepSelected {
+            pendingDialog = PendingDialog(open: open)
+        } else {
+            dialogInsertConfirmed = false
+            open()
         }
     }
 
@@ -876,45 +932,28 @@ public struct QueryEditorWindow: View {
     private func handleRibbonCommand(_ command: QueryRibbonCommand) {
         textFocus.endEditing()
         ribbonErrorMessage = nil
+        // Lệnh bấm khi bản xem trước đang tính thì chờ xong, để không dùng cột và kiểu của bước cũ. Người dùng đã đổi truy vấn,
+        // đổi bước hay mở hộp khác trong lúc chờ thì bỏ lệnh.
+        if state.isPreviewPending {
+            guard queuedCommand == nil else { return }
+            queuedCommand = command
+            let query = state.selectedQueryID, step = state.selectedStepIndex
+            Task { @MainActor in
+                await state.previewSettled()
+                queuedCommand = nil
+                guard state.selectedQueryID == query, state.selectedStepIndex == step, !hasModalOverlay else { return }
+                reconcileColumnSelection()
+                guard command.isEnabled(context: ribbonContext) else { return }
+                handleRibbonCommand(command)
+            }
+            return
+        }
 
         if command.needsParameters {
-            switch command {
-            case .keepTopRows, .keepBottomRows, .removeTopRows, .removeBottomRows:
-                activePopover = PopoverInfo(command: command, type: .rowCount)
-            case .keepRowRange:
-                activePopover = PopoverInfo(command: command, type: .rowRange)
-            case .removeAlternateRows:
-                activePopover = PopoverInfo(command: command, type: .alternateRows)
-            case .replaceValue:
-                activePopover = PopoverInfo(command: command, type: .replaceValue)
-            case .replaceErrors:
-                activePopover = PopoverInfo(command: command, type: .replaceErrors)
-            case .chooseColumns:
-                activePopover = PopoverInfo(command: command, type: .chooseColumns)
-            case .changeTypeUsingLocale:
-                activePopover = PopoverInfo(command: command, type: .changeTypeUsingLocale)
-            case .pivot:
-                activePopover = PopoverInfo(command: command, type: .pivot)
-            case .splitByDelimiter:
-                activePopover = PopoverInfo(command: command, type: .splitByDelimiter)
-            case .splitByNumberOfChars:
-                activePopover = PopoverInfo(command: command, type: .splitByNumberOfChars)
-            case .splitByPositions:
-                activePopover = PopoverInfo(command: command, type: .splitByPositions)
-            case .extractFirstChars, .extractLastChars, .addExtractFirstChars, .addExtractLastChars:
-                activePopover = PopoverInfo(command: command, type: .charCount)
-            case .extractBeforeDelimiter, .extractAfterDelimiter, .addExtractBeforeDelimiter, .addExtractAfterDelimiter:
-                activePopover = PopoverInfo(command: command, type: .singleDelimiter)
-            case .extractBetweenDelimiters, .addExtractBetweenDelimiters:
-                activePopover = PopoverInfo(command: command, type: .betweenDelimiters)
-            case .addCustomColumn:
-                activeSheet = .customColumn
-            case .groupByCount:
-                activeSheet = .groupBy
-            case .filterEquals:
+            if command == .filterEquals {
                 if let name = selectedColumns.first { openFilterPopover(for: name) }
-            default:
-                break
+            } else {
+                openCommandDialog(command)
             }
         } else {
             if let cmd = command.stepCommand(context: ribbonContext) {
@@ -927,35 +966,72 @@ public struct QueryEditorWindow: View {
         guard let table = state.preview, let colIdx = table.columns.firstIndex(where: { $0.name == columnName }),
               table.structured[colIdx] == nil, table.nested[colIdx] == nil else { return }
         columnSelection.selectSingle(columnName, availableColumns: table.columns.map(\.name))
+        if state.savedFilterNeedsSource(for: columnName) {
+            pendingSourceFilter = columnName
+        } else {
+            presentColumnFilter(columnName)
+        }
+    }
 
-        let (options, hasErrors) = ColumnFilterModel.previewOptions(from: table, columnIndex: colIdx)
-        let currentStepExpr: String? = {
-            guard let query = state.selectedQuery,
-                  let idx = state.selectedStepIndex,
-                  query.steps.indices.contains(idx) else { return nil }
-            return query.steps[idx].expression
-        }()
-        let stepFlags = ColumnFilterModel.detectStepState(stepExpression: currentStepExpr, columnName: columnName)
-        let canClear: Bool = {
-            guard let idx = state.selectedStepIndex else { return false }
-            return !StepEditabilityDisplay.isLocked(state.stepEditability(at: idx))
-        }()
-
-        let editorState = state
-        activeColumnFilter = ColumnFilterModel(
-            columnName: columnName,
-            daxType: table.columns[colIdx].data.type,
-            sourceType: table.columns[colIdx].sourceType,
-            previewOptions: options,
-            previewRowCount: table.rowCount,
-            hasColumnErrors: hasErrors,
-            hasActiveSort: stepFlags.hasSort,
-            hasActiveFilter: stepFlags.hasFilter,
-            canClearCurrentStep: canClear,
-            loadMoreHandler: { col, limit in
-                await editorState.distinctValues(column: col, limit: limit)
+    /// Bước lọc đang chọn có thể phải đọc bước liền trước nên dựng hộp bất đồng bộ.
+    private func presentColumnFilter(_ columnName: String, readingSource: Bool = false) {
+        let request = UUID()
+        filterRequest = request
+        Task { @MainActor in
+            let model = await state.columnFilter(for: columnName, readingSource: readingSource)
+            guard filterRequest == request, !hasModalOverlay, let model else { return }
+            if readingSource, model.rewrittenStep == nil {
+                ribbonErrorMessage = bi("Không đọc được nguồn hoặc điều kiện của bước, nên bộ lọc sẽ thêm bước mới.",
+                                        "Couldn't read the source or the step's condition, so the filter will add a new step.")
             }
-        )
+            activeColumnFilter = model
+        }
+    }
+
+    private func savedFilterDialog(column: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(bi("Sửa bước lọc đã lưu", "Edit the saved filter step"))
+                .font(DS.Typeface.headlineMedium)
+                .foregroundStyle(DS.Palette.label)
+
+            Text(bi("BI Pro đang dùng bảng đã lưu trong tệp. Muốn sửa chính bước lọc này thì phải đọc lại nguồn dữ liệu, và Close & Apply sẽ thay bảng bằng dữ liệu mới đọc.",
+                    "BI Pro is showing the table saved in the file. Editing this filter step reads the data source again, and Close & Apply replaces the table with what is read."))
+                .font(DS.Typeface.body)
+                .foregroundStyle(DS.Palette.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer()
+
+                Button(bi("Huỷ", "Cancel")) {
+                    pendingSourceFilter = nil
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .keyboardShortcut(.cancelAction)
+                .axID(AXID.pqSavedFilter("cancel"))
+
+                Button(bi("Thêm bước mới", "Add a new step")) {
+                    pendingSourceFilter = nil
+                    presentColumnFilter(column)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .axID(AXID.pqSavedFilter("append"))
+
+                Button(bi("Đọc lại nguồn", "Read the source")) {
+                    pendingSourceFilter = nil
+                    presentColumnFilter(column, readingSource: true)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .axID(AXID.pqSavedFilter("read"))
+            }
+            .padding(.top, 4)
+        }
+        .padding(18)
+        .frame(width: 440)
+        .background(DS.Palette.canvas)
+        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.tile))
+        .popoverElevation()
     }
 
     private func openFilterRowsDialog(for columnName: String, initialOperator: FilterOperator, secondOperator: FilterOperator? = nil) {
@@ -1000,6 +1076,11 @@ public struct QueryEditorWindow: View {
     @discardableResult
     private func executeCommand(_ command: StepCommand, confirmInsert: Bool = false, confirmNavigation: Bool = false) -> StepCommandOutcome {
         let outcome = state.perform(command, confirmInsert: confirmInsert, confirmNavigation: confirmNavigation)
+        handle(outcome, of: command)
+        return outcome
+    }
+
+    private func handle(_ outcome: StepCommandOutcome, of command: StepCommand) {
         switch outcome {
         case .applied:
             ribbonErrorMessage = nil
@@ -1010,7 +1091,6 @@ public struct QueryEditorWindow: View {
         case .rejected(let reason):
             ribbonErrorMessage = reason
         }
-        return outcome
     }
 
     private func handleRibbonAction(_ action: PQAction) {
@@ -1019,8 +1099,8 @@ public struct QueryEditorWindow: View {
         case .closeAndApply: onApply(true)
         case .apply: onApply(false)
         case .close: handleCloseAttempt()
-        case .merge: activeSheet = .merge
-        case .append: activeSheet = .append
+        case .merge: present { activeSheet = .merge }
+        case .append: present { activeSheet = .append }
         case .dependencies: activeSheet = .dependencies
         case .advancedEditor: isAdvancedEditorPresented = true
         case .refreshPreview: handleRefreshSource()

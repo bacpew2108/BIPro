@@ -61,14 +61,14 @@ struct FilterModelsTests {
         model.toggleOption(2)
         #expect(model.buildCommand() == .filterEquals(column: "Label", values: [.text("Beta"), .text("Epsilon")]))
 
-        // Bấm Chọn tất cả từ trạng thái trung gian -> chọn lại hết -> buildCommand == nil
-        model.toggleSelectAll()
-        #expect(model.selectAllState == .all)
-        #expect(model.buildCommand() == nil)
-
-        // Bấm Chọn tất cả lần nữa -> bỏ chọn hết -> buildCommand == nil
+        // V-13 (Desktop): bấm Chọn tất cả từ trạng thái trung gian -> bỏ chọn hết, OK loại mọi giá trị đang liệt kê
         model.toggleSelectAll()
         #expect(model.selectAllState == .none)
+        #expect(model.buildCommand() == .excludeValues(column: "Label", values: options.map(\.literal)))
+
+        // Bấm Chọn tất cả lần nữa -> chọn lại hết -> buildCommand == nil
+        model.toggleSelectAll()
+        #expect(model.selectAllState == .all)
         #expect(model.buildCommand() == nil)
     }
 

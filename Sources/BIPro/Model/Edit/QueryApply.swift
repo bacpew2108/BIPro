@@ -25,6 +25,14 @@ extension QueryEditorState {
         if let conflict = pendingQueries.first(where: { reserved.contains($0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }) {
             return biN("Truy vấn \"\(conflict.name)\" trùng tên tham số.", "Query \"\(conflict.name)\" has the same name as a parameter.")
         }
+        // V-3: bước sai cú pháp được giữ trong bản nháp nhưng không bao giờ ghi vào mô hình: Desktop không mở được cả tệp (D-1).
+        // Bước đã lưu trong tệp do Desktop hoặc BI Pro ghi: không kiểm lại bằng bộ đọc M của BI Pro.
+        for query in pendingQueries where query.isModified {
+            for step in query.steps.dropFirst(query.lockedStepCount) {
+                guard let detail = Self.syntaxError(in: step.expression) else { continue }
+                return biN("Truy vấn \"\(query.name)\", bước \"\(step.name)\": \(detail)", "Query \"\(query.name)\", step \"\(step.name)\": \(detail)")
+            }
+        }
         var taken = existingTableNames
         for query in pendingQueries { if let name = query.loadedTableName { taken.remove(name) } }
         taken.formUnion(parameters)

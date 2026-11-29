@@ -5,6 +5,8 @@ struct FormulaBarView: View {
     let state: QueryEditorState
     var isLocked: Bool = false
     var scrollable: Bool = true
+    /// Báo khi chữ trong thanh khác với biểu thức của bước (V-12).
+    var onEditingChange: (Bool) -> Void = { _ in }
 
     @State private var draft = FormulaDraft()
     @State private var isExpanded: Bool = false
@@ -71,6 +73,12 @@ struct FormulaBarView: View {
         }
         .onChange(of: currentStep?.expression) { _, _ in
             syncFromState()
+        }
+        .onChange(of: hasChanges) { _, editing in
+            onEditingChange(editing)
+        }
+        .onDisappear {
+            onEditingChange(false)
         }
     }
 

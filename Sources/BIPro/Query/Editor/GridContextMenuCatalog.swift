@@ -91,8 +91,6 @@ enum GridContextMenuCatalog {
         let allColumnsCount = context.allColumns.count
         let canRemoveOthers = columns.count < allColumnsCount && !columns.isEmpty
 
-        let replaceSameType = context.sharesValueKind(columns)
-
         let fillSubmenu = GridMenuItem(
             id: "fill",
             title: b("Điền", "Fill"),
@@ -116,7 +114,9 @@ enum GridContextMenuCatalog {
 
         if isMulti {
             // Khớp thứ tự quan sát W0 cho menu nhiều cột (menu-nhieu-cot.png)
-            return [
+            // V-9: chọn toàn cột Binary thì Desktop cũng không có Replace Values.
+            let allBinary = columns.allSatisfy { context.columnSourceTypes[$0] == .binary }
+            let items = [
                 GridMenuItem(id: "copy", title: b("Sao chép", "Copy"), action: .copyColumns(columns)),
                 GridMenuItem(id: "remove", title: b("Xoá cột", "Remove Columns"), action: .step(.removeColumns(columns)), separatorBefore: true),
                 GridMenuItem(
@@ -128,20 +128,14 @@ enum GridContextMenuCatalog {
                 ),
                 GridMenuItem(id: "removeDuplicates", title: b("Xoá dòng trùng", "Remove Duplicates"), action: .step(.removeDuplicates(columns)), separatorBefore: true),
                 GridMenuItem(id: "removeErrors", title: b("Xoá dòng lỗi", "Remove Errors"), action: .step(.removeErrorRows(columns))),
-                GridMenuItem(
-                    id: "replaceValues",
-                    title: b("Thay giá trị…", "Replace Values…"),
-                    action: .popover(.replaceValue),
-                    isEnabled: replaceSameType,
-                    disabledReason: replaceSameType ? nil : b("Các cột đang chọn phải cùng kiểu dữ liệu", "Selected columns must have the same data type"),
-                    separatorBefore: true
-                ),
-                GridMenuItem(id: "replaceErrors", title: b("Thay lỗi…", "Replace Errors…"), action: .popover(.replaceErrors)),
+                // V-8, V-14: Desktop cho Replace Values cả khi cột khác kiểu, và không có Replace Errors ở menu nhiều cột.
+                GridMenuItem(id: "replaceValues", title: b("Thay giá trị…", "Replace Values…"), action: .popover(.replaceValue)),
                 fillSubmenu,
                 changeTypeSubmenu,
                 transformSubmenu,
                 GridMenuItem(id: "groupBy", title: b("Nhóm theo…", "Group By…"), action: .sheet(.groupBy), separatorBefore: true),
             ] + unpivotItems + [moveSubmenu]
+            return allBinary ? items.filter { $0.id != "replaceValues" } : items
         } else {
             let col = columns[0]
             let duplicateName = StepFactory.uniqueName("\(col) - Copy", existing: Set(context.allColumns))
@@ -164,8 +158,7 @@ enum GridContextMenuCatalog {
                 GridMenuItem(id: "removeErrors", title: b("Xoá dòng lỗi", "Remove Errors"), action: .step(.removeErrorRows([col]))),
                 changeTypeSubmenu,
                 transformSubmenu,
-                GridMenuItem(id: "replaceValues", title: b("Thay giá trị…", "Replace Values…"), action: .popover(.replaceValue), separatorBefore: true),
-                GridMenuItem(id: "replaceErrors", title: b("Thay lỗi…", "Replace Errors…"), action: .popover(.replaceErrors)),
+            ] + replaceItems(isBinary: context.columnSourceTypes[col] == .binary) + [
                 splitSubmenu,
                 GridMenuItem(id: "groupBy", title: b("Nhóm theo…", "Group By…"), action: .sheet(.groupBy)),
                 fillSubmenu,
@@ -176,6 +169,13 @@ enum GridContextMenuCatalog {
                 GridMenuItem(id: "addAsNewQuery", title: b("Thêm làm truy vấn mới", "Add as New Query"), action: .addQueryFromDrillDown(column: col, row: nil)),
             ]
         }
+    }
+
+    /// V-9: Desktop không đặt Replace Values trong menu của cột Binary.
+    private static func replaceItems(isBinary: Bool) -> [GridMenuItem] {
+        let values = GridMenuItem(id: "replaceValues", title: b("Thay giá trị…", "Replace Values…"), action: .popover(.replaceValue), separatorBefore: true)
+        let errors = GridMenuItem(id: "replaceErrors", title: b("Thay lỗi…", "Replace Errors…"), action: .popover(.replaceErrors), separatorBefore: isBinary)
+        return isBinary ? [errors] : [values, errors]
     }
 
     private static func buildTransformSubmenu(columns: [String], context: QueryRibbonContext) -> GridMenuItem {
@@ -371,10 +371,12 @@ enum GridContextMenuCatalog {
             initialReplaceOld = NavigatorFormat.cell(value)
         }
 
-        return [
-            GridMenuItem(id: "copy", title: b("Sao chép", "Copy"), action: .copyCell(row: row, column: column)),
+        // V-9: ô Binary chỉ có Copy, Drill Down, Add as New Query.
+        let valueItems = sourceType == .binary ? [] : [
             filterSubmenu,
             GridMenuItem(id: "replaceValues", title: b("Thay giá trị…", "Replace Values…"), action: .popover(.replaceValue, initialReplaceOld: initialReplaceOld)),
+        ]
+        return [GridMenuItem(id: "copy", title: b("Sao chép", "Copy"), action: .copyCell(row: row, column: column))] + valueItems + [
             GridMenuItem(id: "drillDown", title: b("Đi sâu vào ô", "Drill Down"), action: .step(.drillDown(column: column, row: row)), separatorBefore: true),
             GridMenuItem(id: "addAsNewQuery", title: b("Thêm làm truy vấn mới", "Add as New Query"), action: .addQueryFromDrillDown(column: column, row: row)),
         ]
@@ -384,7 +386,7 @@ enum GridContextMenuCatalog {
         switch sourceType {
         case .time: return b("Bộ lọc giờ", "Time Filters")
         case .duration: return b("Bộ lọc khoảng thời gian", "Duration Filters")
-        case .dateTimeZone: return b("Bộ lọc ngày", "Date Filters")
+        case .dateTimeZone: return b("Bộ lọc ngày giờ kèm múi giờ", "Date/Time/Timezone Filters")
         default: break
         }
         switch daxType {
@@ -403,8 +405,8 @@ enum GridContextMenuCatalog {
 
     private static func cellFilterOperators(daxType: DAXType, sourceType: MSourceType?) -> [FilterOpSpec] {
         let effectiveType: DAXType = switch sourceType {
-        case .time, .dateTimeZone: .dateTime
-        case .duration: .double
+        case .dateTimeZone: .dateTime
+        case .time, .duration: .double
         default: daxType
         }
         switch effectiveType {

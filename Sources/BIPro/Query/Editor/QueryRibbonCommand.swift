@@ -98,6 +98,13 @@ public struct QueryRibbonContext: Sendable {
         }
     }
 
+    /// Mọi cột là số thường (nguyên, thập phân, tiền tệ).
+    func allNumbers(_ columns: [String]) -> Bool {
+        !columns.isEmpty && columns.allSatisfy {
+            [.integer, .double, .currency].contains(columnTypes[$0] ?? .string) && literalSource(of: $0) == nil
+        }
+    }
+
     func replacementLiteral(_ raw: String, for column: String, defaultType: DAXType = .string) -> MLiteral? {
         QueryRibbonCommand.replacementLiteral(raw, type: columnTypes[column] ?? defaultType, sourceType: literalSource(of: column))
     }
@@ -497,11 +504,22 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: target) }, culture: culture)
 
         case .replaceValue:
-            guard let first = context.selectedColumns.first, context.sharesValueKind(context.selectedColumns),
+            guard let first = context.selectedColumns.first,
                   let old = context.replaceOld,
-                  let new = context.replaceNew,
-                  let oldLiteral = context.replacementLiteral(old, for: first),
-                  let newLiteral = context.replacementLiteral(new, for: first) else { return nil }
+                  let new = context.replaceNew else { return nil }
+            // V-8: cột khác kiểu, hay cột Binary từ Ribbon, dùng hộp kiểu Any của Desktop: chữ, thay cả giá trị.
+            // [SUY ĐOÁN] Số và ngày gõ vào hộp Any cũng thành chữ.
+            let numbers = context.allNumbers(context.selectedColumns)
+            if !numbers, !context.sharesValueKind(context.selectedColumns) || context.columnSourceTypes[first] == .binary {
+                func literal(_ raw: String) -> MLiteral { raw.trimmingCharacters(in: .whitespacesAndNewlines) == "(null)" ? .null : .text(raw) }
+                return .replaceValue(old: literal(old), new: literal(new), columns: context.selectedColumns, wholeValue: true)
+            }
+            // [SUY ĐOÁN] Nhiều cột số khác kiểu đọc như số thập phân: chữ trong hộp Any sẽ không khớp dòng nào.
+            let mixedNumbers = numbers && !context.sharesValueKind(context.selectedColumns)
+            let literal: (String) -> MLiteral? = { raw in
+                mixedNumbers ? Self.replacementLiteral(raw, type: .double) : context.replacementLiteral(raw, for: first)
+            }
+            guard let oldLiteral = literal(old), let newLiteral = literal(new) else { return nil }
             return .replaceValue(old: oldLiteral, new: newLiteral, columns: context.selectedColumns)
 
         case .filterEquals:
@@ -734,7 +752,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         let special = sourceType.flatMap { [.time, .duration, .dateTimeZone, .binary].contains($0) ? $0 : nil }
         if type == .string, special == nil { return .text(raw) }
         if trimmed.isEmpty || trimmed.lowercased() == "null" { return .null }
-        // [SUY ĐOÁN] Binary chưa có cách nhập giá trị, chỉ thay được bằng null (`temporalLiteral` trả nil). Chưa xem Desktop.
+        // [SUY ĐOÁN] Replace Errors trên Binary chỉ nhận null (`temporalLiteral` trả nil). Chưa xem Desktop.
         if let special { return FilterRowsDialogModel.temporalLiteral(trimmed, sourceType: special) }
         let dateOnly = sourceType == .date
         switch type {

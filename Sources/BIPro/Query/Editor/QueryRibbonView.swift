@@ -41,6 +41,8 @@ struct QueryRibbonView: View {
     @Binding var options: PQViewOptions
     var hasMergeCandidates: Bool = false
     var scrollable: Bool = true
+    /// Thanh công thức đang có chữ chưa ghi (V-12).
+    var isEditingFormula: Bool = false
     let onCommand: (QueryRibbonCommand) -> Void
     let onAction: (PQAction) -> Void
 
@@ -362,8 +364,17 @@ struct QueryRibbonView: View {
         return "\(item.title.localized): \(MColumnTypeCatalog.title(for: resolved).localized)"
     }
 
-    private func isEnabled(_ target: PQTarget) -> Bool {
+    /// V-12: đang sửa công thức thì Desktop làm mờ lệnh biến đổi, Refresh Preview, Merge và Append.
+    nonisolated static func waitsForFormula(_ target: PQTarget) -> Bool {
         switch target {
+        case .command: true
+        case .action(let action): action == .refreshPreview || action == .merge || action == .append
+        }
+    }
+
+    private func isEnabled(_ target: PQTarget) -> Bool {
+        if isEditingFormula, Self.waitsForFormula(target) { return false }
+        return switch target {
         case .command(let command): command.isEnabled(context: context)
         case .action(.merge), .action(.append): hasMergeCandidates
         case .action(.goToColumn): !context.allColumns.isEmpty
@@ -374,6 +385,10 @@ struct QueryRibbonView: View {
     /// Lý do nút đang xám (chưa làm, hoặc chưa đủ điều kiện với cột đang chọn); `nil` khi bấm được.
     private func disabledReason(_ item: PQRibbonItem) -> String? {
         if let reason = item.disabledReason { return reason.localized }
+        if isEditingFormula, item.commands.contains(where: { Self.waitsForFormula(.command($0)) })
+            || item.actions.contains(where: { Self.waitsForFormula(.action($0)) }) {
+            return bi("Ghi hoặc huỷ công thức đang sửa trước", "Commit or discard the formula you're editing first")
+        }
         if item.actions == [.merge], !hasMergeCandidates { return bi("Cần có truy vấn khác để gộp", "Requires another query to merge") }
         if item.actions == [.append], !hasMergeCandidates { return bi("Cần có truy vấn khác để nối", "Requires another query to append") }
         if item.actions == [.goToColumn], context.allColumns.isEmpty { return bi("Bảng hiện chưa có cột nào", "Table has no columns") }

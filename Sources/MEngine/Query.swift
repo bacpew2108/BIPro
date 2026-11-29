@@ -130,7 +130,8 @@ public struct MQuery: Sendable, Equatable {
         let old = steps[index].name
         steps[index].name = newName
         for k in steps.indices where k != index {
-            if (try? MParser.parse(steps[k].expression))?.externalNames.contains(old) == true {
+            // Bước đang sai cú pháp không phân tích được: thay theo token.
+            if (try? MParser.parse(steps[k].expression))?.externalNames.contains(old) != false {
                 steps[k].expression = Self.rewrite(steps[k].expression, from: old, to: newName)
             }
         }

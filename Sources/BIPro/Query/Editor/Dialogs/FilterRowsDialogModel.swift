@@ -195,7 +195,7 @@ struct FilterRowsDialogModel: Equatable, Sendable {
 
     func operatorTitle(_ op: FilterOperator, for columnName: String) -> Bilingual {
         let colMeta = meta(for: columnName)
-        let isTemporal = colMeta?.daxType == .dateTime || colMeta?.sourceType == .time || colMeta?.sourceType == .dateTimeZone
+        let isTemporal = (colMeta?.daxType == .dateTime && colMeta?.sourceType != .time) || colMeta?.sourceType == .dateTimeZone
         func b(_ vi: String, _ en: String) -> Bilingual { Bilingual(vi: vi, en: en) }
         switch op {
         case .equals: return b("bằng", "equals")
@@ -357,7 +357,7 @@ struct FilterRowsDialogModel: Equatable, Sendable {
     static func temporalLiteral(_ text: String, sourceType: MSourceType) -> MLiteral? {
         switch sourceType {
         case .time:
-            return parseTimeSerial(text).flatMap { MLiteral(.dateTime($0), sourceType: .time) }
+            return parseTimeInput(text).flatMap { MLiteral(.dateTime($0), sourceType: .time) }
         case .duration:
             return parseDurationDays(text).flatMap { MLiteral(.double($0), sourceType: .duration) }
         case .dateTimeZone:
@@ -365,6 +365,15 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         default:
             return nil
         }
+    }
+
+    /// Giờ dạng 24 giờ, hoặc 12 giờ kèm AM/PM như Desktop nhận (V-10).
+    private static func parseTimeInput(_ text: String) -> Double? {
+        let suffix = text.suffix(2).uppercased()
+        guard suffix == "AM" || suffix == "PM" else { return parseTimeSerial(text) }
+        let clock = text.dropLast(2).trimmingCharacters(in: .whitespaces)
+        guard let colon = clock.firstIndex(of: ":"), let hour = Int(clock[..<colon]), (1...12).contains(hour) else { return nil }
+        return parseTimeSerial("\(hour % 12 + (suffix == "PM" ? 12 : 0))\(clock[colon...])")
     }
 
     private static func parseTimeSerial(_ text: String) -> Double? {
@@ -432,8 +441,8 @@ struct FilterRowsDialogModel: Equatable, Sendable {
 
     static func operators(for daxType: DAXType, sourceType: MSourceType? = nil) -> [FilterOperator] {
         let effectiveType: DAXType = switch sourceType {
-        case .time, .dateTimeZone: .dateTime
-        case .duration: .double
+        case .dateTimeZone: .dateTime
+        case .time, .duration: .double
         default: daxType
         }
         switch effectiveType {

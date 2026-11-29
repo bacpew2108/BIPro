@@ -55,11 +55,10 @@ enum NavigatorFormat {
             let m = rest / 600_000_000; rest %= 600_000_000
             let sec = rest / 10_000_000, frac = rest % 10_000_000
             var text = String(format: "%02lld:%02lld:%02lld", h, m, sec)
-            if wholeDays > 0 { text = "\(wholeDays)." + text }
-            if frac > 0 {
-                text += String(format: ".%07lld", frac)
-                if wholeDays == 0 { text = "0." + text }   // Desktop: "0.00:00:00.5000000"
-            }
+            // V-4, VM-F15: Desktop ghi phần ngày ("0.01:00:00"), trừ thời lượng âm dưới một ngày và tròn giây ("-02:30:00").
+            // [SUY ĐOÁN] thời lượng bằng không, và âm dưới một ngày có phần lẻ.
+            if !negative || wholeDays > 0 || frac > 0 { text = "\(wholeDays)." + text }
+            if frac > 0 { text += String(format: ".%07lld", frac) }
             return (negative ? "-" : "") + text
         default: return nil
         }

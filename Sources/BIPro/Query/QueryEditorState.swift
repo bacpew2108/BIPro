@@ -132,6 +132,8 @@ public final class QueryEditorState {
     public var profiles: [ColumnProfile] = []
     /// Lúc tính xong bản xem trước đang hiện (thanh trạng thái "PREVIEW DOWNLOADED AT", Phase J).
     public private(set) var previewDate: Date?
+    /// Bước vừa đổi mà bản xem trước chưa tính xong.
+    public private(set) var isPreviewPending = false
     /// Lỗi của bước đang chọn (hiện ở lưới); `nil` khi bước tính được.
     public var errorMessage: String?
     /// Tên bước → thông điệp lỗi của lần xem trước gần nhất (dấu cảnh báo cạnh bước).
@@ -334,6 +336,130 @@ public final class QueryEditorState {
         biN("Cột hoặc chỉ số dòng không hợp lệ cho Drill Down.", "Invalid column or row index for Drill Down.")
     }
 
+    // MARK: Lọc theo danh sách giá trị
+
+    /// Bước đang chọn đứng trước bước khác, nên thêm bước ở đây là chèn giữa.
+    var isIntermediateStepSelected: Bool {
+        guard let query = selectedQuery, let index = selectedStepIndex else { return false }
+        return index < query.steps.count - 1
+    }
+
+    /// Hộp lọc ở mũi tên cột. Bước đang chọn lọc theo danh sách giá trị (hay `each true`) thì danh sách lấy từ bước liền trước, chỉ
+    /// tính dòng qua điều kiện của cột khác, và OK sửa chính bước đó (V-1); không thì danh sách lấy từ bản xem trước và OK thêm bước.
+    /// Bước đã lưu trong tệp chỉ sửa tại chỗ khi `readingSource`: phải đọc lại nguồn và Apply sẽ thay bảng đã lưu.
+    func columnFilter(for column: String, readingSource: Bool = false) async -> ColumnFilterModel? {
+        guard let query = selectedQuery, let step = selectedStepIndex, query.steps.indices.contains(step), let table = preview,
+              let index = table.index(ofColumn: column), table.structured[index] == nil, table.nested[index] == nil else { return nil }
+        let rewriting = await rewritableFilter(column: column, query: query, step: step, readingSource: readingSource)
+        guard selectedQuery == query, selectedStepIndex == step else { return nil }
+        let source = rewriting?.input ?? table
+        guard let sourceIndex = source.index(ofColumn: column) else { return nil }
+        let (options, hasErrors) = rewriting.map { ($0.options, $0.hasErrors) } ?? ColumnFilterModel.previewOptions(from: source, columnIndex: sourceIndex)
+        let flags = ColumnFilterModel.detectStepState(stepExpression: query.steps[step].expression, columnName: column)
+        let listQuery = rewriting?.listQuery
+        return ColumnFilterModel(
+            columnName: column,
+            daxType: source.columns[sourceIndex].data.type,
+            sourceType: source.columns[sourceIndex].sourceType,
+            previewOptions: options,
+            previewRowCount: source.rowCount,
+            hasColumnErrors: hasErrors,
+            hasActiveSort: flags.hasSort,
+            hasActiveFilter: flags.hasFilter,
+            canClearCurrentStep: !StepEditabilityDisplay.isLocked(stepEditability(at: step)),
+            selectedIDs: rewriting?.selected,
+            selectsUnseenValues: rewriting?.filter.excludes(column) ?? true,
+            rewrittenStep: rewriting.map {
+                ColumnFilterModel.RewrittenStep(queryID: query.id, index: step, expression: query.steps[step].expression, filter: $0.filter)
+            },
+            loadMoreHandler: { [weak self] name, limit in await self?.loadDistinctValues(column: name, limit: limit, from: listQuery) }
+        )
+    }
+
+    private struct RewritableFilter {
+        let filter: ValueListFilter
+        /// Truy vấn mà bước đang chọn chỉ còn điều kiện của cột khác: nguồn của danh sách giá trị.
+        let listQuery: QueryModel
+        let input: TableData
+        let options: [ColumnFilterOption]
+        let hasErrors: Bool
+        let selected: Set<Int>
+    }
+
+    /// Bước đang chọn đã lưu trong tệp và có điều kiện của cột này: sửa tại chỗ (như Desktop) cần đọc lại nguồn.
+    func savedFilterNeedsSource(for column: String) -> Bool {
+        guard let query = selectedQuery, let step = selectedStepIndex, query.steps.indices.contains(step), step > 0,
+              step < query.lockedStepCount, lockedReason(query, step) == nil,
+              let filter = ValueListFilter(expression: query.steps[step].expression) else { return false }
+        return filter.input == query.steps[step - 1].name && filter.columns.contains(column)
+    }
+
+    private func rewritableFilter(column: String, query: QueryModel, step: Int, readingSource: Bool) async -> RewritableFilter? {
+        guard step > 0, step >= query.lockedStepCount || (readingSource && lockedReason(query, step) == nil),
+              let filter = ValueListFilter(expression: query.steps[step].expression),
+              filter.input == query.steps[step - 1].name else { return nil }
+        var listQuery = query
+        if step < query.lockedStepCount { listQuery.lockedStepCount = 0 }
+        listQuery.steps = Array(query.steps.prefix(step + 1))
+        listQuery.steps[step].expression = filter.expression(without: column)
+        guard case .table(let input)? = try? await previewValue(for: listQuery, step: step, rowLimit: ColumnProfiler.defaultRowLimit),
+              let index = input.index(ofColumn: column), input.structured[index] == nil, input.nested[index] == nil else { return nil }
+        var (options, hasErrors) = ColumnFilterModel.previewOptions(from: input, columnIndex: index)
+        if let missing = await filter.values(missingFrom: options.map(\.literal), like: input.columns[index]) {
+            let named = ColumnFilterModel.previewOptions(from: missing, columnIndex: 0).options
+            options = ColumnFilterModel.adding(named.map { ColumnFilterOption(id: $0.id, label: $0.label, literal: $0.literal, count: nil) },
+                                               to: options)
+        }
+        guard let kept = await filter.keeps(options.map(\.literal), column: column) else { return nil }
+        return RewritableFilter(filter: filter, listQuery: listQuery, input: input, options: options, hasErrors: hasErrors,
+                                selected: Set(zip(options, kept).filter(\.1).map(\.0.id)))
+    }
+
+    /// Chèn bước ở đây nằm giữa các bước đã lưu trong tệp: phải đọc lại nguồn và Apply sẽ thay bảng đã lưu.
+    var insertingRereadsSource: Bool {
+        guard let query = selectedQuery, let index = selectedStepIndex else { return false }
+        return index + 1 < query.lockedStepCount
+    }
+
+    /// OK của hộp lọc. Chọn giá trị từ danh sách không hỏi "Insert Step" (V-2), trừ khi việc chèn buộc đọc lại nguồn.
+    func applyColumnFilter(_ command: StepCommand, from model: ColumnFilterModel) -> StepCommandOutcome {
+        guard let target = rewriteTarget(of: model) else { return perform(command, confirmInsert: !insertingRereadsSource) }
+        // Bấm OK mà không đổi gì thì không viết lại bước.
+        if model.isUnchanged { return .applied }
+        var condition = StepFactory.valueCondition(for: command)
+        // Tích lại hết: bỏ nhóm điều kiện của cột (Desktop; không còn nhóm nào thì `each true`).
+        if case .excludeValues(_, let values) = command, values.isEmpty { condition = nil }
+        else if condition == nil { return .rejected(biN("Lệnh này chưa cài.", "This command is not implemented yet.")) }
+        return rewriteStep(at: target.index, to: target.filter.expression(replacing: model.columnName, with: condition))
+    }
+
+    /// Clear Filter của hộp lọc. Bước gộp nhiều cột thì chỉ bỏ nhóm của cột này [SUY ĐOÁN]; không thì xoá bước đang chọn.
+    func clearColumnFilter(_ model: ColumnFilterModel) -> String? {
+        if let target = rewriteTarget(of: model), target.filter.columns.count > 1, target.filter.columns.contains(model.columnName) {
+            if case .rejected(let reason) = rewriteStep(at: target.index, to: target.filter.expression(without: model.columnName)) { return reason }
+            return nil
+        }
+        guard let index = selectedStepIndex else { return biN("Chưa có bước nào được chọn.", "No step is selected.") }
+        return deleteStep(at: index)
+    }
+
+    /// Bước mà hộp lọc đã đọc, khi nó vẫn là bước đang chọn và chưa đổi.
+    private func rewriteTarget(of model: ColumnFilterModel) -> ColumnFilterModel.RewrittenStep? {
+        guard let target = model.rewrittenStep, let query = selectedQuery, query.id == target.queryID, selectedStepIndex == target.index,
+              query.steps.indices.contains(target.index), query.steps[target.index].expression == target.expression else { return nil }
+        return target
+    }
+
+    private func rewriteStep(at index: Int, to expression: String) -> StepCommandOutcome {
+        guard let queryIndex = selectedQueryIndex else { return .rejected(biN("Chưa có truy vấn nào được chọn.", "No query is selected.")) }
+        var query = queries[queryIndex]
+        if index < query.lockedStepCount { query.lockedStepCount = 0 }
+        query.steps[index].expression = expression
+        query.steps[index].kind = StepKind.custom
+        commit(query, at: queryIndex, select: index)
+        return .applied
+    }
+
     // MARK: Sửa bước
 
     /// Xoá bước. Từ chối với bước khoá. Bước đứng sau trỏ vào bước bị xoá được nối về bước đứng trước ([SUY ĐOÁN], xem `MQuery.removeStep`).
@@ -370,7 +496,8 @@ public final class QueryEditorState {
         return nil
     }
 
-    /// Sửa biểu thức M của bước (thanh công thức). Lỗi cú pháp bị từ chối kèm dòng và cột.
+    /// Sửa biểu thức M của bước (thanh công thức). Công thức sai cú pháp vẫn ghi vào bước như Desktop (V-3): bản xem trước báo lỗi
+    /// và Close & Apply bị chặn (`closeAndApply`).
     @discardableResult
     public func setExpression(at index: Int, _ expression: String) -> String? {
         guard let queryIndex = selectedQueryIndex, queries[queryIndex].steps.indices.contains(index) else { return biN("Không có bước này.", "There is no such step.") }
@@ -379,9 +506,7 @@ public final class QueryEditorState {
         let text = expression.trimmingCharacters(in: .whitespacesAndNewlines)
         // Thanh công thức gửi lại khi mất tiêu điểm: không đổi chữ thì không phải thay đổi (không bật "Đã sửa").
         if text == query.steps[index].expression { return nil }
-        do { _ = try MParser.parse(text) } catch let error as MSyntaxError {
-            return biN("Dòng \(error.line), cột \(error.column): \(error.message)", "Line \(error.line), column \(error.column): \(error.message)")
-        } catch { return "\(error)" }
+        if text.isEmpty { return biN("Công thức không được để trống.", "The formula can't be empty.") }
         if index < query.lockedStepCount { query.lockedStepCount = 0 }
         query.steps[index].expression = text
         query.steps[index].kind = StepKind.custom
@@ -512,12 +637,20 @@ public final class QueryEditorState {
     private func recompute() async {
         generation += 1
         let mine = generation
+        defer { if mine == generation { isPreviewPending = false } }
         guard let query = selectedQuery, let index = selectedStepIndex, query.steps.indices.contains(index) else {
             preview = nil; profiles = []; errorMessage = nil
             nonTablePreview = nil
             return
         }
         let name = query.steps[index].name
+        // Bước đã lưu trong tệp đọc từ bảng đã lưu, kể cả khi bộ đọc M của BI Pro không hiểu nó.
+        if index >= query.lockedStepCount, let message = Self.syntaxError(in: query.steps[index].expression) {
+            nonTablePreview = nil; preview = nil; profiles = []
+            errorMessage = message
+            stepErrors[name] = message
+            return
+        }
         // Mô hình lưu kết quả cuối của phần nguồn. Muốn xem một bước sớm hơn thì chạy chính biểu thức của bước đó.
         let readsSourceStep = index + 1 < query.lockedStepCount
         do {
@@ -603,6 +736,14 @@ public final class QueryEditorState {
         dependencyResults.removeAll()
     }
 
+    /// Thông báo lỗi cú pháp của một biểu thức bước, `nil` khi đọc được.
+    static func syntaxError(in expression: String) -> String? {
+        do { _ = try MParser.parse(expression) } catch let error as MSyntaxError {
+            return "Expression.SyntaxError: " + biN("Dòng \(error.line), cột \(error.column): \(error.message)", "Line \(error.line), column \(error.column): \(error.message)")
+        } catch { return "Expression.SyntaxError: \(error)" }
+        return nil
+    }
+
     private static func sourceValuePreview(_ value: MValue, isFinal: Bool) throws -> TableData? {
         switch value {
         case .list(let values):
@@ -629,7 +770,12 @@ public final class QueryEditorState {
         return table
     }
 
-    private func previewValue(for query: QueryModel, step: Int, rowLimit: Int?) async throws -> MValue {
+    private func previewValue(for original: QueryModel, step: Int, rowLimit: Int?) async throws -> MValue {
+        // Cắt truy vấn trước bước sai cú pháp phía sau: khi phải chạy cả truy vấn, lỗi đó không lan sang bước đang xem.
+        var query = original
+        if let broken = query.steps.indices.first(where: {
+            $0 > step && $0 >= query.lockedStepCount && Self.syntaxError(in: query.steps[$0].expression) != nil
+        }) { query.steps = Array(query.steps.prefix(broken)) }
         let replaying = queriesWithChangedDependencies()
         let readsSourceStep = step + 1 < query.lockedStepCount
         let usesSavedTable = !readsSourceStep && !replaying.contains(query.name) && canUseSavedTable(query)
@@ -640,13 +786,14 @@ public final class QueryEditorState {
         return try await cache.preview(query.mquery, stepIndex: step, rowLimit: rowLimit, preserveLazyEvaluation: true)
     }
 
-    func loadDistinctValues(column: String, limit: Int) async -> DistinctValues? {
+    /// `from`: truy vấn khác để đọc giá trị ở cùng bước (hộp lọc sửa bước lọc); mặc định là truy vấn đang chọn.
+    func loadDistinctValues(column: String, limit: Int, from listQuery: QueryModel? = nil) async -> DistinctValues? {
         guard !Task.isCancelled, limit >= 0, let query = selectedQuery,
               let step = selectedStepIndex, query.steps.indices.contains(step) else { return nil }
         let id = UUID()
         let request = Task { [weak self] () -> DistinctValues? in
             guard let self, !Task.isCancelled,
-                  case .table(let table)? = try? await self.previewValue(for: query, step: step, rowLimit: nil),
+                  case .table(let table)? = try? await self.previewValue(for: listQuery ?? query, step: step, rowLimit: nil),
                   !Task.isCancelled, let index = table.index(ofColumn: column) else { return nil }
             let scan = Task.detached(priority: .userInitiated) {
                 Self.scanDistinctValues(in: table, column: index, limit: limit)
@@ -794,7 +941,16 @@ public final class QueryEditorState {
         return affected
     }
 
+    /// Chờ bản xem trước của lần đổi gần nhất.
+    public func previewSettled() async {
+        while isPreviewPending, let task = refreshTask {
+            await task.value
+            await Task.yield()
+        }
+    }
+
     private func scheduleRefresh() {
+        isPreviewPending = true
         generation += 1
         for request in distinctRequests.values { request.cancel() }
         refreshTask?.cancel()

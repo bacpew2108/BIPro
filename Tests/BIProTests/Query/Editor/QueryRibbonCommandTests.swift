@@ -212,8 +212,10 @@ import MEngine
         let stamp = try #require(QueryRibbonCommand.replaceValue.stepCommand(context: context))
         let stampStep = try #require(StepFactory.steps(for: stamp, after: "Source", existingNames: ["Source"]).first)
         #expect(stampStep.expression.contains("#datetime(2025, 1, 1, 0, 0, 0)"))
+        // V-8: hai cột khác kiểu dùng hộp kiểu Any như Desktop: chữ, thay cả giá trị.
         context.selectedColumns = ["Day", "Stamp"]
-        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: context) == nil)
+        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: context)
+            == .replaceValue(old: .text("2025-01-01"), new: .text("2025-02-01"), columns: ["Day", "Stamp"], wholeValue: true))
     }
 
     @Test func selectMoveAndDuplicateColumns() {

@@ -207,14 +207,19 @@ private final class OffscreenKeyWindow: NSWindow {
         #expect(draft.text == "= " + current.expression)
     }
 
-    @Test func anInvalidFormulaKeepsTheTypedTextAndReportsTheError() async throws {
+    /// V-3: như Desktop, công thức sai cú pháp được ghi vào bước nên không mất khi đổi bước.
+    @Test func anInvalidFormulaIsWrittenToItsStepAndKeepsTheTypedText() async throws {
         let state = try await editor()
-        let before = expressions(state)
         var draft = FormulaDraft()
         draft.sync(from: state)
         draft.text = "= Table.FirstN(Source,"
-        #expect(draft.commit(to: state) != nil)
+        #expect(draft.commit(to: state) == nil)
         #expect(draft.text == "= Table.FirstN(Source,")
-        #expect(expressions(state) == before)
+        #expect(state.selectedQuery?.steps[1].expression == "Table.FirstN(Source,")
+        state.selectStep(0)
+        draft.sync(from: state)
+        state.selectStep(1)
+        draft.sync(from: state)
+        #expect(draft.text == "= Table.FirstN(Source,")
     }
 }

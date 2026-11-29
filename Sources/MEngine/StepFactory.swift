@@ -393,12 +393,15 @@ public enum StepCommand: Sendable, Equatable {
     case reorderColumns([String])
     case duplicateColumn(column: String, newName: String)
     case renameColumns([ColumnRename])
-    case replaceValue(old: MLiteral, new: MLiteral, columns: [String])
+    /// `wholeValue`: hộp kiểu Any của Desktop (cột khác kiểu), chữ vẫn thay cả giá trị.
+    case replaceValue(old: MLiteral, new: MLiteral, columns: [String], wholeValue: Bool = false)
     /// Lọc theo danh sách giá trị (mũi tên cột): `[Cột] = v1 or [Cột] = v2`.
     case filterEquals(column: String, values: [MLiteral])
     /// Filter Rows: dùng cột và phép nối của lệnh khi mệnh đề không ghi đè.
     case filterRows(column: String, clauses: [FilterClause], join: FilterJoin)
     case excludeValues(column: String, values: [MLiteral])
+    /// Is Earliest / Is Latest / Is Not … (quan sát trên Desktop: so với `List.Min`, `List.Max` của cột ở bước trước).
+    case filterExtreme(column: String, latest: Bool, excludes: Bool)
     case removeEmpty(column: String)
     /// Chỉ số dòng từ 0. Truyền nil để lấy cả cột.
     case drillDown(column: String, row: Int?)
@@ -493,14 +496,18 @@ public enum StepFactory {
         case .renameColumns(let renames):
             let pairs = renames.map { "{\(quote($0.old)), \(quote($0.new))}" }
             return [make("Renamed Columns", "Table.RenameColumns(\(p),{\(pairs.joined(separator: ", "))})")]
-        case .replaceValue(let old, let new, let columns):
+        case .replaceValue(let old, let new, let columns, let wholeValue):
             var replacer = "Replacer.ReplaceValue"
-            if case .text = old, case .text = new { replacer = "Replacer.ReplaceText" }
+            if !wholeValue, case .text = old, case .text = new { replacer = "Replacer.ReplaceText" }
             return [make("Replaced Value", "Table.ReplaceValue(\(p),\(old.m),\(new.m),\(replacer),\(list(columns)))")]
-        case .filterEquals(let column, let values):
-            let field = fieldSelector(column)
-            let condition = values.map { "\(field) = \($0.m)" }.joined(separator: " or ")
+        case .filterEquals:
+            guard let condition = valueCondition(for: command) else { return [] }
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
+        case .filterExtreme(let column, let latest, let excludes):
+            let name = uniqueName(latest ? "latest" : "earliest", existing: existingNames)
+            let field = fieldSelector(column)
+            let bound = "\(latest ? "List.Max" : "List.Min")(\(p)\(field))"
+            return [make("Filtered Rows", "Table.SelectRows(\(p), let \(name) = \(bound) in each \(field) \(excludes ? "<>" : "=") \(name))")]
         case .filterRows(let column, let clauses, let join):
             guard !clauses.isEmpty else { return [] }
             let condition = clauses.enumerated().map { index, clause in
@@ -510,10 +517,8 @@ public enum StepFactory {
                 return "\(separator) \(predicate)"
             }.joined(separator: " ")
             return [make("Filtered Rows", "Table.SelectRows(\(p), each \(condition))")]
-        case .excludeValues(let column, let values):
-            guard !values.isEmpty else { return [] }
-            let field = fieldSelector(column)
-            let condition = values.map { "\(field) <> \($0.m)" }.joined(separator: " and ")
+        case .excludeValues:
+            guard let condition = valueCondition(for: command) else { return [] }
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
         case .removeEmpty(let column):
             let field = fieldSelector(column)
@@ -651,6 +656,19 @@ public enum StepFactory {
                 return [make(kind.stepName, "Table.TransformColumns(\(p), {{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
             }
         }
+    }
+
+    /// Điều kiện (chưa kèm ngoặc) của lệnh lọc theo danh sách giá trị; `nil` cho lệnh khác hoặc danh sách rỗng.
+    public static func valueCondition(for command: StepCommand) -> String? {
+        let column: String, values: [MLiteral], comparison: String, join: String
+        switch command {
+        case .filterEquals(let name, let listed): (column, values, comparison, join) = (name, listed, "=", " or ")
+        case .excludeValues(let name, let listed): (column, values, comparison, join) = (name, listed, "<>", " and ")
+        default: return nil
+        }
+        guard !values.isEmpty else { return nil }
+        let field = fieldSelector(column)
+        return values.map { "\(field) \(comparison) \($0.m)" }.joined(separator: join)
     }
 
     /// Cách viết tên trường trong M theo luật đo trên Desktop 2.160 (docs/phase-k-evidence/dot1/lead/desktop/ten-cot.tsv): `[tên]` khi

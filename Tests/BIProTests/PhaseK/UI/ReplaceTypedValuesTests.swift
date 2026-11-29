@@ -94,27 +94,27 @@ import Testing
         #expect(QueryRibbonCommand.replaceErrors.stepCommand(context: context) == nil)
     }
 
-    /// Time và DateTime cùng là `.dateTime` trong DAX nhưng không thay chung một giá trị được.
-    @Test func replaceValuesNeedsColumnsOfOneKind() async throws {
+    /// Time và DateTime cùng là `.dateTime` trong DAX nhưng không thay chung một giá trị có kiểu được: dùng hộp kiểu Any (V-8).
+    @Test func onlyColumnsOfOneKindGetTypedValues() async throws {
         let state = await state("""
         #table(type table [T = time, U = time, W = datetime, Z = datetimezone, S = text],
             {{#time(1,0,0), #time(2,0,0), #datetime(2025,1,1,1,0,0), #datetimezone(2025,1,2,3,4,5,7,0), "a"}})
         """)
         let table = try #require(state.preview)
-        func canReplace(_ columns: [String], _ text: String) -> Bool {
+        func replacement(_ columns: [String], _ text: String) -> StepCommand? {
             var context = context(table, columns: columns)
             context.replaceOld = text
             context.replaceNew = text
-            return QueryRibbonCommand.replaceValue.stepCommand(context: context) != nil
+            return QueryRibbonCommand.replaceValue.stepCommand(context: context)
         }
-        #expect(canReplace(["T", "U"], "01:00:00"))
-        #expect(!canReplace(["T", "W"], "01:00:00"))
-        #expect(!canReplace(["T", "W"], "2025-01-01"))
-        #expect(!canReplace(["Z", "S"], "2025-01-02T03:04:05+07:00"))
+        #expect(replacement(["T", "U"], "01:00:00") == .replaceValue(old: .time(1.0 / 24), new: .time(1.0 / 24), columns: ["T", "U"]))
+        for (columns, text) in [(["T", "W"], "01:00:00"), (["Z", "S"], "2025-01-02T03:04:05+07:00")] {
+            #expect(replacement(columns, text) == .replaceValue(old: .text(text), new: .text(text), columns: columns, wholeValue: true))
+        }
     }
 
-    /// Binary chỉ thay được bằng null: chữ "Binary" của lưới hay chữ khác sẽ thành bước lỗi.
-    @Test func binaryColumnsOnlyTakeNull() async throws {
+    /// Replace Values trên Binary là hộp kiểu Any (V-8); Replace Errors chỉ nhận null, vì chữ khác thành bước lỗi.
+    @Test func binaryColumnsTakeTextAsAnyValueAndOnlyNullForErrors() async throws {
         let state = await state(#"#table(type table [B = binary, S = text], {{Binary.FromText("YWI="), "a"}})"#)
         let table = try #require(state.preview)
         var binary = context(table, columns: ["B"])
@@ -122,30 +122,12 @@ import Testing
             binary.replaceOld = text
             binary.replaceNew = text
             binary.replaceErrorText = text
-            #expect(QueryRibbonCommand.replaceValue.stepCommand(context: binary) == nil, "\(text)")
+            #expect(QueryRibbonCommand.replaceValue.stepCommand(context: binary)
+                == .replaceValue(old: .text(text), new: .text(text), columns: ["B"], wholeValue: true), "\(text)")
             #expect(QueryRibbonCommand.replaceErrors.stepCommand(context: binary) == nil, "\(text)")
         }
         binary.replaceErrorText = "(null)"
         #expect(QueryRibbonCommand.replaceErrors.stepCommand(context: binary)
             == .replaceErrors([ErrorReplacement(column: "B", value: .null)]))
-        var mixed = context(table, columns: ["S", "B"])
-        mixed.replaceOld = "a"
-        mixed.replaceNew = "b"
-        #expect(QueryRibbonCommand.replaceValue.stepCommand(context: mixed) == nil)
-    }
-
-    /// Menu chuột phải nhiều cột không mời Replace Values khi các cột khác loại.
-    @Test func columnMenuOffersReplaceOnlyForColumnsOfOneKind() async throws {
-        let state = await state("""
-        #table(type table [T = time, U = time, W = datetime],
-            {{#time(1,0,0), #time(2,0,0), #datetime(2025,1,1,1,0,0)}})
-        """)
-        let table = try #require(state.preview)
-        func replaceEnabled(_ columns: [String]) -> Bool? {
-            let items = GridContextMenuCatalog.headerMenu(clickedColumn: columns[0], context: context(table, columns: columns))
-            return items.first { $0.id == "replaceValues" }?.isEnabled
-        }
-        #expect(replaceEnabled(["T", "U"]) == true)
-        #expect(replaceEnabled(["T", "W"]) == false)
     }
 }

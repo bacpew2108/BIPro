@@ -90,6 +90,8 @@ enum IDs {
     static func pqPending(_ action: String) -> String { "bipro.pq.pending.\(action)" }
     static let pqGridCorner = "bipro.pq.grid.corner"
     static func pqNavigation(_ action: String) -> String { "bipro.pq.navigation.\(action)" }
+    static func pqInsertStep(_ action: String) -> String { "bipro.pq.insertstep.\(action)" }
+    static func pqSavedFilter(_ action: String) -> String { "bipro.pq.savedfilter.\(action)" }
     static func pqColumnTypeMenu(_ column: String) -> String { "bipro.pq.col.type.\(column)" }
     static func pqColumnFilterButton(_ column: String) -> String { "bipro.pq.col.filter.\(column)" }
     static func pqGoToColumn(_ part: String) -> String { "bipro.pq.gotocolumn.\(part)" }
