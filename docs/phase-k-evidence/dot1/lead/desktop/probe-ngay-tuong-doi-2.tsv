@@ -1,0 +1,17 @@
+Case	Result
+date prev 24 hours	true
+datetime midnight prev 24 hours	true
+today as text	true
+number	false
+time	error DataFormat.Error: We couldn't convert to Date.
+month of text	error Expression.Error: The Date value must contain the Date component.
+month edge zone	3
+quarter edge zone	1
+quarter null	null
+N huge	error Expression.Error: The DateTime operation failed because the resulting value falls outside the range of allowed values.
+N whole decimal	true
+min of zones	05:00 +07:00
+equal instants	true
+ytd tomorrow	false
+culture	en-US
+week day name	0

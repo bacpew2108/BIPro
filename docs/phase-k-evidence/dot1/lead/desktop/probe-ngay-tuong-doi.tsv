@@ -1,0 +1,58 @@
+Case	Result
+Now	2026-11-29 16:49:46 Sunday
+CurYear	2026-01-01 .. 2026-12-31 (365)
+NextYear	2027-01-01 .. 2027-12-31 (365)
+PrevYear	2025-01-01 .. 2025-12-31 (365)
+YTD	2026-01-01 .. 2026-11-29 (333)
+Next2Years	2027-01-01 .. 2028-12-31 (731)
+Prev2Years	2024-01-01 .. 2025-12-31 (731)
+CurQ	2026-10-01 .. 2026-12-31 (92)
+NextQ	2027-01-01 .. 2027-03-31 (90)
+PrevQ	2026-07-01 .. 2026-09-30 (92)
+Next2Q	2027-01-01 .. 2027-06-30 (181)
+Prev2Q	2026-04-01 .. 2026-09-30 (183)
+CurMonth	2026-11-01 .. 2026-11-30 (30)
+NextMonth	2026-12-01 .. 2026-12-31 (31)
+PrevMonth	2026-10-01 .. 2026-10-31 (31)
+Next2Months	2026-12-01 .. 2027-01-31 (62)
+Prev2Months	2026-09-01 .. 2026-10-31 (61)
+CurWeek	2026-11-29 .. 2026-12-05 (7)
+NextWeek	2026-12-06 .. 2026-12-12 (7)
+PrevWeek	2026-11-22 .. 2026-11-28 (7)
+Next2Weeks	2026-12-06 .. 2026-12-19 (14)
+Prev2Weeks	2026-11-15 .. 2026-11-28 (14)
+CurDay	2026-11-29 .. 2026-11-29 (1)
+NextDay	2026-11-30 .. 2026-11-30 (1)
+PrevDay	2026-11-28 .. 2026-11-28 (1)
+Next3Days	2026-11-30 .. 2026-12-02 (3)
+Prev3Days	2026-11-26 .. 2026-11-28 (3)
+CurHour	29 16:00:46 .. 29 16:59:46 (60)
+NextHour	29 17:00:46 .. 29 17:59:46 (60)
+PrevHour	29 15:00:46 .. 29 15:59:46 (60)
+Next2Hours	29 17:00:46 .. 29 18:59:46 (120)
+Prev2Hours	29 14:00:46 .. 29 15:59:46 (120)
+CurMinute	29 16:49:00 .. 29 16:49:59 (60)
+NextMinute	29 16:50:00 .. 29 16:50:59 (60)
+PrevMinute	29 16:48:00 .. 29 16:48:59 (60)
+Next2Minutes	29 16:50:00 .. 29 16:51:59 (120)
+Prev2Minutes	29 16:47:00 .. 29 16:48:59 (120)
+CurSecond	29 16:49:46 .. 29 16:49:46 (1)
+NextSecond	29 16:49:47 .. 29 16:49:47 (1)
+PrevSecond	29 16:49:45 .. 29 16:49:45 (1)
+Next5Seconds	29 16:49:47 .. 29 16:49:51 (5)
+Prev5Seconds	29 16:49:41 .. 29 16:49:45 (5)
+null day	null
+null hour	null
+null nextN	null
+null month	null
+N zero	false
+N negative	false
+N fraction	error Expression.Error: The number is out of range of a 32 bit integer value.
+N null	error Expression.Error: We cannot convert the value null to type Number.
+day of datetime	true
+hour of date	false
+month of datetimezone	11
+far offset	2026-11-28 21:49 -12:00
+day of far zone	true
+hour of far zone	true
+day of text	false

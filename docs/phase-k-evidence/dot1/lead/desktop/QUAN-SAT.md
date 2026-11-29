@@ -49,3 +49,14 @@ Một luật chung `StepFactory.fieldSelector` cho Filter, Group By, Extract và
 ## Chưa đối chiếu (cần bấm giao diện Desktop)
 
 Tiêu đề menu và toán tử lọc của Time, Duration, DateTimeZone, định dạng nhập; thứ tự xếp danh sách giá trị chữ; gõ công thức rồi bấm ra ngoài; kéo tiêu đề cột có chọn cột không; giá trị điền sẵn của Replace Values từ ô lỗi; hộp Insert Step khi lọc qua ô Search ở bước giữa; các hộp Navigation Step còn lại; phần còn lại của [CHECKLIST.md](../../CHECKLIST.md).
+
+## Lượt 3: các dạng M của V-1…V-15 (2026-11-29)
+
+[DesktopCasesVTests.swift](DesktopCasesVTests.swift) tạo 16 truy vấn bằng lệnh của Query Editor (lọc gộp, `each true`, sớm nhất/muộn nhất, lọc ngày tương đối trên `date`, `datetime`, `datetimezone`, Replace Values khác kiểu, Sum, Product), Close & Apply rồi lưu. Desktop 2.160.1151.0 chạy cùng ngày.
+
+| Kiểm | Kết quả |
+|---|---|
+| Mở PBIX | Được, 16/16 bảng đọc được |
+| Dữ liệu BI Pro lưu so với Desktop đọc | Khớp 16/16 |
+| Làm mới trong Desktop | 16/16 thành công |
+| Sau làm mới | Khớp 16/16 khi bỏ cột `datetimezone` (khác biệt đã biết ở lượt 1, K4-A04) |

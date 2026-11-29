@@ -216,9 +216,9 @@ Còn để lại 3 mục của U-1 đến U-3. Công thức sai mất chữ khi 
 
 Chi tiết: [dot1/lead/desktop/QUAN-SAT-UI.md](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md). Khớp: M lọc và Replace Values trên Time (G-5), ô lỗi để trống hộp Replace Values, ghi công thức khi bấm ra ngoài, kéo tiêu đề cột, hộp Navigation Step. Khác: V-1–V-12. V-3 trả lời câu hỏi còn treo của U-1–U-3 (công thức sai mất chữ): Desktop giữ chữ trong bước. V-9 cho thấy phần Binary sửa ở lượt `/code-review` chưa đúng Desktop.
 
-## Sửa khác biệt V-1–V-14 (2026-11-29): qua cổng, chưa chạy UI test, chưa commit
+## Sửa khác biệt V-1–V-15 (2026-11-29)
 
-Sửa ba lượt: theo đối chiếu đầu, theo [lượt 2 trên Desktop](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md) (phỏng đoán sai ở V-1 và V-4 đã bỏ), rồi phần còn lại.
+Sửa bốn lượt theo [ba lượt xem Desktop](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md). V-1–V-6, V-8–V-14 ở `f749ac8`; lọc ngày (V-7), toán tử earliest/latest (V-6) và V-15 là phần sau commit đó.
 
 | ID | BI Pro bây giờ | Khác Desktop hoặc `[SUY ĐOÁN]` |
 |---|---|---|
@@ -227,23 +227,26 @@ Sửa ba lượt: theo đối chiếu đầu, theo [lượt 2 trên Desktop](../
 | V-3 | Công thức sai cú pháp được ghi vào bước, preview báo lỗi | Apply bị chặn khi bước chưa lưu còn sai cú pháp (Desktop không mở được tệp có M hỏng) |
 | V-4 | `0.01:00:00`; âm dưới một ngày và tròn giây là `-02:30:00` | Thời lượng bằng không, âm có phần lẻ |
 | V-5 | Xếp chữ theo mã ký tự không phân biệt hoa thường (khớp hai mẫu) | |
-| V-6 | Cột Time: Greater Than, Less Than, bốn mục Is Earliest…Is Not Latest với đúng M của Desktop | Hộp Filter Rows chưa có toán tử earliest/latest |
-| V-7 | Cột ngày, ngày giờ, ngày giờ kèm múi giờ: Equals, Before, After, Between, bốn mục earliest/latest, Custom Filter; tiêu đề `Date/Time/Timezone Filters` | **Chưa có** In the Next, In the Previous, Year…Second (chưa xem M). M earliest/latest cột ngày suy từ cột Time. Custom Filter mở Filter Rows với `equals` |
-| V-8 | Cột khác kiểu và cột Binary (từ Ribbon): thay chữ với `Replacer.ReplaceValue` | Số, ngày gõ vào hộp thành chữ. Nhiều cột số khác kiểu vẫn thay bằng số. Replace Errors trên Binary chỉ nhận null |
+| V-6 | Cột Time: Greater Than, Less Than, bốn mục Is Earliest…Is Not Latest; hộp Filter Rows có `is earliest`…`is not latest` | |
+| V-7 | Cột `date`, `datetime`, `datetimezone`: menu đúng 19 mục và tám menu con Year…Second của Desktop; hộp Filter Rows đủ 20 toán tử, ô số và đơn vị cho `is in the next/previous`, ô chọn kỳ cho `is in …`; M và ngữ nghĩa hàm `IsIn…` khớp số đo Desktop | Tuần bắt đầu Chủ nhật (đo ở `en-US`); thứ tự ô chọn của quarter…second; Advanced không có `is in the next/previous`; số kỳ phải nguyên dương; chữ ngày chỉ nhận `yyyy-MM-dd[ HH:mm[:ss]]`; một lần chạy truy vấn dùng một mốc giờ |
+| V-8 | Cột khác kiểu và cột Binary (từ Ribbon): thay chữ với `Replacer.ReplaceValue`; nhiều cột số khác kiểu thay bằng số (đã xem Desktop) | Ngày gõ vào hộp thành chữ. Replace Errors trên Binary chỉ nhận null. BI Pro giữ kiểu cột nguyên sau khi thay, Desktop đổi sang Decimal |
 | V-9 | Cột Binary: không Replace Values ở menu; menu ô không Filters | |
 | V-10 | Cột Time nhận `1:05 PM` | |
 | V-11 | Ở bước giữa, mọi hộp của lệnh thêm bước hỏi Insert Step trước khi mở | Mới xem Replace Values, Replace Errors, Filter Rows, Group By. Mở cột lồng (Expand) chưa đổi |
 | V-12 | Đang sửa công thức thì lệnh biến đổi, Refresh Preview, Merge, Append mờ | Menu chuột phải của lưới ghi công thức trước khi mở |
 | V-13 | (Select All) trung gian bỏ tích hết; OK loại mọi giá trị đang liệt kê | Khi đang Search mà không tích gì thì OK vẫn tắt |
 | V-14 | Menu nhiều cột không còn Replace Errors | |
+| V-15 | Menu nhiều cột số có Sum, Product (`List.Sum`, `List.Product`) đúng M và tên bước của Desktop | Desktop đặt sau Merge Columns (BI Pro làm ở đợt 2). `List.Product` bỏ qua null lẫn trong dòng |
 
 Kèm theo: lệnh Ribbon bấm khi bản xem trước đang tính thì chờ (một lệnh), bỏ nếu người dùng đổi bước hay mở hộp khác.
 
 `/code-review` (medium) ba lượt: 7, 5 và 3 lỗi đáng kể, đều do bản sửa gây ra, đã sửa; các mục nhỏ đã xử lý. Không review lại sau lượt ba. Chưa có test: hộp lọc hiện muộn, hàng đợi lệnh Ribbon và hộp hỏi đọc nguồn ở tầng cửa sổ (chỉ kiểm phần trạng thái).
 
-Test cũ đã sửa vì đổi hành vi: `QueryEditorStateTests.xoaDoiTenVaSuaBieuThuc`, `QueryEditorTextFocusTests` ca công thức sai (V-3), `FilterModelsTests` ca Chọn tất cả (V-13), `QueryRibbonCommandTests` ca Date với DateTime và ba ca `ReplaceTypedValuesTests` (V-8).
+Test cũ đã sửa vì đổi hành vi: `QueryEditorStateTests.xoaDoiTenVaSuaBieuThuc`, `QueryEditorTextFocusTests` ca công thức sai (V-3), `FilterModelsTests` ca Chọn tất cả (V-13), `QueryRibbonCommandTests` ca Date với DateTime và ba ca `ReplaceTypedValuesTests` (V-8). Lượt lọc ngày: `DesktopMatchTests.dateColumnMenusFollowDesktop` (chỉ còn kiểm tiêu đề, mục menu chuyển sang `DateFilterTests`) và `timeColumnsUseGreaterAndLessThan` (thêm bốn toán tử).
 
 Cổng: `swift build`, 2.839 test, `ui_coverage.py check`, golden 119, perf 3/3, `build-app.sh` qua. UI test (2026-11-29): `PowerQueryTests` 27/27, `PhaseJPowerQueryTests` 5/5, `GetDataTests` 8/8. Lượt đầu trượt UI-K1-006 và UI-K1-007 mới thêm: (1) lỗi của app có từ trước, dòng trong hộp lọc cột dùng `.buttonStyle(.plain)` nên bấm vào khoảng trống giữa tên và số đếm không ăn, đã đổi sang `.biPlain(.row)`; (2) UI-K1-007 bấm Close & Apply khi đang ở tab Transform, đã sửa test. Hai ca đó chạy lại riêng và qua; các ca khác chạy trước sửa (2). Sau cả hai sửa: 2.839 test, `ui_coverage.py check`, `build-app.sh` qua.
+
+Lượt lọc ngày: `/code-review` (medium) một lượt, 5 mục (sập khi ngày ngoài phạm vi; `datetimezone` sai ngày ở máy có giờ mùa hè; chữ ngày đọc sai lặng lẽ; mỗi dòng một mốc giờ; lỗi ô bị đổi thành lỗi kiểu trong `List.Sum`/`Product`), đã sửa, không review lại. Cổng: 2.858 test, `ui_coverage.py check`, golden 119, perf 3/3, `build-app.sh` qua. Đối chiếu PBIX trên Desktop: khớp 16/16 trước và sau làm mới ([QUAN-SAT.md](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT.md), lượt 3; chạy trước khi sửa 5 mục review, các sửa đó không đổi M được ghi). UI test (2026-11-29, 17:50): `PowerQueryTests` 26/28, `PhaseJPowerQueryTests` 4/5, `GetDataTests` 8/8; UI-K1-006 đến UI-K1-008 qua. Trượt `testApplyKeepsEditorOpen` (nút Home ở x = -1678, không bấm được), `testReportMenuCommandsDoNotRunBehindTheEditor` (không thấy cửa sổ chính khi mở Nhom6), `testDisabledItemsHaveTooltips` (OCR đọc `yet` thành `vet`). Lượt này cửa sổ app mở trên màn hình ngoài 1080p (ảnh 1x thay vì Retina). Chạy lại riêng ba ca (cùng mã, màn hình ngoài vẫn nối) qua 3/3, nên ba lớp đã qua đủ 41/41 ca. Nguyên nhân nghi do vị trí cửa sổ ở máy nhiều màn hình, chưa xác nhận. **Đợt 1 đạt cổng ghép.**
 
 ## Prompt giao lại
 

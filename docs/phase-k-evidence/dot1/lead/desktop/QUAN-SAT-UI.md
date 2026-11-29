@@ -69,3 +69,38 @@ Hai khác biệt mới (đã sửa cùng ngày):
 ## Chưa đối chiếu
 
 Go to Column khi không có kết quả và khi cột khuất; fit cột chữ dài; kéo nhiều cột; Undo/Redo trong ô nhập; Drill Down ô null/lỗi và tên truy vấn mới trùng; M của lệnh Data Type từ ba điểm vào; menu lọc và Replace Values trên Duration, DateTimeZone (mới xem menu); lệnh bấm khi bản xem trước đang tính; công cụ trợ năng. Probe theo từng hàm (K1R-A02) và lưu mở lại PBIX tham số (K1R-A03) không thuộc phần bấm giao diện.
+
+## Lượt 3: lọc ngày và vài mục từng phải đoán (2026-11-29, Desktop 2.160.1151.0, `en-US`)
+
+Dữ liệu: [probe-date](ui/probe-ngay-tuong-doi.m) (cột `date`, `datetime`, `datetimezone` quanh hôm nay), [probe-thay-so](ui/probe-thay-so.m).
+
+**Menu** cột Date và Date/Time/Timezone ([ảnh](ui/menu-loc-date-day-du.png), [menu con](ui/menu-con-loc-date.png)), `|` là vạch ngăn: Equals… | Before…, After…, Between… | In the Next…, In the Previous… | Is Earliest, Is Latest | Is Not Earliest, Is Not Latest | Year, Quarter, Month, Week, Day, Hour, Minute, Second ▸ | Custom Filter…. Cột Date vẫn có Hour, Minute, Second.
+
+| Menu con | Mục | M (trong `Table.SelectRows(prev, each …)`) |
+|---|---|---|
+| Year | Next Year, This Year, Last Year, Year To Date | `Date.IsInNextYear([D])`, `IsInCurrentYear`, `IsInPreviousYear`, `IsInYearToDate` |
+| Quarter | Next, This, Last Quarter \| Quarter 1–4 | `Date.IsInNextQuarter`…; `Date.QuarterOfYear([D]) = 2` |
+| Month | Next, This, Last Month \| January–December | `Date.IsInNextMonth`…; `Date.Month([D]) = 3` |
+| Week | Next, This, Last Week | `Date.IsInNextWeek`… |
+| Day | Tomorrow, Today, Yesterday | `Date.IsInNextDay`, `IsInCurrentDay`, `IsInPreviousDay` |
+| Hour, Minute, Second | Next, This, Last | `DateTime.IsInNextHour([D])`, `IsInCurrentHour`, `IsInPreviousHour`… (cột Date cũng dùng `DateTime.`) |
+
+Cùng hàm cho cột `datetimezone`. Ảnh M: [menu](ui/loc-ngay-tuong-doi-m.png), [hai điều kiện, múi giờ](ui/loc-ngay-hai-dieu-kien-m.png).
+
+**Filter Rows**
+- In the Next… / In the Previous… mở Basic với `is in the next` / `is in the previous`, ô số (`Example: 3`) và đơn vị years, quarters, months, weeks, days (mặc định), hours, minutes, seconds; Advanced mờ ([hộp](ui/in-the-next-hop.png), [đơn vị](ui/in-the-next-don-vi.png)). M: `Date.IsInNextNDays([D], 3)`, `Date.IsInPreviousNWeeks([D], 1)`.
+- Toán tử cột Date ([ảnh](ui/filter-rows-date-toan-tu.png)): equals, does not equal, is before, is before or equal to, is after, is after or equal to, is in the next, is in the previous, is earliest, is latest, is not earliest, is not latest, is in year, quarter, month, week, day, hour, minute, second.
+- `is in year` có ô chọn Last Year (mặc định), This Year, Next Year, Year To Date ([ảnh](ui/filter-rows-is-in-year.png)). Ô chọn của quarter…second chưa xem.
+- `is earliest` không có ô giá trị ([ảnh](ui/filter-rows-date-earliest.png)). Hai điều kiện: `let earliest = List.Min(Source[D]), latest = List.Max(Source[D]) in each [D] = earliest or [D] = latest`.
+- Cột Time ([ảnh](ui/filter-rows-time-toan-tu.png)): equals, does not equal, bốn phép so, bốn mục earliest/latest.
+
+**Ngữ nghĩa hàm** ([kết quả 1](probe-ngay-tuong-doi.tsv), [kết quả 2](probe-ngay-tuong-doi-2.tsv); hôm đo Chủ nhật 2026-11-29)
+- Tuần bắt đầu Chủ nhật. Next/Previous không gồm kỳ hiện tại; Next N là N kỳ liền sau. Year To Date gồm hôm nay.
+- `null` → `null`. N = 0 hoặc âm → `false`; N lẻ, N null, N quá lớn → lỗi.
+- Giá trị `date` với hàm giờ coi như 00:00. Chữ ngày được đọc thành ngày; số → `false`; `time` → lỗi.
+- Hàm `IsIn…` đổi `datetimezone` về giờ máy; `Date.Month`, `Date.QuarterOfYear` đọc ngày ghi trong giá trị.
+
+**Mục khác**
+- V-8: hai cột số khác kiểu thì hộp kiểu Decimal, `Table.ReplaceValue(Source,1,5,Replacer.ReplaceValue,{"I", "N"})` ([ảnh](ui/replace-values-hai-cot-so-m.png)). Khớp BI Pro.
+- Clear Filter trên bước gộp chỉ bỏ nhóm của cột đó ([ảnh](ui/clear-filter-buoc-gop.png)). Khớp. Bỏ một trong hai giá trị thì Desktop ghi `[S] = "a"`. Khớp.
+- **V-15 (mới):** menu tiêu đề nhiều cột số có thêm Sum, Product sau Merge Columns ([menu](ui/menu-hai-cot-so.png)): `Table.AddColumn(Source, "Addition", each List.Sum({[I], [N]}), type number)` (bước `Inserted Sum`), `"Multiplication"`, `List.Product` (bước `Inserted Multiplication`).
