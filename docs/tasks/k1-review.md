@@ -212,6 +212,10 @@ Ca tái hiện `fillDownKeepsUndecodableBinaryText` dựng bảng chứa sẵn c
 
 Còn để lại 3 mục của U-1 đến U-3. Công thức sai mất chữ khi đổi bước, và lệnh bấm trước khi bản xem trước tính xong (gồm ngay sau Drill Down): cần xem Desktop làm gì trước khi sửa. Tiêu điểm do công cụ trợ năng đặt bị nhả: hệ quả của bản sửa U-1.
 
+## Đối chiếu Desktop, phần bấm giao diện (2026-11-29): chưa khớp
+
+Chi tiết: [dot1/lead/desktop/QUAN-SAT-UI.md](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md). Khớp: M lọc và Replace Values trên Time (G-5), ô lỗi để trống hộp Replace Values, ghi công thức khi bấm ra ngoài, kéo tiêu đề cột, hộp Navigation Step. Khác: V-1–V-12. V-3 trả lời câu hỏi còn treo của U-1–U-3 (công thức sai mất chữ): Desktop giữ chữ trong bước. V-9 cho thấy phần Binary sửa ở lượt `/code-review` chưa đúng Desktop.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
