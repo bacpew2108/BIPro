@@ -1,6 +1,6 @@
 # Hợp đồng Swift Đợt 2 — K3 và K4
 
-Các chữ ký dưới đây chốt đầu vào và đầu ra cho vai A và B. Mã M, tên bước, giới hạn theo số cột và kiểu dữ liệu sẽ đối chiếu trong lượt quan sát Đợt 2. Các mục này chưa được cài trong Đợt 1.
+Chữ ký **dự kiến**, chốt lại ở lượt quan sát (W0) của đợt. Chúng là đầu vào và đầu ra giữa engine, trạng thái editor và giao diện. Mã M, tên bước, giới hạn theo số cột và kiểu dữ liệu đối chiếu cùng lượt đó. Chưa cài mục nào.
 
 ## K3 — bảng, cột, văn bản
 
@@ -45,11 +45,11 @@ extension QueryEditorState {
 }
 ```
 
-- `detectedColumnTypes` trả thay đổi theo thứ tự cột yêu cầu ở bước đang chọn. `nil` dành cho hủy hoặc không có bảng. A dùng `.detectType(changes)` để sinh `Table.TransformColumnTypes` từ kết quả dò. Danh sách rỗng biểu thị không có kiểu cần đổi.
+- `detectedColumnTypes` trả thay đổi theo thứ tự cột yêu cầu ở bước đang chọn. `nil` dành cho hủy hoặc không có bảng. Engine dùng `.detectType(changes)` để sinh `Table.TransformColumnTypes` từ kết quả dò. Danh sách rỗng biểu thị không có kiểu cần đổi.
 - `mergeColumns` nhận ít nhất hai cột theo thứ tự ghép. `keepSourceColumns: true` là Add Column. `separator: ""` biểu thị None.
 - `target: .columns` dùng `into` cho tên cột đầu ra. `target: .rows` nhận `into: []` và giữ tên cột nguồn.
 - `GroupAggregate(operation: .allRows, ...)` bỏ tham số `column`, kết quả là bảng lồng. Dùng `expandColumn` hiện có để mở.
-- Transpose, Count Rows, Detect Data Type, Convert to List và Split dùng đường Transform theo K3-B01; Merge Columns, Parse và Prefix/Suffix có đầu ra Add Column. Rename tiếp tục dùng `renameColumns(_:)`.
+- Transpose, Count Rows, Detect Data Type, Convert to List và Split dùng đường Transform theo K3-01 đến K3-07; Merge Columns, Parse và Prefix/Suffix có đầu ra Add Column. Rename tiếp tục dùng `renameColumns(_:)`.
 
 ## K4 — số
 
@@ -86,7 +86,7 @@ case numberArithmetic(column: String, operation: NumberArithmetic, operands: [Nu
 case numberUnary(column: String, operation: NumberUnaryOperation, output: ColumnOutput = .replace)
 ```
 
-`numberArithmetic` nhận toán hạng trái là `column`, sau đó là danh sách toán hạng có thứ tự. B truyền `.constant(value)` cho hộp nhập hằng, hoặc `.column(name)` cho các cột còn lại. A và B kiểm số toán hạng theo phép (ví dụ phép cộng nhiều cột và phép chia hai toán hạng). Thống kê ở Transform có thể trả scalar. Add Column đặt kết quả theo ngữ cảnh truy vấn. Giá trị biên giữ lỗi ô theo probe Đợt 2.
+`numberArithmetic` nhận toán hạng trái là `column`, sau đó là danh sách toán hạng có thứ tự. Giao diện truyền `.constant(value)` cho hộp nhập hằng, hoặc `.column(name)` cho các cột còn lại. Engine và giao diện đều kiểm số toán hạng theo phép (ví dụ phép cộng nhiều cột và phép chia hai toán hạng). Thống kê ở Transform có thể trả scalar. Add Column đặt kết quả theo ngữ cảnh truy vấn. Giá trị biên giữ lỗi ô theo probe Đợt 2.
 
 ## K4 — ngày, giờ, khoảng thời gian
 
@@ -110,6 +110,6 @@ case timeExtremum(column: String, kind: DateExtremum, output: ColumnOutput = .re
 case extractDuration(column: String, kind: DurationExtractKind, output: ColumnOutput = .replace)
 ```
 
-Trích xuất ngày tiếp tục dùng `extractDate(column:kind:newColumnName:)` với `nil` cho Transform. Mỗi ca thời gian giữ kiểu đã chọn trong preview. Dùng `changeType(_:culture:)`, `ColumnTypeChange` và `MColumnType.time/dateTimeZone/duration` hiện có. A chịu trách nhiệm ánh xạ sang định dạng lưu PBIX và round-trip.
+Trích xuất ngày tiếp tục dùng `extractDate(column:kind:newColumnName:)` với `nil` cho Transform. Mỗi ca thời gian giữ kiểu đã chọn trong preview. Dùng `changeType(_:culture:)`, `ColumnTypeChange` và `MColumnType.time/dateTimeZone/duration` hiện có. Việc ánh xạ sang định dạng lưu PBIX và round-trip thuộc K4-01.
 
-Trước khi A cài từng tính năng, case mới trả `[]` từ `StepFactory.steps`. B dùng `StepCommandOutcome` hiện có để hiển thị lý do. Khi tách thành nhiều bước, tác vụ xác nhận và Undo thực hiện cả lệnh một lần.
+Lệnh chưa cài trả `[]` từ `StepFactory.steps`; lý do hiển thị qua `StepCommandOutcome` hiện có. Khi tách thành nhiều bước, tác vụ xác nhận và Undo thực hiện cả lệnh một lần.

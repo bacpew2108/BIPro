@@ -1,6 +1,6 @@
 # Hợp đồng Swift Đợt 3 — K1 và K5
 
-Các chữ ký dưới đây dùng kiểu Đợt 1 cùng `UUID` của `QueryModel` và `QueryStep`. Mã M và quy tắc tương tác chi tiết sẽ đối chiếu trong Đợt 3.
+Chữ ký **dự kiến**, chốt lại ở lượt quan sát (W0) của đợt. Chúng dùng kiểu Đợt 1 cùng `UUID` của `QueryModel` và `QueryStep`. Mã M và quy tắc tương tác chi tiết sẽ đối chiếu trong Đợt 3.
 
 ## K1 — truy vấn và nhóm
 
@@ -49,7 +49,7 @@ public func queryProperties(of id: UUID) -> QueryProperties?
                                           existingTableNames: Set<String> = []) -> String?
 ```
 
-Chỉ số di chuyển tính từ 0 theo thứ tự `queries` sau di chuyển. `groupID: nil` là cấp gốc. Xóa nhóm giữ các truy vấn và đưa thành viên về nhóm cha. `deleteQuery` có thể trả `.hasDependents` với tên truy vấn phụ thuộc để B hiển thị. `renameQuery` dùng Cascade Rename khi đã nạp và trả nil nếu thành công. K1-A02 nối ID runtime với metadata PBIX và bảo toàn biểu thức khi không chỉnh.
+Chỉ số di chuyển tính từ 0 theo thứ tự `queries` sau di chuyển. `groupID: nil` là cấp gốc. Xóa nhóm giữ các truy vấn và đưa thành viên về nhóm cha. `deleteQuery` có thể trả `.hasDependents` với tên truy vấn phụ thuộc để giao diện hiển thị. `renameQuery` dùng Cascade Rename khi đã nạp và trả nil nếu thành công. K1-02 nối ID runtime với metadata PBIX và bảo toàn biểu thức khi không chỉnh.
 
 ## K1 — bước và nhận dạng lệnh
 
@@ -72,7 +72,7 @@ extension StepFactory {
 }
 ```
 
-Các chỉ số là vị trí trong truy vấn đang chọn. `deleteSteps(from:)` bao gồm bước ở chỉ số truyền vào. `insertStep` tạo bước danh tính để B focus thanh công thức. `extractPrevious` đưa phần trước chỉ số vào truy vấn mới và nối lại phần còn lại. `String?` của thao tác bước là nil khi thành công, thông báo khi bị từ chối. B dùng `command(ofStep:)` để dựng giá trị hộp thoại hoặc chuyển sang thanh công thức khi nil. `replaceStep` áp cả nhóm bước M đi kèm lệnh (ví dụ tách cột và đổi kiểu), giữ các bước phụ thuộc có thể nối lại. Nhận dạng nhận danh sách bước M thô theo thứ tự và tên bước liền trước. Nếu hai case sinh cùng M thì nhận dạng trả biểu diễn chuẩn và golden kiểm cùng M.
+Các chỉ số là vị trí trong truy vấn đang chọn. `deleteSteps(from:)` bao gồm bước ở chỉ số truyền vào. `insertStep` tạo bước danh tính để giao diện đưa tiêu điểm vào thanh công thức. `extractPrevious` đưa phần trước chỉ số vào truy vấn mới và nối lại phần còn lại. `String?` của thao tác bước là nil khi thành công, thông báo khi bị từ chối. Giao diện dùng `command(ofStep:)` để dựng giá trị hộp thoại hoặc chuyển sang thanh công thức khi nil. `replaceStep` áp cả nhóm bước M đi kèm lệnh (ví dụ tách cột và đổi kiểu), giữ các bước phụ thuộc có thể nối lại. Nhận dạng nhận danh sách bước M thô theo thứ tự và tên bước liền trước. Nếu hai case sinh cùng M thì nhận dạng trả biểu diễn chuẩn và golden kiểm cùng M.
 
 ## K5 — cột điều kiện, hàm, ghép mới, ví dụ
 
@@ -147,6 +147,6 @@ extension QueryEditorState {
 }
 ```
 
-`clauses` của Conditional Column theo thứ tự từ trên xuống và `otherwise` có thể là `.literal(.null)`. `FunctionArgument` cho biết tham số cần điền, A gọi theo thứ tự chữ ký. Hộp gọi hàm đọc danh sách tham số bằng `functionParameterNames`. `invokeFunction` dùng luồng `perform` chuẩn. Fuzzy ở cả Merge và Merge as New truyền cùng `FuzzyMergeOptions` với ngưỡng hữu hạn trong 0...1. Append as New giữ thứ tự và lặp của các truy vấn truyền vào. `ColumnExample.row` là chỉ số dòng từ 0 trong preview của bước chọn. `suggestFromExamples` trả biểu thức M trên một dòng để đưa vào `addCustomColumn`, hoặc nil nếu không tìm được duy nhất một công thức phù hợp hay tác vụ bị hủy.
+`clauses` của Conditional Column theo thứ tự từ trên xuống và `otherwise` có thể là `.literal(.null)`. `FunctionArgument` cho biết tham số cần điền, engine gọi theo thứ tự chữ ký. Hộp gọi hàm đọc danh sách tham số bằng `functionParameterNames`. `invokeFunction` dùng luồng `perform` chuẩn. Fuzzy ở cả Merge và Merge as New truyền cùng `FuzzyMergeOptions` với ngưỡng hữu hạn trong 0...1. Append as New giữ thứ tự và lặp của các truy vấn truyền vào. `ColumnExample.row` là chỉ số dòng từ 0 trong preview của bước chọn. `suggestFromExamples` trả biểu thức M trên một dòng để đưa vào `addCustomColumn`, hoặc nil nếu không tìm được duy nhất một công thức phù hợp hay tác vụ bị hủy.
 
-Stub của API trả `Result` dùng `.failure(.rejected(...))`, API đọc kiểu optional trả nil. API sửa bước kiểu `String?` trả lý do. `invokeFunction` stub trả `.rejected(...)`. Các thao tác tạo mới và thay nhiều bước dùng một snapshot Undo.
+Khi chưa cài, API trả `Result` dùng `.failure(.rejected(...))`, API đọc kiểu optional trả nil, API sửa bước kiểu `String?` trả lý do, `invokeFunction` trả `.rejected(...)`. Các thao tác tạo mới và thay nhiều bước dùng một snapshot Undo.

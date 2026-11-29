@@ -1,29 +1,41 @@
-# Phase K: công việc chi tiết và phân công
+# Phase K: công việc chi tiết
 
-Phạm vi và lý do ở [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md). Quy tắc chung cho worker ở [tasks/k-common.md](tasks/k-common.md). Quyền sửa tệp ở [phase-k-ownership.tsv](phase-k-ownership.tsv). Prompt ở [tasks/k-prompts.md](tasks/k-prompts.md).
+Phạm vi và lý do ở [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md). Dùng máy ảo theo [tasks/k-vm.md](tasks/k-vm.md).
 
-## Cách chia
+## Cách làm
 
-| Vai | Ai | Phần |
-|---|---|---|
-| W0 | Codex, chạy một mình đầu mỗi đợt | Quan sát Desktop cho cả đợt; hợp đồng: kiểu, case, chữ ký, stub |
-| A | Codex | Engine M, trạng thái editor, ghi PBIX |
-| B | Antigravity | Giao diện editor, hộp thoại, sổ phủ UI |
+Từ đợt 2, một agent (Claude Code, phiên chính) làm cả đợt, không chia worker (người dùng quyết định 2026-11-29). Mỗi việc đi trọn một chức năng: hàm M, trạng thái editor, PBIX, giao diện và test.
 
-Mỗi đợt: W0 → ghép vào `main` → A song song B → lead review, ghép, chạy UI test → đối chiếu trên Power BI Desktop → sửa sai lệch → đợt sau. Người dùng tự chạy và trò chuyện với worker. Máy ảo dùng theo [tasks/k-vm.md](tasks/k-vm.md).
+| Đợt | Lát | Nút Ribbon bật | Trạng thái |
+|---|---|---|---|
+| 1 | K0 Nền + K2 Lưới | 1 | Xong |
+| 2 | K3 Bảng, cột, văn bản + K4 Số, ngày, giờ | 26 | Chưa bắt đầu |
+| 3 | K1 Truy vấn và bước + K5 Cột nâng cao, hàm | 5 | |
+| 4 | K6 Tham số, nguồn + K7 Soạn M, hồ sơ, chẩn đoán | 12 | |
 
-| Đợt | Lát | Nút Ribbon bật |
-|---|---|---|
-| 1 | K0 Nền + K2 Lưới | 1 |
-| 2 | K3 Bảng, cột, văn bản + K4 Số, ngày, giờ | 26 |
-| 3 | K1 Truy vấn và bước + K5 Cột nâng cao, hàm | 5 |
-| 4 | K6 Tham số, nguồn + K7 Soạn M, hồ sơ, chẩn đoán | 12 |
+Một đợt:
 
-Tên mã dưới đây (hàm M, tên bước) là gợi ý theo tài liệu công khai, **[SUY ĐOÁN]** tới khi quan sát trên Desktop xác nhận.
+1. **W0, quan sát và thiết kế.** Quan sát Desktop mọi hành vi mà việc trong đợt cần, ghi `docs/phase-k-evidence/dot<N>/QUAN-SAT.md`. Sửa chữ ký dự kiến ở [phase-k-contracts/](phase-k-contracts/) và bảng việc theo điều thấy được. **Dừng cho người dùng duyệt** trước khi viết code.
+2. **Làm từng việc theo thứ tự ID.** Test đỏ trước, cài cho xanh, xong cả chức năng rồi mới sang việc sau.
+3. **Cổng của đợt** (mục cuối).
+
+Quan sát W0 phải đủ để không đoán: mọi mục menu (một cột, nhiều cột, ô, góc bảng, Ribbon) kèm lúc bị mờ; mọi hộp thoại với từng tuỳ chọn, giá trị mặc định; tên bước, mã M nguyên văn, giá trị và lỗi từng ô; hành vi ở bước giữa và trên bước đã lưu. Đợt 1 phải sửa 15 khác biệt (V-1–V-15) vì quan sát ban đầu thiếu các chi tiết này. Chỉ điều không quan sát được mới ghi `[SUY ĐOÁN]`; hàm M chưa đối chiếu để `observed: false`.
+
+### Luật khi làm
+
+- Commit, push chỉ khi người dùng bảo. Không cài package, không tải từ mạng, không thêm thư viện ngoài khi chưa hỏi.
+- Chỉ quan sát hành vi, không dịch ngược Power BI. Không ghi vào `~/Downloads`, không đọc hay in mật khẩu.
+- Không hard-code kết quả; không sửa, tắt hay xoá test cho qua. Hành vi đổi theo việc thì sửa test và liệt kê trong báo cáo.
+- Lỗi thì giữ nguyên mô hình; không `try!`, không `fatalError`, không lập chỉ mục chưa kiểm biên.
+- Chuỗi giao diện song ngữ bằng `bi()`/`biN()`, thông điệp engine bằng `lt(vi, en)`; mã M sinh ra không phụ thuộc ngôn ngữ giao diện.
+- Giao diện: chỗ bấm được dùng `.biHover`/`.biPlain` (ăn cả khoảng trống của dòng) hoặc ghi `// biHover-exempt:`; nút vô hiệu không `onHover`, có tooltip lý do; điều khiển mới có mã `bipro.*`; chạy được Dark Mode và hai ngôn ngữ; Ribbon không cuộn ngang; nút Ribbon mới thêm dòng vào `docs/ui-test/COVERAGE.tsv`. Hộp thoại mới có ảnh PNG tự mở xem (`build/k-out/dot<N>/`).
+- Test mới ở `Tests/MEngineTests/` và `Tests/BIProTests/PhaseK/`.
 
 ---
 
-## Đợt 1: K0 + K2
+## Đợt 1: K0 + K2 (xong 2026-11-29)
+
+Đợt này chạy theo cách cũ, chia hai worker (vai A engine, vai B giao diện); giữ bảng làm hồ sơ. Kết quả review và đối chiếu ở [tasks/k1-review.md](tasks/k1-review.md).
 
 ### Hợp đồng W0
 
@@ -72,7 +84,7 @@ extension QueryEditorState {
 - **Drill Down.** Desktop mở `Navigation Step` khi còn bước sau. A trả `.needsNavigationConfirmation` và chỉ thay các bước sau khi `confirmNavigation: true`. B dùng Continue/Cancel cho hộp này. `addQueryFromDrillDown` trả nil khi tạo được truy vấn từ bản sao các bước tới bước chọn, hoặc lý do nếu thất bại. Bước điều hướng ô lấy tên binding từ cột, nhãn UI `Navigation`. [Quan sát Drill Down](phase-k-evidence/dot1/QUAN-SAT.md#k2--drill-down-và-add-as-new-query)
 - **Stub.** `StepFactory.steps(for:after:existingNames:currentQuery:)` trả `[]` cho lệnh mới. `perform` trả lý do “chưa cài” khi bộ sinh không có bước, giữ nguyên truy vấn và lịch sử. `stepEditability` báo khoá nếu không có bước; với chỉ số hợp lệ, dùng lý do khoá hiện hành. `distinctValues` đọc cột ở bước được chọn, `limit` là số giá trị phân biệt tối đa, `isComplete` cho biết đã đọc đủ danh sách. A chịu trách nhiệm bỏ kết quả đã lỗi thời khi huỷ hoặc đổi bước.
 
-### A (Codex)
+### A (engine)
 
 | ID | Việc | Xong khi |
 |---|---|---|
@@ -85,7 +97,7 @@ extension QueryEditorState {
 | K1R-A07 | `distinctValues` trên dữ liệu đầy đủ, ngoài luồng chính, huỷ được, giới hạn `limit` | Test bảng 100.000 dòng; `isComplete` đúng |
 | K1R-A08 | `Table.TransformColumnTypes` và `StepFactory` đủ mọi `MColumnType` (fixed decimal, percentage, time, datetimezone, duration, binary) | Test chuyển đổi và lỗi từng ô cho mỗi kiểu |
 
-### B (Antigravity)
+### B (giao diện)
 
 | ID | Việc | Xong khi |
 |---|---|---|
@@ -107,106 +119,69 @@ extension QueryEditorState {
 
 ## Đợt 2: K3 + K4
 
-### Hợp đồng W0
+Chữ ký dự kiến: [phase-k-contracts/dot-2.md](phase-k-contracts/dot-2.md). Mỗi việc gồm cả hàm M cần thêm (test từng hàm, không trùng tên trong registry), nút Ribbon, mục menu và hộp thoại của nó.
 
-`StepCommand` thêm: transpose, countRows, detectType, convertToList, mergeColumns (dấu, tên, thêm cột hay thay), parse (JSON, XML), addPrefix, addSuffix, splitByDelimiter có vị trí (trái nhất, phải nhất, mỗi lần), kiểu nháy và tách thành dòng, `GroupOperation.allRows`, phép số (một cột với hằng, nhiều cột, thống kê cả cột), trích xuất date/time/duration; mỗi lệnh có biến thể Add Column. W0 ghi chữ ký vào `docs/phase-k-contracts/dot-2.md`.
+| ID | Việc | Xong khi | ID cũ |
+|---|---|---|---|
+| K3-W0 | Quan sát K3, K4; sửa hợp đồng và bảng này; người dùng duyệt | `dot2/QUAN-SAT.md` đủ theo mục "Một đợt" | W0 |
+| K3-01 | Transpose, Count Rows, Convert to List, Detect Data Type (sinh `TransformColumnTypes` theo kiểu dò được); Rename ở Transform | M và giá trị đúng; kết quả không phải bảng vẫn xem trước được; nút bật | A01, B01 |
+| K3-02 | Merge Columns ở hai tab và ở menu nhiều cột (đứng trước Sum, Product) | Gồm null, ô lỗi; test model hộp thoại | A02, B01, B02 |
+| K3-03 | Parse JSON, XML (`XMLParser` của Foundation) ở hai tab | Gồm null, ô lỗi, JSON hỏng | A02, B01, B02 |
+| K3-04 | Format ▸ Add Prefix, Add Suffix; Format ở Add Column | M ở Transform và Add Column | A03, B01, B02 |
+| K3-05 | Split by Delimiter đủ tuỳ chọn: dấu có sẵn, trái nhất, phải nhất, mỗi lần, kiểu nháy, tách thành dòng | Test M và giá trị từng tuỳ chọn | A03, B03 |
+| K3-06 | Group By ▸ All Rows | Cột lồng mở rộng được | A03, B03 |
+| K3-07 | Index tuỳ chỉnh | Test M, hộp thoại | A03, B02 |
+| K4-01 | Time, Duration, DateTimeZone đi từ preview tới mô hình và lưu PBIX (gồm khác biệt DateTimeZone sau làm mới đã ghi ở đợt 1) | Lưu, mở lại giữ giá trị và định dạng; Desktop mở và làm mới khớp | A04 |
+| K4-02 | Statistics (sum, min, max, median, average, standard deviation, count, count distinct) và Standard (cộng, trừ, nhân, chia, chia nguyên, modulo, percentage, percent of); hộp nhập hằng | Như "chung cho K4" | A01, A03, B01–B03 |
+| K4-03 | Scientific, Trigonometry, Rounding, Information; hộp nhập số chữ số, luỹ thừa | Như trên | A01, A03, B01–B03 |
+| K4-04 | Date còn thiếu (age, date only, đầu/cuối năm và quý, tuần, ngày trong năm, ngày sớm/muộn nhất) | Như trên, theo en-US | A02, A03, B01, B02 |
+| K4-05 | Time | Như trên | A02, A03, B01, B02 |
+| K4-06 | Duration | Như trên | A02, A03, B01, B02 |
 
-### A (Codex)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K3-A01 | Transpose, Count Rows, Convert to List, Detect Data Type (sinh `TransformColumnTypes` theo kiểu dò được) | M và giá trị đúng; kết quả không phải bảng vẫn xem trước được |
-| K3-A02 | Merge Columns; Parse JSON, XML (`XMLParser` của Foundation) | Gồm null, ô lỗi, JSON hỏng |
-| K3-A03 | Add Prefix/Suffix; Split đủ tuỳ chọn; Group By All Rows; Index tuỳ chỉnh | Cột lồng của All Rows mở rộng được |
-| K3-A04 | Hàm M cho A01–A03 | Test từng hàm |
-| K4-A01 | Statistics (sum, min, max, median, average, standard deviation, count, count distinct); Standard (cộng, trừ, nhân, chia, chia nguyên, modulo, percentage, percent of); Scientific; Trigonometry; Rounding; Information | Mỗi phép: M ở Transform và Add Column, giá trị biên (0, âm, null, lỗi, chia 0) |
-| K4-A02 | Date còn thiếu (age, date only, đầu/cuối năm và quý, tuần, ngày trong năm, ngày sớm/muộn nhất); Time; Duration | Như trên, theo en-US |
-| K4-A03 | `Number.*`, `Date.*`, `DateTime.*`, `Time.*`, `Duration.*`, `List.*` cần cho K4 | Test từng hàm; không trùng tên trong registry |
-| K4-A04 | Time, Duration, DateTimeZone đi từ preview tới mô hình và lưu PBIX, mở lại giữ giá trị và định dạng | Test lưu, mở lại; file mẫu cho Desktop |
-
-### B (Antigravity)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K3-B01 | Bật 10 nút K3 (7 ở Transform, 3 ở Add Column), lệnh và menu | `PQRibbonCatalogTests`, `QueryRibbonCommandTests` cập nhật |
-| K3-B02 | Hộp Merge Columns, Parse, Prefix/Suffix, Index tuỳ chỉnh | Test model, ảnh PNG |
-| K3-B03 | Hộp Split by Delimiter đủ tuỳ chọn; Group By thêm All Rows | Như trên |
-| K4-B01 | Bật 16 nút K4: menu 6 nhóm số, Time, Duration ở cả hai tab; mở rộng menu Date | Mọi mục ra đúng lệnh |
-| K4-B02 | Mục chỉ bật khi kiểu cột và số cột chọn hợp lệ, kèm lý do | Test bảng khả dụng |
-| K4-B03 | Hộp nhập: giá trị hằng, số chữ số, luỹ thừa | Test model, ảnh PNG |
+Chung cho K4: mỗi phép có M ở Transform và Add Column; test giá trị biên (0, âm, null, lỗi, chia 0); mục chỉ bật khi kiểu cột và số cột chọn hợp lệ, kèm lý do. Sau Replace Values trên hai cột số khác kiểu, Desktop đổi cột sang Decimal còn BI Pro giữ kiểu: xem lại ở K4-02.
 
 ---
 
 ## Đợt 3: K1 + K5
 
-### Hợp đồng W0
+Chữ ký dự kiến: [phase-k-contracts/dot-3.md](phase-k-contracts/dot-3.md).
 
-`QueryEditorState`: newBlankQuery, deleteQuery (kèm danh sách phụ thuộc), duplicateQuery, referenceQuery, moveQuery, nhóm (tạo, đổi tên, xoá, chuyển truy vấn), thuộc tính truy vấn (mô tả, enable load, include in refresh), đổi tên truy vấn đã nạp, deleteSteps(from:), insertStep(after:), extractPrevious, mô tả bước, `command(ofStep:)`, `replaceStep(at:with:)`, createFunction, invokeFunction, merge/append thành truy vấn mới, suggestFromExamples. `StepCommand` thêm conditionalColumn, invokeFunction, tuỳ chọn fuzzy của merge. W0 ghi `docs/phase-k-contracts/dot-3.md`.
-
-### A (Codex)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K1-A01 | Truy vấn: trống, xoá, nhân bản, tham chiếu, thứ tự, đổi tên truy vấn đã nạp (đổi tên bảng, dùng cơ chế Cascade Rename) | Apply và Undo đúng; xoá truy vấn còn được dùng bị từ chối kèm nơi dùng |
-| K1-A02 | Nhóm truy vấn và thuộc tính, đọc ghi PBIX (`QueryGroup`, mô tả) | Lưu, mở lại giữ nguyên; round-trip không đổi byte khi không sửa |
-| K1-A03 | Delete Until End, Insert Step After, Extract Previous, mô tả bước (chú thích M, không làm mất chú thích sẵn có) | Test parse → ghi giữ chú thích |
-| K1-A04 | Đọc ngược bước M thành `StepCommand` | Với mọi case: `recognize(steps(for: c)) == c`; dạng không nhận ra trả nil |
-| K5-A01 | Conditional Column sinh và đọc ngược `if … then … else if …` | Nhiều nhánh, so với cột hoặc giá trị |
-| K5-A02 | Create Function, Invoke Custom Function; truy vấn hàm trong danh sách | Gọi hàm trên mọi dòng, lỗi theo ô |
-| K5-A03 | Merge/Append as New; fuzzy matching (ngưỡng, không phân biệt hoa thường, ghép phần) | Phạm vi khớp ghi rõ, `[SUY ĐOÁN]` |
-| K5-A04 | Column From Examples trên tập hữu hạn: ghép cột, cắt, tách theo dấu, đổi chữ, phần của ngày | Trả công thức M hoặc không đoán được; không đoán bừa khi mơ hồ |
-
-### B (Antigravity)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K1-B01 | Menu khung Queries, nhóm thư mục, tìm; nút Manage | Ca XCUITest viết sẵn |
-| K1-B02 | Hộp Query Properties; "All Properties"; nút Properties | Test model |
-| K1-B03 | Menu Applied Steps; bánh răng mọi bước nhận ra mở đúng hộp, điền sẵn; hỏi khi xoá ảnh hưởng bước sau | Mọi hộp thoại nhận giá trị đầu; test từng loại |
-| K5-B01 | Hộp Conditional Column | Test model, ảnh PNG |
-| K5-B02 | Hộp Create Function, Invoke Custom Function | Như trên |
-| K5-B03 | Merge/Append as New, tuỳ chọn fuzzy | Như trên |
-| K5-B04 | Giao diện Column From Examples (cả cột đã chọn và mọi cột); bật nút | Như trên |
+| ID | Việc | Xong khi | ID cũ |
+|---|---|---|---|
+| K1-W0 | Quan sát K1, K5; sửa hợp đồng và bảng này; người dùng duyệt | `dot3/QUAN-SAT.md` đủ | W0 |
+| K1-01 | Truy vấn: trống, xoá, nhân bản, tham chiếu, thứ tự, đổi tên truy vấn đã nạp (đổi tên bảng bằng cơ chế Cascade Rename); menu khung Queries, tìm | Apply và Undo đúng; xoá truy vấn còn được dùng bị từ chối kèm nơi dùng; ca XCUITest | K1-A01, B01 |
+| K1-02 | Nhóm thư mục và thuộc tính (`QueryGroup`, mô tả, enable load, include in refresh) đọc ghi PBIX; hộp Query Properties, All Properties; nút Properties, Manage | Lưu, mở lại giữ nguyên; round-trip không đổi byte khi không sửa | K1-A02, B01, B02 |
+| K1-03 | Applied Steps: Delete Until End, Insert Step After, Extract Previous, mô tả bước (chú thích M); hỏi khi xoá ảnh hưởng bước sau | Parse rồi ghi giữ nguyên chú thích sẵn có | K1-A03, B03 |
+| K1-04 | Đọc ngược bước M thành `StepCommand`; bánh răng mở đúng hộp thoại (của mọi đợt đã làm), điền sẵn | `recognize(steps(for: c)) == c` với mọi case; dạng không nhận ra trả nil; test từng loại hộp | K1-A04, B03 |
+| K5-01 | Conditional Column, sinh và đọc ngược `if … then … else if …` | Nhiều nhánh, so với cột hoặc giá trị; ảnh PNG | K5-A01, B01 |
+| K5-02 | Create Function, Invoke Custom Function; truy vấn hàm trong danh sách | Gọi hàm trên mọi dòng, lỗi theo ô | K5-A02, B02 |
+| K5-03 | Merge, Append as New; fuzzy matching (ngưỡng, không phân biệt hoa thường, ghép phần) | Phạm vi khớp ghi rõ, `[SUY ĐOÁN]` | K5-A03, B03 |
+| K5-04 | Column From Examples trên tập hữu hạn (ghép cột, cắt, tách theo dấu, đổi chữ, phần của ngày), cả cột đã chọn và mọi cột | Trả công thức M hoặc báo không đoán được; không đoán bừa khi mơ hồ | K5-A04, B04 |
 
 ---
 
 ## Đợt 4: K6 + K7
 
-### Hợp đồng W0
+Chữ ký dự kiến: [phase-k-contracts/dot-4.md](phase-k-contracts/dot-4.md).
 
-Mô hình tham số (tên, mô tả, bắt buộc, kiểu, danh sách gợi ý, giá trị hiện tại) và thêm/sửa/xoá; danh sách nguồn và đổi nguồn; nguồn Folder và Combine Files; xuất CSV; thêm truy vấn từ Get Data, nguồn gần đây, Enter Data trong editor; token M kèm khoảng ký tự; danh mục gợi ý; hồ sơ toàn bộ dữ liệu; chẩn đoán bước (thời gian, số dòng). W0 ghi `docs/phase-k-contracts/dot-4.md`.
-
-### A (Codex)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K6-A01 | Tham số: đọc, tạo, sửa, xoá, ghi PBIX | Đổi giá trị thì truy vấn dùng nó tính lại |
-| K6-A02 | Liệt kê nguồn, đổi đường dẫn hoặc máy chủ trên mọi truy vấn; mật khẩu chỉ qua `CredentialVault` | Không ghi mật khẩu vào PBIX, log, test |
-| K6-A03 | `Folder.Files` và Combine Files (truy vấn mẫu, hàm biến đổi, bảng gộp) | Gộp CSV và Excel trong thư mục tạm |
-| K6-A04 | Xuất kết quả truy vấn đầy đủ ra CSV (RFC 4180, UTF-8 BOM) | Tái dùng bộ ghi CSV sẵn có |
-| K6-A05 | Thêm truy vấn từ Get Data, nguồn gần đây, Enter Data khi editor đang mở | Apply tạo đúng bảng |
-| K7-A01 | API token M và danh mục gợi ý (hàm, tham số, bước, cột) | Token không mất ký tự, chuỗi dở dang không sập |
-| K7-A02 | Hồ sơ cột trên toàn bộ dữ liệu, huỷ được | Bảng 1 triệu dòng, đo thời gian |
-| K7-A03 | Chẩn đoán: thời gian và số dòng mỗi bước, cho một bước hoặc cả phiên | Kết quả là bảng xem được |
-
-### B (Antigravity)
-
-| ID | Việc | Xong khi |
-|---|---|---|
-| K6-B01 | Hộp Manage Parameters; Always allow; chọn tham số trong hộp thoại | Bật 2 nút |
-| K6-B02 | Hộp Data source settings | Bật nút |
-| K6-B03 | New Source, Recent Sources, Enter Data trong editor; hộp Combine Files | Bật 4 nút |
-| K6-B04 | Export query results với hộp lưu tệp | Bật nút |
-| K7-B01 | Tô màu và gợi ý M ở thanh công thức, Advanced Editor, Custom Column | Giữ quy tắc không đổi nháy cong (`PlainCodeEditor`) |
-| K7-B02 | Chuyển hồ sơ 1.000 dòng / toàn bộ ở thanh trạng thái | Test model |
-| K7-B03 | Tab Tools: Diagnose Step, Start, Stop, Options | Bật 4 nút |
+| ID | Việc | Xong khi | ID cũ |
+|---|---|---|---|
+| K6-W0 | Quan sát K6, K7; sửa hợp đồng và bảng này; người dùng duyệt | `dot4/QUAN-SAT.md` đủ | W0 |
+| K6-01 | Tham số: đọc, tạo, sửa, xoá, ghi PBIX; hộp Manage Parameters, Always allow, chọn tham số trong hộp thoại | Đổi giá trị thì truy vấn dùng nó tính lại; 2 nút bật | K6-A01, B01 |
+| K6-02 | Data source settings: liệt kê nguồn, đổi đường dẫn hoặc máy chủ trên mọi truy vấn; mật khẩu chỉ qua `CredentialVault` | Không ghi mật khẩu vào PBIX, log, test | K6-A02, B02 |
+| K6-03 | New Source, Recent Sources, Enter Data khi editor đang mở | Apply tạo đúng bảng; 3 nút bật | K6-A05, B03 |
+| K6-04 | `Folder.Files` và Combine Files (truy vấn mẫu, hàm biến đổi, bảng gộp) | Gộp CSV và Excel trong thư mục tạm | K6-A03, B03 |
+| K6-05 | Export query results ra CSV đầy đủ (RFC 4180, UTF-8 BOM) với hộp lưu tệp | Tái dùng bộ ghi CSV sẵn có | K6-A04, B04 |
+| K7-01 | Token M và danh mục gợi ý (hàm, tham số, bước, cột); tô màu và gợi ý ở thanh công thức, Advanced Editor, Custom Column | Token không mất ký tự, chuỗi dở dang không sập; giữ quy tắc không đổi nháy cong (`PlainCodeEditor`) | K7-A01, B01 |
+| K7-02 | Hồ sơ cột trên toàn bộ dữ liệu, huỷ được; chuyển 1.000 dòng / toàn bộ ở thanh trạng thái | Bảng 1 triệu dòng, đo thời gian | K7-A02, B02 |
+| K7-03 | Chẩn đoán: thời gian và số dòng mỗi bước, một bước hoặc cả phiên; tab Tools | Kết quả là bảng xem được; 4 nút bật | K7-A03, B03 |
 
 ---
 
-## Cổng ghép mỗi đợt (lead và người dùng)
+## Cổng của mỗi đợt
 
-1. Lead kiểm `git diff --stat` đúng bảng sở hữu, đọc diff và báo cáo, chạy `/code-review`.
-2. Ghép A rồi B; `swift build`, `swift test --no-parallel`, golden nặng, `zsh scripts/build-app.sh`.
-3. Lead chạy UI test của phần sửa (hỏi người dùng trước vì chiếm chuột và bàn phím).
-4. Lead (hoặc người dùng) chạy trên Desktop: probe còn lại ở `docs/phase-k-evidence/dot<N>/*/` và mở PBIX do BI Pro lưu; kết quả ghi `QUAN-SAT.md`.
-5. Sai lệch giao lại đúng worker một lần. Lát chỉ xong khi đối chiếu khớp và Desktop mở được PBIX.
+1. `/code-review` (medium), sửa lỗi tìm được.
+2. `swift build`, `swift test --no-parallel`, golden nặng, `QueryEditorPerformanceTests`, `python3 scripts/ui_coverage.py check`, `zsh scripts/build-app.sh` (lệnh trong `CLAUDE.md` và `docs/STATE.md`).
+3. UI test của phần sửa, thêm ca cho chức năng mới. Hỏi người dùng trước vì chiếm chuột và bàn phím; chạy khi máy chỉ dùng màn hình trong.
+4. Đối chiếu Desktop: PBIX do BI Pro lưu mở được, dữ liệu khớp trước và sau làm mới (cách làm ở [dot1/lead/desktop/](phase-k-evidence/dot1/lead/desktop/QUAN-SAT.md): test sinh PBIX, `dot1.ps1`, `compare.py`; không chiếm chuột); menu và hộp thoại mới so bằng bấm hai bên. Probe còn lại chạy ở đây.
+5. Đợt chỉ xong khi đối chiếu khớp. Ghi kết quả, cập nhật `docs/STATE.md`, báo cáo; commit khi người dùng bảo.

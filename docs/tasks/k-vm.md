@@ -1,10 +1,10 @@
 # Phase K: dùng máy ảo Power BI
 
-Người dùng cho phép agent (lead và worker) điều khiển máy ảo Parallels "Windows 11" trong Phase K (2026-11-28), gồm bấm chuột Mac thật và gõ phím.
+Người dùng cho phép agent điều khiển máy ảo Parallels "Windows 11" trong Phase K (2026-11-28), gồm bấm chuột Mac thật và gõ phím.
 
 ## Luật
 
-- Một lúc chỉ một agent dùng máy ảo. W0 chạy một mình nên dùng thẳng. Khi A và B song song, xin người dùng lượt trước khi dùng.
+- Việc dùng chuột Mac: báo người dùng trước khi bắt đầu để họ không dùng máy. Việc chỉ dùng dòng lệnh (`prlctl`) thì không cần.
 - Chỉ quan sát hành vi (thao tác, đọc mã M, chạy truy vấn, mở PBIX). Không dịch ngược Power BI.
 - Dữ liệu thử tự tạo (`#table`, CSV mẫu). Làm trong thư mục tạm trên máy ảo, xoá sau mỗi buổi. Không đụng tệp khác của người dùng, không đọc hay ghi mật khẩu.
 - Ảnh lưu vào `docs/phase-k-evidence/` phải cắt hoặc che tên tài khoản ở thanh tiêu đề; ảnh gốc xoá ngay. Không chụp toàn màn hình Mac.

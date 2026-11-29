@@ -18,7 +18,7 @@ Test tái hiện: [LeadGateProbeTests.swift](../phase-k-evidence/dot1/lead/LeadG
 
 ## Thứ tự sửa
 
-A sửa trước, B sửa sau, cùng ở worktree `../PowerBINative-k1-int` (nhánh ghép). Mỗi vai được giao lại một lần. Quyền tệp theo [phase-k-ownership.tsv](../phase-k-ownership.tsv).
+A sửa trước, B sửa sau, cùng ở worktree `../PowerBINative-k1-int` (nhánh ghép). Mỗi vai được giao lại một lần. Quyền tệp theo `phase-k-ownership.tsv` (đã bỏ từ đợt 2, xem lịch sử git).
 
 ## Việc của A
 

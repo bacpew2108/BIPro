@@ -1,6 +1,6 @@
 # Hợp đồng Swift Đợt 4 — K6 và K7
 
-Các chữ ký bên dưới dùng `QueryEditError` của Đợt 3, `LoadedTable` của Navigator và `ColumnProfile` của editor hiện nay. Giữ biên A/B ở `QueryEditorState`, với công việc đọc nguồn và đánh giá M ở ngoài luồng chính.
+Chữ ký **dự kiến**, chốt lại ở lượt quan sát (W0) của đợt. Chúng dùng `QueryEditError` của Đợt 3, `LoadedTable` của Navigator và `ColumnProfile` của editor hiện nay. Giao diện chỉ đi qua `QueryEditorState`, với công việc đọc nguồn và đánh giá M ở ngoài luồng chính.
 
 ## K6 — tham số
 
@@ -37,7 +37,7 @@ extension QueryEditorState {
 }
 ```
 
-`currentValue`, `values` và `defaultValue` chứa biểu thức M, kể cả literal có dấu nháy hay tên tham số khác. A bảo toàn văn bản `Expression` của tham số chưa sửa. `parameters` cấp danh sách cho Manage Parameters và điều khiển tham số trong hộp thoại. `deleteParameter` có thể trả `.hasDependents`.
+`currentValue`, `values` và `defaultValue` chứa biểu thức M, kể cả literal có dấu nháy hay tên tham số khác. Engine bảo toàn văn bản `Expression` của tham số chưa sửa. `parameters` cấp danh sách cho Manage Parameters và điều khiển tham số trong hộp thoại. `deleteParameter` có thể trả `.hasDependents`.
 
 ## K6 — nguồn, Folder và nhập/xuất
 
@@ -107,7 +107,7 @@ extension QueryEditorState {
 }
 ```
 
-`FolderSource` cung cấp danh sách tệp cho Navigator. `addFolderQuery` sinh `Folder.Files`, A đăng ký hàm này qua `SourceFunctions.bindings(credentials:)`. Combine Files nhận cột binary và tệp mẫu trong kết quả query, trả ID của bảng gộp. Toàn bộ truy vấn phụ và hàm mẫu được thêm cùng một giao dịch Undo. Lệnh đổi nguồn dùng ID của địa chỉ xuất hiện trong `dataSources`, kiểm trước và cập nhật mọi truy vấn tham chiếu. UI dùng `CredentialVault` để giao tiếp với thông tin đăng nhập. Hai DTO nguồn chỉ chứa địa chỉ. Với New Source, B gọi Navigator hiện có để lấy `[LoadedTable]`; với Recent Sources chọn lại các mục bằng ID của Navigator. Add Enter Data nhận hàng/cột từ `EnterDataState`. Export lấy đủ kết quả cuối và dùng bộ ghi CSV của dự án để lưu RFC 4180 UTF-8 BOM.
+`FolderSource` cung cấp danh sách tệp cho Navigator. `addFolderQuery` sinh `Folder.Files`, Hàm này đăng ký qua `SourceFunctions.bindings(credentials:)`. Combine Files nhận cột binary và tệp mẫu trong kết quả query, trả ID của bảng gộp. Toàn bộ truy vấn phụ và hàm mẫu được thêm cùng một giao dịch Undo. Lệnh đổi nguồn dùng ID của địa chỉ xuất hiện trong `dataSources`, kiểm trước và cập nhật mọi truy vấn tham chiếu. UI dùng `CredentialVault` để giao tiếp với thông tin đăng nhập. Hai DTO nguồn chỉ chứa địa chỉ. Với New Source, giao diện gọi Navigator hiện có để lấy `[LoadedTable]`; với Recent Sources chọn lại các mục bằng ID của Navigator. Add Enter Data nhận hàng/cột từ `EnterDataState`. Export lấy đủ kết quả cuối và dùng bộ ghi CSV của dự án để lưu RFC 4180 UTF-8 BOM.
 
 ## K7 — token, gợi ý, hồ sơ và chẩn đoán
 
@@ -167,4 +167,4 @@ extension QueryEditorState {
 }
 ```
 
-`utf16Range` là khoảng nửa mở từ 0 cùng đơn vị với editor AppKit. Token phủ mọi ký tự kể cả khoảng trắng, chú thích và dữ liệu đang gõ dở. Gợi ý dùng danh mục hàm và ngữ cảnh Query Editor, kèm `insertText` đã escape theo M. `columnProfiles(.preview)` dùng tối đa 1.000 dòng hiện có. `.allRows` tính đủ ở bước đang chọn. Một lần tính bị hủy, bước đã đổi hoặc kết quả không phải bảng trả nil. Chẩn đoán biểu diễn thời gian bằng `Duration` và số dòng nil khi scalar/lỗi. Start/Stop ghi một phiên. Diagnose Step đo một lần đánh giá riêng. B dùng `diagnosticsTable` để hiển thị kết quả. API đọc có thể trả rỗng/nil ở dạng stub, API sửa trả lý do “chưa cài”.
+`utf16Range` là khoảng nửa mở từ 0 cùng đơn vị với editor AppKit. Token phủ mọi ký tự kể cả khoảng trắng, chú thích và dữ liệu đang gõ dở. Gợi ý dùng danh mục hàm và ngữ cảnh Query Editor, kèm `insertText` đã escape theo M. `columnProfiles(.preview)` dùng tối đa 1.000 dòng hiện có. `.allRows` tính đủ ở bước đang chọn. Một lần tính bị hủy, bước đã đổi hoặc kết quả không phải bảng trả nil. Chẩn đoán biểu diễn thời gian bằng `Duration` và số dòng nil khi scalar/lỗi. Start/Stop ghi một phiên. Diagnose Step đo một lần đánh giá riêng. Giao diện dùng `diagnosticsTable` để hiển thị kết quả. Khi chưa cài, API đọc trả rỗng hoặc nil, API sửa trả lý do “chưa cài”.

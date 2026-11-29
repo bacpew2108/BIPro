@@ -1,6 +1,6 @@
 # Phase K: Hoàn thiện Power Query Editor
 
-Trạng thái: **bản nháp chờ duyệt** (2026-11-28). Chưa viết code, chưa tạo `specs/`.
+Trạng thái: đợt 1 (K0, K2) xong 2026-11-29; đợt 2–4 chưa bắt đầu. Không tạo `specs/`.
 
 ## 1. Mục tiêu
 
@@ -65,7 +65,7 @@ Khoảng 125 hàm thư viện (`Table.*` 46, `Text.*` 19, `List.*` 17, `Date.*` 
 
 ## 5. Lát việc
 
-Chạy theo 4 đợt (K0+K2, K3+K4, K1+K5, K6+K7). Mỗi đợt chốt hợp đồng trước, rồi hai worker làm song song trên hai tầng không giao tệp: Codex (engine, trạng thái, PBIX) và Antigravity (giao diện). Task chi tiết ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md). Phase đã chi tiết tới task trong `docs/` nên theo quy trình `docs/tasks/`, không tạo `specs/`. Cỡ: S/M/L.
+Chạy theo 4 đợt (K0+K2, K3+K4, K1+K5, K6+K7). Từ đợt 2, một agent làm cả đợt: quan sát và thiết kế (người dùng duyệt), rồi làm từng chức năng trọn từ engine tới giao diện. Việc chi tiết và cổng của đợt ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md). Phase đã chi tiết tới việc trong `docs/` nên không tạo `specs/`. Cỡ: S/M/L.
 
 | Lát | Nội dung | Nút bật | Cần trước | Cỡ |
 |---|---|---|---|---|
@@ -82,11 +82,11 @@ Tổng nút bật: 44. Còn xám: Help (11), Run R, Run Python.
 
 ### Điều kiện xong của mỗi lát
 
-1. Quan sát Power BI Desktop trước khi viết code, ghi ở `docs/phase-k-evidence/vm-k<n>/QUAN-SAT.md`: tên bước, mã M nguyên văn, giá trị xem trước, lỗi từng ô, tuỳ chọn hộp thoại.
+1. Quan sát Power BI Desktop trước khi viết code, ghi ở `docs/phase-k-evidence/dot<N>/QUAN-SAT.md`: tên bước, mã M nguyên văn, giá trị xem trước, lỗi từng ô, tuỳ chọn hộp thoại.
 2. Test Swift: mã M sinh ra khớp nguyên văn; kết quả đánh giá khớp giá trị Desktop. Quy tắc chưa quan sát ghi `[SUY ĐOÁN]`.
 3. PBIX do BI Pro lưu mở được trong Desktop, bộ phép kiểm kiểu `pq-editor-transform-checks.m` đạt hết.
 4. UI test cho phần sửa; cập nhật `docs/ui-test/COVERAGE.tsv`, `python3 scripts/ui_coverage.py check` qua.
-5. `swift build`, test liên quan qua. Chỉ test phần thay đổi.
+5. Qua cổng của đợt ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md). Chỉ chạy UI test của phần thay đổi.
 
 Riêng K0: với mỗi PBIX mẫu đọc được nguồn trên máy, chạy lại M cho bảng trùng dữ liệu đã lưu; nguồn thiếu thì dữ liệu mô hình giữ nguyên sau Apply và lưu.
 
@@ -104,13 +104,13 @@ Riêng K0: với mỗi PBIX mẫu đọc được nguồn trên máy, chạy l�
 | Gỡ khoá bước làm chạy lại M cho kết quả khác dữ liệu Desktop đã lưu, Apply ghi đè dữ liệu đúng | Chỉ truy vấn người dùng đã sửa mới thay bảng; chạy lỗi hoặc nguồn thiếu thì giữ dữ liệu cũ; golden K0 so từng bảng |
 | Đường dẫn nguồn kiểu Windows không đọc được trên macOS | Giữ cách xem trước bằng dữ liệu đã lưu; K6 cho đổi đường dẫn trong Data source settings (K0 vẫn sửa được ở Advanced Editor) |
 | Fuzzy matching, Column From Examples không khớp được thuật toán Desktop | Làm cuối K5; ghi rõ phạm vi khớp trong spec |
-| Phạm vi lớn | Mỗi lát một `specs/NNN-…/`, ra bản dùng được; dừng duyệt sau spec, plan, tasks |
+| Phạm vi lớn | Mỗi đợt ra bản dùng được; dừng duyệt sau quan sát và thiết kế (W0) |
 
 ## 8. Quyết định
 
-Tạm chốt theo đề xuất khi người dùng yêu cầu chia task (2026-11-28), đổi được trước khi giao worker:
+Tạm chốt theo đề xuất khi người dùng yêu cầu chia việc (2026-11-28), đổi được trước khi bắt đầu đợt:
 
 1. Phạm vi và phần loại như mục 5 và 6.
 2. Fuzzy matching và Column From Examples: làm, thuộc K5.
-3. Máy ảo: **người dùng cho phép ngày 2026-11-28**, agent (lead và worker) được điều khiển máy ảo trong Phase K, theo luật ở [tasks/k-vm.md](tasks/k-vm.md). W0 quan sát trước khi viết code; `[SUY ĐOÁN]` chỉ dùng cho điều không quan sát được.
-4. Người dùng tự chạy và trò chuyện với Codex, Antigravity; không chạy worker không tương tác.
+3. Máy ảo: **người dùng cho phép ngày 2026-11-28**, agent được điều khiển máy ảo trong Phase K, theo luật ở [tasks/k-vm.md](tasks/k-vm.md). Quan sát trước khi viết code; `[SUY ĐOÁN]` chỉ dùng cho điều không quan sát được.
+4. Không chia worker (2026-11-29, thay quyết định ngày 2026-11-28): phiên Claude Code chính làm đợt 2–4.
