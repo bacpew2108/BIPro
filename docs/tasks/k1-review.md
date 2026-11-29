@@ -183,6 +183,35 @@ Chi tiết: [dot1/lead/desktop/QUAN-SAT.md](../phase-k-evidence/dot1/lead/deskto
 
 `StepFactory.fieldSelector` thành luật chung cho Filter, Group By, Extract và Custom Column. Desktop mở tệp 23 truy vấn, làm mới 23/23, dữ liệu khớp; ca tham số và ca CSV mở được. Cổng: `swift build`, 2.783 test, `ui_coverage.py check`, golden 119, `build-app.sh` qua. UI test không chạy lại (chỉ đổi chữ M sinh ra và một chuỗi chèn ở hộp Custom Column). Còn phần đối chiếu cần bấm giao diện Desktop.
 
+## Sửa G-5 đến G-8 (2026-11-29): đạt
+
+| ID | Sửa | Test |
+|---|---|---|
+| G-5 | Replace Values và Replace Errors đọc Time, Duration, DateTimeZone bằng cùng bộ đọc với Filter Rows (`temporalLiteral`). Nhiều cột chỉ thay chung khi cùng kiểu DAX và cùng kiểu nguồn | `ReplaceTypedValuesTests` |
+| G-6 | Sửa ở nguồn: PostgreSQL đổi bytea dạng `escape` sang hex lúc nạp | `byteaDangEscapeThanhDangHex` |
+| G-7 | `...` cuối kiểu bản ghi là dấu kiểu mở (đặc tả M); ở chỗ khác báo lỗi cú pháp | `OpenRecordTypeTests` |
+| G-8 | Lệnh menu của báo cáo (hoàn tác, cắt, chép, dán, nhân bản, căn lề, nhóm, làm mới) không chạy khi có sheet che hay có hộp modal. Đang gõ trong ô chữ thì lệnh vẫn tới ô đó | `SheetCoversReportCommandsTests` (phần nhận biết sheet), UI-K1-005 (menu thật) |
+
+`/code-review` (medium): không có lỗi do bản sửa gây ra, 4 mục có sẵn đã sửa: ⇧⌘R chạy sau sheet; hộp chọn tệp modal; `optional ...` và `B ...` vẫn thành tên trường; Replace Values trên Binary tạo bước lỗi (nay chỉ thay được bằng null, `[SUY ĐOÁN]`). Không review lại lượt hai.
+
+Cổng: `swift build`, 2.796 test, `ui_coverage.py check`, golden 119, `build-app.sh` qua. Perf không chạy lại.
+
+UI test: `PowerQueryTests` 25/25, `PhaseJPowerQueryTests` 5/5. G-8 kiểm thêm trên app thật, đối chứng bằng `EditCommands.swift` bản `5ad9b55` (các ca trên hộp Manage relationships chỉ chạy tạm, không đưa vào kho):
+
+| Lúc có hộp che | Bản cũ | Bản sửa |
+|---|---|---|
+| ⌘Z trong Manage relationships | Hoàn tác báo cáo | Không đổi |
+| Menu Edit ▸ Undo, Paste Visual (Manage relationships, Power Query Editor) | Đổi báo cáo | Không đổi |
+| ⌘V trong cả hai hộp | Không đổi | Không đổi |
+
+⌘C sau khi bấm khung bước chưa kiểm riêng; cùng đi qua chỗ chặn đó. UI-K1-005 trượt ở bản cũ (31 → 33 visual) và qua ở bản sửa; bản đầu của ca này dùng ⌘V nên qua cả hai bản, đã viết lại. Ca viết lại chạy riêng, không chạy lại cả lớp.
+
+Chưa kiểm trên Desktop (thêm vào phần bấm giao diện): Replace Values trên Time, Duration, DateTimeZone, Binary.
+
+Ca tái hiện `fillDownKeepsUndecodableBinaryText` dựng bảng chứa sẵn chuỗi escape bằng tay; theo mã nó vẫn trượt (chưa chạy lại), nhưng nguồn PostgreSQL không còn tạo dữ liệu đó.
+
+Còn để lại 3 mục của U-1 đến U-3. Công thức sai mất chữ khi đổi bước, và lệnh bấm trước khi bản xem trước tính xong (gồm ngay sau Drill Down): cần xem Desktop làm gì trước khi sửa. Tiêu điểm do công cụ trợ năng đặt bị nhả: hệ quả của bản sửa U-1.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
