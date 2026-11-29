@@ -260,11 +260,14 @@ struct ColumnFilterPopover: View {
             Menu {
                 ForEach(entries) { entry in
                     if entry.separatorBefore { Divider() }
-                    Button(entry.title.localized) {
-                        if let command = entry.command(for: model.columnName) {
-                            onRun(command)
-                        } else {
-                            onOpenFilterRows(entry.initialOperator, entry.secondOperator)
+                    if entry.children.isEmpty {
+                        filterEntryButton(entry)
+                    } else {
+                        Menu(entry.title.localized) {
+                            ForEach(entry.children) { child in
+                                if child.separatorBefore { Divider() }
+                                filterEntryButton(child)
+                            }
                         }
                     }
                 }
@@ -277,6 +280,16 @@ struct ColumnFilterPopover: View {
             .axID(AXID.pqColumnFilter("typeFilters"))
         } else {
             rowFace
+        }
+    }
+
+    private func filterEntryButton(_ entry: ColumnFilterOperatorMenuEntry) -> some View {
+        Button(entry.title.localized) {
+            if let command = entry.command(for: model.columnName) {
+                onRun(command)
+            } else {
+                onOpenFilterRows(entry.initialOperator, entry.secondOperator)
+            }
         }
     }
 

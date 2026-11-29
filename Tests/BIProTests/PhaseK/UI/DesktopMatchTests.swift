@@ -384,7 +384,8 @@ import Testing
                            "Less Than Or Equal To…", "Between…", "Is Earliest", "Is Latest", "Is Not Earliest", "Is Not Latest"])
         let model = FilterRowsDialogModel(primaryColumn: "T", columns: [FilterRowsColumnMeta(name: "T", daxType: .dateTime, sourceType: .time, suggestions: [])])
         #expect(model.operators(for: "T").map { model.operatorTitle($0, for: "T").en }
-            == ["equals", "does not equal", "is greater than", "is greater than or equal to", "is less than", "is less than or equal to"])
+            == ["equals", "does not equal", "is greater than", "is greater than or equal to", "is less than", "is less than or equal to",
+                "is earliest", "is latest", "is not earliest", "is not latest"])
         let cell = GridContextMenuCatalog.cellMenu(column: "T", row: 0, value: .dateTime(0.5), hasError: false, daxType: .dateTime, sourceType: .time)
         guard case .submenu(let children)? = cell.first(where: { $0.id == "filters" })?.action else {
             Issue.record("menu ô không có Filters")
@@ -463,14 +464,11 @@ import Testing
         #expect(again.selectAllState == .all)
     }
 
-    // MARK: V-7 (phần đã quan sát) và V-6 cho cột ngày
+    // MARK: V-7 tiêu đề menu (mục trong menu ở DateFilterTests) và V-6 cho cột ngày
 
     @Test(arguments: [MSourceType.date, .dateTime, .dateTimeZone])
     func dateColumnMenusFollowDesktop(source: MSourceType) {
         let type: DAXType = source == .dateTimeZone ? .string : .dateTime
-        let titles = ColumnFilterModel.filterSubmenuEntries(for: type, sourceType: source).map(\.title.en)
-        #expect(titles == ["Equals…", "Before…", "After…", "Between…", "Is Earliest", "Is Latest", "Is Not Earliest", "Is Not Latest",
-                           "Custom Filter…"])
         #expect(ColumnFilterModel.filterSubmenuTitle(for: type, sourceType: source).en
             == (source == .dateTimeZone ? "Date/Time/Timezone Filters" : "Date Filters"))
     }

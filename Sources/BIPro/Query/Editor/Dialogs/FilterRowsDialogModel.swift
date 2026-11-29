@@ -22,6 +22,10 @@ struct FilterClauseRow: Identifiable, Equatable, Sendable {
     /// Trong Basic, dòng 2 có thể để `nil` để chỉ lọc theo 1 điều kiện.
     var op: FilterOperator?
     var valueText: String
+    /// Đơn vị của `is in the next`, `is in the previous`.
+    var unit: DateUnit = .day
+    /// Lựa chọn của `is in year`….
+    var period: DatePeriod = .previous
 
     init(id: UUID = UUID(), join: FilterJoin = .and, column: String, op: FilterOperator?, valueText: String = "") {
         self.id = id
@@ -71,6 +75,11 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         }
     }
 
+    /// Desktop làm mờ Advanced khi hộp đang dùng `is in the next`, `is in the previous`.
+    var canSwitchToAdvanced: Bool {
+        mode == .advanced || !rows.contains { $0.op?.takesCount == true }
+    }
+
     /// Chế độ Basic chỉ cho phép tối đa 2 điều kiện cùng trên cột gốc (khớp quan sát W0: Basic mờ khi hỗn hợp).
     var canSwitchToBasic: Bool {
         rows.count <= 2 && rows.allSatisfy { $0.column == primaryColumn }
@@ -80,6 +89,7 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         guard target != mode else { return }
         switch target {
         case .advanced:
+            guard canSwitchToAdvanced else { return }
             if rows.count == 2 && rows[1].op == nil && rows[1].valueText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 rows.removeLast()
             } else if rows.count >= 2 {
@@ -146,7 +156,7 @@ struct FilterRowsDialogModel: Equatable, Sendable {
     mutating func setColumn(_ column: String, at index: Int) {
         guard rows.indices.contains(index) else { return }
         rows[index].column = column
-        let allowed = operators(for: column)
+        let allowed = rowOperators(for: column)
         if let currentOp = rows[index].op, !allowed.contains(currentOp) {
             rows[index].op = allowed.first ?? .equals
         }
@@ -164,7 +174,18 @@ struct FilterRowsDialogModel: Equatable, Sendable {
 
     mutating func setOperator(_ op: FilterOperator?, for id: UUID) {
         guard let idx = index(of: id) else { return }
+        if rows[idx].op?.periodUnit != op?.periodUnit { rows[idx].period = .previous }
         rows[idx].op = op
+    }
+
+    mutating func setUnit(_ unit: DateUnit, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].unit = unit
+    }
+
+    mutating func setPeriod(_ period: DatePeriod, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].period = period
     }
 
     mutating func setValueText(_ text: String, for id: UUID) {
@@ -187,6 +208,11 @@ struct FilterRowsDialogModel: Equatable, Sendable {
     func operators(for columnName: String) -> [FilterOperator] {
         let colMeta = meta(for: columnName)
         return Self.operators(for: colMeta?.daxType ?? .string, sourceType: colMeta?.sourceType)
+    }
+
+    /// Toán tử chọn được ở một dòng. [SUY ĐOÁN] Advanced không có `is in the next/previous` vì không có ô đơn vị (chưa xem Desktop).
+    func rowOperators(for columnName: String) -> [FilterOperator] {
+        operators(for: columnName).filter { mode == .basic || !$0.takesCount }
     }
 
     func defaultOperator(for columnName: String) -> FilterOperator {
@@ -214,6 +240,14 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         case .notEndsWith: return b("không kết thúc bằng", "does not end with")
         case .contains: return b("chứa", "contains")
         case .notContains: return b("không chứa", "does not contain")
+        case .isInNext: return b("trong khoảng tới", "is in the next")
+        case .isInPrevious: return b("trong khoảng trước", "is in the previous")
+        case .isEarliest: return b("sớm nhất", "is earliest")
+        case .isLatest: return b("muộn nhất", "is latest")
+        case .isNotEarliest: return b("không phải sớm nhất", "is not earliest")
+        case .isNotLatest: return b("không phải muộn nhất", "is not latest")
+        case .isInYear, .isInQuarter, .isInMonth, .isInWeek, .isInDay, .isInHour, .isInMinute, .isInSecond:
+            return op.periodUnit?.operatorTitle ?? b("", "")
         }
     }
 
@@ -253,18 +287,18 @@ struct FilterRowsDialogModel: Equatable, Sendable {
                 return (nil, biN("Chọn toán tử cho điều kiện thứ nhất.", "Select an operator for the first clause."))
             }
             guard let val1 = parseLiteral(first.valueText, for: primaryColumn, op: op1) else {
-                return (nil, invalidValueMessage(for: primaryColumn, raw: first.valueText))
+                return (nil, invalidValueMessage(for: primaryColumn, raw: first.valueText, op: op1))
             }
-            var clauses: [FilterClause] = [FilterClause(op: op1, value: val1)]
+            var clauses: [FilterClause] = [FilterClause(op: op1, value: val1, unit: first.unit, period: first.period)]
 
             if rows.count >= 2 {
                 let second = rows[1]
                 let hasSecondText = !second.valueText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 if let op2 = second.op {
                     guard let val2 = parseLiteral(second.valueText, for: primaryColumn, op: op2) else {
-                        return (nil, invalidValueMessage(for: primaryColumn, raw: second.valueText))
+                        return (nil, invalidValueMessage(for: primaryColumn, raw: second.valueText, op: op2))
                     }
-                    clauses.append(FilterClause(op: op2, value: val2))
+                    clauses.append(FilterClause(op: op2, value: val2, unit: second.unit, period: second.period))
                 } else if hasSecondText {
                     return (nil, biN("Chọn toán tử cho điều kiện thứ hai.", "Select an operator for the second clause."))
                 }
@@ -282,13 +316,15 @@ struct FilterRowsDialogModel: Equatable, Sendable {
                     return (nil, biN("Dòng \(idx + 1): chưa chọn toán tử.", "Clause \(idx + 1): select an operator."))
                 }
                 guard let val = parseLiteral(row.valueText, for: row.column, op: op) else {
-                    return (nil, invalidValueMessage(for: row.column, raw: row.valueText))
+                    return (nil, invalidValueMessage(for: row.column, raw: row.valueText, op: op))
                 }
                 clauses.append(FilterClause(
                     op: op,
                     value: val,
                     column: row.column,
-                    join: idx == 0 ? nil : row.join
+                    join: idx == 0 ? nil : row.join,
+                    unit: row.unit,
+                    period: row.period
                 ))
             }
             return (.filterRows(column: primaryColumn, clauses: clauses, join: .and), nil)
@@ -301,6 +337,13 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         let sourceType = meta?.sourceType
         let dateOnly = sourceType == .date
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Lọc tương đối: số kỳ nguyên dương ([SUY ĐOÁN] Desktop nhận 0 hay số âm không); sớm nhất, muộn nhất và `is in …` không có ô giá trị.
+        if op.takesCount {
+            guard let count = Int32(trimmed), count > 0 else { return nil }
+            return .number(Double(count))
+        }
+        if op.extreme != nil || op.periodUnit != nil { return .null }
 
         if let sourceType, [.time, .duration, .dateTimeZone].contains(sourceType) {
             guard !trimmed.isEmpty else { return nil }
@@ -405,8 +448,9 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         return negative ? -magnitude : magnitude
     }
 
-    private func invalidValueMessage(for columnName: String, raw: String) -> String {
+    private func invalidValueMessage(for columnName: String, raw: String, op: FilterOperator) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if op.takesCount { return biN("Nhập số nguyên dương.", "Enter a positive whole number.") }
         if trimmed.isEmpty {
             return biN("Nhập giá trị lọc cho cột “\(columnName)”.", "Enter a filter value for “\(columnName)”.")
         }
@@ -445,6 +489,15 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         case .time, .duration: .double
         default: daxType
         }
+        let comparisons = comparisonOperators(for: effectiveType)
+        let extremes: [FilterOperator] = [.isEarliest, .isLatest, .isNotEarliest, .isNotLatest]
+        if sourceType == .time { return comparisons + extremes }
+        guard effectiveType == .dateTime else { return comparisons }
+        let periods: [FilterOperator] = [.isInYear, .isInQuarter, .isInMonth, .isInWeek, .isInDay, .isInHour, .isInMinute, .isInSecond]
+        return comparisons + [.isInNext, .isInPrevious] + extremes + periods
+    }
+
+    private static func comparisonOperators(for effectiveType: DAXType) -> [FilterOperator] {
         switch effectiveType {
         case .string:
             return [.equals, .notEquals, .beginsWith, .notBeginsWith, .endsWith, .notEndsWith, .contains, .notContains]

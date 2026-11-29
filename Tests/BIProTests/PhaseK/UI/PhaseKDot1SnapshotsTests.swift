@@ -256,6 +256,22 @@ struct PhaseKDot1SnapshotsTests {
             try data.write(to: Self.outputDir.appendingPathComponent("go-to-column-dark-vi.png"))
         }
 
+        // Filter Rows với bộ lọc ngày tương đối: số và đơn vị (EN), kỳ và sớm nhất (VI, nền tối)
+        for (name, language, scheme, first, second) in [
+            ("filter-rows-date-next-light-en.png", AppLanguage.en, ColorScheme.light, FilterOperator.isInNext, FilterOperator.isInPrevious),
+            ("filter-rows-date-period-dark-vi.png", .vi, .dark, .isInYear, .isEarliest),
+        ] {
+            AppPreferences.shared.language = language
+            AppPreferences.shared.appearance = scheme == .dark ? .dark : .light
+            var model = FilterRowsDialogModel(primaryColumn: "Day", columns: columnsMeta, initialOperator: first, secondOperator: second)
+            model.rows[0].valueText = "3"
+            model.rows[1].unit = .week
+            let view = FilterRowsDialog(model: model, scrollable: false, onCommit: { _ in }, onCancel: {})
+            let (data, rep) = try renderPNG(view, size: CGSize(width: 560, height: 340), colorScheme: scheme)
+            verifySnapshot(rep, name: name, isDark: scheme == .dark)
+            try data.write(to: Self.outputDir.appendingPathComponent(name))
+        }
+
         // 8. Advanced Editor với lỗi cú pháp trực tiếp (Light, VI)
         do {
             AppPreferences.shared.language = .vi

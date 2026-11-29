@@ -53,12 +53,34 @@ enum ValueList {
                 case .currency(let c):
                     total += Double(c) / 10_000
                     count += 1
+                case .error(let error):
+                    throw error
                 default:
                     throw MError.expression(lt("List.Sum: phần tử danh sách không phải số, nhận \(item.kindName)", "List.Sum: a list item isn't a number, got \(item.kindName)"))
                 }
             }
             if count == 0 { return .null }
             return .number(total)
+        },
+
+        // Đo trên Desktop: dòng toàn null cho null. [SUY ĐOÁN] bỏ qua null lẫn trong dòng, như List.Sum.
+        MFunction(
+            name: "List.Product",
+            parameters: [MParameter(name: "numbersList"), MParameter(name: "precision", isOptional: true)],
+            observed: false
+        ) { args in
+            var product: Double = 1
+            var count = 0
+            for item in try args.list(0, "List.Product") {
+                if case .null = item { continue }
+                if case .error(let error) = item { throw error }
+                guard let number = MOperators.number(item) else {
+                    throw MError.expression(lt("List.Product: phần tử danh sách không phải số, nhận \(item.kindName)", "List.Product: a list item isn't a number, got \(item.kindName)"))
+                }
+                product *= number
+                count += 1
+            }
+            return count == 0 ? .null : .number(product)
         },
 
         // [SUY ĐOÁN]

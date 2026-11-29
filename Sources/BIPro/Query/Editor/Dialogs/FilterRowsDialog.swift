@@ -51,8 +51,9 @@ struct FilterRowsDialog: View {
                 modeRadio(
                     title: bi("Nâng cao", "Advanced"),
                     selected: model.mode == .advanced,
-                    enabled: true,
-                    disabledReason: nil,
+                    enabled: model.canSwitchToAdvanced,
+                    disabledReason: bi("Chế độ Nâng cao không có ô số và đơn vị của “trong khoảng tới/trước”",
+                                       "Advanced mode has no count and unit for “is in the next/previous”"),
                     axPart: "mode.advanced"
                 ) {
                     model.setMode(.advanced)
@@ -329,7 +330,7 @@ struct FilterRowsDialog: View {
     private func operatorPicker(row: FilterClauseRow, allowNone: Bool) -> some View {
         let currentRow = model.row(id: row.id) ?? row
         let colName = currentRow.column
-        let ops = model.operators(for: colName)
+        let ops = model.rowOperators(for: colName)
         let currentOp = currentRow.op
         let currentLabel = currentOp.map { model.operatorTitle($0, for: colName).localized } ?? bi("(Không chọn)", "(None)")
 
@@ -351,12 +352,68 @@ struct FilterRowsDialog: View {
         }
     }
 
+    /// Ô bên phải toán tử: số và đơn vị, ô chọn kỳ, trống (sớm nhất, muộn nhất) hay ô giá trị.
     @ViewBuilder
     private func valueInput(row: FilterClauseRow, axIndex: Int) -> some View {
         let currentRow = model.row(id: row.id) ?? row
+        if currentRow.op?.takesCount == true {
+            HStack(spacing: 8) {
+                textInput(row: currentRow, axIndex: axIndex)
+                unitPicker(row: currentRow, axIndex: axIndex)
+                    .frame(width: 112)
+            }
+        } else if let unit = currentRow.op?.periodUnit {
+            periodPicker(row: currentRow, unit: unit, axIndex: axIndex)
+        } else if currentRow.op?.extreme != nil {
+            Color.clear.frame(maxWidth: .infinity, minHeight: 26, maxHeight: 26)
+        } else {
+            textInput(row: currentRow, axIndex: axIndex)
+        }
+    }
+
+    @ViewBuilder
+    private func unitPicker(row: FilterClauseRow, axIndex: Int) -> some View {
+        if scrollable {
+            Picker("", selection: Binding(
+                get: { model.row(id: row.id)?.unit ?? row.unit },
+                set: { model.setUnit($0, for: row.id) }
+            )) {
+                ForEach(DateUnit.allCases, id: \.self) { unit in
+                    Text(unit.pluralTitle.localized).tag(unit)
+                }
+            }
+            .labelsHidden()
+            .axID(AXID.pqFilterRows("unit.\(axIndex)"))
+        } else {
+            staticDropdownBox(row.unit.pluralTitle.localized)
+        }
+    }
+
+    @ViewBuilder
+    private func periodPicker(row: FilterClauseRow, unit: DateUnit, axIndex: Int) -> some View {
+        if scrollable {
+            Picker("", selection: Binding(
+                get: { model.row(id: row.id)?.period ?? row.period },
+                set: { model.setPeriod($0, for: row.id) }
+            )) {
+                ForEach(DatePeriod.choices(for: unit), id: \.self) { period in
+                    Text(period.title(for: unit).localized).tag(period)
+                }
+            }
+            .labelsHidden()
+            .axID(AXID.pqFilterRows("period.\(axIndex)"))
+        } else {
+            staticDropdownBox(row.period.title(for: unit).localized)
+        }
+    }
+
+    @ViewBuilder
+    private func textInput(row: FilterClauseRow, axIndex: Int) -> some View {
+        let currentRow = model.row(id: row.id) ?? row
         let colName = currentRow.column
-        let placeholder = model.valuePlaceholder(for: colName)
-        let suggestions = model.meta(for: colName)?.suggestions ?? []
+        let countsPeriods = currentRow.op?.takesCount == true
+        let placeholder = countsPeriods ? bi("Ví dụ: 3", "Example: 3") : model.valuePlaceholder(for: colName)
+        let suggestions = countsPeriods ? [] : model.meta(for: colName)?.suggestions ?? []
 
         HStack(spacing: 4) {
             if scrollable {

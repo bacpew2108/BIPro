@@ -40,13 +40,19 @@ public enum MCancellation {
     /// Chạy `body` đồng bộ trên `queue`; huỷ Task đang chờ thì bật cờ huỷ của token (body tự dừng ở điểm kiểm tiếp theo).
     static func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
         let token = MCancellationToken()
+        // Một mốc giờ cho cả lần chạy, để mọi dòng của bộ lọc ngày so với cùng một thời điểm. [SUY ĐOÁN] như Desktop khi làm mới.
+        let clock = MClock.fixed ?? MClock.system()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
                 queue.async {
                     let dictionary = Thread.current.threadDictionary
                     let previous = dictionary[key]
                     dictionary[key] = token
-                    defer { dictionary[key] = previous }
+                    dictionary[MClock.threadKey] = clock
+                    defer {
+                        dictionary[key] = previous
+                        dictionary[MClock.threadKey] = nil
+                    }
                     if token.isCancelled { continuation.resume(throwing: CancellationError()); return }
                     continuation.resume(with: Result { try body() })
                 }

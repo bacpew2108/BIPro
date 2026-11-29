@@ -25,8 +25,10 @@ enum ColumnFilterSelectAllState: Equatable, Sendable {
 }
 
 extension ColumnFilterOperatorMenuEntry {
+    /// Lệnh chạy ngay; `nil` thì mục mở hộp Filter Rows.
     func command(for column: String) -> StepCommand? {
-        extreme.map { .filterExtreme(column: column, latest: $0.latest, excludes: $0.excludes) }
+        if let clause { return .filterRows(column: column, clauses: [clause], join: .and) }
+        return extreme.map { .filterExtreme(column: column, latest: $0.latest, excludes: $0.excludes) }
     }
 }
 
@@ -37,6 +39,10 @@ struct ColumnFilterOperatorMenuEntry: Identifiable, Equatable, Sendable {
         let excludes: Bool
     }
     var extreme: Extreme? = nil
+    /// Mục lọc tương đối (This Year, Quarter 2…): chạy ngay.
+    var clause: FilterClause? = nil
+    /// Menu con Year…Second.
+    var children: [ColumnFilterOperatorMenuEntry] = []
     let id: String
     let title: Bilingual
     let initialOperator: FilterOperator
@@ -55,6 +61,16 @@ struct ColumnFilterOperatorMenuEntry: Identifiable, Equatable, Sendable {
         self.initialOperator = initialOperator
         self.secondOperator = secondOperator
         self.separatorBefore = separatorBefore
+    }
+
+    /// Cùng mục, có vạch ngăn phía trên.
+    var separated: ColumnFilterOperatorMenuEntry {
+        var copy = ColumnFilterOperatorMenuEntry(id: id, title: title, initialOperator: initialOperator,
+                                                 secondOperator: secondOperator, separatorBefore: true)
+        copy.extreme = extreme
+        copy.clause = clause
+        copy.children = children
+        return copy
     }
 }
 
@@ -420,14 +436,36 @@ final class ColumnFilterModel {
     }
 
     static func filterSubmenuEntries(for daxType: DAXType, sourceType: MSourceType? = nil) -> [ColumnFilterOperatorMenuEntry] {
-        // V-6, V-7: cột Time, ngày và ngày giờ của Desktop còn bốn mục sớm nhất, muộn nhất. [SUY ĐOÁN] M của cột ngày giống cột Time.
-        // Chưa có In the Next, In the Previous và các nhóm Year…Second (chưa xem M).
+        // V-6, V-7: cột Time, ngày và ngày giờ của Desktop còn bốn mục sớm nhất, muộn nhất; cột ngày thêm lọc tương đối.
         let entries = operatorEntries(for: daxType, sourceType: sourceType)
         if sourceType == .time { return entries + extremeEntries }
         guard daxType == .dateTime || sourceType == .dateTimeZone else { return entries }
-        let custom = ColumnFilterOperatorMenuEntry(id: "custom", title: Bilingual(vi: "Lọc tuỳ chỉnh…", en: "Custom Filter…"),
+        func b(_ vi: String, _ en: String) -> Bilingual { Bilingual(vi: vi, en: en) }
+        let relative = [
+            ColumnFilterOperatorMenuEntry(id: "inNext", title: b("Trong khoảng tới…", "In the Next…"), initialOperator: .isInNext, separatorBefore: true),
+            ColumnFilterOperatorMenuEntry(id: "inPrevious", title: b("Trong khoảng trước…", "In the Previous…"), initialOperator: .isInPrevious),
+        ]
+        let custom = ColumnFilterOperatorMenuEntry(id: "custom", title: b("Lọc tuỳ chỉnh…", "Custom Filter…"),
                                                    initialOperator: .equals, separatorBefore: true)
-        return entries + extremeEntries + [custom]
+        return entries + relative + extremeEntries + periodEntries + [custom]
+    }
+
+    private static var periodEntries: [ColumnFilterOperatorMenuEntry] {
+        let operators: [FilterOperator] = [.isInYear, .isInQuarter, .isInMonth, .isInWeek, .isInDay, .isInHour, .isInMinute, .isInSecond]
+        return operators.enumerated().compactMap { index, op in
+            guard let unit = op.periodUnit else { return nil }
+            // Desktop xếp kỳ sau trước, kỳ trước sau; Year To Date và quý/tháng số đứng cuối.
+            let choices = DatePeriod.choices(for: unit)
+            let ordered = [.next, .current, .previous] + choices.dropFirst(3)
+            var entry = ColumnFilterOperatorMenuEntry(id: unit.rawValue, title: unit.title, initialOperator: op, separatorBefore: index == 0)
+            entry.children = ordered.enumerated().map { position, period in
+                var child = ColumnFilterOperatorMenuEntry(id: "\(unit.rawValue).\(position)", title: period.title(for: unit), initialOperator: op)
+                child.clause = FilterClause(op: op, period: period)
+                if case .number(1) = period { child = child.separated }
+                return child
+            }
+            return entry
+        }
     }
 
     private static var extremeEntries: [ColumnFilterOperatorMenuEntry] {
@@ -477,7 +515,7 @@ final class ColumnFilterModel {
                 ColumnFilterOperatorMenuEntry(id: "equals", title: b("Bằng…", "Equals…"), initialOperator: .equals),
                 ColumnFilterOperatorMenuEntry(id: "before", title: b("Trước…", "Before…"), initialOperator: .lessThan, separatorBefore: true),
                 ColumnFilterOperatorMenuEntry(id: "after", title: b("Sau…", "After…"), initialOperator: .greaterThan),
-                ColumnFilterOperatorMenuEntry(id: "between", title: b("Trong khoảng…", "Between…"), initialOperator: .greaterThanOrEqual, secondOperator: .lessThanOrEqual, separatorBefore: true),
+                ColumnFilterOperatorMenuEntry(id: "between", title: b("Trong khoảng…", "Between…"), initialOperator: .greaterThanOrEqual, secondOperator: .lessThanOrEqual),
             ]
         case .boolean:
             return [

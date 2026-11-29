@@ -7,6 +7,7 @@ public enum ValueLibrary {
         ValueText.functions +
         ValueNumber.functions +
         ValueDate.functions +
+        ValueDateRelative.functions +
         ValueList.functions +
         ValueReplacerSplitter.functions
 }

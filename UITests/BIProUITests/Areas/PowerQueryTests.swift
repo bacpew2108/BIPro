@@ -618,6 +618,37 @@ final class PowerQueryTests: BIProTestCase {
         require(IDs.pqColumnFilter("cancel")).click()
     }
 
+    /// UI-K1-008 (V-7): menu con Year của cột ngày chạy ngay; In the Next… mở Filter Rows với ô số.
+    func testDateFilterMenuRunsPeriodsAndOpensTheNextDialog() throws {
+        _ = try openEditor()
+        func openDateFilters() {
+            require(IDs.pqColumnFilterButton("OrderDate")).click()
+            require(IDs.pqColumnFilter("typeFilters")).click()
+        }
+        func formula(contains text: String) -> Bool {
+            app.textFields.matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch.waitUntilExists(Timeouts.load)
+        }
+
+        openDateFilters()
+        let year = app.menuItems["Year"].firstMatch
+        XCTAssertTrue(year.waitUntilExists(Timeouts.ui), "Date Filters không có menu con Year")
+        year.hover()
+        let thisYear = app.menuItems["This Year"].firstMatch
+        XCTAssertTrue(thisYear.waitUntilExists(Timeouts.ui), "Menu con Year không có This Year")
+        thisYear.click()
+        XCTAssertTrue(formula(contains: "Date.IsInCurrentYear([OrderDate])"), "This Year không ghi đúng công thức")
+
+        openDateFilters()
+        let next = app.menuItems["In the Next…"].firstMatch
+        XCTAssertTrue(next.waitUntilExists(Timeouts.ui), "Date Filters không có In the Next…")
+        next.click()
+        let count = require(IDs.pqFilterRows("value.0"))
+        count.click()
+        count.typeText("3")
+        require(IDs.pqFilterRows("ok")).click()
+        XCTAssertTrue(formula(contains: "Date.IsInNextNDays([OrderDate], 3)"), "In the Next… không ghi đúng công thức")
+    }
+
     /// UI-K1-003 (K2-B07): View ▸ Go to Column mở hộp tìm cột, đảo A-Z và chọn cột.
     func testGoToColumnSearchesAndSelectsColumn() throws {
         _ = try openEditor()

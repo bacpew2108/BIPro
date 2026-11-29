@@ -116,6 +116,11 @@ enum GridContextMenuCatalog {
             // Khớp thứ tự quan sát W0 cho menu nhiều cột (menu-nhieu-cot.png)
             // V-9: chọn toàn cột Binary thì Desktop cũng không có Replace Values.
             let allBinary = columns.allSatisfy { context.columnSourceTypes[$0] == .binary }
+            // V-15: cột toàn số có thêm Sum, Product (thêm cột tính từ các cột đang chọn).
+            let arithmetic = effectiveContext.allNumbers(columns) ? [
+                combineItem(id: "sum", title: b("Tổng", "Sum"), columns: columns, product: false, context: context, separatorBefore: true),
+                combineItem(id: "product", title: b("Tích", "Product"), columns: columns, product: true, context: context),
+            ] : []
             let items = [
                 GridMenuItem(id: "copy", title: b("Sao chép", "Copy"), action: .copyColumns(columns)),
                 GridMenuItem(id: "remove", title: b("Xoá cột", "Remove Columns"), action: .step(.removeColumns(columns)), separatorBefore: true),
@@ -133,6 +138,7 @@ enum GridContextMenuCatalog {
                 fillSubmenu,
                 changeTypeSubmenu,
                 transformSubmenu,
+            ] + arithmetic + [
                 GridMenuItem(id: "groupBy", title: b("Nhóm theo…", "Group By…"), action: .sheet(.groupBy), separatorBefore: true),
             ] + unpivotItems + [moveSubmenu]
             return allBinary ? items.filter { $0.id != "replaceValues" } : items
@@ -169,6 +175,13 @@ enum GridContextMenuCatalog {
                 GridMenuItem(id: "addAsNewQuery", title: b("Thêm làm truy vấn mới", "Add as New Query"), action: .addQueryFromDrillDown(column: col, row: nil)),
             ]
         }
+    }
+
+    private static func combineItem(id: String, title: Bilingual, columns: [String], product: Bool, context: QueryRibbonContext,
+                                    separatorBefore: Bool = false) -> GridMenuItem {
+        let name = StepFactory.uniqueName(product ? "Multiplication" : "Addition", existing: Set(context.allColumns))
+        return GridMenuItem(id: id, title: title, action: .step(.combineNumbers(columns: columns, product: product, name: name)),
+                            separatorBefore: separatorBefore)
     }
 
     /// V-9: Desktop không đặt Replace Values trong menu của cột Binary.

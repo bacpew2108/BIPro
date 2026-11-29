@@ -362,6 +362,68 @@ public enum DateExtractKind: String, Sendable, Equatable, CaseIterable {
 public enum FilterOperator: String, Sendable, Equatable, CaseIterable {
     case equals, notEquals, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual
     case beginsWith, notBeginsWith, endsWith, notEndsWith, contains, notContains
+    case isInNext, isInPrevious, isEarliest, isLatest, isNotEarliest, isNotLatest
+    case isInYear, isInQuarter, isInMonth, isInWeek, isInDay, isInHour, isInMinute, isInSecond
+
+    /// Đơn vị của toán tử `is in year`… `is in second`.
+    public var periodUnit: DateUnit? {
+        switch self {
+        case .isInYear: .year
+        case .isInQuarter: .quarter
+        case .isInMonth: .month
+        case .isInWeek: .week
+        case .isInDay: .day
+        case .isInHour: .hour
+        case .isInMinute: .minute
+        case .isInSecond: .second
+        default: nil
+        }
+    }
+
+    /// `is in the next`, `is in the previous`: nhận số kỳ và đơn vị.
+    public var takesCount: Bool { self == .isInNext || self == .isInPrevious }
+
+    /// Bốn toán tử so với giá trị sớm nhất, muộn nhất của cột.
+    public var extreme: (latest: Bool, excludes: Bool)? {
+        switch self {
+        case .isEarliest: (false, false)
+        case .isLatest: (true, false)
+        case .isNotEarliest: (false, true)
+        case .isNotLatest: (true, true)
+        default: nil
+        }
+    }
+}
+
+/// Đơn vị thời gian của bộ lọc tương đối; tên hàm M ghép từ đây (`Date.IsInNextNDays`).
+public enum DateUnit: String, Sendable, Equatable, CaseIterable {
+    case year, quarter, month, week, day, hour, minute, second
+
+    public var mName: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    public var namespace: String {
+        switch self {
+        case .hour, .minute, .second: "DateTime"
+        default: "Date"
+        }
+    }
+}
+
+/// Lựa chọn của `is in year`…: kỳ trước, kỳ này, kỳ sau, từ đầu năm, hay quý/tháng số mấy.
+public enum DatePeriod: Hashable, Sendable {
+    case previous, current, next, yearToDate
+    case number(Int)
+
+    /// Thứ tự trong hộp Filter Rows của Desktop (đã xem ở `year`; [SUY ĐOÁN] cho đơn vị khác).
+    public static func choices(for unit: DateUnit) -> [DatePeriod] {
+        let relative: [DatePeriod] = [.previous, .current, .next]
+        return switch unit {
+        case .year: relative + [.yearToDate]
+        case .quarter: relative + (1...4).map { .number($0) }
+        case .month: relative + (1...12).map { .number($0) }
+        default: relative
+        }
+    }
 }
 
 public enum FilterJoin: Sendable, Equatable {
@@ -375,12 +437,19 @@ public struct FilterClause: Sendable, Equatable {
     public var column: String?
     /// Nối với mệnh đề trước. Dòng đầu bỏ qua giá trị này.
     public var join: FilterJoin?
+    /// Đơn vị của `is in the next`, `is in the previous`.
+    public var unit: DateUnit
+    /// Lựa chọn của `is in year`….
+    public var period: DatePeriod
 
-    public init(op: FilterOperator, value: MLiteral, column: String? = nil, join: FilterJoin? = nil) {
+    public init(op: FilterOperator, value: MLiteral = .null, column: String? = nil, join: FilterJoin? = nil, unit: DateUnit = .day,
+                period: DatePeriod = .previous) {
         self.op = op
         self.value = value
         self.column = column
         self.join = join
+        self.unit = unit
+        self.period = period
     }
 }
 
@@ -403,6 +472,8 @@ public enum StepCommand: Sendable, Equatable {
     /// Is Earliest / Is Latest / Is Not … (quan sát trên Desktop: so với `List.Min`, `List.Max` của cột ở bước trước).
     case filterExtreme(column: String, latest: Bool, excludes: Bool)
     case removeEmpty(column: String)
+    /// Sum, Product của nhiều cột số ở menu tiêu đề: thêm cột `name`.
+    case combineNumbers(columns: [String], product: Bool, name: String)
     /// Chỉ số dòng từ 0. Truyền nil để lấy cả cột.
     case drillDown(column: String, row: Int?)
     case addIndexColumn(start: Int, step: Int)
@@ -510,13 +581,33 @@ public enum StepFactory {
             return [make("Filtered Rows", "Table.SelectRows(\(p), let \(name) = \(bound) in each \(field) \(excludes ? "<>" : "=") \(name))")]
         case .filterRows(let column, let clauses, let join):
             guard !clauses.isEmpty else { return [] }
+            // Sớm nhất, muộn nhất: Desktop khai `let` trước `each`, mỗi giới hạn một biến.
+            var bounds: [(name: String, definition: String)] = []
             let condition = clauses.enumerated().map { index, clause in
-                let predicate = filterPredicate(clause, column: clause.column ?? column)
+                let target = clause.column ?? column
+                var predicate: String
+                if let extreme = clause.op.extreme {
+                    let field = fieldSelector(target)
+                    let definition = "\(extreme.latest ? "List.Max" : "List.Min")(\(p)\(field))"
+                    let name = bounds.first { $0.definition == definition }?.name
+                        ?? uniqueName(extreme.latest ? "latest" : "earliest", existing: existingNames.union(bounds.map(\.name)))
+                    if !bounds.contains(where: { $0.name == name }) { bounds.append((name, definition)) }
+                    predicate = "\(field) \(extreme.excludes ? "<>" : "=") \(name)"
+                } else {
+                    predicate = filterPredicate(clause, column: target)
+                }
                 guard index > 0 else { return predicate }
                 let separator = (clause.join ?? join) == .and ? "and" : "or"
                 return "\(separator) \(predicate)"
             }.joined(separator: " ")
-            return [make("Filtered Rows", "Table.SelectRows(\(p), each \(condition))")]
+            let declarations = bounds.map { "\($0.name) = \($0.definition)" }.joined(separator: ", ")
+            let body = bounds.isEmpty ? "each \(condition)" : "let \(declarations) in each \(condition)"
+            return [make("Filtered Rows", "Table.SelectRows(\(p), \(body))")]
+        case .combineNumbers(let columns, let product, let name):
+            guard columns.count > 1, !name.isEmpty else { return [] }
+            let values = columns.map(fieldSelector).joined(separator: ", ")
+            return [make(product ? "Inserted Multiplication" : "Inserted Sum",
+                         "Table.AddColumn(\(p), \(quote(name)), each \(product ? "List.Product" : "List.Sum")({\(values)}), type number)")]
         case .excludeValues:
             guard let condition = valueCondition(for: command) else { return [] }
             return [make("Filtered Rows", "Table.SelectRows(\(p), each (\(condition)))")]
@@ -706,6 +797,20 @@ public enum StepFactory {
         case .notEndsWith: return "not Text.EndsWith(\(field), \(value))"
         case .contains: return "Text.Contains(\(field), \(value))"
         case .notContains: return "not Text.Contains(\(field), \(value))"
+        case .isInNext, .isInPrevious:
+            return "\(clause.unit.namespace).IsIn\(clause.op == .isInNext ? "Next" : "Previous")N\(clause.unit.mName)s(\(field), \(value))"
+        // Bốn toán tử sớm nhất, muộn nhất cần biến khai ở bước; `filterRows` viết riêng.
+        case .isEarliest, .isLatest, .isNotEarliest, .isNotLatest: return "\(field) = \(value)"
+        case .isInYear, .isInQuarter, .isInMonth, .isInWeek, .isInDay, .isInHour, .isInMinute, .isInSecond:
+            let unit = clause.op.periodUnit ?? .day
+            func relative(_ prefix: String) -> String { "\(unit.namespace).IsIn\(prefix)\(unit.mName)(\(field))" }
+            switch clause.period {
+            case .previous: return relative("Previous")
+            case .current: return relative("Current")
+            case .next: return relative("Next")
+            case .yearToDate: return "Date.IsInYearToDate(\(field))"
+            case .number(let number): return "\(unit == .quarter ? "Date.QuarterOfYear" : "Date.Month")(\(field)) = \(number)"
+            }
         }
     }
 

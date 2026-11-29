@@ -42,7 +42,8 @@ enum ValueDate {
         ) { args in
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            // Giá trị kèm múi giờ đọc ngày ghi trong nó (Desktop không đổi múi).
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let civil = ValueDateHelper.civilFromSerial(d)
                 return .number(Double(civil.year))
             default:
@@ -58,7 +59,8 @@ enum ValueDate {
         ) { args in
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            // Giá trị kèm múi giờ đọc ngày ghi trong nó (Desktop không đổi múi).
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let civil = ValueDateHelper.civilFromSerial(d)
                 return .number(Double(civil.month))
             default:
@@ -74,7 +76,8 @@ enum ValueDate {
         ) { args in
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            // Giá trị kèm múi giờ đọc ngày ghi trong nó (Desktop không đổi múi).
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let civil = ValueDateHelper.civilFromSerial(d)
                 return .number(Double(civil.day))
             default:
@@ -187,7 +190,8 @@ enum ValueDate {
         ) { args in
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            // Giá trị kèm múi giờ đọc ngày ghi trong nó (Desktop không đổi múi).
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let civil = ValueDateHelper.civilFromSerial(d)
                 return .number(Double((civil.month - 1) / 3 + 1))
             default:
