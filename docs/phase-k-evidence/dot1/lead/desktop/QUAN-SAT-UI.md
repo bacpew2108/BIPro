@@ -6,6 +6,8 @@ Phía BI Pro: đọc mã, và một test tạm chạy cùng truy vấn (thứ t�
 
 ## Kết luận: chưa khớp
 
+Cùng ngày đã sửa V-1–V-14 theo cả lượt 2 bên dưới (V-7 mới một phần: chưa có lọc ngày tương đối), chưa đối chiếu lại bằng bấm app BI Pro. Trạng thái từng mục ở [k1-review.md](../../../../tasks/k1-review.md). Bảng dưới mô tả BI Pro trước khi sửa.
+
 ## Khác Desktop
 
 | ID | Desktop | BI Pro | Ảnh |
@@ -38,6 +40,31 @@ Khác có chủ ý, đã chốt ở [K1R-B01](../../QUAN-SAT.md): Advanced Edito
 | Gõ công thức đúng rồi bấm ra ngoài | Ghi vào bước ([ảnh](ui/cong-thuc-bam-ra-ngoai-da-ghi.png)) |
 | Kéo tiêu đề cột | Chọn cột được kéo; `Table.ReorderColumns(Kept,{"ID", "S", "T", "D", "Z", "B"})` ([ảnh](ui/keo-tieu-de-cot-ket-qua.png)) |
 | Drill Down cột ở bước giữa | Hộp Navigation Step đúng chữ; Cancel không đổi gì ([ảnh](ui/navigation-step-cot.png)) |
+
+## Lượt 2 (cùng ngày): các điểm còn phỏng đoán
+
+Khoảng 10 phút, truy vấn [ui/probe-ui-2.m](ui/probe-ui-2.m); đóng Desktop không lưu, thư mục tạm đã xoá.
+
+| Việc | Desktop |
+|---|---|
+| Lọc danh sách ở bước viết tay `each [ID] > 0` | Thêm bước `Filtered Rows` ([ảnh](ui/loc-cot-khac-tren-buoc-viet-tay.png)) |
+| Lọc cột khác trên bước lọc theo danh sách | Gộp vào bước, mỗi cột một nhóm trong ngoặc: `each ([S] <> "beta") and ([T] <> #time(9, 15, 0))` ([ảnh](ui/gop-hai-cot.png)) |
+| Mở lại danh sách của một cột trên bước gộp | Chỉ có giá trị của dòng qua điều kiện cột khác (mất `[x]`); giá trị đã bỏ vẫn hiện, không tích ([ảnh](ui/mo-lai-buoc-gop.png)) |
+| Sửa lại một cột | Nhóm của cột đó xuống cuối, giá trị theo thứ tự danh sách: `each ([T] <> #time(9, 15, 0)) and ([S] <> "aa" and [S] <> "beta")` ([ảnh](ui/gop-sua-lai-mot-cot.png)) |
+| Tích lại hết một cột | Bỏ nhóm của cột đó ([ảnh](ui/tich-lai-het-bo-nhom.png)); hết nhóm thì `each true` ([ảnh](ui/bo-het-dieu-kien-each-true.png)) |
+| Bấm (Select All) đang ở trạng thái trung gian | Bỏ tích hết; OK vẫn bật và lọc hết dòng ([trước](ui/chon-tat-ca-dang-trung-gian.png), [sau](ui/bo-het-gia-tri.png)) |
+| Thời lượng âm dưới một ngày ở lưới | `-02:30:00`, `-00:00:05`; dương là `0.01:00:00` ([ảnh](ui/thoi-luong-am.png)) |
+| Thứ tự danh sách chữ | `aa`, `AB`, `Alpha`, `a_b`, `beta`, `E`, `f`, `Zz`, `[x]`, `_a`, `~`, `é`: khớp luật của V-5 ([ảnh](ui/loc-chu-thu-tu-2.png)) |
+| Menu ô cột Time | Sáu mục Equals … Less Than Or Equal To ([ảnh](ui/menu-o-time.png)) |
+| Is Earliest | `Table.SelectRows(Kept, let earliest = List.Min(Kept[T]) in each [T] = earliest)` ([ảnh](ui/is-earliest.png)) |
+| Is Not Latest | `Table.SelectRows(Kept, let latest = List.Max(Kept[T]) in each [T] <> latest)` ([ảnh](ui/is-not-latest.png)) |
+| Chọn hai cột Binary | Menu không có Replace Values, cũng không có Replace Errors ([ảnh](ui/menu-hai-cot-binary.png)) |
+| Bước giữa: Filter Rows, Replace Errors, Group By | Hỏi Insert Step **trước** khi mở hộp ([Filter Rows](ui/insert-step-truoc-filter-rows.png), [Replace Errors](ui/insert-step-truoc-replace-errors.png), [Group By](ui/insert-step-truoc-group-by.png)) |
+
+Hai khác biệt mới (đã sửa cùng ngày):
+
+- **V-13:** (Select All) ở trạng thái trung gian: BI Pro tích hết, và tắt OK khi không tích giá trị nào.
+- **V-14:** menu chuột phải nhiều cột của BI Pro có Replace Errors; Desktop không (cũng thấy ở [menu nhiều cột W0](../../menu-nhieu-cot.png)).
 
 ## Chưa đối chiếu
 

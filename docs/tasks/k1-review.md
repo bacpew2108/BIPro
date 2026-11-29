@@ -216,6 +216,35 @@ Còn để lại 3 mục của U-1 đến U-3. Công thức sai mất chữ khi 
 
 Chi tiết: [dot1/lead/desktop/QUAN-SAT-UI.md](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md). Khớp: M lọc và Replace Values trên Time (G-5), ô lỗi để trống hộp Replace Values, ghi công thức khi bấm ra ngoài, kéo tiêu đề cột, hộp Navigation Step. Khác: V-1–V-12. V-3 trả lời câu hỏi còn treo của U-1–U-3 (công thức sai mất chữ): Desktop giữ chữ trong bước. V-9 cho thấy phần Binary sửa ở lượt `/code-review` chưa đúng Desktop.
 
+## Sửa khác biệt V-1–V-14 (2026-11-29): qua cổng, chưa chạy UI test, chưa commit
+
+Sửa ba lượt: theo đối chiếu đầu, theo [lượt 2 trên Desktop](../phase-k-evidence/dot1/lead/desktop/QUAN-SAT-UI.md) (phỏng đoán sai ở V-1 và V-4 đã bỏ), rồi phần còn lại.
+
+| ID | BI Pro bây giờ | Khác Desktop hoặc `[SUY ĐOÁN]` |
+|---|---|---|
+| V-1 | Bước lọc theo danh sách (hay `each true`): lọc cột nào cũng sửa chính bước đó, mỗi cột một nhóm trong ngoặc, nhóm vừa sửa xuống cuối, tích lại hết thì bỏ nhóm (`ValueListFilter`). Bước khác thì thêm bước. OK không đổi gì thì không viết lại | Bước lọc **đã lưu trong tệp**: mở danh sách của cột đang bị lọc thì hỏi "đọc lại nguồn / thêm bước mới" (hộp riêng của BI Pro); cột khác thì thêm bước. Clear Filter trên bước gộp chỉ bỏ nhóm của cột đó |
+| V-2 | OK của danh sách giá trị chèn bước không hỏi | Chèn giữa các bước đã lưu vẫn hỏi, kèm câu báo sẽ đọc lại nguồn |
+| V-3 | Công thức sai cú pháp được ghi vào bước, preview báo lỗi | Apply bị chặn khi bước chưa lưu còn sai cú pháp (Desktop không mở được tệp có M hỏng) |
+| V-4 | `0.01:00:00`; âm dưới một ngày và tròn giây là `-02:30:00` | Thời lượng bằng không, âm có phần lẻ |
+| V-5 | Xếp chữ theo mã ký tự không phân biệt hoa thường (khớp hai mẫu) | |
+| V-6 | Cột Time: Greater Than, Less Than, bốn mục Is Earliest…Is Not Latest với đúng M của Desktop | Hộp Filter Rows chưa có toán tử earliest/latest |
+| V-7 | Cột ngày, ngày giờ, ngày giờ kèm múi giờ: Equals, Before, After, Between, bốn mục earliest/latest, Custom Filter; tiêu đề `Date/Time/Timezone Filters` | **Chưa có** In the Next, In the Previous, Year…Second (chưa xem M). M earliest/latest cột ngày suy từ cột Time. Custom Filter mở Filter Rows với `equals` |
+| V-8 | Cột khác kiểu và cột Binary (từ Ribbon): thay chữ với `Replacer.ReplaceValue` | Số, ngày gõ vào hộp thành chữ. Nhiều cột số khác kiểu vẫn thay bằng số. Replace Errors trên Binary chỉ nhận null |
+| V-9 | Cột Binary: không Replace Values ở menu; menu ô không Filters | |
+| V-10 | Cột Time nhận `1:05 PM` | |
+| V-11 | Ở bước giữa, mọi hộp của lệnh thêm bước hỏi Insert Step trước khi mở | Mới xem Replace Values, Replace Errors, Filter Rows, Group By. Mở cột lồng (Expand) chưa đổi |
+| V-12 | Đang sửa công thức thì lệnh biến đổi, Refresh Preview, Merge, Append mờ | Menu chuột phải của lưới ghi công thức trước khi mở |
+| V-13 | (Select All) trung gian bỏ tích hết; OK loại mọi giá trị đang liệt kê | Khi đang Search mà không tích gì thì OK vẫn tắt |
+| V-14 | Menu nhiều cột không còn Replace Errors | |
+
+Kèm theo: lệnh Ribbon bấm khi bản xem trước đang tính thì chờ (một lệnh), bỏ nếu người dùng đổi bước hay mở hộp khác.
+
+`/code-review` (medium) ba lượt: 7, 5 và 3 lỗi đáng kể, đều do bản sửa gây ra, đã sửa; các mục nhỏ đã xử lý. Không review lại sau lượt ba. Chưa có test: hộp lọc hiện muộn, hàng đợi lệnh Ribbon và hộp hỏi đọc nguồn ở tầng cửa sổ (chỉ kiểm phần trạng thái).
+
+Test cũ đã sửa vì đổi hành vi: `QueryEditorStateTests.xoaDoiTenVaSuaBieuThuc`, `QueryEditorTextFocusTests` ca công thức sai (V-3), `FilterModelsTests` ca Chọn tất cả (V-13), `QueryRibbonCommandTests` ca Date với DateTime và ba ca `ReplaceTypedValuesTests` (V-8).
+
+Cổng: `swift build`, 2.839 test, `ui_coverage.py check`, golden 119, perf 3/3, `build-app.sh` qua. UI test (2026-11-29): `PowerQueryTests` 27/27, `PhaseJPowerQueryTests` 5/5, `GetDataTests` 8/8. Lượt đầu trượt UI-K1-006 và UI-K1-007 mới thêm: (1) lỗi của app có từ trước, dòng trong hộp lọc cột dùng `.buttonStyle(.plain)` nên bấm vào khoảng trống giữa tên và số đếm không ăn, đã đổi sang `.biPlain(.row)`; (2) UI-K1-007 bấm Close & Apply khi đang ở tab Transform, đã sửa test. Hai ca đó chạy lại riêng và qua; các ca khác chạy trước sửa (2). Sau cả hai sửa: 2.839 test, `ui_coverage.py check`, `build-app.sh` qua.
+
 ## Prompt giao lại
 
 Mở agent trong `../PowerBINative-k1-int` (nhánh `k1-ghep`). A xong, lead kiểm và commit rồi mới chạy B.
