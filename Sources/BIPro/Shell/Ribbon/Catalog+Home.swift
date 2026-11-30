@@ -114,18 +114,6 @@ extension RibbonCatalog {
                         )
                     ),
                     RibbonItemSpec(
-                        id: .oneLakeCatalog,
-                        title: Bilingual(vi: "Danh mục OneLake", en: "OneLake catalog"),
-                        symbol: "externaldrive.connected.to.line.below",
-                        tint: .brand,
-                        kind: .large,
-                        hasMenu: true,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ OneLake catalog (dịch vụ đám mây Microsoft Fabric)",
-                            en: "BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)"
-                        ))
-                    ),
-                    RibbonItemSpec(
                         id: .sqlServer,
                         title: Bilingual(vi: "SQL Server", en: "SQL Server"),
                         symbol: "server.rack",
@@ -154,27 +142,19 @@ extension RibbonCatalog {
                         )
                     ),
                     RibbonItemSpec(
-                        id: .dataverse,
-                        title: Bilingual(vi: "Dataverse", en: "Dataverse"),
-                        symbol: "infinity.circle",
-                        tint: .excel,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Microsoft Dataverse",
-                            en: "BI Pro doesn't support Microsoft Dataverse"
-                        ))
-                    ),
-                    RibbonItemSpec(
                         id: .recentSources,
                         title: Bilingual(vi: "Nguồn gần đây", en: "Recent sources"),
                         symbol: "clock.arrow.circlepath",
-                        tint: .neutral,
+                        tint: .info,
                         kind: .large,
                         hasMenu: true,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ danh sách nguồn dữ liệu gần đây",
-                            en: "Recent sources is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.hasModel },
+                            disabledReason: Bilingual(
+                                vi: "File không có mô hình dữ liệu để mở nguồn gần đây",
+                                en: "File has no data model to open recent sources"
+                            )
+                        )
                     ),
                 ]
             ),
@@ -312,75 +292,6 @@ extension RibbonCatalog {
                                 en: "Requires at least 1 base measure in Edit mode"
                             )
                         )
-                    ),
-                ]
-            ),
-
-            // 6. Sensitivity
-            RibbonGroupSpec(
-                id: "sensitivity",
-                title: Bilingual(vi: "Độ nhạy", en: "Sensitivity"),
-                items: [
-                    RibbonItemSpec(
-                        id: .sensitivity,
-                        title: Bilingual(vi: "Độ nhạy", en: "Sensitivity"),
-                        symbol: "lock.shield",
-                        tint: .info,
-                        kind: .large,
-                        hasMenu: true,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ nhãn độ nhạy (Microsoft Purview Sensitivity)",
-                            en: "BI Pro doesn't support Microsoft Purview Sensitivity labels"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 7. Share
-            RibbonGroupSpec(
-                id: "share",
-                title: Bilingual(vi: "Chia sẻ", en: "Share"),
-                items: [
-                    RibbonItemSpec(
-                        id: .publish,
-                        title: Bilingual(vi: "Xuất bản", en: "Publish"),
-                        symbol: "square.and.arrow.up.on.square",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chạy ngoại tuyến và chưa hỗ trợ xuất bản lên Power BI Service",
-                            en: "BI Pro works offline and doesn't support publishing to Power BI Service"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 8. Copilot
-            RibbonGroupSpec(
-                id: "copilot",
-                title: Bilingual(vi: "Copilot", en: "Copilot"),
-                items: [
-                    RibbonItemSpec(
-                        id: .prepDataForAI,
-                        title: Bilingual(vi: "Chuẩn bị dữ liệu AI", en: "Prep data for AI"),
-                        symbol: "sparkles.rectangle.stack",
-                        tint: .copilot,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ chuẩn bị dữ liệu cho AI (Microsoft Fabric)",
-                            en: "BI Pro doesn't support Prep data for AI (Microsoft Fabric)"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .copilot,
-                        title: Bilingual(vi: "Copilot", en: "Copilot"),
-                        symbol: "sparkles",
-                        tint: .copilot,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Copilot",
-                            en: "BI Pro doesn't support Copilot"
-                        ))
                     ),
                 ]
             ),

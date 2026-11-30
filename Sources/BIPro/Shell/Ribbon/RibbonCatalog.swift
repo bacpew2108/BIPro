@@ -7,15 +7,15 @@ enum RibbonCatalog {
     static func tabs(mode: WorkspaceMode, visualSelected: Bool) -> [RibbonTabID] {
         switch mode {
         case .report:
-            var list: [RibbonTabID] = [.file, .home, .insert, .modeling, .design, .view, .optimize, .help]
+            var list: [RibbonTabID] = [.file, .home, .insert, .modeling, .design, .view, .optimize]
             if visualSelected {
                 list.append(contentsOf: [.format, .dataDrill])
             }
             return list
         case .table:
-            return [.file, .home, .help, .tableTools, .columnTools]
+            return [.file, .home, .tableTools, .columnTools]
         case .model, .daxQuery, .tmdl:
-            return [.file, .home, .help]
+            return [.file, .home]
         }
     }
 
@@ -46,7 +46,6 @@ enum RibbonCatalog {
         case (.model, .home): return modelHome
         case (.daxQuery, .home): return daxHome
         case (.tmdl, .home): return tmdlHome
-        case (_, .help): return reportHelp
         default:
             return nil
         }

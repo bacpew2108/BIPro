@@ -21,37 +21,27 @@ enum RibbonActions {
     static func actionKind(for id: RibbonCommandID) -> RibbonActionKind {
         switch id {
         case .paste, .cut, .copy, .formatPainter,
-             .getData, .excelWorkbook, .sqlServer, .enterData, .transformData, .refresh,
+             .getData, .excelWorkbook, .sqlServer, .enterData, .recentSources, .transformData, .refresh,
              .newPage, .newVisual, .textBox, .moreVisuals, .buttons, .shapes, .image,
              .manageRelationships, .newMeasure, .quickMeasure, .newColumn, .newTable,
              .markAsDateTable, .manageRoles, .viewAs,
-             .themeGallery6, .downloadTheme, .importTheme,
-             .pageView, .snapToGrid, .showFilters, .showBookmarks, .showSelection,
-             .refreshVisuals, .performanceAnalyzer,
-             .about, .guidedLearning,
+             .themeGallery6, .themeGallery, .customizeTheme, .downloadTheme, .importTheme, .pageSize, .pageBackground, .wallpaper,
+             .pageView, .gridlines, .snapToGrid, .lockObjects, .showFilters, .showBookmarks, .showSelection, .syncSlicers,
+             .pauseVisuals, .refreshVisuals, .optimizationPresets, .applyAllSlicers, .performanceAnalyzer,
              .editInteractions, .selectionPane, .align, .group, .bringForward, .sendBackward,
-             .visualTable, .dataPointTable, .applyDrillFiltersTo, .expandNextLevel, .drillUp, .drillDown,
-             .tableName, .columnName, .format, .currencyFormat, .percentFormat, .thousandsFormat, .decimalFormat,
+             .visualTable, .dataPointTable, .applyDrillFiltersTo, .switchToNextLevel, .expandNextLevel, .drillUp, .drillDown, .drillThrough,
+             .tableName, .columnName, .dataType, .format, .currencyFormat, .percentFormat, .thousandsFormat, .decimalFormat, .decimalPlaces,
              .summarization, .dataCategory, .sortByColumn,
-             .daxFormat, .comment, .uncomment:
+             .daxFormat, .tmdlFormat, .comment, .uncomment, .find, .replace, .commandPalette:
             return .active
 
         case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow,
-             .oneLakeCatalog, .dataverse, .recentSources,
              .keyInfluencers, .decompositionTree, .narrative,
-             .paginatedReport, .powerApps, .powerAutomate, .addSparkline,
-             .newVisualCalculation, .calculationGroup, .changeDetection, .newParameter,
-             .qnaSetup, .language, .linguisticSchema,
-             .sensitivity, .publish, .prepDataForAI, .copilot,
-             .themeGallery, .customizeTheme, .pageSize, .pageBackground, .wallpaper, .howToCreateTheme,
-             .mobileLayout, .gridlines, .lockObjects, .syncSlicers,
-             .pauseVisuals, .optimizationPresets, .applyAllSlicers,
-             .trainingVideos, .documentation, .support,
-             .powerBIBlog, .community, .powerBIForDevelopers, .submitAnIdea, .externalTools,
-             .examples, .consultingServices,
-             .switchToNextLevel, .drillThrough, .groups, .findAnomalies,
-             .dataType, .decimalPlaces, .dataGroups,
-             .tmdlFormat, .find, .replace, .commandPalette:
+             .addSparkline,
+             .newVisualCalculation, .calculationGroup, .newParameter,
+             .mobileLayout,
+             .groups, .findAnomalies,
+             .dataGroups:
             return .noop
         }
     }
@@ -62,23 +52,38 @@ enum RibbonActions {
         switch id {
         // MARK: Clipboard
         case .paste:
+            if state.mode == .daxQuery {
+                return state.daxPaste() ? .performed : .noop
+            }
+            if state.mode == .tmdl {
+                return state.tmdlPaste() ? .performed : .noop
+            }
             guard state.editMode && state.canEditCanvas && state.layout.hasClipboard else { return .noop }
             _ = state.layout.paste()
             state.visualID = state.layout.primary
             return .performed
 
         case .cut:
+            if state.mode == .daxQuery {
+                return state.daxCut() ? .performed : .noop
+            }
+            if state.mode == .tmdl {
+                return state.tmdlCut() ? .performed : .noop
+            }
             guard state.editMode && state.canEditCanvas && !state.layout.selection.isEmpty else { return .noop }
             state.layout.cut()
             state.visualID = state.layout.primary
             return .performed
 
         case .copy:
+            if state.mode == .table {
+                return state.copyTableSelectionToPasteboard() ? .performed : .noop
+            }
+            if state.mode == .daxQuery {
+                return state.daxCopy() ? .performed : .noop
+            }
             if state.mode == .tmdl {
-                guard let doc = state.workspace.tmdlDocuments.first(where: { $0.path == state.tmdlPath }) else { return .noop }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(doc.text, forType: .string)
-                return .performed
+                return state.tmdlCopy() ? .performed : .noop
             }
             guard state.editMode && state.canEditCanvas && !state.layout.selection.isEmpty else { return .noop }
             state.layout.copy()
@@ -109,6 +114,10 @@ enum RibbonActions {
 
         case .enterData:
             state.showEnterData()
+            return .performed
+
+        case .recentSources:
+            // Mở qua menu thả xuống trong RibbonItemViews.
             return .performed
 
         case .transformData:
@@ -186,8 +195,16 @@ enum RibbonActions {
             return .performed
 
         // MARK: Design
-        case .themeGallery6, .downloadTheme, .importTheme:
-            // Xử lý trực tiếp bởi điều khiển thư viện / file panel ở Catalog+Design & ThemePickerPopover.
+        case .themeGallery:
+            state.showThemeGallerySheet = true
+            return .performed
+
+        case .customizeTheme:
+            state.showCustomizeThemeSheet = true
+            return .performed
+
+        case .themeGallery6, .downloadTheme, .importTheme, .pageSize, .pageBackground, .wallpaper:
+            // Xử lý trực tiếp bởi popover / file panel ở RibbonItemViews & ThemePickerPopover.
             return .performed
 
         // MARK: View & Optimize
@@ -198,6 +215,14 @@ enum RibbonActions {
 
         case .snapToGrid:
             AppPreferences.shared.snapToGrid.toggle()
+            return .performed
+
+        case .gridlines:
+            AppPreferences.shared.showGridlines.toggle()
+            return .performed
+
+        case .lockObjects:
+            state.layout.isObjectsLocked.toggle()
             return .performed
 
         case .showFilters:
@@ -216,17 +241,24 @@ enum RibbonActions {
             state.showPerformanceAnalyzer.toggle()
             return .performed
 
+        case .syncSlicers:
+            state.showSyncSlicers.toggle()
+            return .performed
+
+        case .pauseVisuals:
+            state.interaction.isVisualsPaused.toggle()
+            return .performed
+
         case .refreshVisuals:
-            state.interaction.modelVersion += 1
+            state.interaction.refreshVisualsOnce()
             return .performed
 
-        // MARK: Help
-        case .about:
-            // Popover About được mở ở RibbonView / Catalog+ViewOptimizeHelp.
+        case .optimizationPresets:
+            // Mở qua menu thả xuống trong RibbonItemViews.
             return .performed
 
-        case .guidedLearning:
-            AppPreferences.shared.requestShowOnboarding()
+        case .applyAllSlicers:
+            guard state.insertActionButton("applyAllSlicers") != nil else { return .noop }
             return .performed
 
         // MARK: Format & Data / Drill
@@ -275,10 +307,23 @@ enum RibbonActions {
             state.interaction.toggleDrillMode(visual)
             return .performed
 
+        case .switchToNextLevel:
+            guard let visual = state.visual,
+                  let spec = state.interaction.loadedSpecs[visual.id] else { return .noop }
+            state.interaction.switchToNextLevel(visual: visual, spec: spec)
+            return .performed
+
         case .expandNextLevel:
             guard let visual = state.visual,
                   let spec = state.interaction.loadedSpecs[visual.id] else { return .noop }
             state.interaction.nextLevel(visual: visual, spec: spec)
+            return .performed
+
+        case .drillThrough:
+            guard let page = state.page,
+                  let first = state.interaction.selectedPointDrillthroughTargets(on: page).first else { return .noop }
+            state.interaction.applyDrillthrough(to: first.page, values: first.values)
+            state.pageID = first.page.id
             return .performed
 
         // MARK: Table / Column Tools (chủ yếu qua field control; nút nhanh format gọi ColumnFormatShortcut)
@@ -294,13 +339,28 @@ enum RibbonActions {
         case .decimalFormat:
             return applyColumnQuickFormat(state: state) { ColumnFormatShortcut.toggleTwoDecimals(current: $0) }
 
-        case .tableName, .columnName, .format, .summarization, .dataCategory, .sortByColumn:
+        case .tableName, .columnName, .dataType, .format, .decimalPlaces, .summarization, .dataCategory, .sortByColumn:
             return .performed
 
-        // MARK: DAX Editing
+        // MARK: DAX & TMDL Editing
         case .daxFormat:
             guard state.daxQueries.indices.contains(state.daxSelection) else { return .noop }
             state.formatActiveDAXQuery()
+            return .performed
+
+        case .tmdlFormat:
+            return state.formatActiveTMDL() ? .performed : .noop
+
+        case .find:
+            state.codeFindReplace.open(replace: false)
+            return .performed
+
+        case .replace:
+            state.codeFindReplace.open(replace: true)
+            return .performed
+
+        case .commandPalette:
+            state.searchFocusRequestToken += 1
             return .performed
 
         case .comment:
@@ -321,23 +381,14 @@ enum RibbonActions {
             }.joined(separator: "\n")
             return .performed
 
-        // MARK: No-op (X / P / Stack containers)
+        // MARK: No-op (P / Stack containers)
         case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow,
-             .oneLakeCatalog, .dataverse, .recentSources,
              .keyInfluencers, .decompositionTree, .narrative,
-             .paginatedReport, .powerApps, .powerAutomate, .addSparkline,
-             .newVisualCalculation, .calculationGroup, .changeDetection, .newParameter,
-             .qnaSetup, .language, .linguisticSchema,
-             .sensitivity, .publish, .prepDataForAI, .copilot,
-             .themeGallery, .customizeTheme, .pageSize, .pageBackground, .wallpaper, .howToCreateTheme,
-             .mobileLayout, .gridlines, .lockObjects, .syncSlicers,
-             .pauseVisuals, .optimizationPresets, .applyAllSlicers,
-             .trainingVideos, .documentation, .support,
-             .powerBIBlog, .community, .powerBIForDevelopers, .submitAnIdea, .externalTools,
-             .examples, .consultingServices,
-             .switchToNextLevel, .drillThrough, .groups, .findAnomalies,
-             .dataType, .decimalPlaces, .dataGroups,
-             .tmdlFormat, .find, .replace, .commandPalette:
+             .addSparkline,
+             .newVisualCalculation, .calculationGroup, .newParameter,
+             .mobileLayout,
+             .groups, .findAnomalies,
+             .dataGroups:
             return .noop
         }
     }

@@ -56,3 +56,5 @@ phasej	PhaseJHoverTests
 phasek	PowerQueryTests
 phasek	PhaseKPowerQueryTests
 phasek	PhaseJPowerQueryTests
+# phasel = Phase L (Hoàn thiện Thanh Ribbon Chính)
+phasel	PhaseLRibbonTests

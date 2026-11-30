@@ -78,8 +78,6 @@ struct RibbonView: View {
                 .help(bi("Mở rộng thanh Ribbon", "Expand the Ribbon"))
                 .accessibilityLabel(bi("Mở rộng thanh Ribbon", "Expand the Ribbon"))
             }
-
-            shareDisabledButton
         }
         .padding(.horizontal, 10)
         .frame(height: UIMetrics.tabRow)
@@ -91,28 +89,6 @@ struct RibbonView: View {
             return DS.Palette.accentBrand
         }
         return selected ? DS.Palette.label : DS.Palette.secondaryLabel
-    }
-
-    private var shareDisabledButton: some View {
-        Button {} label: {
-            HStack(spacing: 4) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 11, weight: .medium))
-                Text(bi("Chia sẻ", "Share"))
-                    .font(.system(size: 12, weight: .medium))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.accentBrand))
-        }
-        .buttonStyle(.plain).biHover()
-        .disabled(true)
-        .opacity(0.45)
-        .help(bi("BI Pro chưa hỗ trợ chia sẻ", "BI Pro doesn't support sharing yet"))
-        .accessibilityLabel(bi("Chia sẻ", "Share"))
     }
 
     // MARK: - Panel Ribbon

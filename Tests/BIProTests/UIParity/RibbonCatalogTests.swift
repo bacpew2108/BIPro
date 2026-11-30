@@ -104,7 +104,8 @@ struct RibbonCatalogTests {
                 canUngroup: false,
                 canMerge: false,
                 isRefreshing: false,
-                hasDataPointSelected: true
+                hasDataPointSelected: true,
+                hasDrillThroughTargets: true
             )
             let multiCtx = RibbonContext(
                 mode: mode,
@@ -135,7 +136,8 @@ struct RibbonCatalogTests {
                 canUngroup: true,
                 canMerge: true,
                 isRefreshing: false,
-                hasDataPointSelected: true
+                hasDataPointSelected: true,
+                hasDrillThroughTargets: true
             )
             return (predicate(singleCtx) || predicate(multiCtx)) ? .contextual : .pending
         }
@@ -186,23 +188,25 @@ struct RibbonCatalogTests {
 
     @Test func reportHomeMatchesReferenceCatalog() throws {
         let spec = try #require(RibbonCatalog.spec(for: .home, mode: .report), "Report Home phải có catalog")
-        #expect(spec.groups.count == 8)
+        #expect(spec.groups.count == 5)
         let topLevelCount = spec.groups.reduce(0) { $0 + $1.items.count }
-        #expect(topLevelCount == 21)
+        #expect(topLevelCount == 15)
         Self.assertTabMatchesReference(spec, reference: RibbonReference.reportHome, mode: .report)
 
         let byID = Dictionary(uniqueKeysWithValues: spec.groups.flatMap(\.items).flatMap(\.leafItems).map { ($0.id, $0) })
-        for unsupportedID: RibbonCommandID in [.oneLakeCatalog, .dataverse, .sensitivity, .publish, .prepDataForAI, .copilot] {
-            let item = try #require(byID[unsupportedID])
-            #expect(item.availability.isUnsupported, "\(unsupportedID.rawValue) phải là unsupported")
-            #expect(item.availability.unsupportedReason?.isNonEmpty == true)
+        // Đã gỡ 6 mục cloud/Windows khỏi Home Report (Phase L Đợt 1)
+        let byRaw = Set(byID.keys.map(\.rawValue))
+        for removedRaw in ["oneLakeCatalog", "dataverse", "sensitivity", "publish", "prepDataForAI", "copilot"] {
+            #expect(!byRaw.contains(removedRaw), "\(removedRaw) phải được gỡ khỏi Home Report")
         }
-        for pendingID: RibbonCommandID in [.newVisualCalculation, .recentSources] {
-            let item = try #require(byID[pendingID])
-            #expect(!item.availability.isUnsupported, "\(pendingID.rawValue) là chưa làm (pending), không phải unsupported")
-            #expect(!item.availability.isEnabled(in: Self.allEnabledContext))
-            #expect(item.availability.disabledReason(in: Self.allEnabledContext)?.isNonEmpty == true)
-        }
+        // Recent sources đã mở khoá (contextual)
+        let recent = try #require(byID[.recentSources])
+        #expect(recent.availability.isEnabled(in: Self.allEnabledContext))
+
+        let pendingItem = try #require(byID[.newVisualCalculation])
+        #expect(!pendingItem.availability.isUnsupported)
+        #expect(!pendingItem.availability.isEnabled(in: Self.allEnabledContext))
+        #expect(pendingItem.availability.disabledReason(in: Self.allEnabledContext)?.isNonEmpty == true)
     }
 
     @Test func reportInsertModelingDesignViewOptimizeHelpMatchReference() throws {
@@ -212,8 +216,8 @@ struct RibbonCatalogTests {
             (.design, RibbonReference.reportDesign),
             (.view, RibbonReference.reportView),
             (.optimize, RibbonReference.reportOptimize),
-            (.help, RibbonReference.reportHelp),
         ]
+        #expect(RibbonCatalog.spec(for: .help, mode: .report) == nil)
         for (tabID, ref) in cases {
             let spec = try #require(RibbonCatalog.spec(for: tabID, mode: .report), "Report \(tabID.rawValue) phải có catalog")
             Self.assertTabMatchesReference(spec, reference: ref, mode: .report)

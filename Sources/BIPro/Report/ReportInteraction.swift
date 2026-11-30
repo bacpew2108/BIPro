@@ -17,6 +17,29 @@ struct LiveVisualData: Sendable {
     let elapsed: Duration
 }
 
+/// Cấu hình tối ưu truy vấn ở tab Optimize (Phase L Đợt 3 — L3-03).
+enum OptimizationPreset: String, CaseIterable, Identifiable, Sendable {
+    case interactivity
+    case queryReduction
+    case customize
+
+    var id: String { rawValue }
+
+    var title: Bilingual {
+        switch self {
+        case .interactivity: Bilingual(vi: "Tương tác (Interactivity)", en: "Interactivity")
+        case .queryReduction: Bilingual(vi: "Giảm truy vấn (Query reduction)", en: "Query reduction")
+        case .customize: Bilingual(vi: "Tuỳ chỉnh (Customize)", en: "Customize")
+        }
+    }
+}
+
+/// Một thay đổi slicer đang chờ bấm nút `Apply all slicers` (Phase L Đợt 3).
+struct PendingSlicerChange: Equatable, Sendable {
+    var columns: [QueryColumn]
+    var selection: SlicerSelection
+}
+
 @MainActor
 @Observable
 final class ReportInteraction {
@@ -39,6 +62,16 @@ final class ReportInteraction {
     var loadedSpecs: [String: VisualQuerySpec] = [:]
     /// Các vai trò bảo mật cấp dòng (RLS) đang bật để mô phỏng "View as" trong phiên hiện tại (v1.2).
     var activeRLSRoles: Set<String> = []
+    /// Tạm dừng truy vấn visual (Optimize ▸ Pause visuals — Phase L Đợt 3).
+    var isVisualsPaused = false
+    /// Tăng mỗi khi người dùng bấm "Làm mới visual" trong lúc đang tạm dừng (cho phép chạy 1 lượt không bỏ pause).
+    var oneShotRefreshToken = 0
+    /// Cấu hình tối ưu truy vấn hiện tại (Optimize ▸ Optimization presets — Phase L Đợt 3).
+    var optimizationPreset: OptimizationPreset = .interactivity
+    /// Hàng đợi thay đổi slicer khi trang có nút `ApplyAllSlicers` hoặc bật preset `Query reduction`: pageID → visualID → change.
+    var pendingSlicerFilters: [String: [String: PendingSlicerChange]] = [:]
+    /// Lịch sử trang đã ghé thăm để nút `Back` quay lại trang trước (Phase L Đợt 3).
+    var pageHistory: [String] = []
     /// Gọi sau mỗi lần nạp visual thành công: (visual, thời gian truy vấn DAX, tổng thời gian nạp). Performance analyzer dùng.
     @ObservationIgnored var onVisualLoaded: ((ReportVisual, Duration, Duration) -> Void)?
 
@@ -83,6 +116,8 @@ final class ReportInteraction {
 
     /// Cấp drill hiện tại của từng visual (0 = cấp gốc), khoá = id visual.
     var drillDepth: [String: Int] = [:]
+    /// Các visual đang ở chế độ "Chuyển sang cấp tiếp theo" (chỉ hiển thị cấp hiện tại, không ghép cấp cha — Phase L Đợt 1).
+    var drillIndependent: Set<String> = []
     /// Slicer hierarchy: giá trị cấp gốc đang mở nút do người dùng đặt (ghi đè `expansionStates` trong file).
     var slicerExpansion: [String: [Value]] = [:]
     /// Matrix: các nút cột đang mở (đường giá trị từ cấp gốc) do người dùng đặt, khoá = id visual.
@@ -136,8 +171,96 @@ final class ReportInteraction {
         states[page.id] = state
     }
 
+    /// Kiểm tra trang có cần hoãn áp slicer vào hàng đợi hay không (có nút `ApplyAllSlicers` hoặc preset `Query reduction`).
+    func shouldDeferSlicers(on page: ReportPage) -> Bool {
+        if optimizationPreset == .queryReduction { return true }
+        return page.visuals.contains { v in
+            v.type == "actionButton" && v.containerObjects.string("visualLink", "type") == "ApplyAllSlicers"
+        }
+    }
+
     func setSlicer(page: ReportPage, visualID: String, columns: [QueryColumn], selection: SlicerSelection) {
+        if shouldDeferSlicers(on: page) {
+            pendingSlicerFilters[page.id, default: [:]][visualID] = PendingSlicerChange(columns: columns, selection: selection)
+            return
+        }
+        applySlicerAndSync(page: page, visualID: visualID, columns: columns, selection: selection)
+    }
+
+    private func applySlicerAndSync(page: ReportPage, visualID: String, columns: [QueryColumn], selection: SlicerSelection) {
         update(page: page) { $0.setSlicer(visualID: visualID, columns: columns, selection: selection) }
+        // Lan truyền xuyên trang qua `visual.syncGroup` (Phase L Đợt 3 — L3-04)
+        guard let sourceVisual = page.visuals.first(where: { $0.id == visualID }),
+              let group = sourceVisual.syncGroup,
+              group.filterChanges else { return }
+        for targetPage in pages where targetPage.id != page.id {
+            for targetVisual in targetPage.visuals where Self.slicerTypes.contains(targetVisual.type) {
+                guard let tg = targetVisual.syncGroup,
+                      tg.filterChanges,
+                      tg.groupName == group.groupName else { continue }
+                let targetCols = slicerColumns(of: targetVisual)
+                let colsToUse = targetCols.isEmpty ? columns : targetCols
+                update(page: targetPage) { $0.setSlicer(visualID: targetVisual.id, columns: colsToUse, selection: selection) }
+            }
+        }
+    }
+
+    /// Áp dụng toàn bộ thay đổi slicer đang chờ trên `page` (nút `Apply all slicers` — Phase L Đợt 3).
+    func applyAllPendingSlicers(on page: ReportPage) {
+        guard let queued = pendingSlicerFilters.removeValue(forKey: page.id), !queued.isEmpty else { return }
+        for (visualID, change) in queued {
+            applySlicerAndSync(page: page, visualID: visualID, columns: change.columns, selection: change.selection)
+        }
+    }
+
+    /// Xoá sạch lựa chọn mọi slicer trên `page` và hàng đợi chờ (nút `Clear all slicers` — Phase L Đợt 3).
+    func clearAllSlicers(on page: ReportPage) {
+        pendingSlicerFilters[page.id] = nil
+        let slicers = page.visuals.filter { Self.slicerTypes.contains($0.type) }
+        for slicer in slicers {
+            let cols = slicerColumns(of: slicer)
+            applySlicerAndSync(page: page, visualID: slicer.id, columns: cols, selection: SlicerSelection())
+        }
+        update(page: page) { $0.slicers.removeAll() }
+    }
+
+    /// Đặt lại trạng thái tương tác (chọn điểm, drill, slicer) trên trang (nút `Reset` — Phase L Đợt 3).
+    func resetPageInteractions(on page: ReportPage) {
+        clearAllSlicers(on: page)
+        clearSelection(page: page)
+        for v in page.visuals {
+            drillDepth[v.id] = nil
+            drillIndependent.remove(v.id)
+        }
+        update(page: page) {
+            $0.drillFilters.removeAll()
+            $0.drillthrough = []
+        }
+    }
+
+    /// Làm mới 1 lượt mọi visual (giữ nguyên trạng thái tạm dừng nếu đang bật `isVisualsPaused`).
+    func refreshVisualsOnce() {
+        oneShotRefreshToken += 1
+        modelVersion += 1
+    }
+
+    /// Ghi nhận chuyển trang vào lịch sử (cho nút `Back`).
+    func recordPageVisit(from oldPageID: String?, to newPageID: String?) {
+        guard let old = oldPageID, let next = newPageID, old != next else { return }
+        if pageHistory.last != old {
+            pageHistory.append(old)
+            if pageHistory.count > 50 { pageHistory.removeFirst() }
+        }
+    }
+
+    /// Lấy trang gần nhất trước trang hiện tại cho nút `Back`.
+    func popPreviousPage(current: String) -> String? {
+        while let last = pageHistory.popLast() {
+            if last != current && pages.contains(where: { $0.id == last }) {
+                return last
+            }
+        }
+        return nil
     }
 
     func select(page: ReportPage, visual: ReportVisual, spec: VisualQuerySpec, point: DataPointID?, additive: Bool) {
@@ -406,16 +529,38 @@ final class ReportInteraction {
                 $0.drillFilters[visual.id] = list.isEmpty ? nil : list
             }
         }
-        drillDepth[visual.id] = d - 1
+        let next = d - 1
+        drillDepth[visual.id] = next
+        if next == 0 {
+            drillIndependent.remove(visual.id)
+        }
     }
 
-    /// "Show next level": xuống một cấp cho cả trục, không lọc.
+    /// "Expand all down one level in the hierarchy": xuống một cấp cho cả trục, giữ cấp cha (không lọc).
     func nextLevel(visual: ReportVisual, spec: VisualQuerySpec) {
         let d = depth(of: visual)
-        if d + 1 < spec.drillLevels.count { drillDepth[visual.id] = d + 1 }
+        if d + 1 < spec.drillLevels.count {
+            drillIndependent.remove(visual.id)
+            drillDepth[visual.id] = d + 1
+        }
+    }
+
+    /// "Go to the next level in the hierarchy" (Switch to next level — Phase L Đợt 1): chuyển sang cấp kế tiếp độc lập, không ghép cấp cha.
+    func switchToNextLevel(visual: ReportVisual, spec: VisualQuerySpec) {
+        let d = depth(of: visual)
+        if d + 1 < spec.drillLevels.count {
+            drillIndependent.insert(visual.id)
+            drillDepth[visual.id] = d + 1
+        }
     }
 
     // MARK: - Drillthrough
+
+    /// Danh sách trang đích Drill through ứng với điểm dữ liệu đang chọn trên trang (nút Ribbon `Drill through`).
+    func selectedPointDrillthroughTargets(on page: ReportPage) -> [(page: ReportPage, values: [ColumnValues])] {
+        guard let point = state(for: page).selection.points.first else { return [] }
+        return drillthroughTargets(from: page, point: point)
+    }
 
     /// Trang drillthrough mà điểm này dùng được: điểm có giá trị cho ít nhất một cột tham số của trang.
     func drillthroughTargets(from page: ReportPage, point: DataPointID) -> [(page: ReportPage, values: [ColumnValues])] {
@@ -483,7 +628,7 @@ final class ReportInteraction {
         }
         let assembled = FilterTranslator.assemble(
             for: InteractionTarget(visualID: visual.id, visualType: visual.type), staticFilters: statics, state: effectiveState)
-        VisualQuerySpecReader.applyDrill(&spec, depth: depth(of: visual))
+        VisualQuerySpecReader.applyDrill(&spec, depth: depth(of: visual), independentLevel: drillIndependent.contains(visual.id))
         if let expanded = slicerExpansion[visual.id] { spec.expanded = expanded }
         if let paths = matrixExpansion[visual.id] { spec.expandedPaths = paths }
         if let rowPaths = matrixRowExpansion[visual.id] { spec.rowExpandedPaths = rowPaths }

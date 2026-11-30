@@ -108,48 +108,7 @@ extension RibbonCatalog {
                 ]
             ),
 
-            // 4. Power Platform
-            RibbonGroupSpec(
-                id: "powerPlatform",
-                title: Bilingual(vi: "Power Platform", en: "Power Platform"),
-                items: [
-                    RibbonItemSpec(
-                        id: .paginatedReport,
-                        title: Bilingual(vi: "Báo cáo phân trang", en: "Paginated report"),
-                        symbol: "doc.richtext",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Paginated report (Power BI Service)",
-                            en: "BI Pro doesn't support Paginated reports (Power BI Service)"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .powerApps,
-                        title: Bilingual(vi: "Power Apps", en: "Power Apps"),
-                        symbol: "app.connected.to.app.below.fill",
-                        tint: .indigo,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Power Apps (Microsoft Power Platform)",
-                            en: "BI Pro doesn't support Power Apps (Microsoft Power Platform)"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .powerAutomate,
-                        title: Bilingual(vi: "Power Automate", en: "Power Automate"),
-                        symbol: "chevron.right.2",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Power Automate (Microsoft Power Platform)",
-                            en: "BI Pro doesn't support Power Automate (Microsoft Power Platform)"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 5. Elements
+            // 4. Elements (Phase L: đã gỡ nhóm Power Platform đám mây)
             RibbonGroupSpec(
                 id: "elements",
                 title: Bilingual(vi: "Thành phần", en: "Elements"),

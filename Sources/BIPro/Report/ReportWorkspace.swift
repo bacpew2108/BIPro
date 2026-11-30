@@ -29,6 +29,31 @@ struct ReportWorkspace: View {
                     .background(Color(red: 1.0, green: 0.87, blue: 0.45))
                     .hairline(.bottom)
                 }
+                if state.interaction.isVisualsPaused {
+                    HStack(spacing: 10) {
+                        Image(systemName: "pause.circle.fill")
+                            .foregroundStyle(DS.Palette.accentBrand)
+                        Text(bi("Visuals đang tạm dừng — thay đổi bộ lọc chưa chạy truy vấn mới.",
+                                "Visuals are paused — filter changes won't run new queries until resumed."))
+                            .font(DS.Typeface.bodySmall.weight(.medium))
+                            .foregroundStyle(DS.Palette.label)
+                        Spacer()
+                        Button(bi("Làm mới visual", "Refresh visuals")) {
+                            state.interaction.refreshVisualsOnce()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Button(bi("Tiếp tục", "Resume")) {
+                            state.interaction.isVisualsPaused = false
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(DS.Palette.accentBrand.opacity(0.12))
+                    .hairline(.bottom)
+                }
                 if state.layout.isFormatPainterActive {
                     HStack(spacing: 8) {
                         Image(systemName: "paintbrush.fill").foregroundStyle(DS.Palette.accent)
@@ -98,6 +123,10 @@ struct ReportWorkspace: View {
         if state.showBookmarks {
             BookmarksPane(state: state) { state.showBookmarks = false }
                 .frame(width: 200).hairline(.leading)
+        }
+        if state.showSyncSlicers {
+            SyncSlicersPane(state: state) { state.showSyncSlicers = false }
+                .frame(width: 230).hairline(.leading)
         }
         if state.showFilters {
             pane(collapsed: $state.filtersCollapsed, kind: .filters, title: tr(.paneFilters), symbol: "line.3.horizontal.decrease") {

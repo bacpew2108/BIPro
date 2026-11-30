@@ -14,12 +14,8 @@ struct RibbonMenusTests {
             "Bookmark", "Blank", "Apply all slicers", "Clear all slicers", "Navigator",
         ])
 
-        // Blank bật, các nút chưa cài đặt bị vô hiệu
-        let blank = entries.first { $0.id == "blank" }
-        #expect(blank?.enabled == true)
-        let rightArrow = entries.first { $0.id == "rightArrow" }
-        #expect(rightArrow?.enabled == false)
-        #expect(rightArrow?.disabledReason?.isNonEmpty == true)
+        // Phase L Đợt 3: cả 10 mục trong Buttons ▾ đều bật
+        #expect(entries.allSatisfy { $0.enabled })
 
         // Menu con Navigator được đánh dấu observed == false ([SUY ĐOÁN])
         let nav = entries.first { $0.id == "navigator" }
@@ -36,13 +32,9 @@ struct RibbonMenusTests {
         #expect(sections[2].title?.en == "Block Arrows")
 
         let allShapes = sections.flatMap(\.items)
-        // Các hình đã hỗ trợ trong BI Pro: rectangle, oval, line
-        let enabledIDs = Set(allShapes.filter(\.enabled).map(\.id))
-        #expect(enabledIDs == ["rectangle", "oval", "line"])
-        // Hình chưa hỗ trợ bị vô hiệu có lý do song ngữ
-        for item in allShapes where !item.enabled {
-            #expect(item.disabledReason?.isNonEmpty == true)
-        }
+        // Phase L Đợt 3: đủ 24 ô (23 hình + line) đều bật
+        #expect(allShapes.count == 24)
+        #expect(allShapes.allSatisfy { $0.enabled })
     }
 
     @Test func newPagePageViewAndRefreshMenusMatchDesktop() {

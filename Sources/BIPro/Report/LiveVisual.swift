@@ -26,13 +26,14 @@ struct LiveVisualView: View {
     }
 
     @State private var phase: Phase = .loading
+    @State private var lastAppliedOneShotToken = 0
     /// Chế độ drill: bấm vào điểm là drill down (thay cho lọc chéo), như nút mũi tên xuống của Power BI.
     private var drillMode: Bool { interaction.isDrillMode(visual) }
     @State private var menu: MenuTarget?
     @State private var hover: MenuTarget?
 
     private struct MenuTarget: Equatable { var point: DataPointID?; var location: CGPoint }
-    private struct LoadKey: Hashable { var visualType: String; var query: JSONValue?; var state: FilterState; var depth: Int; var expansion: [Value]; var matrixExpansion: [[Value]]; var userFilters: [UserFilterKey: UserFilter]; var removed: Set<UserFilterKey>; var modelVersion: Int }
+    private struct LoadKey: Hashable { var visualType: String; var query: JSONValue?; var state: FilterState; var depth: Int; var expansion: [Value]; var matrixExpansion: [[Value]]; var userFilters: [UserFilterKey: UserFilter]; var removed: Set<UserFilterKey>; var modelVersion: Int; var paused: Bool; var oneShotToken: Int }
 
     var body: some View {
         let state = interaction.state(for: page)
@@ -40,7 +41,7 @@ struct LiveVisualView: View {
             rendered(preloaded, state: state)
         } else {
             let key = LoadKey(visualType: visual.type, query: visual.raw["visual"]?["query"], state: state, depth: interaction.depth(of: visual), expansion: interaction.slicerExpansion[visual.id] ?? [], matrixExpansion: interaction.matrixExpansion[visual.id] ?? [], userFilters: interaction.effectiveUserFilters.filter { ["", page.id, visual.id].contains($0.key.scope) },
-                             removed: interaction.effectiveRemovedFilters.filter { ["", page.id, visual.id].contains($0.scope) }, modelVersion: interaction.modelVersion)
+                             removed: interaction.effectiveRemovedFilters.filter { ["", page.id, visual.id].contains($0.scope) }, modelVersion: interaction.modelVersion, paused: interaction.isVisualsPaused, oneShotToken: interaction.oneShotRefreshToken)
             ZStack {
                 content(state: state)
             }
@@ -329,6 +330,13 @@ struct LiveVisualView: View {
 
     private func load(_ state: FilterState) async {
         guard interaction.isAvailable else { return }
+        if interaction.isVisualsPaused {
+            let token = interaction.oneShotRefreshToken
+            guard token != lastAppliedOneShotToken else { return }
+            lastAppliedOneShotToken = token
+        } else {
+            lastAppliedOneShotToken = interaction.oneShotRefreshToken
+        }
         if needsFields { phase = .loading; return }
         do {
             let data = try await interaction.load(page: page, visual: visual, state: state)

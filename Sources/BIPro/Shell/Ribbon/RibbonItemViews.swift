@@ -64,6 +64,9 @@ struct RibbonItemView: View {
     @State private var showMoreVisuals = false
     @State private var showShapesPopover = false
     @State private var showThemePopover = false
+    @State private var showPageSizePopover = false
+    @State private var showPageBackgroundPopover = false
+    @State private var showWallpaperPopover = false
 
     /// Mã định danh `bipro.ribbon.cmd.<mã lệnh>` cho UI test. Mục `smallStack` là container nên mã gắn lên từng nút con
     /// (ở `smallControl`), không gắn lên cả ngăn xếp (mã trên container sẽ ghi đè mã của con).
@@ -115,6 +118,10 @@ struct RibbonItemView: View {
         case .viewAs: return !state.interaction.activeRLSRoles.isEmpty
         case .markAsDateTable: return context.isSelectedTableDateTable
         case .snapToGrid: return AppPreferences.shared.snapToGrid
+        case .gridlines: return AppPreferences.shared.showGridlines
+        case .lockObjects: return state.layout.isObjectsLocked
+        case .syncSlicers: return state.showSyncSlicers
+        case .pauseVisuals: return state.interaction.isVisualsPaused
         default: return false
         }
     }
@@ -302,6 +309,43 @@ struct RibbonItemView: View {
             } label: {
                 largeLabel(item: item, isOn: false, enabled: true)
             }
+        } else if item.id == .recentSources && enabled {
+            let records = RecentSourceStore.shared.records
+            RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
+                if records.isEmpty {
+                    Text(bi("Chưa có nguồn dữ liệu gần đây", "No recent data sources"))
+                } else {
+                    ForEach(records) { record in
+                        Button {
+                            state.openRecentSource(record)
+                        } label: {
+                            Label(record.displayName, systemImage: record.kind == .postgres ? "server.rack" : "doc.text")
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive) {
+                        RecentSourceStore.shared.clearAll()
+                    } label: {
+                        Label(bi("Xoá lịch sử nguồn gần đây", "Clear recent sources"), systemImage: "trash")
+                    }
+                }
+            } label: {
+                largeLabel(item: item, isOn: false, enabled: true)
+            }
+        } else if item.id == .drillThrough && enabled {
+            let targets = state.page.map { state.interaction.selectedPointDrillthroughTargets(on: $0) } ?? []
+            RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
+                ForEach(targets, id: \.page.id) { entry in
+                    Button {
+                        state.interaction.applyDrillthrough(to: entry.page, values: entry.values)
+                        state.pageID = entry.page.id
+                    } label: {
+                        Label(entry.page.displayName, systemImage: "arrow.right.doc.on.clipboard")
+                    }
+                }
+            } label: {
+                largeLabel(item: item, isOn: false, enabled: true)
+            }
         } else if item.id == .getData && enabled {
             RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
                 Button(bi("Lấy dữ liệu…", "Get data…")) { state.showGetData() }
@@ -311,6 +355,55 @@ struct RibbonItemView: View {
                 Button("SQLite…") { state.showGetData(kind: .sqlite) }
             } label: {
                 largeLabel(item: item, isOn: false, enabled: true)
+            }
+        } else if item.id == .optimizationPresets && enabled {
+            let active = state.interaction.optimizationPreset
+            RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
+                ForEach(OptimizationPreset.allCases) { preset in
+                    Button {
+                        RibbonMenus.performOptimizationPreset(preset, state: state)
+                    } label: {
+                        Label(preset.title.localized, systemImage: active == preset ? "checkmark" : "")
+                    }
+                }
+            } label: {
+                largeLabel(item: item, isOn: false, enabled: true)
+            }
+        } else if item.id == .pageSize && enabled {
+            Button {
+                showPageSizePopover.toggle()
+            } label: {
+                largeLabel(item: item, isOn: showPageSizePopover, enabled: true)
+            }
+            .buttonStyle(.plain).biHover()
+            .help(tip)
+            .accessibilityLabel(item.title.localized)
+            .popover(isPresented: $showPageSizePopover, arrowEdge: .bottom) {
+                PageSizePopoverView(state: state) { showPageSizePopover = false }
+            }
+        } else if item.id == .pageBackground && enabled {
+            Button {
+                showPageBackgroundPopover.toggle()
+            } label: {
+                largeLabel(item: item, isOn: showPageBackgroundPopover, enabled: true)
+            }
+            .buttonStyle(.plain).biHover()
+            .help(tip)
+            .accessibilityLabel(item.title.localized)
+            .popover(isPresented: $showPageBackgroundPopover, arrowEdge: .bottom) {
+                PageBackgroundPopoverView(state: state, target: .background) { showPageBackgroundPopover = false }
+            }
+        } else if item.id == .wallpaper && enabled {
+            Button {
+                showWallpaperPopover.toggle()
+            } label: {
+                largeLabel(item: item, isOn: showWallpaperPopover, enabled: true)
+            }
+            .buttonStyle(.plain).biHover()
+            .help(tip)
+            .accessibilityLabel(item.title.localized)
+            .popover(isPresented: $showWallpaperPopover, arrowEdge: .bottom) {
+                PageBackgroundPopoverView(state: state, target: .wallpaper) { showWallpaperPopover = false }
             }
         } else if item.id == .moreVisuals && enabled {
             Button {
@@ -328,11 +421,7 @@ struct RibbonItemView: View {
             }
         } else {
             Button {
-                if item.id == .about {
-                    onOpenAbout()
-                } else {
-                    RibbonActions.perform(item.id, state: state, tab: tabID)
-                }
+                RibbonActions.perform(item.id, state: state, tab: tabID)
             } label: {
                 largeLabel(item: item, isOn: isOn, enabled: enabled)
             }

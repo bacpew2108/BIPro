@@ -2,7 +2,7 @@ import PBIXKit
 import SwiftUI
 
 extension RibbonCatalog {
-    /// Tab **Home** ở Table view (`rb_tv_home-2x.png`): Clipboard, Data, Queries, Relationships, Calculations, Security, Sensitivity, Share.
+    /// Tab **Home** ở Table view (Phase L: chỉ giữ Copy vì lưới chỉ đọc; gỡ Sensitivity & Share đám mây).
     static let tableHome = RibbonTabSpec(
         id: .home,
         title: RibbonTabID.home.title,
@@ -13,45 +13,18 @@ extension RibbonCatalog {
                 title: Bilingual(vi: "Bảng nhớ tạm", en: "Clipboard"),
                 items: [
                     RibbonItemSpec(
-                        id: .paste,
-                        title: Bilingual(vi: "Dán", en: "Paste"),
-                        symbol: "doc.on.clipboard",
-                        tint: .warning,
+                        id: .copy,
+                        title: Bilingual(vi: "Sao chép", en: "Copy"),
+                        symbol: "doc.on.doc",
+                        tint: .brand,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Bảng dữ liệu trong Table view hiện ở chế độ chỉ đọc ô",
-                            en: "Cell paste is not available in Table view"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .clipboardStack,
-                        title: Bilingual(vi: "Bảng nhớ tạm", en: "Clipboard"),
-                        symbol: "scissors",
-                        kind: .smallStack([
-                            RibbonItemSpec(
-                                id: .cut,
-                                title: Bilingual(vi: "Cắt", en: "Cut"),
-                                symbol: "scissors",
-                                tint: .neutral,
-                                kind: .large,
-                                availability: .pending(Bilingual(
-                                    vi: "Không thể cắt ô dữ liệu trong Table view",
-                                    en: "Cell cut is not available in Table view"
-                                ))
-                            ),
-                            RibbonItemSpec(
-                                id: .copy,
-                                title: Bilingual(vi: "Sao chép", en: "Copy"),
-                                symbol: "doc.on.doc",
-                                tint: .neutral,
-                                kind: .large,
-                                availability: .pending(Bilingual(
-                                    vi: "Dùng ⌘C trong lưới để sao chép giá trị",
-                                    en: "Use ⌘C inside the table grid to copy values"
-                                ))
-                            ),
-                        ]),
-                        availability: .always
+                        availability: .when(
+                            { $0.tableSelected },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một bảng để sao chép dữ liệu",
+                                en: "Select a table to copy values"
+                            )
+                        )
                     ),
                 ]
             ),
@@ -68,9 +41,7 @@ extension RibbonCatalog {
                     reportModeling.groups[1].items[4], // newTable
                 ]
             ),
-            reportModeling.groups[5], // Security
-            reportHome.groups[5], // Sensitivity
-            reportHome.groups[6], // Share
+            reportModeling.groups[4], // Security
         ]
     )
 
@@ -147,10 +118,10 @@ extension RibbonCatalog {
                         tint: .info,
                         kind: .field(.dataType),
                         availability: .when(
-                            { $0.columnSelected },
+                            { $0.canEditModel && $0.columnSelected },
                             disabledReason: Bilingual(
-                                vi: "Đổi kiểu dữ liệu thực hiện trong Power Query (Biến đổi dữ liệu)",
-                                en: "Change data type in Power Query (Transform Data)"
+                                vi: "Chọn một cột để đổi kiểu dữ liệu",
+                                en: "Select a column to change its data type"
                             )
                         )
                     ),
@@ -244,10 +215,13 @@ extension RibbonCatalog {
                                 symbol: "arrow.up.arrow.down",
                                 tint: .neutral,
                                 kind: .field(.decimalPlaces),
-                                availability: .pending(Bilingual(
-                                    vi: "Dùng nút .00 hoặc menu Format để đổi số chữ số thập phân",
-                                    en: "Use .00 or the Format dropdown to change decimal places"
-                                ))
+                                availability: .when(
+                                    { $0.canEditModel && $0.columnSelected && $0.isNumericColumnSelected },
+                                    disabledReason: Bilingual(
+                                        vi: "Chỉ áp dụng cho cột kiểu số",
+                                        en: "Numeric columns only"
+                                    )
+                                )
                             ),
                         ]),
                         availability: .always
@@ -493,12 +467,27 @@ struct RibbonColumnFieldControlView: View {
             .accessibilityLabel(bi("Tên cột", "Column name"))
 
         case .dataType:
+            let editableTypes: [ModelMetadata.DataType] = [.string, .int64, .double, .decimal, .dateTime, .boolean]
             HStack(spacing: 6) {
                 Image(systemName: "textformat.123").font(.system(size: 11)).foregroundStyle(DS.Palette.secondaryLabel).frame(width: 14)
                 Text(bi("Kiểu dữ liệu", "Data type")).font(.system(size: 11)).foregroundStyle(DS.Palette.label).frame(width: 58, alignment: .leading)
-                comboBoxLabel(column.map { dataTypeName($0.dataType, language: lang) } ?? "—", width: 132, enabled: false)
-                    .help(bi("Đổi kiểu dữ liệu thực hiện trong Power Query (Biến đổi dữ liệu)",
-                             "Change data type in Power Query (Transform Data)"))
+                RibbonMenuButton(
+                    disabled: !canEdit,
+                    help: canEdit ? bi("Đổi kiểu dữ liệu cho cột", "Change column data type") : disabledTip,
+                    accessibilityLabel: bi("Kiểu dữ liệu", "Data type")
+                ) {
+                    if let col = column {
+                        ForEach(editableTypes, id: \.rawValue) { dtype in
+                            Button {
+                                applyColumn(col, ColumnPatch(dataType: dtype), key: "dataType")
+                            } label: {
+                                Label(dataTypeName(dtype, language: lang), systemImage: col.dataType == dtype ? "checkmark" : "")
+                            }
+                        }
+                    }
+                } label: {
+                    comboBoxLabel(column.map { dataTypeName($0.dataType, language: lang) } ?? "—", width: 132, enabled: canEdit)
+                }
             }
             .accessibilityLabel(bi("Kiểu dữ liệu", "Data type"))
 
@@ -574,21 +563,46 @@ struct RibbonColumnFieldControlView: View {
             }
 
         case .decimalPlaces:
-            HStack(spacing: 4) {
-                Text(bi("Tự động", "Auto"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(DS.Palette.secondaryLabel)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 8))
-                    .foregroundStyle(DS.Palette.tertiaryLabel)
+            let currentDecimals = column.flatMap { ColumnFormatShortcut.currentDecimalPlaces(from: $0.formatString) }
+            let decimalsLabel = currentDecimals.map(String.init) ?? bi("Tự động", "Auto")
+            let decEnabled = canEdit && isNumeric
+            RibbonMenuButton(
+                disabled: !decEnabled,
+                help: decEnabled ? bi("Chọn số chữ số thập phân hiển thị", "Choose number of decimal places") : numericTip,
+                accessibilityLabel: bi("Số chữ số thập phân", "Decimal places")
+            ) {
+                if let col = column {
+                    Button {
+                        applyColumn(col, ColumnPatch(formatString: .clear), key: "format")
+                    } label: {
+                        Label(bi("Tự động", "Auto"), systemImage: currentDecimals == nil ? "checkmark" : "")
+                    }
+                    Divider()
+                    ForEach(0...9, id: \.self) { count in
+                        Button {
+                            if let next = ColumnFormatShortcut.setDecimalPlaces(count, current: col.formatString) {
+                                applyColumn(col, ColumnPatch(formatString: .set(next)), key: "format")
+                            }
+                        } label: {
+                            Label("\(count)", systemImage: currentDecimals == count ? "checkmark" : "")
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(decimalsLabel)
+                        .font(.system(size: 11))
+                        .foregroundStyle(decEnabled ? DS.Palette.label : DS.Palette.secondaryLabel)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 8))
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                }
+                .padding(.horizontal, 7)
+                .frame(width: 62, height: 22)
+                .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
             }
-            .padding(.horizontal, 7)
-            .frame(width: 62, height: 22)
-            .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
-            .opacity(0.45)
-            .help(bi("Dùng nút .00 hoặc menu Format để đổi số chữ số thập phân", "Use .00 or Format dropdown to change decimal places"))
             .accessibilityLabel(bi("Số chữ số thập phân", "Decimal places"))
 
         case .applyDrillFiltersTo:

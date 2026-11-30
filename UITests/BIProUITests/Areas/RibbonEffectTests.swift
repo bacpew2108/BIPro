@@ -113,27 +113,9 @@ final class RibbonEffectTests: BIProTestCase {
         expectSheet("manageRelationships", in: "home")
         require(IDs.dataPaneField(table: "Dim_Trans_Type", column: "trans_type_key")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         expectSheet("manageRelationships", in: "columnTools")
-        for (label, item) in [("Format", "General"), ("Summarization", "Sum"), ("Data category", "Uncategorized")] {
+        for (label, item) in [("Format", "General"), ("Data type", "Text"), ("Summarization", "Sum"), ("Data category", "Uncategorized")] {
             expectMenu(label, in: "columnTools", item: item)
         }
-        // Data type chỉ đọc có chủ ý: tooltip chỉ sang Power Query.
-        // Tooltip gắn trên ô combo; ô combo không lộ thành phần tử riêng (mã của mục rơi vào biểu tượng đầu dòng): rê chuột từ biểu tượng
-        // sang phải vào giữa ô combo (nhãn rộng 58 pt, ô rộng 132 pt).
-        let icon = ribbonButton("dataType")
-        XCTAssertTrue(icon.waitUntilExists(Timeouts.ui))
-        let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: -0.15, dy: 0.5)).hover()
-        _ = waitFor(1) { false }        // macOS cần ~1 s ngoài cửa sổ mới đặt lại tooltip
-        let combo = icon.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 150, dy: 0))
-        combo.hover()
-        combo.withOffset(CGVector(dx: 10, dy: 0)).hover()
-        let tip = app.helpTags.firstMatch
-        var text = ""
-        if tip.waitUntilExists(Timeouts.dialog) {
-            _ = waitFor(Timeouts.quick) { text = TooltipText.recognize(tip.screenshot().image); return !text.isEmpty }
-        }
-        XCTAssertTrue(TooltipText.matches(text, "Change data type in Power Query"),
-                      "Ô Data type không có tooltip chỉ sang Power Query")
         tab("columnTools")
         // Mã của mục rơi vào biểu tượng đầu dòng: tìm ô nhập theo tên cột đang chọn.
         let field = element(IDs.ribbonPanel).textFields.matching(NSPredicate(format: "value == 'trans_type_key'")).firstMatch

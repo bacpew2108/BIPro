@@ -33,6 +33,17 @@ struct DAXQueryWorkspace: View {
                     DAXInfoBanner { showInfoBanner = false }
                 }
                 DAXCodeActionBar(state: state)
+                if state.codeFindReplace.isPresented && state.daxQueries.indices.contains(state.daxSelection) {
+                    CodeFindReplaceBar(
+                        findState: state.codeFindReplace,
+                        text: $state.daxQueries[state.daxSelection].text,
+                        isEditable: true,
+                        onSelectRange: { range in
+                            state.daxEditorSelection = range
+                            state.daxCursorRequest = range.location
+                        }
+                    )
+                }
                 GeometryReader { geo in
                     VStack(spacing: 0) {
                         if resultsLayout != .expanded {
@@ -305,8 +316,6 @@ struct TMDLWorkspace: View {
     enum BottomTab { case problems, output }
 
     @Bindable var state: DocumentState
-    /// Phần đang sửa chưa áp dụng: đường dẫn → văn bản.
-    @State private var drafts: [String: String] = [:]
     @State private var issues: [TMDLIssue] = []
     @State private var bottomTab: BottomTab = .problems
     @State private var outputLog: String = ""
@@ -319,6 +328,10 @@ struct TMDLWorkspace: View {
         let path = state.tmdlPath ?? ""
         let original = docs.first { $0.path == path }?.text ?? ""
         let activeIdx = (docs.firstIndex(where: { $0.path == state.tmdlPath }) ?? 0) + 1
+        let activeTextBinding = Binding<String>(
+            get: { state.tmdlDrafts[path] ?? original },
+            set: { state.tmdlDrafts[path] = $0; issues = [] }
+        )
         HStack(spacing: 0) {
             tmdlDefinitionsSidebar
             VStack(spacing: 0) {
@@ -326,10 +339,17 @@ struct TMDLWorkspace: View {
                     state: state,
                     path: path,
                     changed: changed,
-                    onDiscard: { drafts = [:]; issues = [] },
+                    onDiscard: { state.tmdlDrafts = [:]; issues = [] },
                     onApply: { apply() }
                 )
-                CodeEditor(text: Binding(get: { drafts[path] ?? original }, set: { drafts[path] = $0; issues = [] }),
+                if state.codeFindReplace.isPresented && !path.isEmpty {
+                    CodeFindReplaceBar(
+                        findState: state.codeFindReplace,
+                        text: activeTextBinding,
+                        isEditable: blocker == nil
+                    )
+                }
+                CodeEditor(text: activeTextBinding,
                            language: .tmdl, isEditable: blocker == nil && !path.isEmpty)
                     .frame(maxHeight: .infinity)
                 tmdlProblemsOutputPanel
@@ -346,8 +366,8 @@ struct TMDLWorkspace: View {
         .sheet(isPresented: $showIntro) {
             tmdlIntroSheet
         }
-        .onChange(of: state.modelVersion) { _, _ in drafts = [:]; issues = []; state.tmdlHasPendingChanges = false }
-        .onChange(of: drafts) { _, _ in state.tmdlHasPendingChanges = changed }
+        .onChange(of: state.modelVersion) { _, _ in state.tmdlDrafts = [:]; issues = []; state.tmdlHasPendingChanges = false }
+        .onChange(of: state.tmdlDrafts) { _, _ in state.tmdlHasPendingChanges = changed }
         .onChange(of: state.tmdlApplyRequestToken) { _, _ in
             if changed && state.modelEditingBlocker == nil { apply() }
         }
@@ -363,7 +383,7 @@ struct TMDLWorkspace: View {
                         TreeRow(level: doc.path.contains("/") ? 1 : 0,
                                 symbol: doc.path.hasPrefix("tables/") ? "tablecells" : "doc.text",
                                 tint: doc.path.hasPrefix("tables/") ? DS.Palette.table : DS.Palette.secondaryLabel,
-                                title: doc.path + (drafts[doc.path].map { $0 != doc.text } == true ? " •" : ""),
+                                title: doc.path + (state.tmdlDrafts[doc.path].map { $0 != doc.text } == true ? " •" : ""),
                                 isSelected: state.tmdlPath == doc.path) { state.tmdlPath = doc.path }
                     }
                 }
@@ -512,14 +532,14 @@ struct TMDLWorkspace: View {
 
     private var changed: Bool {
         let docs = state.workspace.tmdlDocuments
-        return drafts.contains { path, text in docs.first { $0.path == path }.map { $0.text != text } ?? !text.isEmpty }
+        return state.tmdlDrafts.contains { path, text in docs.first { $0.path == path }.map { $0.text != text } ?? !text.isEmpty }
     }
 
     private func apply() {
-        let result = state.applyTMDL(drafts: drafts)
+        let result = state.applyTMDL(drafts: state.tmdlDrafts)
         issues = result
         if result.isEmpty {
-            drafts = [:]
+            state.tmdlDrafts = [:]
             outputLog = bi("Đã áp dụng thay đổi TMDL thành công.", "Applied TMDL changes successfully.")
         } else {
             bottomTab = .problems

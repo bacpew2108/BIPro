@@ -129,6 +129,97 @@ public enum PBIRPagePatch {
         return Data(bytes)
     }
 
+    // MARK: - Page size & background / wallpaper (Phase L Đợt 2 — page_2.1.0 schema)
+
+    /// Đặt `width`, `height` và tuỳ chọn `displayOption` (`FitToPage` | `FitToWidth` | `ActualSize`) trong `page.json`.
+    public static func setPageSize(width: Int, height: Int, displayOption: String? = nil, in pageJSON: Data) throws -> Data {
+        guard width >= 100, height >= 100 else {
+            throw WriteError.invalid("page size must be at least 100x100")
+        }
+        var root = try parseObject(pageJSON)
+        var bytes = [UInt8](pageJSON)
+        var edits: [(range: Range<Int>, text: [UInt8])] = []
+        var inserts: [(key: String, text: [UInt8])] = []
+
+        func upsert(_ key: String, text: [UInt8]) {
+            if let range = JSONCursor.locate([.key(key)][...], in: bytes) {
+                edits.append((range, text))
+            } else {
+                inserts.append((key, text))
+            }
+        }
+        upsert("width", text: Array("\(width)".utf8))
+        upsert("height", text: Array("\(height)".utf8))
+        if let displayOption, !displayOption.isEmpty {
+            upsert("displayOption", text: PBIRPatch.jsonStringToken(displayOption))
+        }
+        for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            bytes.replaceSubrange(edit.range, with: edit.text)
+        }
+        if !inserts.isEmpty {
+            guard let close = bytes.lastIndex(of: UInt8(ascii: "}")) else {
+                throw WriteError.invalid("page.json is not an object")
+            }
+            let kids = JSONCursor.children(at: [], in: bytes) ?? []
+            var tail: [UInt8] = []
+            for (idx, ins) in inserts.enumerated() {
+                if !kids.isEmpty || idx > 0 { tail.append(UInt8(ascii: ",")) }
+                tail += PBIRPatch.jsonStringToken(ins.key) + [UInt8(ascii: ":")] + ins.text
+            }
+            bytes.insert(contentsOf: tail, at: close)
+        }
+        root["width"] = width
+        root["height"] = height
+        if let displayOption, !displayOption.isEmpty { root["displayOption"] = displayOption }
+        try verify(Data(bytes), equals: root, what: "page.json pageSize")
+        return Data(bytes)
+    }
+
+    /// Đặt hoặc xoá đối tượng `objects.<objectKey>` (`"background"` hoặc `"outspace"` cho Wallpaper) theo chuẩn PBIR `page_2.1.0`.
+    /// Truyền `colorHex == nil && transparency == nil && imageResourceName == nil` để xoá đối tượng (đặt lại mặc định).
+    public static func setPageObjectBackground(
+        objectKey: String,
+        colorHex: String?,
+        transparency: Int?,
+        imageResourceName: String? = nil,
+        imageScaling: String? = nil,
+        in pageJSON: Data
+    ) throws -> Data {
+        var root = try parseObject(pageJSON)
+        var objects = (root["objects"] as? [String: Any]) ?? [:]
+        var props: [String: Any] = [:]
+        if let hex = colorHex, !hex.isEmpty {
+            props["color"] = ["solid": ["color": ["expr": ["Literal": ["Value": "'\(hex)'"]]]]]
+        }
+        if let t = transparency {
+            let clamped = min(100, max(0, t))
+            props["transparency"] = ["expr": ["Literal": ["Value": "\(clamped)D"]]]
+        }
+        if let img = imageResourceName, !img.isEmpty {
+            var imgDict: [String: Any] = [
+                "name": ["expr": ["Literal": ["Value": "'\(img)'"]]],
+                "url": ["expr": ["ResourcePackageItem": ["PackageName": "RegisteredResources", "PackageType": 1, "ItemName": img]]],
+            ]
+            if let scaling = imageScaling, !scaling.isEmpty {
+                imgDict["scaling"] = ["expr": ["Literal": ["Value": "'\(scaling)'"]]]
+            }
+            props["image"] = ["image": imgDict]
+        }
+        if props.isEmpty {
+            objects.removeValue(forKey: objectKey)
+        } else {
+            objects[objectKey] = [["properties": props]]
+        }
+        if objects.isEmpty {
+            root.removeValue(forKey: "objects")
+        } else {
+            root["objects"] = objects
+        }
+        let encoded = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        try verify(encoded, equals: root, what: "page.json \(objectKey)")
+        return encoded
+    }
+
     /// A copy of `source` (a `page.json`) for a new page: `name` and `displayName` replaced, `pageBinding` dropped (a
     /// copy is not a second drillthrough page), and the visual ids in `visualInteractions` mapped to the copies' ids.
     public static func duplicatedPageJSON(_ source: Data, newName: String, displayName: String, visualIDMap: [String: String]) throws -> Data {

@@ -20,18 +20,16 @@ final class InsertTests: BIProTestCase {
         XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before }, "⌘Z không gỡ hộp văn bản")
     }
 
-    /// UI-INS-002: Shapes ▸ Rectangle / Oval / Line mỗi loại thêm một hình; ô chưa hỗ trợ (Heart) vô hiệu.
+    /// UI-INS-002: Shapes ▸ Rectangle / Oval / Line / Heart (Phase L Đợt 3 mở đủ 24 hình khối) mỗi loại thêm một hình.
     func testShapesInsertRectangleOvalLine() {
         openBlankReport()
         openInsertTab()
-        for name in ["Rectangle", "Oval", "Line"] {
+        for name in ["Rectangle", "Oval", "Line", "Heart"] {
             let before = canvasVisualCount()
             require(IDs.ribbonCommand("shapes")).click()
             let item = app.popovers.firstMatch.buttons[name].firstMatch
             XCTAssertTrue(item.waitUntilExists(Timeouts.dialog), "Không thấy hình \(name) trong Shapes")
-            if name == "Rectangle" {
-                XCTAssertFalse(app.popovers.firstMatch.buttons["Heart"].firstMatch.isEnabled, "Heart chưa hỗ trợ mà vẫn bật")
-            }
+            XCTAssertTrue(item.isEnabled, "Hình \(name) phải bật ở Phase L")
             item.click()
             XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before + 1 }, "Hình \(name) không thêm visual")
         }

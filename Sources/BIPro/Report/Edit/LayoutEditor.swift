@@ -2,6 +2,23 @@ import Foundation
 import Observation
 import PBIXKit
 
+/// Sửa cỡ trang trong phiên (Phase L Đợt 2 — `page_2.1.0`).
+struct PageSizeEdit: Equatable, Sendable {
+    var width: Int
+    var height: Int
+    var displayOption: String? = nil
+}
+
+/// Sửa nền trang (`objects.background`) hoặc hình nền (`objects.outspace`) trong phiên (Phase L Đợt 2 — `page_2.1.0`).
+struct PageBackgroundEdit: Equatable, Sendable {
+    var colorHex: String?
+    var transparency: Int?
+    var imageResourceName: String?
+    var imageScaling: String?
+
+    var isClear: Bool { colorHex == nil && transparency == nil && imageResourceName == nil }
+}
+
 /// Phần sửa của một trang: bố cục hiện tại, mã đã xoá khỏi bản gốc, và `visual.json` của các bản sao chưa lưu.
 struct PageEdit: Equatable {
     var visuals: [ReportVisual]
@@ -28,6 +45,14 @@ struct PageEdit: Equatable {
     /// Sửa mảng đối tượng định dạng phức tạp trong `visual.objects` (Wave 3B: `values` CF, `columnFormatting` dataBars,
     /// `y1AxisReferenceLine`, `referenceLine`, `trend`, `forecast`). visualID → objectKey → arrayJSON (nil = xoá khoá).
     var rawObjectEdits: [String: [String: String?]] = [:]
+    /// Sửa cỡ trang (Phase L Đợt 2).
+    var pageSize: PageSizeEdit? = nil
+    /// Sửa nền trang (`objects.background`, Phase L Đợt 2).
+    var pageBackground: PageBackgroundEdit? = nil
+    /// Sửa hình nền ngoài trang (`objects.outspace`, Phase L Đợt 2).
+    var wallpaper: PageBackgroundEdit? = nil
+    /// Sửa `visual.syncGroup` cho slicer trên trang (visualID → VisualSyncGroup? — nil = xoá syncGroup, Phase L Đợt 3).
+    var syncGroups: [String: VisualSyncGroup?] = [:]
 }
 
 struct CustomThemeEdit: Equatable {
@@ -137,6 +162,17 @@ final class LayoutEditor {
     private(set) var fieldRefusal: String?
     /// Chế độ Sửa tương tác chéo trên canvas (Wave 3A): hiện huy hiệu Lọc/Tô sáng/Không trên từng visual đích.
     var isEditingInteractions = false
+    /// Khoá mọi đối tượng trên canvas (View ▸ Lock objects — Phase L Đợt 1): chặn kéo, đổi cỡ, xoá, cắt.
+    var isObjectsLocked = false {
+        didSet {
+            if !isObjectsLocked && lockedReason == Self.objectsLockedMessage {
+                lockedReason = nil
+            }
+        }
+    }
+    static var objectsLockedMessage: String {
+        biN("Các đối tượng đang bị khoá (Xem ▸ Khoá đối tượng)", "Objects are locked (View ▸ Lock objects)")
+    }
     /// Sao định dạng (Format Painter — Wave 4A): nguồn đang giữ để áp lên visual đích kế tiếp.
     struct FormatPainterPayload: Equatable {
         let sourceID: String
@@ -313,7 +349,7 @@ final class LayoutEditor {
         }
     }
 
-    /// Trang với tên và bố cục đã sửa.
+    /// Trang với tên, bố cục và thiết kế trang đã sửa.
     func page(_ pageID: String) -> ReportPage? {
         guard var page = basePage(pageID) else { return nil }
         if let name = structure.renamed[pageID] { page.displayName = name }
@@ -321,8 +357,128 @@ final class LayoutEditor {
             page.visuals = edit.visuals
             page.groups = edit.groups
             if let interactions = edit.visualInteractions { page.visualInteractions = interactions }
+            if let size = edit.pageSize {
+                page.width = Double(size.width)
+                page.height = Double(size.height)
+            }
+            if edit.pageBackground != nil || edit.wallpaper != nil {
+                var dict = page.objects.json.object
+                if let bg = edit.pageBackground {
+                    if bg.isClear { dict.removeValue(forKey: "background") }
+                    else { dict["background"] = Self.makeBackgroundJSONValue(bg) }
+                }
+                if let wp = edit.wallpaper {
+                    if wp.isClear { dict.removeValue(forKey: "outspace") }
+                    else { dict["outspace"] = Self.makeBackgroundJSONValue(wp) }
+                }
+                page.objects = ObjectProperties(.object(dict))
+            }
         }
         return page
+    }
+
+    private static func makeBackgroundJSONValue(_ bg: PageBackgroundEdit) -> JSONValue {
+        var props: [String: JSONValue] = [:]
+        if let hex = bg.colorHex, !hex.isEmpty {
+            props["color"] = .object(["solid": .object(["color": .object(["expr": .object(["Literal": .object(["Value": .string("'\(hex)'")])])])])])
+        }
+        if let t = bg.transparency {
+            let clamped = min(100, max(0, t))
+            props["transparency"] = .object(["expr": .object(["Literal": .object(["Value": .string("\(clamped)D")])])])
+        }
+        if let img = bg.imageResourceName, !img.isEmpty {
+            var imgDict: [String: JSONValue] = [
+                "name": .object(["expr": .object(["Literal": .object(["Value": .string("'\(img)'")])])]),
+                "url": .object(["expr": .object(["ResourcePackageItem": .object([
+                    "PackageName": .string("RegisteredResources"),
+                    "PackageType": .number(1),
+                    "ItemName": .string(img),
+                ])])]),
+            ]
+            if let scaling = bg.imageScaling, !scaling.isEmpty {
+                imgDict["scaling"] = .object(["expr": .object(["Literal": .object(["Value": .string("'\(scaling)'")])])])
+            }
+            props["image"] = .object(["image": .object(imgDict)])
+        }
+        return .array([.object(["properties": .object(props)])])
+    }
+
+    /// Đặt cỡ trang (Phase L Đợt 2, có hoàn tác ⌘Z và lưu vào `page.json`).
+    func setPageSize(width: Int, height: Int, displayOption: String? = nil, on pageID: String) {
+        guard !isLegacy, width >= 100, height >= 100, let base = page(pageID) else { return }
+        let next = PageSizeEdit(width: width, height: height, displayOption: displayOption)
+        if edited[pageID]?.pageSize == next { return }
+        pushUndoStep(for: pageID)
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.pageSize = next
+        edited[pageID] = edit
+    }
+
+    /// Đặt nền trang (`objects.background`, Phase L Đợt 2, có hoàn tác ⌘Z và lưu vào `page.json`).
+    func setPageBackground(_ background: PageBackgroundEdit, imageData: Data? = nil, on pageID: String) {
+        guard !isLegacy, let base = page(pageID) else { return }
+        if edited[pageID]?.pageBackground == background && imageData == nil { return }
+        pushUndoStep(for: pageID)
+        if let name = background.imageResourceName, let data = imageData {
+            addedImages[name] = data
+        }
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.pageBackground = background
+        edited[pageID] = edit
+    }
+
+    /// Đặt hình nền ngoài trang (`objects.outspace`, Phase L Đợt 2, có hoàn tác ⌘Z và lưu vào `page.json`).
+    func setPageWallpaper(_ wallpaper: PageBackgroundEdit, imageData: Data? = nil, on pageID: String) {
+        guard !isLegacy, let base = page(pageID) else { return }
+        if edited[pageID]?.wallpaper == wallpaper && imageData == nil { return }
+        pushUndoStep(for: pageID)
+        if let name = wallpaper.imageResourceName, let data = imageData {
+            addedImages[name] = data
+        }
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.wallpaper = wallpaper
+        edited[pageID] = edit
+    }
+
+    /// Đặt hoặc xoá `visual.syncGroup` cho một slicer trên trang (Phase L Đợt 3, có hoàn tác ⌘Z và lưu vào `visual.json`).
+    func setVisualSyncGroup(_ group: VisualSyncGroup?, visualID: String, on pageID: String) {
+        guard !isLegacy, let base = page(pageID),
+              let idx = base.visuals.firstIndex(where: { $0.id == visualID }) else { return }
+        if base.visuals[idx].syncGroup == group { return }
+        pushUndoStep(for: pageID)
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.syncGroups[visualID] = group
+        var vis = edit.visuals[idx]
+        var rootObj = vis.raw.object
+        var visObj = rootObj["visual"]?.object ?? [:]
+        if let group, !group.groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            visObj["syncGroup"] = .object([
+                "groupName": .string(group.groupName),
+                "fieldChanges": .bool(group.fieldChanges),
+                "filterChanges": .bool(group.filterChanges),
+            ])
+        } else {
+            visObj.removeValue(forKey: "syncGroup")
+        }
+        rootObj["visual"] = .object(visObj)
+        vis.raw = .object(rootObj)
+        edit.visuals[idx] = vis
+        if let addedData = edit.added[visualID],
+           let patched = try? PBIRVisualPatch.settingSyncGroup(group, in: addedData) {
+            edit.added[visualID] = patched
+        }
+        edited[pageID] = edit
+    }
+
+    private func pushUndoStep(for pageID: String) {
+        if !redoStack.isEmpty, cleanMark > undoStack.count { cleanMark = -1 }
+        undoStack.append(snapshot(of: pageID))
+        if undoStack.count > Self.historyLimit {
+            undoStack.removeFirst()
+            cleanMark = cleanMark > 0 ? cleanMark - 1 : -1
+        }
+        redoStack.removeAll()
+        lastCoalesce = nil
     }
 
     /// Danh sách tương tác chéo hiệu lực trên trang `pageID`.
@@ -1085,7 +1241,7 @@ final class LayoutEditor {
     /// Thêm một visual trống của `type` vào trang hiện tại, ở giữa `visibleRect` (toạ độ trang; nil = cả trang), trên cùng,
     /// và chọn nó. Trả mã visual mới, hoặc nil kèm lý do ở `fieldRefusal`.
     @discardableResult
-    func insertVisual(type: String, visibleRect: CGRect?, shapeKind: String? = nil, imageItemName: String? = nil, imageCaption: String? = nil) -> String? {
+    func insertVisual(type: String, visibleRect: CGRect?, shapeKind: String? = nil, buttonPreset: String? = nil, imageItemName: String? = nil, imageCaption: String? = nil) -> String? {
         fieldRefusal = nil
         notice = nil
         if isLegacy { fieldRefusal = Self.legacyMessage; return nil }
@@ -1117,7 +1273,8 @@ final class LayoutEditor {
         let siblings = basePage(pageID)?.visuals.prefix(5).compactMap { sourceJSON(pageID, $0.id) } ?? []
         guard let json = try? PBIRNewVisual.makeJSON(name: id, type: type, x: frame.x, y: frame.y, width: frame.width, height: frame.height,
                                                     z: Int(z), schema: PBIRNewVisual.schemaURL(from: Array(siblings)),
-                                                    shapeKind: shapeKind ?? "rectangle", imageItemName: imageItemName, imageCaption: imageCaption),
+                                                    shapeKind: shapeKind ?? "rectangle", buttonPreset: buttonPreset,
+                                                    imageItemName: imageItemName, imageCaption: imageCaption),
               let raw = try? JSONValue.parse(json) else {
             fieldRefusal = bi("Không dựng được visual mới.", "Couldn't build the new visual.")
             return nil
@@ -1366,6 +1523,10 @@ final class LayoutEditor {
 
     /// Bỏ visual trong nhóm; nếu có bỏ thì ghi lý do.
     private func unlocked(_ ids: Set<String>) -> Set<String> {
+        if isObjectsLocked {
+            lockedReason = ids.isEmpty ? nil : Self.objectsLockedMessage
+            return []
+        }
         let allowed = ids.filter { !isLockedByGroup($0) }
         lockedReason = allowed.count < ids.count ? Self.groupLockedMessage : nil
         return allowed
@@ -1773,6 +1934,9 @@ final class LayoutEditor {
                             json = try PBIRFormatPatch.replacingObject(objKey, scope: .objects, arrayJSON: arrayJSON, in: json)
                         }
                     }
+                    if let syncEntry = edit.syncGroups[visual.id] {
+                        json = try PBIRVisualPatch.settingSyncGroup(syncEntry, in: json)
+                    }
                     if let patched = try Self.patch(json, to: visual, group: group) { json = patched }
                     if json != onDisk { changes.reportParts[path] = json }
                 } else if let data = edit.added[visual.id] {
@@ -1791,15 +1955,42 @@ final class LayoutEditor {
             }
         }
 
-        // Trang (D5 + Wave 3A): tên, trang mới và `visualInteractions`, so với file trên đĩa.
+        // Trang (D5 + Wave 3A + Phase L Đợt 2): tên, trang mới, `visualInteractions`, cỡ trang, nền trang & hình nền.
+        func applyPageDesignEdits(_ pageID: String, to json: Data) throws -> Data {
+            var data = json
+            guard let edit = edited[pageID] else { return data }
+            if let interactions = edit.visualInteractions {
+                data = try PBIRPagePatch.settingVisualInteractions(interactions, in: data)
+            }
+            if let size = edit.pageSize {
+                data = try PBIRPagePatch.setPageSize(width: size.width, height: size.height, displayOption: size.displayOption, in: data)
+            }
+            if let bg = edit.pageBackground {
+                data = try PBIRPagePatch.setPageObjectBackground(
+                    objectKey: "background",
+                    colorHex: bg.colorHex,
+                    transparency: bg.transparency,
+                    imageResourceName: bg.imageResourceName,
+                    imageScaling: bg.imageScaling,
+                    in: data
+                )
+            }
+            if let wp = edit.wallpaper {
+                data = try PBIRPagePatch.setPageObjectBackground(
+                    objectKey: "outspace",
+                    colorHex: wp.colorHex,
+                    transparency: wp.transparency,
+                    imageResourceName: wp.imageResourceName,
+                    imageScaling: wp.imageScaling,
+                    in: data
+                )
+            }
+            return data
+        }
         for pageID in order {
             let path = Self.pagePath(pageID)
-            let editedInteractions = edited[pageID]?.visualInteractions
             if let created = structure.created[pageID] {
-                var targetJSON = created.pageJSON
-                if let interactions = editedInteractions {
-                    targetJSON = try PBIRPagePatch.settingVisualInteractions(interactions, in: targetJSON)
-                }
+                let targetJSON = try applyPageDesignEdits(pageID, to: created.pageJSON)
                 if archive.entry(path) == nil {
                     changes.addedParts[path] = targetJSON
                 } else {
@@ -1812,9 +2003,7 @@ final class LayoutEditor {
                 if (try? JSONValue.parse(updated))?["displayName"]?.string != name {
                     updated = try PBIRPagePatch.setPageDisplayName(name, in: updated)
                 }
-                if let interactions = editedInteractions {
-                    updated = try PBIRPagePatch.settingVisualInteractions(interactions, in: updated)
-                }
+                updated = try applyPageDesignEdits(pageID, to: updated)
                 if updated != onDisk { changes.reportParts[path] = updated }
             }
         }

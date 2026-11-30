@@ -19,10 +19,8 @@ enum RibbonCommandID: String, CaseIterable, Hashable, Sendable {
     // MARK: - Data & Queries
     case getData
     case excelWorkbook
-    case oneLakeCatalog
     case sqlServer
     case enterData
-    case dataverse
     case recentSources
     case transformData
     case refresh
@@ -35,15 +33,12 @@ enum RibbonCommandID: String, CaseIterable, Hashable, Sendable {
     case keyInfluencers
     case decompositionTree
     case narrative
-    case paginatedReport
-    case powerApps
-    case powerAutomate
     case buttons
     case shapes
     case image
     case addSparkline
 
-    // MARK: - Calculations, Relationships, Calendars, Parameters, Security, Q&A
+    // MARK: - Calculations, Relationships, Calendars, Parameters, Security
     case manageRelationships
     case newVisualCalculation
     case newMeasure
@@ -52,19 +47,9 @@ enum RibbonCommandID: String, CaseIterable, Hashable, Sendable {
     case newTable
     case calculationGroup
     case markAsDateTable
-    case changeDetection
     case newParameter
     case manageRoles
     case viewAs
-    case qnaSetup
-    case language
-    case linguisticSchema
-
-    // MARK: - Sensitivity, Share, Copilot
-    case sensitivity
-    case publish
-    case prepDataForAI
-    case copilot
 
     // MARK: - Design
     case themeGallery6
@@ -75,7 +60,6 @@ enum RibbonCommandID: String, CaseIterable, Hashable, Sendable {
     case pageSize
     case pageBackground
     case wallpaper
-    case howToCreateTheme
 
     // MARK: - View
     case pageView
@@ -94,20 +78,6 @@ enum RibbonCommandID: String, CaseIterable, Hashable, Sendable {
     case refreshVisuals
     case optimizationPresets
     case applyAllSlicers
-
-    // MARK: - Help
-    case about
-    case guidedLearning
-    case trainingVideos
-    case documentation
-    case support
-    case powerBIBlog
-    case community
-    case powerBIForDevelopers
-    case submitAnIdea
-    case externalTools
-    case examples
-    case consultingServices
 
     // MARK: - Contextual: Format & Data / Drill
     case editInteractions

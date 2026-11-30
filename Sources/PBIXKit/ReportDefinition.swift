@@ -32,6 +32,19 @@ public struct PageVisualInteraction: Sendable, Equatable, Hashable {
     }
 }
 
+/// Nhóm đồng bộ slicer (`visual.syncGroup` theo schema PBIR `visualConfiguration_2.10.0` — Phase L Đợt 3).
+public struct VisualSyncGroup: Sendable, Equatable, Hashable, Codable {
+    public var groupName: String
+    public var fieldChanges: Bool
+    public var filterChanges: Bool
+
+    public init(groupName: String, fieldChanges: Bool = false, filterChanges: Bool = true) {
+        self.groupName = groupName
+        self.fieldChanges = fieldChanges
+        self.filterChanges = filterChanges
+    }
+}
+
 public struct ReportPage: Sendable, Identifiable, Hashable {
     public let id: String
     public var displayName: String
@@ -87,6 +100,17 @@ public struct ReportVisual: Sendable, Identifiable, Hashable {
 
     /// Visuals that need query results to render.
     public var isDataBound: Bool { !fields.isEmpty }
+
+    /// Nhóm đồng bộ slicer đọc từ `visual.syncGroup` (nếu có).
+    public var syncGroup: VisualSyncGroup? {
+        guard let sg = raw["visual"]?["syncGroup"],
+              let name = sg["groupName"]?.string, !name.isEmpty else { return nil }
+        return VisualSyncGroup(
+            groupName: name,
+            fieldChanges: sg["fieldChanges"]?.bool ?? false,
+            filterChanges: sg["filterChanges"]?.bool ?? true
+        )
+    }
 }
 
 public struct ReportField: Sendable, Hashable {

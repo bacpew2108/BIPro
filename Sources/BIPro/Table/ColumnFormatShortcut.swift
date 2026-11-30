@@ -79,4 +79,43 @@ enum ColumnFormatShortcut {
         }
         return "#,0.00"
     }
+
+    /// Đọc số chữ số thập phân hiện tại từ chuỗi định dạng (`nil` nếu là Tự động / không chỉ rõ).
+    static func currentDecimalPlaces(from formatString: String?) -> Int? {
+        guard let cur = formatString?.trimmingCharacters(in: .whitespacesAndNewlines), !cur.isEmpty else {
+            return nil
+        }
+        let isPct = cur.hasSuffix("%")
+        let core = isPct ? String(cur.dropLast()) : cur
+        guard let dotIdx = core.firstIndex(of: ".") else {
+            if core.contains("0") || core.contains("#") { return 0 }
+            return nil
+        }
+        let rest = core[core.index(after: dotIdx)...]
+        let digits = rest.prefix { $0 == "0" || $0 == "#" }
+        return digits.count
+    }
+
+    /// Đặt số chữ số thập phân cố định (`0...9`), hoặc `nil` để về Tự động (`formatString = nil`).
+    static func setDecimalPlaces(_ count: Int?, current: String?) -> String? {
+        guard let count else { return nil }
+        let clamped = min(9, max(0, count))
+        let frac = clamped == 0 ? "" : "." + String(repeating: "0", count: clamped)
+        guard let cur = current?.trimmingCharacters(in: .whitespacesAndNewlines), !cur.isEmpty else {
+            return "#,0" + frac
+        }
+        let isPct = cur.hasSuffix("%")
+        let core = isPct ? String(cur.dropLast()) : cur
+        if let dotIdx = core.firstIndex(of: ".") {
+            let before = core[..<dotIdx]
+            let rest = core[core.index(after: dotIdx)...]
+            let digits = rest.prefix { $0 == "0" || $0 == "#" }
+            let suffix = rest.dropFirst(digits.count)
+            return String(before) + frac + String(suffix) + (isPct ? "%" : "")
+        }
+        if core.contains("0") || core.contains("#") {
+            return core + frac + (isPct ? "%" : "")
+        }
+        return "#,0" + frac + (isPct ? "%" : "")
+    }
 }

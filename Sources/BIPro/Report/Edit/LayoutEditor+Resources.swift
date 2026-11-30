@@ -26,18 +26,22 @@ extension LayoutEditor {
                 store(reportData, at: Self.reportJSONPath, changes: &changes, archive: archive)
             }
         }
-        // 1. Ảnh mới chèn trong phiên (US4): ghi tệp vào RegisteredResources và đăng ký vào report.json nếu còn visual nhắc tới.
+        // 1. Ảnh mới chèn trong phiên (US4 + Phase L nền trang / hình nền): ghi tệp vào RegisteredResources và đăng ký vào report.json nếu còn nhắc tới.
         if !addedImages.isEmpty, var reportData = current(Self.reportJSONPath, in: changes, archive: archive) {
-            var allVisualText = ""
+            var allRefText = ""
             for pageID in structure.order {
                 for v in visuals(of: pageID) where v.type == "image" {
-                    if let d = edited[pageID]?.added[v.id] { allVisualText += String(decoding: d, as: UTF8.self) }
+                    if let d = edited[pageID]?.added[v.id] { allRefText += String(decoding: d, as: UTF8.self) }
+                }
+                let pagePath = Self.pagePath(pageID)
+                if let pageBytes = changes.reportParts[pagePath] ?? changes.addedParts[pagePath] {
+                    allRefText += String(decoding: pageBytes, as: UTF8.self)
                 }
             }
             var reportChanged = false
             for (name, data) in addedImages.sorted(by: { $0.key < $1.key }) {
                 let ref = "\"ItemName\":\"\(name)\""
-                guard allVisualText.contains(ref) else { continue }
+                guard allRefText.contains(ref) else { continue }
                 let partPath = "Report/StaticResources/RegisteredResources/\(name)"
                 if archive.entry(partPath) == nil {
                     changes.addedParts[partPath] = data

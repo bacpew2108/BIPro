@@ -6,7 +6,7 @@ import AppKit
 /// Danh sách lệnh lấy từ `build/ui-test/catalog.json` (do `RibbonCatalogDumpTests` ghi). Mỗi nút được bấm ở hai nền
 /// (không chọn gì / đang chọn một thẻ KPI), phân loại phản ứng nhìn thấy được, rồi đối chiếu với `expect` trong sổ phủ
 /// `docs/ui-test/COVERAGE.tsv`. Nút vô hiệu có chủ ý chỉ kiểm `isEnabled == false`.
-/// Mã ca (khớp cột `test` của sổ phủ): UI-RIB-report-home, UI-RIB-report-insert, UI-RIB-report-modeling, UI-RIB-report-design, UI-RIB-report-view, UI-RIB-report-optimize, UI-RIB-report-help, UI-RIB-report-format, UI-RIB-report-dataDrill, UI-RIB-table-home, UI-RIB-table-tableTools, UI-RIB-table-columnTools, UI-RIB-table-help, UI-RIB-model-home, UI-RIB-model-help, UI-RIB-daxQuery-home, UI-RIB-daxQuery-help, UI-RIB-tmdl-home, UI-RIB-tmdl-help.
+/// Mã ca (khớp cột `test` của sổ phủ): UI-RIB-report-home, UI-RIB-report-insert, UI-RIB-report-modeling, UI-RIB-report-design, UI-RIB-report-view, UI-RIB-report-optimize, UI-RIB-report-format, UI-RIB-report-dataDrill, UI-RIB-table-home, UI-RIB-table-tableTools, UI-RIB-table-columnTools, UI-RIB-model-home, UI-RIB-daxQuery-home, UI-RIB-tmdl-home.
 final class RibbonSweepTests: BIProTestCase {
     // MARK: Danh mục và sổ
 
@@ -229,17 +229,12 @@ final class RibbonSweepTests: BIProTestCase {
     func testReportDesign() throws { try sweep(workspace: "report", tab: "design") }
     func testReportView() throws { try sweep(workspace: "report", tab: "view") }
     func testReportOptimize() throws { try sweep(workspace: "report", tab: "optimize") }
-    func testReportHelp() throws { try sweep(workspace: "report", tab: "help") }
     func testReportFormat() throws { try sweep(workspace: "report", tab: "format") }
     func testReportDataDrill() throws { try sweep(workspace: "report", tab: "dataDrill") }
     func testTableHome() throws { try sweep(workspace: "table", tab: "home") }
     func testTableTools() throws { try sweep(workspace: "table", tab: "tableTools") }
     func testTableColumnTools() throws { try sweep(workspace: "table", tab: "columnTools") }
-    func testTableHelp() throws { try sweep(workspace: "table", tab: "help") }
     func testModelHome() throws { try sweep(workspace: "model", tab: "home") }
-    func testModelHelp() throws { try sweep(workspace: "model", tab: "help") }
     func testDaxQueryHome() throws { try sweep(workspace: "daxQuery", tab: "home") }
-    func testDaxQueryHelp() throws { try sweep(workspace: "daxQuery", tab: "help") }
     func testTmdlHome() throws { try sweep(workspace: "tmdl", tab: "home") }
-    func testTmdlHelp() throws { try sweep(workspace: "tmdl", tab: "help") }
 }

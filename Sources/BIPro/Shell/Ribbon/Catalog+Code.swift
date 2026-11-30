@@ -1,15 +1,12 @@
 import Foundation
 
 extension RibbonCatalog {
-    /// Tab **Home** ở Model view (`v_model_1.png`):
-    /// Clipboard · Data · Queries · Relationships · Calculations (KHÔNG có Quick measure; có Calculation group P) ·
-    /// Parameters · Security · Q&A · Sensitivity · Share.
+    /// Tab **Home** ở Model view (Phase L: gỡ Q&A, Sensitivity, Share đám mây).
     static let modelHome = RibbonTabSpec(
         id: .home,
         title: RibbonTabID.home.title,
         contextual: false,
         groups: [
-            tableHome.groups[0], // Clipboard
             reportHome.groups[1], // Data
             reportHome.groups[2], // Queries
             reportModeling.groups[0], // Relationships
@@ -33,22 +30,73 @@ extension RibbonCatalog {
                     ),
                 ]
             ),
-            reportModeling.groups[4], // Parameters
-            reportModeling.groups[5], // Security
-            reportModeling.groups[6], // Q&A
-            reportHome.groups[5], // Sensitivity
-            reportHome.groups[6], // Share
+            reportModeling.groups[3], // Parameters
+            reportModeling.groups[4], // Security
         ]
     )
 
-    /// Tab **Home** ở DAX query view (`v_dax_1.png`): Clipboard · Editing · Copilot.
-    /// Các nút Run / Update model with changes (n) chuyển xuống `CodeActionBar` phía trên trình soạn thảo.
+    /// Tab **Home** ở DAX query view (Phase L: mở Find, Replace, Command palette, Cut/Copy/Paste; gỡ Copilot).
     static let daxHome = RibbonTabSpec(
         id: .home,
         title: RibbonTabID.home.title,
         contextual: false,
         groups: [
-            tableHome.groups[0], // Clipboard
+            RibbonGroupSpec(
+                id: "clipboard",
+                title: Bilingual(vi: "Bảng nhớ tạm", en: "Clipboard"),
+                items: [
+                    RibbonItemSpec(
+                        id: .paste,
+                        title: Bilingual(vi: "Dán", en: "Paste"),
+                        symbol: "doc.on.clipboard",
+                        tint: .warning,
+                        kind: .large,
+                        availability: .when(
+                            { $0.hasActiveDAXQuery },
+                            disabledReason: Bilingual(
+                                vi: "Chưa mở tab truy vấn DAX",
+                                en: "No active DAX query tab"
+                            )
+                        )
+                    ),
+                    RibbonItemSpec(
+                        id: .clipboardStack,
+                        title: Bilingual(vi: "Bảng nhớ tạm", en: "Clipboard"),
+                        symbol: "scissors",
+                        kind: .smallStack([
+                            RibbonItemSpec(
+                                id: .cut,
+                                title: Bilingual(vi: "Cắt", en: "Cut"),
+                                symbol: "scissors",
+                                tint: .neutral,
+                                kind: .large,
+                                availability: .when(
+                                    { $0.hasActiveDAXQuery },
+                                    disabledReason: Bilingual(
+                                        vi: "Chưa mở tab truy vấn DAX",
+                                        en: "No active DAX query tab"
+                                    )
+                                )
+                            ),
+                            RibbonItemSpec(
+                                id: .copy,
+                                title: Bilingual(vi: "Sao chép", en: "Copy"),
+                                symbol: "doc.on.doc",
+                                tint: .brand,
+                                kind: .large,
+                                availability: .when(
+                                    { $0.hasActiveDAXQuery },
+                                    disabledReason: Bilingual(
+                                        vi: "Chưa mở tab truy vấn DAX",
+                                        en: "No active DAX query tab"
+                                    )
+                                )
+                            ),
+                        ]),
+                        availability: .always
+                    ),
+                ]
+            ),
             RibbonGroupSpec(
                 id: "editing",
                 title: Bilingual(vi: "Chỉnh sửa", en: "Editing"),
@@ -99,12 +147,15 @@ extension RibbonCatalog {
                         id: .find,
                         title: Bilingual(vi: "Tìm kiếm", en: "Find"),
                         symbol: "magnifyingglass",
-                        tint: .neutral,
+                        tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng ⌘F trong trình soạn thảo để tìm kiếm",
-                            en: "Use ⌘F inside the editor to find text"
-                        ))
+                        availability: .when(
+                            { $0.hasActiveDAXQuery },
+                            disabledReason: Bilingual(
+                                vi: "Chưa mở tab truy vấn DAX",
+                                en: "No active DAX query tab"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .replace,
@@ -112,46 +163,28 @@ extension RibbonCatalog {
                         symbol: "arrow.left.arrow.right.square",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ hộp thay thế trực tiếp trên Ribbon",
-                            en: "Find & replace from the Ribbon is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.hasActiveDAXQuery },
+                            disabledReason: Bilingual(
+                                vi: "Chưa mở tab truy vấn DAX",
+                                en: "No active DAX query tab"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .commandPalette,
                         title: Bilingual(vi: "Bảng lệnh", en: "Command palette"),
                         symbol: "command.square",
-                        tint: .neutral,
+                        tint: .brand,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng ô Tìm kiếm trên thanh tiêu đề (⌘K)",
-                            en: "Use the title bar Search box (⌘K)"
-                        ))
-                    ),
-                ]
-            ),
-            RibbonGroupSpec(
-                id: "copilot",
-                title: Bilingual(vi: "Copilot", en: "Copilot"),
-                items: [
-                    RibbonItemSpec(
-                        id: .copilot,
-                        title: Bilingual(vi: "Copilot", en: "Copilot"),
-                        symbol: "sparkles",
-                        tint: .copilot,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Copilot",
-                            en: "BI Pro doesn't support Copilot"
-                        ))
+                        availability: .always
                     ),
                 ]
             ),
         ]
     )
 
-    /// Tab **Home** ở TMDL view (`v_tmdl_2.png`): Clipboard (Copy nối hành động "Sao chép" TMDL hiện có) · Editing.
-    /// Nút **Apply / Preview** chuyển xuống `CodeActionBar`; nút **Xuất TMDL** chuyển vào `File ▸ Export` (T070).
+    /// Tab **Home** ở TMDL view (Phase L: mở đầy đủ Cut, Copy, Paste, Format, Find, Replace, Command palette).
     static let tmdlHome = RibbonTabSpec(
         id: .home,
         title: RibbonTabID.home.title,
@@ -167,10 +200,13 @@ extension RibbonCatalog {
                         symbol: "doc.on.clipboard",
                         tint: .warning,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng ⌘V trong trình soạn thảo TMDL",
-                            en: "Use ⌘V inside the TMDL editor"
-                        ))
+                        availability: .when(
+                            { $0.hasTMDLDocument },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một tài liệu TMDL để dán",
+                                en: "Select a TMDL document to paste"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .clipboardStack,
@@ -183,10 +219,13 @@ extension RibbonCatalog {
                                 symbol: "scissors",
                                 tint: .neutral,
                                 kind: .large,
-                                availability: .pending(Bilingual(
-                                    vi: "Dùng ⌘X trong trình soạn thảo TMDL",
-                                    en: "Use ⌘X inside the TMDL editor"
-                                ))
+                                availability: .when(
+                                    { $0.hasTMDLDocument },
+                                    disabledReason: Bilingual(
+                                        vi: "Chọn một tài liệu TMDL để cắt",
+                                        en: "Select a TMDL document to cut"
+                                    )
+                                )
                             ),
                             RibbonItemSpec(
                                 id: .copy,
@@ -217,21 +256,27 @@ extension RibbonCatalog {
                         symbol: "text.alignleft",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ tự động định dạng TMDL",
-                            en: "Automatic TMDL formatting is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.hasTMDLDocument },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một tài liệu TMDL để định dạng",
+                                en: "Select a TMDL document to format"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .find,
                         title: Bilingual(vi: "Tìm kiếm", en: "Find"),
                         symbol: "magnifyingglass",
-                        tint: .neutral,
+                        tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng ⌘F trong trình soạn thảo để tìm kiếm",
-                            en: "Use ⌘F inside the editor to find text"
-                        ))
+                        availability: .when(
+                            { $0.hasTMDLDocument },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một tài liệu TMDL để tìm kiếm",
+                                en: "Select a TMDL document to find text"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .replace,
@@ -239,21 +284,21 @@ extension RibbonCatalog {
                         symbol: "arrow.left.arrow.right.square",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ hộp thay thế trực tiếp trên Ribbon",
-                            en: "Find & replace from the Ribbon is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.hasTMDLDocument },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một tài liệu TMDL để thay thế",
+                                en: "Select a TMDL document to replace text"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .commandPalette,
                         title: Bilingual(vi: "Bảng lệnh", en: "Command palette"),
                         symbol: "command.square",
-                        tint: .neutral,
+                        tint: .brand,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng ô Tìm kiếm trên thanh tiêu đề (⌘K)",
-                            en: "Use the title bar Search box (⌘K)"
-                        ))
+                        availability: .always
                     ),
                 ]
             ),

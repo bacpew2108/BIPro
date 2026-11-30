@@ -46,20 +46,20 @@ struct RibbonBilingualTests {
         #expect(!badUnobserved.validationIssues.isEmpty)
 
         let badUnsupported = RibbonItemSpec(
-            id: .copilot,
-            title: Bilingual(vi: "Copilot", en: "Copilot"),
-            symbol: "sparkles",
+            id: .mobileLayout,
+            title: Bilingual(vi: "Bố cục di động", en: "Mobile layout"),
+            symbol: "iphone",
             availability: .unsupported(Bilingual(vi: "", en: ""))
         )
         #expect(!badUnsupported.validationIssues.isEmpty)
     }
 
     @Test func phaseHFullBilingualAndVoiceOverAuditCoversAllSurfaces() {
-        // 1. Đủ 15 Ribbon đặc trưng (19 ô view×tab gồm 4 tab Help dùng chung)
+        // 1. Đủ 14 Ribbon (13 khóa cấu trúc duy nhất vì DAX/TMDL Home cùng 2 nhóm clipboard,editing) sau khi gỡ tab Help (Phase L)
         let registered = RibbonCatalog.allRegisteredSpecs()
-        #expect(registered.count == 19)
+        #expect(registered.count == 14)
         let uniqueRibbonKeys = Set(registered.map { "\($0.id.rawValue):\($0.groups.map(\.id).joined(separator: ","))" })
-        #expect(uniqueRibbonKeys.count == 15)
+        #expect(uniqueRibbonKeys.count == 13)
 
         // 2. Rail 5 chế độ có nhãn song ngữ không rỗng
         for mode in Rail.modes {

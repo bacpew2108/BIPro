@@ -70,36 +70,36 @@ enum RibbonReference {
         ViewTabExpectation(
             modeRaw: "report",
             visualSelected: false,
-            tabs: ["file", "home", "insert", "modeling", "design", "view", "optimize", "help"]
+            tabs: ["file", "home", "insert", "modeling", "design", "view", "optimize"]
         ),
         ViewTabExpectation(
             modeRaw: "report",
             visualSelected: true,
-            tabs: ["file", "home", "insert", "modeling", "design", "view", "optimize", "help", "format", "dataDrill"]
+            tabs: ["file", "home", "insert", "modeling", "design", "view", "optimize", "format", "dataDrill"]
         ),
         ViewTabExpectation(
             modeRaw: "table",
             visualSelected: false,
-            tabs: ["file", "home", "help", "tableTools", "columnTools"]
+            tabs: ["file", "home", "tableTools", "columnTools"]
         ),
         ViewTabExpectation(
             modeRaw: "model",
             visualSelected: false,
-            tabs: ["file", "home", "help"]
+            tabs: ["file", "home"]
         ),
         ViewTabExpectation(
             modeRaw: "daxQuery",
             visualSelected: false,
-            tabs: ["file", "home", "help"]
+            tabs: ["file", "home"]
         ),
         ViewTabExpectation(
             modeRaw: "tmdl",
             visualSelected: false,
-            tabs: ["file", "home", "help"]
+            tabs: ["file", "home"]
         ),
     ]
 
-    // MARK: - Report — Home (8 nhóm, 21 dòng mục top-level)
+    // MARK: - Report — Home (5 nhóm, 15 dòng mục top-level — Phase L Đợt 1)
 
     static let reportHome = RefTab(
         tabID: "home",
@@ -116,11 +116,9 @@ enum RibbonReference {
             RefGroup(en: "Data", items: [
                 RefItem("getData", en: "Get data", kind: .large, hasMenu: true, avail: .contextual),
                 RefItem("excelWorkbook", en: "Excel workbook", kind: .large, avail: .contextual),
-                RefItem("oneLakeCatalog", en: "OneLake catalog", kind: .large, hasMenu: true, avail: .unsupported),
                 RefItem("sqlServer", en: "SQL Server", kind: .large, avail: .contextual),
                 RefItem("enterData", en: "Enter data", kind: .large, avail: .contextual),
-                RefItem("dataverse", en: "Dataverse", kind: .large, avail: .unsupported),
-                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Queries", items: [
                 RefItem("transformData", en: "Transform data", kind: .large, hasMenu: true, avail: .contextual),
@@ -136,20 +134,10 @@ enum RibbonReference {
                 RefItem("newMeasure", en: "New measure", kind: .large, avail: .contextual),
                 RefItem("quickMeasure", en: "Quick measure", kind: .large, avail: .contextual),
             ]),
-            RefGroup(en: "Sensitivity", items: [
-                RefItem("sensitivity", en: "Sensitivity", kind: .large, hasMenu: true, avail: .unsupported),
-            ]),
-            RefGroup(en: "Share", items: [
-                RefItem("publish", en: "Publish", kind: .large, avail: .unsupported),
-            ]),
-            RefGroup(en: "Copilot", items: [
-                RefItem("prepDataForAI", en: "Prep data for AI", kind: .large, avail: .unsupported),
-                RefItem("copilot", en: "Copilot", kind: .large, avail: .unsupported),
-            ]),
         ]
     )
 
-    // MARK: - Report — Insert (6 nhóm)
+    // MARK: - Report — Insert (5 nhóm — bỏ Power Platform)
 
     static let reportInsert = RefTab(
         tabID: "insert",
@@ -167,11 +155,6 @@ enum RibbonReference {
                 RefItem("decompositionTree", en: "Decomposition tree", kind: .large, avail: .pending),
                 RefItem("narrative", en: "Narrative", kind: .large, avail: .pending),
             ]),
-            RefGroup(en: "Power Platform", items: [
-                RefItem("paginatedReport", en: "Paginated report", kind: .large, avail: .unsupported),
-                RefItem("powerApps", en: "Power Apps", kind: .large, avail: .unsupported),
-                RefItem("powerAutomate", en: "Power Automate", kind: .large, avail: .unsupported),
-            ]),
             RefGroup(en: "Elements", items: [
                 RefItem("textBox", en: "Text box", kind: .large, avail: .contextual),
                 RefItem("buttons", en: "Buttons", kind: .large, hasMenu: true, avail: .contextual),
@@ -184,7 +167,7 @@ enum RibbonReference {
         ]
     )
 
-    // MARK: - Report — Modeling (7 nhóm)
+    // MARK: - Report — Modeling (5 nhóm — bỏ Page refresh & Q&A)
 
     static let reportModeling = RefTab(
         tabID: "modeling",
@@ -203,9 +186,6 @@ enum RibbonReference {
             RefGroup(en: "Calendars", items: [
                 RefItem("markAsDateTable", en: "Mark as date table", kind: .large, avail: .contextual),
             ]),
-            RefGroup(en: "Page refresh", items: [
-                RefItem("changeDetection", en: "Change detection", kind: .large, avail: .unsupported),
-            ]),
             RefGroup(en: "Parameters", items: [
                 RefItem("newParameter", en: "New parameter", kind: .large, hasMenu: true, avail: .pending),
             ]),
@@ -213,15 +193,10 @@ enum RibbonReference {
                 RefItem("manageRoles", en: "Manage roles", kind: .large, avail: .contextual),
                 RefItem("viewAs", en: "View as", kind: .toggle, avail: .contextual),
             ]),
-            RefGroup(en: "Q&A", items: [
-                RefItem("qnaSetup", en: "Q&A setup", kind: .large, avail: .unsupported),
-                RefItem("language", en: "Language", kind: .large, hasMenu: true, avail: .unsupported),
-                RefItem("linguisticSchema", en: "Linguistic schema", kind: .large, hasMenu: true, avail: .unsupported),
-            ]),
         ]
     )
 
-    // MARK: - Report — Design (3 nhóm)
+    // MARK: - Report — Design (2 nhóm — Đợt 2 mở khoá đầy đủ 5 nút)
 
     static let reportDesign = RefTab(
         tabID: "design",
@@ -229,20 +204,17 @@ enum RibbonReference {
         groups: [
             RefGroup(en: "Themes", items: [
                 RefItem("themeGallery6", en: "Themes", kind: .gallery, hasMenu: true, avail: .always, observed: false),
-                RefItem("themeGallery", en: "Theme gallery", kind: .large, avail: .pending),
+                RefItem("themeGallery", en: "Theme gallery", kind: .large, avail: .always),
                 RefItem("themeActionsStack", en: "Themes", kind: .smallStack([
-                    RefItem("customizeTheme", en: "Customize theme", kind: .large, avail: .pending),
+                    RefItem("customizeTheme", en: "Customize theme", kind: .large, avail: .always),
                     RefItem("downloadTheme", en: "Download theme", kind: .large, avail: .always),
                     RefItem("importTheme", en: "Import theme", kind: .large, avail: .always),
                 ]), avail: .always),
             ]),
             RefGroup(en: "Customize page", items: [
-                RefItem("pageSize", en: "Page size", kind: .large, hasMenu: true, avail: .pending),
-                RefItem("pageBackground", en: "Page background", kind: .large, avail: .pending),
-                RefItem("wallpaper", en: "Wallpaper", kind: .large, avail: .pending),
-            ]),
-            RefGroup(en: "Help", items: [
-                RefItem("howToCreateTheme", en: "How to create a theme", kind: .large, avail: .unsupported),
+                RefItem("pageSize", en: "Page size", kind: .large, hasMenu: true, avail: .contextual),
+                RefItem("pageBackground", en: "Page background", kind: .large, avail: .contextual),
+                RefItem("wallpaper", en: "Wallpaper", kind: .large, avail: .contextual),
             ]),
         ]
     )
@@ -260,38 +232,38 @@ enum RibbonReference {
                 RefItem("mobileLayout", en: "Mobile layout", kind: .large, avail: .unsupported),
             ]),
             RefGroup(en: "Page options", items: [
-                RefItem("gridlines", en: "Gridlines", kind: .checkbox, avail: .pending),
+                RefItem("gridlines", en: "Gridlines", kind: .checkbox, avail: .always),
                 RefItem("snapToGrid", en: "Snap to grid", kind: .checkbox, avail: .always),
-                RefItem("lockObjects", en: "Lock objects", kind: .checkbox, avail: .pending),
+                RefItem("lockObjects", en: "Lock objects", kind: .checkbox, avail: .always),
             ]),
             RefGroup(en: "Show panes", items: [
                 RefItem("showFilters", en: "Filters", kind: .toggle, avail: .always),
                 RefItem("showBookmarks", en: "Bookmarks", kind: .toggle, avail: .always),
                 RefItem("showSelection", en: "Selection", kind: .toggle, avail: .always),
                 RefItem("performanceAnalyzer", en: "Performance analyzer", kind: .toggle, avail: .contextual),
-                RefItem("syncSlicers", en: "Sync slicers", kind: .large, avail: .pending),
+                RefItem("syncSlicers", en: "Sync slicers", kind: .toggle, avail: .always),
             ]),
         ]
     )
 
-    // MARK: - Report — Optimize (4 nhóm)
+    // MARK: - Report — Optimize (4 nhóm — Đợt 3 mở khoá đầy đủ)
 
     static let reportOptimize = RefTab(
         tabID: "optimize",
         contextual: false,
         groups: [
             RefGroup(en: "Queries", items: [
-                RefItem("pauseVisuals", en: "Pause visuals", kind: .large, avail: .pending),
+                RefItem("pauseVisuals", en: "Pause visuals", kind: .toggle, avail: .always),
                 RefItem("refreshVisuals", en: "Refresh visuals", kind: .large, avail: .always),
             ]),
             RefGroup(en: "Report", items: [
-                RefItem("optimizationPresets", en: "Optimization presets", kind: .large, hasMenu: true, avail: .pending, observed: false),
+                RefItem("optimizationPresets", en: "Optimization presets", kind: .large, hasMenu: true, avail: .always),
             ]),
             RefGroup(en: "Review", items: [
                 RefItem("performanceAnalyzer", en: "Performance analyzer", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Apply", items: [
-                RefItem("applyAllSlicers", en: "Apply all slicers button", kind: .large, avail: .pending),
+                RefItem("applyAllSlicers", en: "Apply all slicers button", kind: .large, avail: .contextual),
             ]),
         ]
     )
@@ -358,14 +330,14 @@ enum RibbonReference {
             ]),
             RefGroup(en: "Drill actions", items: [
                 RefItem("drillActionsStackLeft", en: "Drill actions", kind: .smallStack([
-                    RefItem("switchToNextLevel", en: "Switch to next level", kind: .large, avail: .pending),
+                    RefItem("switchToNextLevel", en: "Switch to next level", kind: .large, avail: .contextual),
                     RefItem("expandNextLevel", en: "Expand next level", kind: .large, avail: .contextual),
                 ]), avail: .always),
                 RefItem("drillActionsStackRight", en: "Drill actions", kind: .smallStack([
                     RefItem("drillUp", en: "Drill up", kind: .large, avail: .contextual),
                     RefItem("drillDown", en: "Drill down", kind: .toggle, avail: .contextual),
                 ]), avail: .always),
-                RefItem("drillThrough", en: "Drill through", kind: .large, avail: .pending),
+                RefItem("drillThrough", en: "Drill through", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Data groups", items: [
                 RefItem("groups", en: "Groups", kind: .large, hasMenu: true, avail: .pending, observed: false),
@@ -376,27 +348,21 @@ enum RibbonReference {
         ]
     )
 
-    // MARK: - Table View: Home, Table tools, Column tools (US3)
+    // MARK: - Table View: Home, Table tools, Column tools (Phase L Đợt 1)
 
     static let tableHome = RefTab(
         tabID: "home",
         contextual: false,
         groups: [
             RefGroup(en: "Clipboard", items: [
-                RefItem("paste", en: "Paste", kind: .large, avail: .pending),
-                RefItem("clipboardStack", en: "Clipboard", kind: .smallStack([
-                    RefItem("cut", en: "Cut", kind: .large, avail: .pending),
-                    RefItem("copy", en: "Copy", kind: .large, avail: .pending),
-                ]), avail: .always),
+                RefItem("copy", en: "Copy", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Data", items: [
                 RefItem("getData", en: "Get data", kind: .large, hasMenu: true, avail: .contextual),
                 RefItem("excelWorkbook", en: "Excel workbook", kind: .large, avail: .contextual),
-                RefItem("oneLakeCatalog", en: "OneLake catalog", kind: .large, hasMenu: true, avail: .unsupported),
                 RefItem("sqlServer", en: "SQL Server", kind: .large, avail: .contextual),
                 RefItem("enterData", en: "Enter data", kind: .large, avail: .contextual),
-                RefItem("dataverse", en: "Dataverse", kind: .large, avail: .unsupported),
-                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Queries", items: [
                 RefItem("transformData", en: "Transform data", kind: .large, hasMenu: true, avail: .contextual),
@@ -414,12 +380,6 @@ enum RibbonReference {
             RefGroup(en: "Security", items: [
                 RefItem("manageRoles", en: "Manage roles", kind: .large, avail: .contextual),
                 RefItem("viewAs", en: "View as", kind: .toggle, avail: .contextual),
-            ]),
-            RefGroup(en: "Sensitivity", items: [
-                RefItem("sensitivity", en: "Sensitivity", kind: .large, hasMenu: true, avail: .unsupported),
-            ]),
-            RefGroup(en: "Share", items: [
-                RefItem("publish", en: "Publish", kind: .large, avail: .unsupported),
             ]),
         ]
     )
@@ -461,7 +421,7 @@ enum RibbonReference {
                     RefItem("percentFormat", en: "%", kind: .large, avail: .contextual),
                     RefItem("thousandsFormat", en: ",", kind: .large, avail: .contextual),
                     RefItem("decimalFormat", en: ".00", kind: .large, avail: .contextual),
-                    RefItem("decimalPlaces", en: "Auto", kind: .field, avail: .pending),
+                    RefItem("decimalPlaces", en: "Auto", kind: .field, avail: .contextual),
                 ]), avail: .always),
             ]),
             RefGroup(en: "Properties", items: [
@@ -483,27 +443,18 @@ enum RibbonReference {
         ]
     )
 
-    // MARK: - Model / DAX / TMDL Home (US3)
+    // MARK: - Model / DAX / TMDL Home (Phase L Đợt 1)
 
     static let modelHome = RefTab(
         tabID: "home",
         contextual: false,
         groups: [
-            RefGroup(en: "Clipboard", items: [
-                RefItem("paste", en: "Paste", kind: .large, avail: .pending),
-                RefItem("clipboardStack", en: "Clipboard", kind: .smallStack([
-                    RefItem("cut", en: "Cut", kind: .large, avail: .pending),
-                    RefItem("copy", en: "Copy", kind: .large, avail: .pending),
-                ]), avail: .always),
-            ]),
             RefGroup(en: "Data", items: [
                 RefItem("getData", en: "Get data", kind: .large, hasMenu: true, avail: .contextual),
                 RefItem("excelWorkbook", en: "Excel workbook", kind: .large, avail: .contextual),
-                RefItem("oneLakeCatalog", en: "OneLake catalog", kind: .large, hasMenu: true, avail: .unsupported),
                 RefItem("sqlServer", en: "SQL Server", kind: .large, avail: .contextual),
                 RefItem("enterData", en: "Enter data", kind: .large, avail: .contextual),
-                RefItem("dataverse", en: "Dataverse", kind: .large, avail: .unsupported),
-                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("recentSources", en: "Recent sources", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Queries", items: [
                 RefItem("transformData", en: "Transform data", kind: .large, hasMenu: true, avail: .contextual),
@@ -525,17 +476,6 @@ enum RibbonReference {
                 RefItem("manageRoles", en: "Manage roles", kind: .large, avail: .contextual),
                 RefItem("viewAs", en: "View as", kind: .toggle, avail: .contextual),
             ]),
-            RefGroup(en: "Q&A", items: [
-                RefItem("qnaSetup", en: "Q&A setup", kind: .large, avail: .unsupported),
-                RefItem("language", en: "Language", kind: .large, hasMenu: true, avail: .unsupported),
-                RefItem("linguisticSchema", en: "Linguistic schema", kind: .large, hasMenu: true, avail: .unsupported),
-            ]),
-            RefGroup(en: "Sensitivity", items: [
-                RefItem("sensitivity", en: "Sensitivity", kind: .large, hasMenu: true, avail: .unsupported),
-            ]),
-            RefGroup(en: "Share", items: [
-                RefItem("publish", en: "Publish", kind: .large, avail: .unsupported),
-            ]),
         ]
     )
 
@@ -544,22 +484,19 @@ enum RibbonReference {
         contextual: false,
         groups: [
             RefGroup(en: "Clipboard", items: [
-                RefItem("paste", en: "Paste", kind: .large, avail: .pending),
+                RefItem("paste", en: "Paste", kind: .large, avail: .contextual),
                 RefItem("clipboardStack", en: "Clipboard", kind: .smallStack([
-                    RefItem("cut", en: "Cut", kind: .large, avail: .pending),
-                    RefItem("copy", en: "Copy", kind: .large, avail: .pending),
+                    RefItem("cut", en: "Cut", kind: .large, avail: .contextual),
+                    RefItem("copy", en: "Copy", kind: .large, avail: .contextual),
                 ]), avail: .always),
             ]),
             RefGroup(en: "Editing", items: [
                 RefItem("daxFormat", en: "Format", kind: .large, avail: .contextual),
                 RefItem("comment", en: "Comment", kind: .large, avail: .contextual),
                 RefItem("uncomment", en: "Uncomment", kind: .large, avail: .contextual),
-                RefItem("find", en: "Find", kind: .large, avail: .pending),
-                RefItem("replace", en: "Replace", kind: .large, avail: .pending),
-                RefItem("commandPalette", en: "Command palette", kind: .large, avail: .pending),
-            ]),
-            RefGroup(en: "Copilot", items: [
-                RefItem("copilot", en: "Copilot", kind: .large, avail: .unsupported),
+                RefItem("find", en: "Find", kind: .large, avail: .contextual),
+                RefItem("replace", en: "Replace", kind: .large, avail: .contextual),
+                RefItem("commandPalette", en: "Command palette", kind: .large, avail: .always),
             ]),
         ]
     )
@@ -569,17 +506,17 @@ enum RibbonReference {
         contextual: false,
         groups: [
             RefGroup(en: "Clipboard", items: [
-                RefItem("paste", en: "Paste", kind: .large, avail: .pending),
+                RefItem("paste", en: "Paste", kind: .large, avail: .contextual),
                 RefItem("clipboardStack", en: "Clipboard", kind: .smallStack([
-                    RefItem("cut", en: "Cut", kind: .large, avail: .pending),
+                    RefItem("cut", en: "Cut", kind: .large, avail: .contextual),
                     RefItem("copy", en: "Copy", kind: .large, avail: .contextual),
                 ]), avail: .always),
             ]),
             RefGroup(en: "Editing", items: [
-                RefItem("tmdlFormat", en: "Format", kind: .large, avail: .pending),
-                RefItem("find", en: "Find", kind: .large, avail: .pending),
-                RefItem("replace", en: "Replace", kind: .large, avail: .pending),
-                RefItem("commandPalette", en: "Command palette", kind: .large, avail: .pending),
+                RefItem("tmdlFormat", en: "Format", kind: .large, avail: .contextual),
+                RefItem("find", en: "Find", kind: .large, avail: .contextual),
+                RefItem("replace", en: "Replace", kind: .large, avail: .contextual),
+                RefItem("commandPalette", en: "Command palette", kind: .large, avail: .always),
             ]),
         ]
     )

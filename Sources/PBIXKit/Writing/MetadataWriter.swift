@@ -1521,6 +1521,9 @@ extension MetadataWriter {
             sets.append("ExplicitName = ?"); values.append(.text(renamed))
         }
         if let hidden = patch.isHidden { sets.append("IsHidden = ?"); values.append(.int(hidden ? 1 : 0)) }
+        if let dataType = patch.dataType {
+            sets.append("ExplicitDataType = ?"); values.append(.int(Int64(dataType.rawValue)))
+        }
         if let isKey = patch.isKey {
             sets.append("IsKey = ?"); values.append(.int(isKey ? 1 : 0))
             sets.append("IsUnique = ?"); values.append(.int(isKey ? 1 : 0))

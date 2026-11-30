@@ -39,6 +39,7 @@ final class AppPreferences {
         static let appearance = "bipro.appearance"
         static let language = "bipro.language"
         static let snapToGrid = "bipro.edit.snapToGrid"
+        static let showGridlines = "bipro.edit.showGridlines"
         static let gridSize = "bipro.edit.gridSize"
         static let onboardingSeen = "bipro.onboarding.seen"
         static let sqliteOdbcDriver = SQLiteODBC.defaultsKey
@@ -81,6 +82,12 @@ final class AppPreferences {
     var snapToGrid: Bool {
         didSet {
             defaults.set(snapToGrid, forKey: Keys.snapToGrid)
+        }
+    }
+
+    var showGridlines: Bool {
+        didSet {
+            defaults.set(showGridlines, forKey: Keys.showGridlines)
         }
     }
 
@@ -156,6 +163,7 @@ final class AppPreferences {
         } else {
             self.snapToGrid = true
         }
+        self.showGridlines = defaults.bool(forKey: Keys.showGridlines)
 
         let storedGrid = defaults.integer(forKey: Keys.gridSize)
         self.gridSize = Self.allowedGridSizes.contains(storedGrid) ? storedGrid : 8
@@ -227,6 +235,7 @@ final class AppPreferences {
         appearance = .system
         language = .vi
         snapToGrid = true
+        showGridlines = false
         gridSize = 8
         sqliteOdbcDriver = SQLiteODBC.defaultDriver
     }

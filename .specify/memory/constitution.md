@@ -65,7 +65,7 @@ lưu được.
 - Giao diện tiếng Việt (có bản tiếng Anh). Từ v1.3 (Phase H) màu nhấn là tím chàm riêng của BI Pro `#5B4BDB` (Dark `#9A8EFF`), thay cho `#0A84FF`; không dùng màu nhấn teal/vàng của Power BI để tránh nhầm nhận diện thương hiệu; các màu nền và chữ vẫn theo palette động của macOS.
 - Thứ tự: bản xem có số liệu trước (A → W → B → C), sau đó tới authoring (D, E), Power Query (F)
 và hoàn thiện (G).
-- Chưa làm AI hay Copilot. Từ v1.3 các nút này (và các nút Windows/cloud khác của Power BI Desktop) hiện đúng vị trí ở trạng thái vô hiệu kèm tooltip, không ẩn.
+- Chưa làm dịch vụ đám mây hay Copilot (Fabric, OneLake, Publish, Power Apps, Q&A đám mây, liên kết web tab Help). Từ Phase K–L (người dùng duyệt 2026-11-30), các mục đám mây/Windows/liên kết web ngoài được **gỡ khỏi thanh Ribbon** (giữ `About BI Pro` và `Guided learning` trong menu ứng dụng macOS) để Ribbon sạch 100% nút dùng được ngoại tuyến; nút chỉ tạm vô hiệu kèm tooltip khi chưa đúng ngữ cảnh (vd. chưa chọn visual/cột).
 - Test trong Power BI Desktop trên VM Windows 11 do người dùng làm tay; agent chỉ chuẩn bị file và
 `CHECKLIST.md`. Agent không điều khiển VM, trừ khi người dùng cho phép cho một phase hoặc một đợt việc
 (ghi trong spec của đợt đó). Khi được phép: ảnh cắt che tên tài khoản, dọn thư mục VM sau mỗi buổi.
@@ -93,4 +93,4 @@ chi tiết. Nếu hai bên mâu thuẫn, `CLAUDE.md` thắng, và constitution p
 - `/speckit-plan` (Constitution Check), `/speckit-analyze` và review của lead PHẢI kiểm sự tuân
 thủ. Vi phạm phải được ghi rõ lý do trong plan, hoặc phải sửa.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-03 | **Last Amended**: 2026-11-29 (1.3.0: bỏ quy tắc giao việc cho worker ngoài, theo yêu cầu người dùng. 1.2.0 (cập nhật 2026-11-23: màu nhấn tím chàm `#5B4BDB` theo yêu cầu người dùng, tránh giống Power BI): màu nhấn và nút AI/cloud hiện vô hiệu cho Phase H, theo Q1/Q4 trong `docs/PHASE_H_UI_PARITY.md`; người dùng duyệt 2026-11-21. 1.1.0: cho phép agent lái VM khi người dùng cho phép theo phase/đợt; duyệt 2026-11-17)
+**Version**: 1.4.0 | **Ratified**: 2026-11-03 | **Last Amended**: 2026-11-30 (1.4.0: gỡ các mục đám mây/Windows/tab Help khỏi Ribbon chính & Power Query để giữ 100% nút dùng được ngoại tuyến, theo duyệt Phase L của người dùng 2026-11-30. 1.3.0: bỏ quy tắc giao việc cho worker ngoài, theo yêu cầu người dùng. 1.2.0 (cập nhật 2026-11-23: màu nhấn tím chàm `#5B4BDB` theo yêu cầu người dùng, tránh giống Power BI): màu nhấn và nút AI/cloud hiện vô hiệu cho Phase H, theo Q1/Q4 trong `docs/PHASE_H_UI_PARITY.md`; người dùng duyệt 2026-11-21. 1.1.0: cho phép agent lái VM khi người dùng cho phép theo phase/đợt; duyệt 2026-11-17)

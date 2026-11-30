@@ -56,12 +56,9 @@ extension RibbonCatalog {
                         id: .gridlines,
                         title: Bilingual(vi: "Đường lưới", en: "Gridlines"),
                         symbol: "grid",
-                        tint: .neutral,
+                        tint: .brand,
                         kind: .checkbox,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ hiển thị đường lưới trên trang",
-                            en: "Gridlines display is not yet implemented in BI Pro"
-                        ))
+                        availability: .always
                     ),
                     RibbonItemSpec(
                         id: .snapToGrid,
@@ -75,12 +72,9 @@ extension RibbonCatalog {
                         id: .lockObjects,
                         title: Bilingual(vi: "Khoá đối tượng", en: "Lock objects"),
                         symbol: "lock",
-                        tint: .neutral,
+                        tint: .brand,
                         kind: .checkbox,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ khoá vị trí đối tượng",
-                            en: "Lock objects is not yet implemented in BI Pro"
-                        ))
+                        availability: .always
                     ),
                 ]
             ),
@@ -133,11 +127,8 @@ extension RibbonCatalog {
                         title: Bilingual(vi: "Đồng bộ slicer", en: "Sync slicers"),
                         symbol: "arrow.triangle.2.circlepath",
                         tint: .brand,
-                        kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ ngăn Sync slicers",
-                            en: "Sync slicers pane is not yet implemented in BI Pro"
-                        ))
+                        kind: .toggle,
+                        availability: .always
                     ),
                 ]
             ),
@@ -160,11 +151,8 @@ extension RibbonCatalog {
                         title: Bilingual(vi: "Tạm dừng visual", en: "Pause visuals"),
                         symbol: "pause.rectangle",
                         tint: .info,
-                        kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ tạm dừng truy vấn visual",
-                            en: "Pause visuals is not yet implemented in BI Pro"
-                        ))
+                        kind: .toggle,
+                        availability: .always
                     ),
                     RibbonItemSpec(
                         id: .refreshVisuals,
@@ -189,13 +177,7 @@ extension RibbonCatalog {
                         tint: .info,
                         kind: .large,
                         hasMenu: true,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ bộ cấu hình tối ưu sẵn",
-                            en: "Optimization presets are not yet implemented in BI Pro"
-                        )),
-                        // [SUY ĐOÁN] Menu thả xuống Optimization presets chưa quan sát trên VM.
-                        observed: false,
-                        note: "[SUY ĐOÁN] Menu Optimization presets chưa quan sát trên VM; đặt vô hiệu có tooltip."
+                        availability: .always
                     ),
                 ]
             ),
@@ -233,177 +215,13 @@ extension RibbonCatalog {
                         symbol: "rectangle.and.hand.point.up.left",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ chèn nút Apply all slicers",
-                            en: "Apply all slicers button is not yet implemented in BI Pro"
-                        ))
-                    ),
-                ]
-            ),
-        ]
-    )
-
-    /// Tab **Help** (dùng chung cho mọi view) — đúng 4 nhóm theo `contracts/ribbon-catalog.md` và `rb_help-2x.png`.
-    static let reportHelp = RibbonTabSpec(
-        id: .help,
-        title: RibbonTabID.help.title,
-        contextual: false,
-        groups: [
-            // 1. Info
-            RibbonGroupSpec(
-                id: "info",
-                title: Bilingual(vi: "Thông tin", en: "Info"),
-                items: [
-                    RibbonItemSpec(
-                        id: .about,
-                        title: Bilingual(vi: "Giới thiệu", en: "About"),
-                        symbol: "info.circle",
-                        tint: .info,
-                        kind: .large,
-                        availability: .always
-                    ),
-                ]
-            ),
-
-            // 2. Help
-            RibbonGroupSpec(
-                id: "help",
-                title: Bilingual(vi: "Trợ giúp", en: "Help"),
-                items: [
-                    RibbonItemSpec(
-                        id: .guidedLearning,
-                        title: Bilingual(vi: "Hướng dẫn học", en: "Guided learning"),
-                        symbol: "graduationcap",
-                        tint: .indigo,
-                        kind: .large,
-                        availability: .always
-                    ),
-                    RibbonItemSpec(
-                        id: .trainingVideos,
-                        title: Bilingual(vi: "Video đào tạo", en: "Training videos"),
-                        symbol: "play.rectangle",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở video trực tuyến",
-                            en: "BI Pro works offline and doesn't open online training videos"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .documentation,
-                        title: Bilingual(vi: "Tài liệu", en: "Documentation"),
-                        symbol: "book.pages",
-                        tint: .indigo,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở tài liệu trực tuyến",
-                            en: "BI Pro works offline and doesn't open external documentation"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .support,
-                        title: Bilingual(vi: "Hỗ trợ", en: "Support"),
-                        symbol: "questionmark.circle",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở cổng hỗ trợ Microsoft",
-                            en: "BI Pro works offline and doesn't open Microsoft Support"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 3. Community
-            RibbonGroupSpec(
-                id: "community",
-                title: Bilingual(vi: "Cộng đồng", en: "Community"),
-                items: [
-                    RibbonItemSpec(
-                        id: .powerBIBlog,
-                        title: Bilingual(vi: "Blog Power BI", en: "Power BI blog"),
-                        symbol: "newspaper",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở liên kết ngoài",
-                            en: "BI Pro works offline and doesn't open external links"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .community,
-                        title: Bilingual(vi: "Cộng đồng", en: "Community"),
-                        symbol: "person.3",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở diễn đàn trực tuyến",
-                            en: "BI Pro works offline and doesn't open external community forums"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .powerBIForDevelopers,
-                        title: Bilingual(vi: "Dành cho lập trình viên", en: "Power BI for developers"),
-                        symbol: "chevron.left.forwardslash.chevron.right",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở cổng lập trình viên Microsoft",
-                            en: "BI Pro works offline and doesn't open the Microsoft developer portal"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .submitAnIdea,
-                        title: Bilingual(vi: "Gửi ý tưởng", en: "Submit an idea"),
-                        symbol: "lightbulb",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không gửi phản hồi trực tuyến",
-                            en: "BI Pro works offline and doesn't submit online ideas"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .externalTools,
-                        title: Bilingual(vi: "Công cụ ngoài", en: "External tools"),
-                        symbol: "wrench.and.screwdriver",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ tích hợp công cụ ngoài của Windows",
-                            en: "BI Pro doesn't support Windows External tools integration"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 4. Resources
-            RibbonGroupSpec(
-                id: "resources",
-                title: Bilingual(vi: "Tài nguyên", en: "Resources"),
-                items: [
-                    RibbonItemSpec(
-                        id: .examples,
-                        title: Bilingual(vi: "Ví dụ mẫu", en: "Examples"),
-                        symbol: "doc.text.magnifyingglass",
-                        tint: .info,
-                        kind: .large,
-                        hasMenu: true,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không tải tệp mẫu trực tuyến",
-                            en: "BI Pro works offline and doesn't download online examples"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .consultingServices,
-                        title: Bilingual(vi: "Dịch vụ tư vấn", en: "Consulting services"),
-                        symbol: "person.2",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở danh mục dịch vụ tư vấn",
-                            en: "BI Pro works offline and doesn't open consulting services"
-                        ))
+                        availability: .when(
+                            { $0.canEditPBIRVisualsNow },
+                            disabledReason: Bilingual(
+                                vi: "Chuyển sang chế độ Sửa trên báo cáo PBIR để chèn nút Áp dụng mọi slicer",
+                                en: "Switch to Edit mode on a PBIR report to insert an Apply all slicers button"
+                            )
+                        )
                     ),
                 ]
             ),
@@ -411,7 +229,7 @@ extension RibbonCatalog {
     )
 }
 
-/// Nội dung Popover Giới thiệu BI Pro (dùng ở tab Help ▸ About và File ▸ About).
+/// Nội dung Popover Giới thiệu BI Pro (dùng ở File ▸ About và menu Trợ giúp hệ thống).
 struct RibbonAboutPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -34,6 +34,8 @@ struct RibbonContext: Equatable, Sendable {
     let isRefreshing: Bool
     /// Đang có điểm dữ liệu được chọn trên một visual (bật nút Data point table).
     let hasDataPointSelected: Bool
+    /// Điểm dữ liệu đang chọn có ít nhất một trang đích Drill through hợp lệ (Đợt 1 — L1-04).
+    let hasDrillThroughTargets: Bool
 
     init(
         mode: WorkspaceMode = .report,
@@ -64,7 +66,8 @@ struct RibbonContext: Equatable, Sendable {
         canUngroup: Bool? = nil,
         canMerge: Bool? = nil,
         isRefreshing: Bool = false,
-        hasDataPointSelected: Bool = false
+        hasDataPointSelected: Bool = false,
+        hasDrillThroughTargets: Bool = false
     ) {
         self.mode = mode
         self.hasModel = hasModel
@@ -95,6 +98,7 @@ struct RibbonContext: Equatable, Sendable {
         self.canMerge = canMerge ?? (groupSelected && multiSelected)
         self.isRefreshing = isRefreshing
         self.hasDataPointSelected = hasDataPointSelected
+        self.hasDrillThroughTargets = hasDrillThroughTargets
     }
 
     @MainActor
@@ -143,7 +147,8 @@ struct RibbonContext: Equatable, Sendable {
             canUngroup: state.ungroupBlocker == nil,
             canMerge: state.mergeBlocker == nil,
             isRefreshing: state.refreshProgress?.isRunning == true,
-            hasDataPointSelected: state.page.map { !state.interaction.state(for: $0).selection.points.isEmpty } ?? false
+            hasDataPointSelected: state.page.map { !state.interaction.state(for: $0).selection.points.isEmpty } ?? false,
+            hasDrillThroughTargets: state.page.map { !state.interaction.selectedPointDrillthroughTargets(on: $0).isEmpty } ?? false
         )
     }
 

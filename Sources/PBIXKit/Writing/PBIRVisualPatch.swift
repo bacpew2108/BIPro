@@ -261,6 +261,41 @@ public enum PBIRVisualPatch {
         return root
     }
 
+    // MARK: - Sync Slicers (`visual.syncGroup`, Phase L Đợt 3 — REA `visualConfiguration_2.10.0`)
+
+    /// Đọc `visual.syncGroup` từ `visual.json`.
+    public static func readSyncGroup(from json: Data) -> VisualSyncGroup? {
+        guard let val = try? JSONValue.parse(json),
+              let sg = val["visual"]?["syncGroup"],
+              let name = sg["groupName"]?.string, !name.isEmpty else { return nil }
+        return VisualSyncGroup(
+            groupName: name,
+            fieldChanges: sg["fieldChanges"]?.bool ?? false,
+            filterChanges: sg["filterChanges"]?.bool ?? true
+        )
+    }
+
+    /// Đặt hoặc xoá `visual.syncGroup` trong `visual.json` theo đúng schema `VisualSyncGroup`.
+    public static func settingSyncGroup(_ group: VisualSyncGroup?, in json: Data) throws -> Data {
+        var root = try parseObject(json)
+        guard var visual = root["visual"] as? [String: Any] else {
+            throw WriteError.invalid("visual.json has no visual object")
+        }
+        if let group, !group.groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            visual["syncGroup"] = [
+                "groupName": group.groupName,
+                "fieldChanges": group.fieldChanges,
+                "filterChanges": group.filterChanges,
+            ]
+        } else {
+            visual.removeValue(forKey: "syncGroup")
+        }
+        root["visual"] = visual
+        let encoded = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        try verify(encoded, equals: root, what: "visual.json syncGroup")
+        return encoded
+    }
+
     private static func verify(_ data: Data, equals expected: [String: Any], what: String) throws {
         guard let actual = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
               (expected as NSDictionary).isEqual(to: actual) else {

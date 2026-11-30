@@ -222,6 +222,7 @@ public final class NavigatorState {
             }
             items = listed
             phase = .ready
+            RecentSourceStore.shared.record(kind: kind, location: location)
         } catch {
             lastOpenError = error as? SourceError
             phase = .failed(SourceMessage.text(for: error))

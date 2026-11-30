@@ -62,11 +62,14 @@ public struct ColumnPatch: Sendable, Hashable {
     public var isKey: Bool?
     /// Cho phép đổi tên cột kể cả khi đang nằm trong quan hệ / phân cấp (Wave 3C Cascade Rename).
     public var cascade: Bool
+    /// Đổi kiểu dữ liệu khai báo (`Column.ExplicitDataType`, Phase L — Đợt 1).
+    public var dataType: ModelMetadata.DataType?
 
     public init(name: String? = nil, isHidden: Bool? = nil, formatString: Assignment<String>? = nil,
                 summarizeBy: Int? = nil, dataCategory: Assignment<String>? = nil, sortBy: Assignment<String>? = nil,
                 displayFolder: Assignment<String>? = nil, description: Assignment<String>? = nil,
-                annotations: [String: Assignment<String>] = [:], isKey: Bool? = nil, cascade: Bool = false) {
+                annotations: [String: Assignment<String>] = [:], isKey: Bool? = nil, cascade: Bool = false,
+                dataType: ModelMetadata.DataType? = nil) {
         self.name = name
         self.isHidden = isHidden
         self.formatString = formatString
@@ -78,6 +81,7 @@ public struct ColumnPatch: Sendable, Hashable {
         self.annotations = annotations
         self.isKey = isKey
         self.cascade = cascade
+        self.dataType = dataType
     }
 }
 

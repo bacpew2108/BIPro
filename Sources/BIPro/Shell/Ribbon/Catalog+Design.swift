@@ -30,10 +30,7 @@ extension RibbonCatalog {
                         symbol: "square.grid.2x2",
                         tint: .neutral,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ thư viện chủ đề trực tuyến",
-                            en: "Online theme gallery is not yet implemented in BI Pro"
-                        ))
+                        availability: .always
                     ),
                     RibbonItemSpec(
                         id: .themeActionsStack,
@@ -46,13 +43,7 @@ extension RibbonCatalog {
                                 symbol: "slider.horizontal.3",
                                 tint: .brand,
                                 kind: .large,
-                                availability: .pending(Bilingual(
-                                    vi: "BI Pro chưa hỗ trợ hộp thoại tuỳ chỉnh chủ đề trực quan",
-                                    en: "Customize theme dialog is not yet implemented in BI Pro"
-                                )),
-                                // [SUY ĐOÁN] Hộp Customize theme chưa quan sát trên VM.
-                                observed: false,
-                                note: "[SUY ĐOÁN] Hộp thoại Customize theme chưa quan sát trên VM; đặt vô hiệu có tooltip."
+                                availability: .always
                             ),
                             RibbonItemSpec(
                                 id: .downloadTheme,
@@ -88,10 +79,13 @@ extension RibbonCatalog {
                         tint: .info,
                         kind: .large,
                         hasMenu: true,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ đổi cỡ trang trực tiếp từ Ribbon",
-                            en: "Page size customization from the Ribbon is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditPagesNow },
+                            disabledReason: Bilingual(
+                                vi: "Chuyển sang chế độ Sửa trên báo cáo PBIR để đổi cỡ trang",
+                                en: "Switch to Edit mode on a PBIR report to change page size"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .pageBackground,
@@ -99,10 +93,13 @@ extension RibbonCatalog {
                         symbol: "doc.fill",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ chỉnh nền trang từ Ribbon",
-                            en: "Page background customization is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditPagesNow },
+                            disabledReason: Bilingual(
+                                vi: "Chuyển sang chế độ Sửa trên báo cáo PBIR để chỉnh nền trang",
+                                en: "Switch to Edit mode on a PBIR report to edit page background"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .wallpaper,
@@ -110,29 +107,13 @@ extension RibbonCatalog {
                         symbol: "photo.on.rectangle",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ chỉnh hình nền từ Ribbon",
-                            en: "Wallpaper customization is not yet implemented in BI Pro"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 3. Help
-            RibbonGroupSpec(
-                id: "help",
-                title: Bilingual(vi: "Trợ giúp", en: "Help"),
-                items: [
-                    RibbonItemSpec(
-                        id: .howToCreateTheme,
-                        title: Bilingual(vi: "Cách tạo chủ đề", en: "How to create a theme"),
-                        symbol: "book.closed",
-                        tint: .info,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro hoạt động ngoại tuyến và không mở tài liệu trực tuyến của Microsoft",
-                            en: "BI Pro works offline and doesn't open external Microsoft documentation"
-                        ))
+                        availability: .when(
+                            { $0.canEditPagesNow },
+                            disabledReason: Bilingual(
+                                vi: "Chuyển sang chế độ Sửa trên báo cáo PBIR để chỉnh hình nền",
+                                en: "Switch to Edit mode on a PBIR report to edit wallpaper"
+                            )
+                        )
                     ),
                 ]
             ),

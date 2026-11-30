@@ -201,10 +201,13 @@ extension RibbonCatalog {
                                 symbol: "arrow.down.to.line.compact",
                                 tint: .brand,
                                 kind: .large,
-                                availability: .pending(Bilingual(
-                                    vi: "BI Pro chưa hỗ trợ chuyển cấp độc lập (dùng Mở rộng cấp)",
-                                    en: "Switch to next level is not yet implemented in BI Pro (use Expand next level)"
-                                ))
+                                availability: .when(
+                                    { $0.canDrillDown },
+                                    disabledReason: Bilingual(
+                                        vi: "Visual không có cấp phân cấp kế tiếp",
+                                        en: "Visual has no deeper hierarchy level"
+                                    )
+                                )
                             ),
                             RibbonItemSpec(
                                 id: .expandNextLevel,
@@ -265,10 +268,14 @@ extension RibbonCatalog {
                         symbol: "arrow.right.doc.on.clipboard",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "Dùng chuột phải vào điểm dữ liệu để Drill through sang trang đích",
-                            en: "Right-click a data point on the visual to drill through"
-                        ))
+                        hasMenu: true,
+                        availability: .when(
+                            { $0.hasDrillThroughTargets },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một điểm dữ liệu khớp trang đích để Drill through",
+                                en: "Select a data point matching a drill-through target page"
+                            )
+                        )
                     ),
                 ]
             ),

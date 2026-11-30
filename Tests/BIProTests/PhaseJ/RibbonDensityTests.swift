@@ -47,7 +47,7 @@ import Testing
         }
     }
 
-    @Test("Tab Home của Report, Table, Model rộng hơn cửa sổ nhỏ nhất và thu gọn được")
+    @Test("Tab Home của Report, Table, Model thu gọn đơn điệu qua 3 mức regular > compact > iconOnly")
     func homeTabsShrink() throws {
         try forEachTab { mode, spec, ribbon, state in
             guard spec.id == .home, [.report, .table, .model].contains(mode) else { return }
@@ -55,7 +55,7 @@ import Testing
             let regular = width(ribbon, state, Array(repeating: .regular, count: count))
             let compact = width(ribbon, state, Array(repeating: .compact, count: count))
             let icons = width(ribbon, state, Array(repeating: .iconOnly, count: count))
-            #expect(regular > Self.limit && compact < regular && icons < compact, "\(mode.rawValue): \(regular) \(compact) \(icons)")
+            #expect(compact < regular && icons < compact, "\(mode.rawValue): \(regular) \(compact) \(icons)")
         }
     }
 

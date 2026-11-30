@@ -2,6 +2,12 @@
 
 **Bản hiện tại: 0.3 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.3.0`, build `131`.
 
+**Phase L (Hoàn thiện Thanh Ribbon Chính — Đợt 1, 2, 3 hoàn thành 2026-11-30, working tree chưa commit):** Dùng REA trích xuất schema PBIR chính thức từ Power BI Desktop `2.160.1151.0` (`docs/phase-l-evidence/dot1..dot3/QUAN-SAT.md`, Spec Kit `specs/019-l-hoan-thien-ribbon/`, Constitution v1.4.0) và triển khai xong 3 đợt đầu:
+- **Đợt 1 (Gỡ 25 mục cloud/Help + 17 Quick Wins):** Gỡ tab `Help` và 25 mục đám mây/Windows/web-link khỏi Ribbon trên cả 5 workspace (giữ **About BI Pro** & **Guided learning** trong menu macOS `AppHelpCommands`); mở khoá `Home ▸ Recent sources` (`RecentSourceStore`, tối đa 15 mục, lọc bỏ mật khẩu), `View ▸ Gridlines` (`AppPreferences.showGridlines` + lớp lưới editor không ảnh hưởng PBIX) & `Lock objects` (`LayoutEditor.isObjectsLocked`), `Data/Drill ▸ Switch to next level` & `Drill through` (menu trang đích động), `Table Home ▸ Copy` (TSV), `Column tools ▸ Decimal places` (`Auto`/`0..9`) & `Data type` (lưu `ExplicitDataType` + Undo), `DAX`/`TMDL` `Find`/`Replace` (`CodeFindReplaceBar`), `Command palette` (`⌘K`), `Cut`/`Copy`/`Paste`, `TMDL Format` (`TMDLFormatter`).
+- **Đợt 2 (Tab Design — 5/5 mục):** Mở khoá `Page size` (5 preset + Custom W×H), `Page background` (`objects.background`) & `Wallpaper` (`objects.outspace`, màu + độ trong suốt + ảnh `RegisteredResources`), `Customize theme` (`CustomizeThemeSheet` 4 mục Colors/Text/Visuals/Page), `Theme gallery` (`ThemeCatalog` 16 chủ đề dựng sẵn + `LocalThemeStore` tại `~/Library/Application Support/BIPro/Themes/`), toàn bộ có Undo/Redo và lưu/mở PBIR round-trip.
+- **Đợt 3 (Buttons 8 + Shapes 20 + Optimize 3 + Sync slicers 1):** Mở khoá đủ 10/10 nút trong `Buttons ▾` (tạo `icon.shapeType` + `visualLink.type` và thực thi thật `Back`, `Reset`, `Bookmark`, `ApplyAllSlicers`, `ClearAllSlicers`), đủ 24/24 hình khối trong `Shapes ▾` (`ShapePathBuilder` + `ReportGeometryShape`), tab `Optimize` (`Pause visuals` + banner Làm mới/Tiếp tục, `Apply all slicers button` + hàng đợi `pendingSlicerFilters`, `Optimization presets` 3 cấu hình), và `View ▸ Sync slicers` (`SyncSlicersPane`, đọc/ghi `visual.syncGroup` PBIR + lan truyền lọc xuyên trang).
+- **Kiểm chứng Đợt 1–3:** 121/121 unit test (`PhaseLDot1`, `PhaseLDot2Design`, `PhaseLDot3`, `Ribbon*`, `HoverCoverageTests`, `AXIDContractTests`, `CoverageLedgerTests`, `RoundTripUnchanged`) QUA; `build-app.sh` + `codesign --verify --deep --strict` đạt. Còn Đợt 4–6 (Modeling nâng cao, AI/Sparkline/Mobile, XCUITest & Desktop Gate).
+
 **Phase K (hoàn thiện Power Query Editor): đợt 1 đã ghép vào `main` (`e838916`), 2026-11-28; đạt cổng ghép 2026-11-29.** [PHASE_K_PQ_PLAN.md](PHASE_K_PQ_PLAN.md) gồm 8 lát K0–K7; việc ở [PHASE_K_TASKS.md](PHASE_K_TASKS.md), 4 đợt. Từ đợt 2 **không chia worker** (2026-11-29), phiên chính làm cả đợt; người dùng cho phép agent điều khiển máy ảo trong Phase K ([tasks/k-vm.md](tasks/k-vm.md)). Quan sát Desktop ở [dot1/QUAN-SAT.md](phase-k-evidence/dot1/QUAN-SAT.md). Người dùng chọn ghép khi còn lỗi, **sửa sau** ([tasks/k1-review.md](tasks/k1-review.md)):
 
 - U-1, U-2 (thanh công thức giữ bàn phím, chữ cũ ghi đè bước khác) và U-3 (bấm tiêu đề cột bị trễ) đã sửa 2026-11-28.
@@ -138,6 +144,7 @@ Cập nhật: 2026-11-25 (**đang làm Phase I, UI test bằng Xcode: Phase 1–
 
 ## Việc tiếp theo
 
-1. ~~Cổng con người Phase H (T086)~~ (đã duyệt 2026-11-23, xem trên). Bản gốc: Mở `build/h-out/gate/CHECKLIST.md` đối chiếu 15 Ribbon + 7 màn hình BI Pro (`build/h-out/gate/bipro/`) với Desktop (`docs/phase-ui-evidence/vm-ui/`), thử 10 lệnh mẫu (SC-004, SC-005), rồi đánh dấu `[x]` T086.
-2. **Git:** Phase H đã commit (chưa push; còn nhiều commit chưa đẩy).
-3. **Định hướng sau đó (tuỳ chọn):** đóng gói `.dmg`, thêm connector mới khi cần.
+1. **Phase L — Hoàn thiện Thanh Ribbon Chính (6 đợt):** đã duyệt `spec.md` (Cổng 1), `plan.md` (Cổng 2, kèm cập nhật `constitution.md` v1.4.0), đã lập `tasks.md` (54 task `T001`–`T054`) và kiểm đối chiếu Spec ↔ Plan ↔ Tasks tại `specs/019-l-hoan-thien-ribbon/` (đang chờ duyệt Cổng 3 trước khi triển khai Đợt 1).
+2. ~~Cổng con người Phase H (T086)~~ (đã duyệt 2026-11-23, xem trên). Bản gốc: Mở `build/h-out/gate/CHECKLIST.md` đối chiếu 15 Ribbon + 7 màn hình BI Pro (`build/h-out/gate/bipro/`) với Desktop (`docs/phase-ui-evidence/vm-ui/`), thử 10 lệnh mẫu (SC-004, SC-005), rồi đánh dấu `[x]` T086.
+3. **Git:** đã commit tới `60a888b` (chưa push).
+4. **Định hướng sau đó (tuỳ chọn):** đóng gói `.dmg`, thêm connector mới khi cần.

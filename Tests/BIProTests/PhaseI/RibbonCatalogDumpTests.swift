@@ -39,7 +39,7 @@ struct RibbonCatalogDumpTests {
                           canDrillUp: rng.flag(), canDrillDown: rng.flag(), visualHasData: rng.flag(),
                           isSelectedTableDateTable: rng.flag(), isNumericColumnSelected: rng.flag(), hasActiveDAXQuery: rng.flag(),
                           hasTMDLDocument: rng.flag(), canUngroup: rng.flag(), canMerge: rng.flag(), isRefreshing: rng.flag(),
-                          hasDataPointSelected: rng.flag())
+                          hasDataPointSelected: rng.flag(), hasDrillThroughTargets: rng.flag())
         }
     }
 
@@ -81,13 +81,13 @@ struct RibbonCatalogDumpTests {
         [WorkspaceMode.report, .table, .model, .daxQuery, .tmdl].flatMap { rows(workspace: $0) }
     }
 
-    @Test("Số lượng: 122 mã = 117 nút + 5 container; 40 loại visual; 5 workspace")
+    @Test("Số lượng: 96 mã = 91 nút + 5 container (Phase L Đợt 1); 40 loại visual; 5 workspace")
     func countsAreLocked() {
         let ids = Set(Self.allRows.map(\.id))
         let containers = Set(Self.containerIDs.map(\.rawValue))
-        #expect(RibbonCommandID.allCases.count == 122)
-        #expect(ids.count == 122, "Mã lệnh có mặt trên Ribbon: \(ids.count)")
-        #expect(ids.subtracting(containers).count == 117)
+        #expect(RibbonCommandID.allCases.count == 96)
+        #expect(ids.count == 96, "Mã lệnh có mặt trên Ribbon: \(ids.count)")
+        #expect(ids.subtracting(containers).count == 91)
         #expect(containers.isSubset(of: ids))
         #expect(VisualTypes.supported.count == 40)
         #expect(WorkspaceMode.allCases.count == 5)

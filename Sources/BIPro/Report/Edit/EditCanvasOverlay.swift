@@ -193,7 +193,7 @@ struct EditCanvasOverlay<Content: View>: View {
                 .offset(x: CGFloat(box.x), y: CGFloat(box.y))
                 .allowsHitTesting(false)
         }
-        if selected.count == 1, let visual = selected.first, !editor.isLockedByGroup(visual.id) {
+        if selected.count == 1, let visual = selected.first, !editor.isObjectsLocked, !editor.isLockedByGroup(visual.id) {
             handles(for: visual)
         }
     }
@@ -309,6 +309,7 @@ struct EditCanvasOverlay<Content: View>: View {
 
     /// Tay nắm đổi cỡ (nếu có) tại điểm này của trang: vùng bấm 15 pt màn hình quanh mỗi tay nắm.
     private func handle(at point: CGPoint) -> ResizeHandle? {
+        guard !editor.isObjectsLocked else { return nil }
         let selected = selectedVisuals
         guard selected.count == 1, let visual = selected.first, !editor.isLockedByGroup(visual.id) else { return nil }
         // Khung đã ghi, không phải khung tạm (NB-014): cử chỉ kéo của canvas dò điểm **bắt đầu** kéo, có thể chạy sau khi cử chỉ
@@ -400,6 +401,10 @@ struct EditCanvasOverlay<Content: View>: View {
     private func applyDrag(to point: CGPoint, from start: CGPoint) {
         switch model.drag {
         case .move(let frames, _)?:
+            guard !editor.isObjectsLocked else {
+                editor.lockedReason = LayoutEditor.objectsLockedMessage
+                return
+            }
             let dx = Int((point.x - start.x).rounded()), dy = Int((point.y - start.y).rounded())
             // Chưa kéo đủ ngưỡng 4 pt màn hình (R-02) thì chưa tạo khung tạm.
             guard EditClickPolicy.classify(start: start, end: point, scale: scale) == .drag || !preview.frames.isEmpty else { return }

@@ -6,11 +6,9 @@ ribbon	copy	report/home	covered	code	UI-INS-010	state:Copy rồi Paste bật và
 ribbon	formatPainter	report/home	covered	code	UI-RIB-report-home	state:toggle	
 ribbon	getData	report/home	covered	code	UI-RIB-report-home	opens:menu	
 ribbon	excelWorkbook	report/home	covered	code	UI-RIB-EFF-report	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
-ribbon	oneLakeCatalog	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	
 ribbon	sqlServer	report/home	covered	code	UI-RIB-report-home	opens:menu	
 ribbon	enterData	report/home	covered	code	UI-RIB-EFF-report	dialog:Create Table; Esc đóng	
-ribbon	dataverse	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Microsoft Dataverse	
-ribbon	recentSources	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Recent sources is not yet implemented in BI Pro	
+ribbon	recentSources	report/home	pending	code			
 ribbon	transformData	report/home	covered	code	UI-RIB-report-home	opens:sheet	
 ribbon	refresh	report/home	covered	code	UI-RIB-report-home	opens:menu	
 ribbon	newVisual	report/home	covered	code	UI-RIB-EFF-report	state:thêm một visual rỗng	
@@ -19,19 +17,12 @@ ribbon	moreVisuals	report/home	covered	code	UI-RIB-report-home	opens:popover
 ribbon	newVisualCalculation	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Visual calculations are not yet implemented in BI Pro	
 ribbon	newMeasure	report/home	covered	code	UI-MODEL-014	flow:Home New measure → Table view formula bar	
 ribbon	quickMeasure	report/home	covered	code	UI-RIB-report-home	opens:sheet	
-ribbon	sensitivity	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
-ribbon	publish	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
-ribbon	prepDataForAI	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Prep data for AI (Microsoft Fabric)	
-ribbon	copilot	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Copilot	
 ribbon	newPage	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
 ribbon	newVisual	report/insert	covered	code	UI-RIB-EFF-report	state:thêm một visual rỗng	
 ribbon	moreVisuals	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
 ribbon	keyInfluencers	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Key influencers visual is not yet implemented in BI Pro	
 ribbon	decompositionTree	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Decomposition tree visual is not yet implemented in BI Pro	
 ribbon	narrative	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Narrative visual is not yet implemented in BI Pro	
-ribbon	paginatedReport	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Paginated reports (Power BI Service)	
-ribbon	powerApps	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Power Apps (Microsoft Power Platform)	
-ribbon	powerAutomate	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Power Automate (Microsoft Power Platform)	
 ribbon	textBox	report/insert	covered	code	UI-RIB-report-insert	state:changed	
 ribbon	buttons	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
 ribbon	shapes	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
@@ -44,50 +35,34 @@ ribbon	quickMeasure	report/modeling	covered	code	UI-RIB-report-modeling	opens:sh
 ribbon	newColumn	report/modeling	covered	code	UI-MODEL-011	state:calculated column in Data pane	
 ribbon	newTable	report/modeling	covered	code	UI-MODEL-012	state:calculated table in Data pane	
 ribbon	markAsDateTable	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
-ribbon	changeDetection	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Change detection (DirectQuery automatic page refresh)	
 ribbon	newParameter	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Parameters are not yet implemented in BI Pro	
 ribbon	manageRoles	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	viewAs	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
-ribbon	qnaSetup	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support natural-language Q&A	
-ribbon	language	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Q&A language settings	
-ribbon	linguisticSchema	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Q&A linguistic schemas	
 ribbon	themeGallery6	report/design	covered	code	UI-RIB-report-design	state:toggle	
-ribbon	themeGallery	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Online theme gallery is not yet implemented in BI Pro	
+ribbon	themeGallery	report/design	pending	code			
 container	themeActionsStack	report/design	covered	code	UI-FMT-010	container: các nút con của Themes đã có ca (gallery chủ đề, quét Ribbon)	
-ribbon	customizeTheme	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Customize theme dialog is not yet implemented in BI Pro	
+ribbon	customizeTheme	report/design	pending	code			
 ribbon	downloadTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
 ribbon	importTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
-ribbon	pageSize	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Page size customization from the Ribbon is not yet implemented in BI Pro	
-ribbon	pageBackground	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Page background customization is not yet implemented in BI Pro	
-ribbon	wallpaper	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Wallpaper customization is not yet implemented in BI Pro	
-ribbon	howToCreateTheme	report/design	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external Microsoft documentation	
+ribbon	pageSize	report/design	pending	code			
+ribbon	pageBackground	report/design	pending	code			
+ribbon	wallpaper	report/design	pending	code			
 ribbon	pageView	report/view	covered	code	UI-RIB-report-view	opens:menu	
 ribbon	mobileLayout	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Mobile layout	NB-005
-ribbon	gridlines	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Gridlines display is not yet implemented in BI Pro	NB-005
+ribbon	gridlines	report/view	pending	code			
 ribbon	snapToGrid	report/view	covered	code	UI-RIB-EFF-report	state:bật/tắt trạng thái chọn	
-ribbon	lockObjects	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Lock objects is not yet implemented in BI Pro	
+ribbon	lockObjects	report/view	pending	code			
 ribbon	showFilters	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	showBookmarks	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	showSelection	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	performanceAnalyzer	report/view	covered	code	UI-RIB-report-view	state:toggle	
-ribbon	syncSlicers	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Sync slicers pane is not yet implemented in BI Pro	
-ribbon	pauseVisuals	report/optimize	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Pause visuals is not yet implemented in BI Pro	
+ribbon	syncSlicers	report/view	pending	code			
+ribbon	pauseVisuals	report/optimize	pending	code			
 ribbon	refreshVisuals	report/optimize	covered	manual	UI-RIB-EFF-report	manual:người dùng xem tay 2026-11-26: làm mới visual bình thường	
-ribbon	optimizationPresets	report/optimize	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Optimization presets are not yet implemented in BI Pro	
+ribbon	optimizationPresets	report/optimize	pending	code			
 ribbon	performanceAnalyzer	report/optimize	covered	code	UI-RIB-report-optimize	state:changed	
-ribbon	applyAllSlicers	report/optimize	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Apply all slicers button is not yet implemented in BI Pro	
-ribbon	about	report/help	covered	code	UI-RIB-report-help	opens:popover	
+ribbon	applyAllSlicers	report/optimize	pending	code			
 ribbon	guidedLearning	report/help	covered	manual	UI-RIB-EFF-report	manual:người dùng xem tay 2026-11-26: mở hướng dẫn bình thường	
-ribbon	trainingVideos	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open online training videos	
-ribbon	documentation	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external documentation	
-ribbon	support	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open Microsoft Support	NB-005
-ribbon	powerBIBlog	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external links	
-ribbon	community	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open external community forums	
-ribbon	powerBIForDevelopers	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
-ribbon	submitAnIdea	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't submit online ideas	
-ribbon	externalTools	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Windows External tools integration	
-ribbon	examples	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't download online examples	
-ribbon	consultingServices	report/help	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro works offline and doesn't open consulting services	
 ribbon	editInteractions	report/format	covered	code	UI-RIB-report-format	state:toggle	
 ribbon	applyDrillFiltersTo	report/format	covered	code	UI-DRILL-003	menu:Entire page / Selected visual (visual có phân cấp); Esc đóng	
 ribbon	bringForward	report/format	covered	code	UI-RIB-report-format	opens:menu	
@@ -99,25 +74,20 @@ ribbon	visualTable	report/dataDrill	covered	code	UI-DRILL-001	opens:sheet visual
 ribbon	dataPointTable	report/dataDrill	covered	code	UI-DRILL-002	opens:sheet data point table; Esc	
 ribbon	applyDrillFiltersTo	report/dataDrill	covered	code	UI-DRILL-003	menu:Entire page / Selected visual (visual có phân cấp); Esc đóng	
 container	drillActionsStackLeft	report/dataDrill	covered	code	UI-DRILL-003	container: các nút con đã có ca (Expand next level; Switch to next level vô hiệu có chủ ý)	
-ribbon	switchToNextLevel	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Switch to next level is not yet implemented in BI Pro (use Expand next level)	
+ribbon	switchToNextLevel	report/dataDrill	pending	code			
 ribbon	expandNextLevel	report/dataDrill	covered	code	UI-DRILL-003	state:xuống cấp 2 của phân cấp (Drill up bật)	
 container	drillActionsStackRight	report/dataDrill	covered	code	UI-DRILL-003	container: các nút con đã có ca (Drill up, Drill down)	
 ribbon	drillUp	report/dataDrill	covered	code	UI-DRILL-003	state:về cấp 1 (Drill up tắt)	
 ribbon	drillDown	report/dataDrill	covered	code	UI-DRILL-003	state:bật/tắt chế độ truy sâu	
-ribbon	drillThrough	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Right-click a data point on the visual to drill through	
+ribbon	drillThrough	report/dataDrill	pending	code			
 ribbon	groups	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Data groups / binning is not yet implemented in BI Pro	
 ribbon	findAnomalies	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support AI anomaly detection (Find anomalies)	
-ribbon	paste	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Cell paste is not available in Table view	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-container	clipboardStack	table/home	covered	code	UI-RIB-DIS-table	container: các nút con đã có ca (Cut/Copy/Paste vô hiệu có chủ ý)	
-ribbon	cut	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Cell cut is not available in Table view	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	copy	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Use ⌘C inside the table grid to copy values	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
+ribbon	copy	table/home	pending	code			
 ribbon	getData	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	excelWorkbook	table/home	covered	code	UI-RIB-EFF-table	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
-ribbon	oneLakeCatalog	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	sqlServer	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	enterData	table/home	covered	code	UI-RIB-EFF-table	dialog:Create Table; Esc đóng	
-ribbon	dataverse	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro doesn't support Microsoft Dataverse	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	recentSources	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Recent sources is not yet implemented in BI Pro	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
+ribbon	recentSources	table/home	pending	code			
 ribbon	transformData	table/home	covered	code	UI-RIB-table-home	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	refresh	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	manageRelationships	table/home	covered	code	UI-RIB-EFF-table	dialog:Manage relationships; Esc đóng	
@@ -127,20 +97,6 @@ ribbon	newColumn	table/home	covered	code	UI-TABLE-020	state:mở bản nháp "Co
 ribbon	newTable	table/home	covered	code	UI-TABLE-020	state:mở bản nháp "Table = " trên thanh công thức	
 ribbon	manageRoles	table/home	covered	code	UI-RIB-table-home	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	viewAs	table/home	covered	code	UI-RIB-table-home	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	sensitivity	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	publish	table/home	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	about	table/help	covered	code	UI-RIB-table-help	opens:popover	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	guidedLearning	table/help	covered	code	UI-RIB-table-help	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	trainingVideos	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open online training videos	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	documentation	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open external documentation	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	support	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open Microsoft Support	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	powerBIBlog	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open external links	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	community	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open external community forums	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	powerBIForDevelopers	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	submitAnIdea	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't submit online ideas	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	externalTools	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro doesn't support Windows External tools integration	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	examples	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't download online examples	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	consultingServices	table/help	disabled-by-design	code	UI-RIB-DIS-table	tooltip:BI Pro works offline and doesn't open consulting services	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	tableName	table/tableTools	covered	code	UI-MODEL-061	opens:rename confirmation after typing a name + Enter	
 ribbon	manageRelationships	table/tableTools	covered	code	UI-RIB-table-tableTools	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	newMeasure	table/tableTools	covered	code	UI-TABLE-020	state:mở bản nháp "Measure = " trên thanh công thức	
@@ -156,24 +112,18 @@ ribbon	currencyFormat	table/columnTools	covered	code	UI-TABLE-021	state:$ chọn
 ribbon	percentFormat	table/columnTools	covered	code	UI-TABLE-021	state:% chọn định dạng phần trăm	
 ribbon	thousandsFormat	table/columnTools	covered	code	UI-TABLE-021	state:bật/tắt dấu phân tách hàng nghìn	
 ribbon	decimalFormat	table/columnTools	covered	code	UI-TABLE-021	state:bật/tắt 2 chữ số thập phân	
-ribbon	decimalPlaces	table/columnTools	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Use .00 or Format dropdown to change decimal places	
+ribbon	decimalPlaces	table/columnTools	pending	code			
 ribbon	summarization	table/columnTools	covered	code	UI-RIB-EFF-table	menu:Sum…; Esc đóng	
 ribbon	dataCategory	table/columnTools	covered	code	UI-RIB-EFF-table	menu:Uncategorized…; Esc đóng	
 ribbon	sortByColumn	table/columnTools	covered	code	UI-RIB-table-columnTools	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	dataGroups	table/columnTools	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Data groups are not yet implemented in BI Pro	
 ribbon	manageRelationships	table/columnTools	covered	code	UI-RIB-EFF-table	dialog:Manage relationships; Esc đóng	
 ribbon	newColumn	table/columnTools	covered	code	UI-TABLE-020	state:mở bản nháp "Column = " trên thanh công thức	
-ribbon	paste	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Cell paste is not available in Table view	
-container	clipboardStack	model/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
-ribbon	cut	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Cell cut is not available in Table view	
-ribbon	copy	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Use ⌘C inside the table grid to copy values	
 ribbon	getData	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	excelWorkbook	model/home	covered	code	UI-RIB-EFF-model	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
-ribbon	oneLakeCatalog	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support OneLake catalog (Microsoft Fabric cloud service)	
 ribbon	sqlServer	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	enterData	model/home	covered	code	UI-RIB-EFF-model	dialog:Create Table; Esc đóng	
-ribbon	dataverse	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support Microsoft Dataverse	
-ribbon	recentSources	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Recent sources is not yet implemented in BI Pro	
+ribbon	recentSources	model/home	pending	code			
 ribbon	transformData	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	refresh	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	manageRelationships	model/home	covered	code	UI-RIB-EFF-model	dialog:Manage relationships; Esc đóng	
@@ -184,66 +134,24 @@ ribbon	calculationGroup	model/home	disabled-by-design	code	UI-RIB-DIS-model	tool
 ribbon	newParameter	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Parameters are not yet implemented in BI Pro	
 ribbon	manageRoles	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	viewAs	model/home	covered	code	UI-RIB-model-home	opens:sheet	
-ribbon	qnaSetup	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support natural-language Q&A	
-ribbon	language	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support Q&A language settings	
-ribbon	linguisticSchema	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support Q&A linguistic schemas	
-ribbon	sensitivity	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support Microsoft Purview Sensitivity labels	
-ribbon	publish	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't support publishing to Power BI Service	
-ribbon	about	model/help	covered	code	UI-RIB-model-help	opens:popover	
-ribbon	guidedLearning	model/help	covered	code	UI-RIB-model-help	opens:sheet	
-ribbon	trainingVideos	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open online training videos	
-ribbon	documentation	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open external documentation	
-ribbon	support	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open Microsoft Support	
-ribbon	powerBIBlog	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open external links	
-ribbon	community	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open external community forums	
-ribbon	powerBIForDevelopers	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
-ribbon	submitAnIdea	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't submit online ideas	
-ribbon	externalTools	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro doesn't support Windows External tools integration	
-ribbon	examples	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't download online examples	
-ribbon	consultingServices	model/help	disabled-by-design	code	UI-RIB-DIS-model	tooltip:BI Pro works offline and doesn't open consulting services	
-ribbon	paste	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Cell paste is not available in Table view	
+ribbon	paste	daxQuery/home	pending	code			
 container	clipboardStack	daxQuery/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
-ribbon	cut	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Cell cut is not available in Table view	
-ribbon	copy	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Use ⌘C inside the table grid to copy values	
+ribbon	cut	daxQuery/home	pending	code			
+ribbon	copy	daxQuery/home	pending	code			
 ribbon	daxFormat	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
 ribbon	comment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
 ribbon	uncomment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
-ribbon	find	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Use ⌘F inside the editor to find text	
-ribbon	replace	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Find & replace from the Ribbon is not yet implemented in BI Pro	
-ribbon	commandPalette	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:Use the title bar Search box (⌘K)	
-ribbon	copilot	daxQuery/home	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro doesn't support Copilot	
-ribbon	about	daxQuery/help	covered	code	UI-RIB-daxQuery-help	opens:popover	
-ribbon	guidedLearning	daxQuery/help	covered	code	UI-RIB-daxQuery-help	opens:sheet	
-ribbon	trainingVideos	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open online training videos	
-ribbon	documentation	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open external documentation	
-ribbon	support	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open Microsoft Support	
-ribbon	powerBIBlog	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open external links	
-ribbon	community	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open external community forums	
-ribbon	powerBIForDevelopers	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
-ribbon	submitAnIdea	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't submit online ideas	
-ribbon	externalTools	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro doesn't support Windows External tools integration	
-ribbon	examples	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't download online examples	
-ribbon	consultingServices	daxQuery/help	disabled-by-design	code	UI-RIB-DIS-daxQuery	tooltip:BI Pro works offline and doesn't open consulting services	
-ribbon	paste	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Use ⌘V inside the TMDL editor	
+ribbon	find	daxQuery/home	pending	code			
+ribbon	replace	daxQuery/home	pending	code			
+ribbon	commandPalette	daxQuery/home	pending	code			
+ribbon	paste	tmdl/home	pending	code			
 container	clipboardStack	tmdl/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
-ribbon	cut	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Use ⌘X inside the TMDL editor	
+ribbon	cut	tmdl/home	pending	code			
 ribbon	copy	tmdl/home	covered	code	UI-RIB-EFF-tmdl	state:chép vùng chọn của trình soạn vào clipboard	
-ribbon	tmdlFormat	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Automatic TMDL formatting is not yet implemented in BI Pro	
-ribbon	find	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Use ⌘F inside the editor to find text	
-ribbon	replace	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Find & replace from the Ribbon is not yet implemented in BI Pro	
-ribbon	commandPalette	tmdl/home	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:Use the title bar Search box (⌘K)	
-ribbon	about	tmdl/help	covered	code	UI-RIB-tmdl-help	opens:popover	
-ribbon	guidedLearning	tmdl/help	covered	code	UI-RIB-tmdl-help	opens:sheet	
-ribbon	trainingVideos	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open online training videos	
-ribbon	documentation	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open external documentation	
-ribbon	support	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open Microsoft Support	
-ribbon	powerBIBlog	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open external links	
-ribbon	community	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open external community forums	
-ribbon	powerBIForDevelopers	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open the Microsoft developer portal	
-ribbon	submitAnIdea	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't submit online ideas	
-ribbon	externalTools	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro doesn't support Windows External tools integration	
-ribbon	examples	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't download online examples	
-ribbon	consultingServices	tmdl/help	disabled-by-design	code	UI-RIB-DIS-tmdl	tooltip:BI Pro works offline and doesn't open consulting services	
+ribbon	tmdlFormat	tmdl/home	pending	code			
+ribbon	find	tmdl/home	pending	code			
+ribbon	replace	tmdl/home	pending	code			
+ribbon	commandPalette	tmdl/home	pending	code			
 visual	card	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
 visual	cardVisual	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes(measure, UI-VIS-measure)|changeType:yes|delete+undo	
 visual	multiRowCard	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
@@ -339,6 +247,7 @@ shortcut	cmd+shift+g	Report/Edit/EditCommands.swift	covered	code	UI-KEY-009	stat
 shortcut	cmd+shift+r	Report/Edit/EditCommands.swift	covered	code	UI-KEY-011	state:làm mới chạy, app còn chạy, báo cáo còn	
 shortcut	cmd+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:hoàn tác lần kéo	
 shortcut	cmd+shift+z	Report/Edit/EditCommands.swift	covered	code	UI-KEY-005	state:làm lại lần kéo	
+shortcut	escape	Shell/Ribbon/DesignPopovers.swift	covered	code	UI-L-002	key:Esc closes Design popovers and Theme gallery	
 shortcut	k	Shell/TitleBar.swift	covered	code	UI-KEY-010	state:ô tìm kiếm nhận chữ gõ	
 shortcut	cmd+return	Table/TableWorkspace.swift	covered	code	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
 area	start-screen	app	covered	manual	UI-BOOT-001	state:6 thẻ, 4 bật 2 vô hiệu	

@@ -91,19 +91,19 @@ final class PhaseJHoverTests: BIProTestCase {
         XCTAssertLessThan(difference(before, try pixels(undo)), 40, "Nút bật lại vẫn giữ hiệu ứng hover")
     }
 
-    /// UI-J-052: chế độ tối cũng có hover; nút vô hiệu (Publish) không đổi.
+    /// UI-J-052: chế độ tối cũng có hover; nút vô hiệu (Paste khi chưa sao chép) không đổi.
     func testDarkModeAndDisabled() throws {
         var options = LaunchOptions()
         options.appearance = "dark"
         try openNhom6(options)
         try assertHoverChanges(ribbonButton("enterData"), "nút Enter data (tối)", at: CGVector(dx: 0.2, dy: 0.2))
-        let publish = ribbonButton("publish")
-        XCTAssertTrue(publish.waitUntilExists(Timeouts.ui))
-        XCTAssertFalse(publish.isEnabled, "Publish phải vô hiệu")
+        let paste = ribbonButton("paste")
+        XCTAssertTrue(paste.waitUntilExists(Timeouts.ui))
+        XCTAssertFalse(paste.isEnabled, "Paste phải vô hiệu khi clipboard trống")
         moveAway()
-        let before = try pixels(publish)
-        publish.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).hover()
+        let before = try pixels(paste)
+        paste.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).hover()
         _ = waitFor(0.3) { false }   // trước khi tooltip kịp hiện
-        XCTAssertLessThan(difference(before, try pixels(publish)), 40, "Nút vô hiệu đổi hình khi rê chuột")
+        XCTAssertLessThan(difference(before, try pixels(paste)), 40, "Nút vô hiệu đổi hình khi rê chuột")
     }
 }

@@ -378,7 +378,7 @@ extension ModelMetadata {
             var copy = columns
             copy[index] = Column(
                 id: old.id, tableID: old.tableID, tableName: old.tableName, name: newName, kind: old.kind,
-                dataType: old.dataType, isHidden: patch.isHidden ?? old.isHidden, expression: old.expression,
+                dataType: patch.dataType ?? old.dataType, isHidden: patch.isHidden ?? old.isHidden, expression: old.expression,
                 formatString: patch.formatString.resolved(old.formatString), sortByColumnID: sortID,
                 summarizeBy: patch.summarizeBy ?? old.summarizeBy, dataCategory: patch.dataCategory.resolved(old.dataCategory),
                 displayFolder: patch.displayFolder.resolved(old.displayFolder), isKey: patch.isKey ?? old.isKey,

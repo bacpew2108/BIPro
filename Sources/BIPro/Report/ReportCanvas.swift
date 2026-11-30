@@ -54,7 +54,7 @@ struct ReportPageView: View {
             .onChange(of: scale) { _, value in onScale(value) }
             .overlay(alignment: .top) { lockedBanner }
         }
-        .background(DS.Palette.canvasWell)
+        .background(wallpaperLayer)
         .focusable(isEditing)
         .focused($canvasFocused)
         .focusEffectDisabled()
@@ -179,6 +179,13 @@ struct ReportPageView: View {
             } else {
                 visualsLayer(scale: scale)
             }
+            if isEditing && AppPreferences.shared.showGridlines {
+                CanvasGridlinesOverlay(
+                    pageSize: CGSize(width: page.width, height: page.height),
+                    step: CGFloat(max(8, AppPreferences.shared.gridSize) * 2)
+                )
+                .allowsHitTesting(false)
+            }
         }
         .frame(width: page.width, height: page.height, alignment: .topLeading)
         .clipped()
@@ -189,12 +196,52 @@ struct ReportPageView: View {
         .tileElevation()
     }
 
+    private var wallpaperLayer: some View {
+        let wpColor = workspace.theme.color(page.objects.color("outspace", "color"))
+        let wpOpacity = page.objects.opacity("outspace")
+        let wpImgName = page.objects.raw("outspace", "image")?["image"]?["url"]?["expr"]?["ResourcePackageItem"]?["ItemName"]?.string
+        let wpScaling = page.objects.raw("outspace", "image")?["image"]?["scaling"]?["expr"]?["Literal"]?["Value"]?.string
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) } ?? "Fit"
+        return ZStack {
+            DS.Palette.canvasWell
+            if let wpColor {
+                wpColor.opacity(wpOpacity)
+            }
+            if let wpImgName, let img = workspace.image(named: wpImgName) {
+                pageBackgroundImageView(img, scaling: wpScaling)
+                    .opacity(wpOpacity)
+            }
+        }
+    }
+
     private var pageBackground: some View {
         let color = workspace.theme.color(page.objects.color("background", "color"))
             ?? workspace.theme.background.flatMap(Color.init(hex:)) ?? DS.Palette.documentPaper
-        return Rectangle()
-            .fill(DS.Palette.documentPaper)
-            .overlay(Rectangle().fill(color.opacity(page.objects.opacity("background"))))
+        let opacity = page.objects.opacity("background")
+        let imgName = page.objects.raw("background", "image")?["image"]?["url"]?["expr"]?["ResourcePackageItem"]?["ItemName"]?.string
+        let scaling = page.objects.raw("background", "image")?["image"]?["scaling"]?["expr"]?["Literal"]?["Value"]?.string
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) } ?? "Fit"
+        return ZStack {
+            Rectangle().fill(DS.Palette.documentPaper)
+            Rectangle().fill(color.opacity(opacity))
+            if let imgName, let img = workspace.image(named: imgName) {
+                pageBackgroundImageView(img, scaling: scaling)
+                    .opacity(opacity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pageBackgroundImageView(_ image: NSImage, scaling: String) -> some View {
+        switch scaling {
+        case "Fill":
+            Image(nsImage: image).resizable().scaledToFill()
+        case "Fit":
+            Image(nsImage: image).resizable().scaledToFit()
+        default:
+            Image(nsImage: image).resizable().scaledToFit()
+                .frame(maxWidth: image.size.width, maxHeight: image.size.height)
+        }
     }
 }
 
@@ -328,7 +375,7 @@ struct VisualContentView: View {
         case "shape", "basicShape":
             ShapeVisual(visual: visual, theme: workspace.theme)
         case "actionButton":
-            ActionButtonVisual(workspace: workspace, visual: visual, interaction: interaction, navigate: navigate)
+            ActionButtonVisual(workspace: workspace, page: page, visual: visual, interaction: interaction, navigate: navigate)
         case "pageNavigator":
             PageNavigatorVisual(workspace: workspace, pages: interaction?.visiblePages, currentPage: page.id, navigate: navigate)
         case "bookmarkNavigator":
@@ -431,25 +478,17 @@ struct ShapeVisual: View {
         let lineShow = o.bool("outline", "show") ?? o.bool("line", "show") ?? true
         let line = theme.color(o.color("outline", "lineColor") ?? o.color("line", "lineColor")) ?? theme.dataColor(0)
         let weight = CGFloat(max(1, o.number("outline", "weight") ?? o.number("line", "weight") ?? (kindIsLine(o) ? 2 : 1)))
-        let kind = (o.string("shape", "tileShape") ?? o.string("general", "shapeType") ?? "rectangle").lowercased()
-        let round = CGFloat(o.number("shape", "roundEdge") ?? o.number("line", "roundEdge") ?? (kind.contains("round") ? 10 : 0))
+        let kind = (o.string("shape", "tileShape") ?? o.string("general", "shapeType") ?? "rectangle")
+        let round = CGFloat(o.number("shape", "roundEdge") ?? o.number("line", "roundEdge") ?? (kind.lowercased().contains("round") ? 10 : 0))
         let angle = o.number("rotation", "shapeAngle") ?? 0
+        let shape = ReportGeometryShape(kind: kind, cornerRadius: round)
 
         Group {
-            if kind.contains("oval") || kind.contains("ellipse") {
-                Ellipse().fill(fill).overlay(Ellipse().strokeBorder(lineShow ? line : .clear, lineWidth: weight))
-            } else if kind.contains("line") {
-                GeometryReader { geo in
-                    Path { p in
-                        let midY = geo.size.height / 2
-                        p.move(to: CGPoint(x: 0, y: midY))
-                        p.addLine(to: CGPoint(x: geo.size.width, y: midY))
-                    }
-                    .stroke(lineShow ? line : .clear, lineWidth: weight)
-                }
+            if kind.lowercased().contains("line") {
+                shape.stroke(lineShow ? line : .clear, lineWidth: weight)
             } else {
-                RoundedRectangle(cornerRadius: round).fill(fill)
-                    .overlay(RoundedRectangle(cornerRadius: round).strokeBorder(lineShow ? line : .clear, lineWidth: weight))
+                shape.fill(fill)
+                    .overlay(shape.stroke(lineShow ? line : .clear, lineWidth: weight))
             }
         }
         .rotationEffect(.degrees(angle))
@@ -462,6 +501,7 @@ struct ShapeVisual: View {
 
 struct ActionButtonVisual: View {
     let workspace: Workspace
+    let page: ReportPage
     let visual: ReportVisual
     var interaction: ReportInteraction?
     let navigate: (String) -> Void
@@ -472,23 +512,52 @@ struct ActionButtonVisual: View {
         let fill = (theme.color(o.color("fill", "fillColor")) ?? Color.gray.opacity(0.15))
             .opacity((o.bool("fill", "show") ?? true) ? o.opacity("fill") : 0)
         let outline = theme.color(o.color("outline", "lineColor")) ?? .gray
-        let showOutline = o.bool("outline", "show") ?? false
+        let showOutline = o.bool("outline", "show") ?? true
         let radius = CGFloat(o.number("shape", "roundEdge") ?? 4)
         let label = (o.bool("text", "show") ?? false) ? (o.string("text", "text") ?? "") : ""
+        let iconKind = (o.string("icon", "shapeType") ?? "blank").lowercased()
+        let iconSymbol = Self.symbol(for: iconKind)
+        let fg = theme.color(o.color("text", "fontColor")) ?? theme.foregroundColor
 
         Button(action: performAction) {
-            Text(label)
-                .font(.system(size: ReportUnits.pixels(fromPoints: o.number("text", "fontSize") ?? 10),
-                              weight: (o.bool("text", "bold") ?? false) ? .bold : .regular))
-                .foregroundStyle(theme.color(o.color("text", "fontColor")) ?? theme.foregroundColor)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: radius).fill(fill))
-                .overlay(RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(showOutline ? outline : .clear, lineWidth: CGFloat(o.number("outline", "weight") ?? 1)))
-                .contentShape(Rectangle())
+            HStack(spacing: 5) {
+                if let iconSymbol {
+                    Image(systemName: iconSymbol)
+                        .font(.system(size: ReportUnits.pixels(fromPoints: o.number("text", "fontSize") ?? 12), weight: .medium))
+                        .foregroundStyle(fg)
+                }
+                if !label.isEmpty {
+                    Text(label)
+                        .font(.system(size: ReportUnits.pixels(fromPoints: o.number("text", "fontSize") ?? 10),
+                                      weight: (o.bool("text", "bold") ?? false) ? .bold : .regular))
+                        .foregroundStyle(fg)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: radius).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: radius)
+                .strokeBorder(showOutline ? outline : .clear, lineWidth: CGFloat(o.number("outline", "weight") ?? 1)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain).biHover()
         .help(actionDescription)
+    }
+
+    static func symbol(for shapeType: String) -> String? {
+        switch shapeType.lowercased() {
+        case "rightarrow": "arrow.right"
+        case "leftarrow": "arrow.left"
+        case "reset": "arrow.uturn.left"
+        case "back": "arrow.left.circle"
+        case "information": "info.circle"
+        case "help": "questionmark.circle"
+        case "bookmark": "bookmark"
+        case "applyallslicers": "line.3.horizontal.decrease.circle"
+        case "clearallslicers": "eraser"
+        default: nil
+        }
     }
 
     private var link: (type: String, target: String?) {
@@ -499,17 +568,35 @@ struct ActionButtonVisual: View {
     private var actionDescription: String {
         switch link.type {
         case "PageNavigation": biN("Chuyển trang", "Switch page")
+        case "Back": biN("Quay lại trang trước", "Back to previous page")
+        case "Reset": biN("Đặt lại bộ lọc trang", "Reset page filters")
+        case "ApplyAllSlicers": biN("Áp dụng mọi slicer", "Apply all slicers")
+        case "ClearAllSlicers": biN("Xoá mọi slicer", "Clear all slicers")
         case "Bookmark": workspace.bookmarks.first { $0.id == link.target }?.displayName ?? "Bookmark"
         default: link.type
         }
     }
 
     private func performAction() {
-        guard let target = link.target else { return }
-        if link.type == "PageNavigation" {
-            navigate(target)
-        } else if link.type == "Bookmark", let interaction, let page = interaction.applyAnyBookmark(id: target) {
-            navigate(page)
+        switch link.type {
+        case "PageNavigation":
+            if let target = link.target { navigate(target) }
+        case "Back":
+            if let interaction, let previous = interaction.popPreviousPage(current: page.id) {
+                navigate(previous)
+            }
+        case "Reset":
+            interaction?.resetPageInteractions(on: page)
+        case "ApplyAllSlicers":
+            interaction?.applyAllPendingSlicers(on: page)
+        case "ClearAllSlicers":
+            interaction?.clearAllSlicers(on: page)
+        case "Bookmark":
+            if let target = link.target, let interaction, let targetPage = interaction.applyAnyBookmark(id: target) {
+                navigate(targetPage)
+            }
+        default:
+            break
         }
     }
 }
@@ -667,5 +754,29 @@ private struct PositionedVisual: View {
             .accessibilityHint(hint)
             .axID(AXID.canvasVisual(id))
             .offset(x: frame.map { CGFloat($0.x) } ?? base.minX, y: frame.map { CGFloat($0.y) } ?? base.minY)
+    }
+}
+
+/// Lớp lưới chấm mảnh phủ lên canvas khi bật `Xem ▸ Đường lưới` (không ảnh hưởng PBIX hay xuất PDF/PNG).
+private struct CanvasGridlinesOverlay: View {
+    let pageSize: CGSize
+    let step: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            let s = max(8, step)
+            var path = Path()
+            var y: CGFloat = s
+            while y < size.height {
+                var x: CGFloat = s
+                while x < size.width {
+                    path.addRect(CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5))
+                    x += s
+                }
+                y += s
+            }
+            context.fill(path, with: .color(Color.black.opacity(0.18)))
+        }
+        .frame(width: pageSize.width, height: pageSize.height)
     }
 }

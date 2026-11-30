@@ -39,6 +39,9 @@ struct TitleBar: View {
         .background {
             Button("") { searchFocused = true }.keyboardShortcut("k").hidden()
         }
+        .onChange(of: state.searchFocusRequestToken) { _, _ in
+            searchFocused = true
+        }
     }
 
     @ViewBuilder private var leadingControls: some View {

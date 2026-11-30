@@ -346,11 +346,14 @@ struct VisualQuerySpecReader {
         return out
     }
 
-    /// Đưa spec xuống cấp `depth` của hierarchy (0 = cấp gốc). Chart nhóm theo mọi cấp từ gốc tới `depth` (C1.md §2.2:
-    /// `year, quarter_name, quarter_num`); donut chỉ hiện cấp `depth`, các cấp trên thành bộ lọc drill.
-    static func applyDrill(_ spec: inout VisualQuerySpec, depth: Int) {
+    /// Đưa spec xuống cấp `depth` của hierarchy (0 = cấp gốc).
+    /// - `independentLevel == true` ("Switch to next level"): chỉ hiện cấp `depth` (không ghép cấp cha).
+    /// - `independentLevel == false` ("Expand all down one level"): chart nhóm theo mọi cấp từ gốc tới `depth`; donut/treemap chỉ hiện cấp `depth`.
+    static func applyDrill(_ spec: inout VisualQuerySpec, depth: Int, independentLevel: Bool = false) {
         guard depth > 0, spec.drillLevels.count > depth else { return }
-        if case .donut = spec.shape {
+        if independentLevel {
+            spec.primary = [spec.drillLevels[depth]]
+        } else if case .donut = spec.shape {
             spec.primary = [spec.drillLevels[depth]]
         } else if case .treemap = spec.shape {
             // Desktop: treemap sau drill chỉ vẽ cấp con của điểm đã chọn (cấp trên thành bộ lọc drill).

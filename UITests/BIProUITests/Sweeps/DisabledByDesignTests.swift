@@ -78,6 +78,12 @@ final class DisabledByDesignTests: BIProTestCase {
     func testReport() throws { try check(workspace: "report") }
     func testTable() throws { try check(workspace: "table") }
     func testModel() throws { try check(workspace: "model") }
-    func testDaxQuery() throws { try check(workspace: "daxQuery") }
-    func testTmdl() throws { try check(workspace: "tmdl") }
+    func testDaxQueryHasNoDisabledByDesign() throws {
+        let rows = try Self.rows(workspace: "daxQuery")
+        XCTAssertTrue(rows.isEmpty, "Phase L Đợt 1 đã mở đủ lệnh DAX query view: không còn disabled-by-design")
+    }
+    func testTmdlHasNoDisabledByDesign() throws {
+        let rows = try Self.rows(workspace: "tmdl")
+        XCTAssertTrue(rows.isEmpty, "Phase L Đợt 1 đã mở đủ lệnh TMDL view: không còn disabled-by-design")
+    }
 }

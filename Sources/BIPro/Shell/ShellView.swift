@@ -222,6 +222,14 @@ private struct Wave4SheetsModifier: ViewModifier {
                 ViewAsRoleSheet(state: state) { state.showViewAsRoleSheet = false }
                     .preferredColorScheme(colorScheme)
             }
+            .sheet(isPresented: $state.showThemeGallerySheet) {
+                ThemeGallerySheet(state: state) { state.showThemeGallerySheet = false }
+                    .preferredColorScheme(colorScheme)
+            }
+            .sheet(isPresented: $state.showCustomizeThemeSheet) {
+                CustomizeThemeSheet(state: state) { state.showCustomizeThemeSheet = false }
+                    .preferredColorScheme(colorScheme)
+            }
             .sheet(isPresented: Binding(get: { state.pendingDAXModelUpdates != nil }, set: { if !$0 { state.pendingDAXModelUpdates = nil } })) {
                 if let items = state.pendingDAXModelUpdates {
                     DAXUpdateModelSheet(state: state, items: items) { state.pendingDAXModelUpdates = nil }

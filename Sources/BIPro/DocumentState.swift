@@ -131,6 +131,7 @@ final class DocumentState {
     var pageID: String? {
         didSet {
             if pageID != oldValue {
+                interaction.recordPageVisit(from: oldValue, to: pageID)
                 layout.showPage(pageID)
                 if let name = page?.displayName, oldValue != nil {
                     AccessibilityAnnouncer.announce(trf(.a11yAnnouncementPageChangedFormat, name))
@@ -159,7 +160,8 @@ final class DocumentState {
     var showSelection = false { didSet { if showSelection { filtersCollapsed = true } } }
     var showBookmarks = false { didSet { if showBookmarks { filtersCollapsed = true } } }
     var showPerformanceAnalyzer = false { didSet { if showPerformanceAnalyzer { filtersCollapsed = true } } }
-    var hasSidePane: Bool { showSelection || showBookmarks || showPerformanceAnalyzer }
+    var showSyncSlicers = false { didSet { if showSyncSlicers { filtersCollapsed = true } } }
+    var hasSidePane: Bool { showSelection || showBookmarks || showPerformanceAnalyzer || showSyncSlicers }
     let perf = PerformanceRecorder()
     /// Trạng thái thu gọn pane theo cửa sổ (Phase H / US5, không lưu). Filters thu gọn mặc định như Desktop.
     var filtersCollapsed = true
@@ -232,10 +234,18 @@ final class DocumentState {
     var showManageRolesSheet = false
     var showManageRelationshipsSheet = false
     var showViewAsRoleSheet = false
+    var showThemeGallerySheet = false
+    var showCustomizeThemeSheet = false
     var pendingDAXModelUpdates: [DAXDefinedMeasure]? = nil
     /// Trạng thái đồng bộ nút "Áp dụng thay đổi" trên TMDL Ribbon với `TMDLWorkspace`.
     var tmdlHasPendingChanges = false
     var tmdlApplyRequestToken = 0
+    /// Yêu cầu đặt tiêu điểm vào ô Tìm kiếm / Bảng lệnh (`⌘K`) ở TitleBar (Phase L Đợt 1).
+    var searchFocusRequestToken = 0
+    /// Trạng thái thanh Tìm & Thay thế cho DAX Query và TMDL view (Phase L Đợt 1).
+    let codeFindReplace = CodeFindReplaceState()
+    /// Bản nháp đang sửa của từng tệp TMDL (đường dẫn → nội dung) để Ribbon Cut/Copy/Paste/Format hoạt động thống nhất.
+    var tmdlDrafts: [String: String] = [:]
     /// Cổng sửa mô hình (Phase E); mọi lệnh sửa Table/Model/TMDL View đi qua đây.
     @ObservationIgnored private(set) var modelEditor: ModelEditor!
 
@@ -404,11 +414,20 @@ final class DocumentState {
         return id
     }
 
-    /// Chèn hình khối (`rectangle`, `oval`, `line`) vào trang hiện tại (US4).
+    /// Chèn hình khối (đủ 23 loại hình khối — Phase L Đợt 3) vào trang hiện tại.
     @discardableResult
     func insertShape(_ shapeKind: String) -> String? {
         if let blocker = visualEditingBlocker { layout.noteFieldRefusal(blocker); return nil }
         guard let id = layout.insertVisual(type: "shape", visibleRect: visibleRect, shapeKind: shapeKind) else { return nil }
+        visualID = id
+        return id
+    }
+
+    /// Chèn nút hành động (`actionButton` với preset `blank`, `rightArrow`, `reset`, `back`, `information`, `help`, `bookmark`, `applyAllSlicers`, `clearAllSlicers` — Phase L Đợt 3).
+    @discardableResult
+    func insertActionButton(_ preset: String) -> String? {
+        if let blocker = visualEditingBlocker { layout.noteFieldRefusal(blocker); return nil }
+        guard let id = layout.insertVisual(type: "actionButton", visibleRect: visibleRect, buttonPreset: preset) else { return nil }
         visualID = id
         return id
     }
@@ -504,6 +523,138 @@ final class DocumentState {
 
     func zoomIn() { zoom = min(4, (zoom ?? 1) + 0.1) }
     func zoomOut() { zoom = max(0.25, (zoom ?? 1) - 0.1) }
+
+    // MARK: - Phase L Đợt 1 Helpers (Table Copy, DAX/TMDL Clipboard & Format)
+
+    /// Chép dữ liệu bảng hoặc cột đang chọn ở Table view ra clipboard dạng TSV (tối đa 1.000 dòng).
+    @discardableResult
+    func copyTableSelectionToPasteboard(pasteboard: NSPasteboard = .general) -> Bool {
+        guard let tableName = table,
+              let decoded = try? workspace.table(tableName),
+              !decoded.isEmpty else { return false }
+        let titles = workspace.displayNames(table: tableName, baseNames: decoded.map(\.name))
+        let cols: [(title: String, col: DecodedColumn)]
+        if let selectedCol = column, let idx = titles.firstIndex(of: selectedCol), decoded.indices.contains(idx) {
+            cols = [(titles[idx], decoded[idx])]
+        } else {
+            cols = Array(zip(titles, decoded))
+        }
+        guard !cols.isEmpty else { return false }
+        let rowCount = min(1000, cols.map(\.col.count).max() ?? 0)
+        var lines: [String] = []
+        lines.reserveCapacity(rowCount + 1)
+        lines.append(cols.map(\.title).joined(separator: "\t"))
+        for row in 0..<rowCount {
+            let cells = cols.map { entry -> String in
+                let raw = row < entry.col.count ? entry.col[row].description : ""
+                return raw.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+            }
+            lines.append(cells.joined(separator: "\t"))
+        }
+        pasteboard.clearContents()
+        pasteboard.setString(lines.joined(separator: "\n"), forType: .string)
+        return true
+    }
+
+    /// Nội dung văn bản đang hiển thị của tệp TMDL đang chọn (ưu tiên bản nháp đang sửa).
+    var activeTMDLText: String? {
+        guard let path = tmdlPath else { return nil }
+        if let draft = tmdlDrafts[path] { return draft }
+        return workspace.tmdlDocuments.first(where: { $0.path == path })?.text
+    }
+
+    /// Định dạng mã TMDL của tệp đang mở bằng `TMDLFormatter`.
+    @discardableResult
+    func formatActiveTMDL() -> Bool {
+        guard let path = tmdlPath, let current = activeTMDLText else { return false }
+        let formatted = TMDLFormatter.format(current)
+        tmdlDrafts[path] = formatted
+        tmdlHasPendingChanges = workspace.tmdlDocuments.first(where: { $0.path == path })?.text != formatted
+        return true
+    }
+
+    /// Cắt / Chép / Dán văn bản DAX ở tab hiện hành (tôn trọng `daxEditorSelection` nếu đang chọn đoạn).
+    @discardableResult
+    func daxCopy(pasteboard: NSPasteboard = .general) -> Bool {
+        guard daxQueries.indices.contains(daxSelection) else { return false }
+        let text = daxQueries[daxSelection].text
+        let ns = text as NSString
+        let snippet: String
+        if daxEditorSelection.length > 0,
+           daxEditorSelection.location >= 0,
+           daxEditorSelection.location + daxEditorSelection.length <= ns.length {
+            snippet = ns.substring(with: daxEditorSelection)
+        } else {
+            snippet = text
+        }
+        pasteboard.clearContents()
+        pasteboard.setString(snippet, forType: .string)
+        return true
+    }
+
+    @discardableResult
+    func daxCut(pasteboard: NSPasteboard = .general) -> Bool {
+        guard daxQueries.indices.contains(daxSelection) else { return false }
+        let text = daxQueries[daxSelection].text
+        let ns = text as NSString
+        if daxEditorSelection.length > 0,
+           daxEditorSelection.location >= 0,
+           daxEditorSelection.location + daxEditorSelection.length <= ns.length {
+            let snippet = ns.substring(with: daxEditorSelection)
+            pasteboard.clearContents()
+            pasteboard.setString(snippet, forType: .string)
+            daxQueries[daxSelection].text = ns.replacingCharacters(in: daxEditorSelection, with: "")
+            daxEditorSelection = NSRange(location: daxEditorSelection.location, length: 0)
+        } else {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            daxQueries[daxSelection].text = ""
+            daxEditorSelection = NSRange(location: 0, length: 0)
+        }
+        return true
+    }
+
+    @discardableResult
+    func daxPaste(pasteboard: NSPasteboard = .general) -> Bool {
+        guard daxQueries.indices.contains(daxSelection),
+              let clip = pasteboard.string(forType: .string) else { return false }
+        let text = daxQueries[daxSelection].text
+        let ns = text as NSString
+        if daxEditorSelection.location >= 0,
+           daxEditorSelection.location + daxEditorSelection.length <= ns.length {
+            daxQueries[daxSelection].text = ns.replacingCharacters(in: daxEditorSelection, with: clip)
+            daxEditorSelection = NSRange(location: daxEditorSelection.location + (clip as NSString).length, length: 0)
+        } else {
+            daxQueries[daxSelection].text = text + clip
+        }
+        return true
+    }
+
+    @discardableResult
+    func tmdlCopy(pasteboard: NSPasteboard = .general) -> Bool {
+        guard let text = activeTMDLText else { return false }
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        return true
+    }
+
+    @discardableResult
+    func tmdlCut(pasteboard: NSPasteboard = .general) -> Bool {
+        guard modelEditingBlocker == nil, let path = tmdlPath, let text = activeTMDLText else { return false }
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        tmdlDrafts[path] = ""
+        return true
+    }
+
+    @discardableResult
+    func tmdlPaste(pasteboard: NSPasteboard = .general) -> Bool {
+        guard modelEditingBlocker == nil, let path = tmdlPath,
+              let clip = pasteboard.string(forType: .string) else { return false }
+        let current = activeTMDLText ?? ""
+        tmdlDrafts[path] = current.isEmpty ? clip : current + "\n" + clip
+        return true
+    }
 }
 
 struct DAXQueryTab: Identifiable, Hashable {

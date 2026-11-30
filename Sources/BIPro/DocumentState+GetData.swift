@@ -34,6 +34,19 @@ extension DocumentState {
         }
     }
 
+    /// Mở trực tiếp một nguồn đã lưu từ `Trang chủ ▸ Nguồn gần đây` (Đợt 1 — L1-02).
+    func openRecentSource(_ record: RecentSourceRecord, credentials: CredentialVault = .shared) {
+        guard getDataBlocker == nil, getDataState == nil else { return }
+        let navigator = NavigatorState(credentials: credentials)
+        if record.kind == .postgres {
+            navigator.beginDatabase(.postgres)
+            getDataState = navigator
+        } else {
+            getDataState = navigator
+            Task { await navigator.openSource(kind: record.kind, location: record.location) }
+        }
+    }
+
     func closeGetData() {
         getDataState = nil
     }

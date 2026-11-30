@@ -174,16 +174,17 @@ struct ThemePickerPopover: View {
 
             Divider()
 
-            // Theme gallery (vô hiệu) + Nhập / Xuất .json hiện có
+            // Theme gallery (16+ chủ đề dựng sẵn + Chủ đề của tôi) + Nhập / Xuất .json
             HStack(spacing: 8) {
-                Button {} label: {
+                Button {
+                    isPresented = false
+                    state.showThemeGallerySheet = true
+                } label: {
                     Label(bi("Thư viện chủ đề", "Theme gallery"), systemImage: "square.grid.2x2")
                         .font(.system(size: 12))
                 }
                 .buttonStyle(.plain).biHover()
-                .disabled(true)
-                .opacity(0.45)
-                .help(bi("BI Pro chưa hỗ trợ thư viện chủ đề trực tuyến", "Online theme gallery is not yet implemented in BI Pro"))
+                .help(bi("Mở thư viện chủ đề cục bộ (16+ chủ đề & Chủ đề của tôi)", "Open local theme gallery (16+ built-in & My Themes)"))
 
                 Spacer()
 

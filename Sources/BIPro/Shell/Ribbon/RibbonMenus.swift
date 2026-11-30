@@ -61,18 +61,18 @@ enum RibbonMenus {
         Entry(id: "duplicatePage", vi: "Nhân bản trang", en: "Duplicate page", symbol: "doc.on.doc", enabled: true),
     ]
 
-    // MARK: - Buttons ▾ (dd_buttons.png)
+    // MARK: - Buttons ▾ (dd_buttons.png — Phase L Đợt 3 mở khoá 10/10 nút)
 
     static let buttonsEntries: [Entry] = [
-        Entry(id: "rightArrow", vi: "Mũi tên phải", en: "Right arrow", symbol: "arrow.right", enabled: false, disabledReason: pendingReason),
-        Entry(id: "reset", vi: "Đặt lại", en: "Reset", symbol: "arrow.uturn.left", enabled: false, disabledReason: pendingReason),
-        Entry(id: "back", vi: "Quay lại", en: "Back", symbol: "arrow.left.circle", enabled: false, disabledReason: pendingReason),
-        Entry(id: "information", vi: "Thông tin", en: "Information", symbol: "info.circle", enabled: false, disabledReason: pendingReason),
-        Entry(id: "help", vi: "Trợ giúp", en: "Help", symbol: "questionmark.circle", enabled: false, disabledReason: pendingReason),
-        Entry(id: "bookmark", vi: "Dấu trang", en: "Bookmark", symbol: "bookmark", enabled: false, disabledReason: pendingReason),
+        Entry(id: "rightArrow", vi: "Mũi tên phải", en: "Right arrow", symbol: "arrow.right", enabled: true),
+        Entry(id: "reset", vi: "Đặt lại", en: "Reset", symbol: "arrow.uturn.left", enabled: true),
+        Entry(id: "back", vi: "Quay lại", en: "Back", symbol: "arrow.left.circle", enabled: true),
+        Entry(id: "information", vi: "Thông tin", en: "Information", symbol: "info.circle", enabled: true),
+        Entry(id: "help", vi: "Trợ giúp", en: "Help", symbol: "questionmark.circle", enabled: true),
+        Entry(id: "bookmark", vi: "Dấu trang", en: "Bookmark", symbol: "bookmark", enabled: true),
         Entry(id: "blank", vi: "Trống", en: "Blank", symbol: "rectangle", enabled: true),
-        Entry(id: "applyAllSlicers", vi: "Áp dụng mọi slicer", en: "Apply all slicers", symbol: "line.3.horizontal.decrease.circle", enabled: false, disabledReason: pendingReason),
-        Entry(id: "clearAllSlicers", vi: "Xoá mọi slicer", en: "Clear all slicers", symbol: "eraser", enabled: false, disabledReason: pendingReason),
+        Entry(id: "applyAllSlicers", vi: "Áp dụng mọi slicer", en: "Apply all slicers", symbol: "line.3.horizontal.decrease.circle", enabled: true),
+        Entry(id: "clearAllSlicers", vi: "Xoá mọi slicer", en: "Clear all slicers", symbol: "eraser", enabled: true),
         // [SUY ĐOÁN] Menu con Navigator chưa quan sát trên VM-UI2; gán hai loại navigator hiện có của BI Pro.
         Entry(
             id: "navigator",
@@ -90,7 +90,7 @@ enum RibbonMenus {
         Entry(id: "bookmarkNavigator", vi: "Điều hướng dấu trang", en: "Bookmark navigator", symbol: "bookmark.square", enabled: true, observed: false, note: "[SUY ĐOÁN] Thuộc menu con Navigator."),
     ]
 
-    // MARK: - Shapes ▾ (dd_shapes.png)
+    // MARK: - Shapes ▾ (dd_shapes.png — Phase L Đợt 3 mở khoá đủ 23/23 hình)
 
     static let shapeSections: [ShapeSection] = [
         ShapeSection(
@@ -98,11 +98,11 @@ enum RibbonMenus {
             title: nil,
             items: [
                 Entry(id: "rectangle", vi: "Hình chữ nhật", en: "Rectangle", symbol: "rectangle", enabled: true),
-                Entry(id: "roundedRectangle", vi: "Chữ nhật bo góc", en: "Rounded rectangle", symbol: "rectangle.roundedtop", enabled: false, disabledReason: pendingReason),
-                Entry(id: "snipSingleCorner", vi: "Chữ nhật vát 1 góc", en: "Snip single corner rectangle", symbol: "doc", enabled: false, disabledReason: pendingReason),
-                Entry(id: "snipTopCorners", vi: "Chữ nhật vát 2 góc trên", en: "Snip same side corner rectangle", symbol: "trapezoid.and.line.horizontal", enabled: false, disabledReason: pendingReason),
-                Entry(id: "roundSingleCorner", vi: "Chữ nhật bo 1 góc", en: "Round single corner rectangle", symbol: "rectangle.inset.filled", enabled: false, disabledReason: pendingReason),
-                Entry(id: "roundTopCorners", vi: "Chữ nhật bo 2 góc trên", en: "Round same side corner rectangle", symbol: "rectangle.roundedbottom", enabled: false, disabledReason: pendingReason),
+                Entry(id: "roundedRectangle", vi: "Chữ nhật bo góc", en: "Rounded rectangle", symbol: "rectangle.roundedtop", enabled: true),
+                Entry(id: "snipSingleCorner", vi: "Chữ nhật vát 1 góc", en: "Snip single corner rectangle", symbol: "doc", enabled: true),
+                Entry(id: "snipTopCorners", vi: "Chữ nhật vát 2 góc trên", en: "Snip same side corner rectangle", symbol: "trapezoid.and.line.horizontal", enabled: true),
+                Entry(id: "roundSingleCorner", vi: "Chữ nhật bo 1 góc", en: "Round single corner rectangle", symbol: "rectangle.inset.filled", enabled: true),
+                Entry(id: "roundTopCorners", vi: "Chữ nhật bo 2 góc trên", en: "Round same side corner rectangle", symbol: "rectangle.roundedbottom", enabled: true),
             ]
         ),
         ShapeSection(
@@ -110,16 +110,16 @@ enum RibbonMenus {
             title: Bilingual(vi: "Hình cơ bản", en: "Basic Shapes"),
             items: [
                 Entry(id: "oval", vi: "Hình tròn / Ôvan", en: "Oval", symbol: "circle", enabled: true),
-                Entry(id: "pill", vi: "Viên thuốc", en: "Pill", symbol: "capsule", enabled: false, disabledReason: pendingReason),
-                Entry(id: "triangle", vi: "Tam giác", en: "Isosceles triangle", symbol: "triangle", enabled: false, disabledReason: pendingReason),
-                Entry(id: "rightTriangle", vi: "Tam giác vuông", en: "Right triangle", symbol: "triangleshape", enabled: false, disabledReason: pendingReason),
-                Entry(id: "parallelogram", vi: "Hình bình hành", en: "Parallelogram", symbol: "rhombus", enabled: false, disabledReason: pendingReason),
-                Entry(id: "trapezoid", vi: "Hình thang", en: "Trapezoid", symbol: "trapezoid.and.line.vertical", enabled: false, disabledReason: pendingReason),
-                Entry(id: "pentagon", vi: "Ngũ giác", en: "Pentagon", symbol: "pentagon", enabled: false, disabledReason: pendingReason),
-                Entry(id: "hexagon", vi: "Lục giác", en: "Hexagon", symbol: "hexagon", enabled: false, disabledReason: pendingReason),
-                Entry(id: "octagon", vi: "Bát giác", en: "Octagon", symbol: "octagon", enabled: false, disabledReason: pendingReason),
-                Entry(id: "heart", vi: "Trái tim", en: "Heart", symbol: "heart", enabled: false, disabledReason: pendingReason),
-                Entry(id: "speechBubble", vi: "Bóng thoại", en: "Speech bubble", symbol: "bubble.left", enabled: false, disabledReason: pendingReason),
+                Entry(id: "pill", vi: "Viên thuốc", en: "Pill", symbol: "capsule", enabled: true),
+                Entry(id: "triangle", vi: "Tam giác", en: "Isosceles triangle", symbol: "triangle", enabled: true),
+                Entry(id: "rightTriangle", vi: "Tam giác vuông", en: "Right triangle", symbol: "triangleshape", enabled: true),
+                Entry(id: "parallelogram", vi: "Hình bình hành", en: "Parallelogram", symbol: "rhombus", enabled: true),
+                Entry(id: "trapezoid", vi: "Hình thang", en: "Trapezoid", symbol: "trapezoid.and.line.vertical", enabled: true),
+                Entry(id: "pentagon", vi: "Ngũ giác", en: "Pentagon", symbol: "pentagon", enabled: true),
+                Entry(id: "hexagon", vi: "Lục giác", en: "Hexagon", symbol: "hexagon", enabled: true),
+                Entry(id: "octagon", vi: "Bát giác", en: "Octagon", symbol: "octagon", enabled: true),
+                Entry(id: "heart", vi: "Trái tim", en: "Heart", symbol: "heart", enabled: true),
+                Entry(id: "speechBubble", vi: "Bóng thoại", en: "Speech bubble", symbol: "bubble.left", enabled: true),
                 Entry(id: "line", vi: "Đường thẳng", en: "Line", symbol: "line.diagonal", enabled: true),
             ]
         ),
@@ -127,12 +127,12 @@ enum RibbonMenus {
             id: "blockArrows",
             title: Bilingual(vi: "Mũi tên khối", en: "Block Arrows"),
             items: [
-                Entry(id: "arrowRight", vi: "Mũi tên phải", en: "Right arrow", symbol: "arrow.right", enabled: false, disabledReason: pendingReason),
-                Entry(id: "arrowLeft", vi: "Mũi tên trái", en: "Left arrow", symbol: "arrow.left", enabled: false, disabledReason: pendingReason),
-                Entry(id: "arrowUp", vi: "Mũi tên lên", en: "Up arrow", symbol: "arrow.up", enabled: false, disabledReason: pendingReason),
-                Entry(id: "arrowDown", vi: "Mũi tên xuống", en: "Down arrow", symbol: "arrow.down", enabled: false, disabledReason: pendingReason),
-                Entry(id: "pentagonArrow", vi: "Mũi tên ngũ giác", en: "Pentagon arrow", symbol: "arrowtriangle.right", enabled: false, disabledReason: pendingReason),
-                Entry(id: "chevronArrow", vi: "Mũi tên chữ V", en: "Chevron arrow", symbol: "chevron.right.2", enabled: false, disabledReason: pendingReason),
+                Entry(id: "arrowRight", vi: "Mũi tên phải", en: "Right arrow", symbol: "arrow.right", enabled: true),
+                Entry(id: "arrowLeft", vi: "Mũi tên trái", en: "Left arrow", symbol: "arrow.left", enabled: true),
+                Entry(id: "arrowUp", vi: "Mũi tên lên", en: "Up arrow", symbol: "arrow.up", enabled: true),
+                Entry(id: "arrowDown", vi: "Mũi tên xuống", en: "Down arrow", symbol: "arrow.down", enabled: true),
+                Entry(id: "pentagonArrow", vi: "Mũi tên ngũ giác", en: "Pentagon arrow", symbol: "arrowtriangle.right", enabled: true),
+                Entry(id: "chevronArrow", vi: "Mũi tên chữ V", en: "Chevron arrow", symbol: "chevron.right.2", enabled: true),
             ]
         ),
     ]
@@ -207,12 +207,12 @@ enum RibbonMenus {
     @MainActor
     static func performButton(_ entryID: String, state: DocumentState) {
         switch entryID {
-        case "blank":
-            state.insertVisual("actionButton")
         case "pageNavigator":
             state.insertVisual("pageNavigator")
         case "bookmarkNavigator":
             state.insertVisual("bookmarkNavigator")
+        case "blank", "rightArrow", "reset", "back", "information", "help", "bookmark", "applyAllSlicers", "clearAllSlicers":
+            state.insertActionButton(entryID)
         default:
             break
         }
@@ -220,11 +220,29 @@ enum RibbonMenus {
 
     @MainActor
     static func performShape(_ entryID: String, state: DocumentState) {
-        switch entryID {
-        case "rectangle", "oval", "line":
+        if ShapePathBuilder.allSupportedKinds.contains(entryID) {
             state.insertShape(entryID)
-        default:
-            break
+        }
+    }
+
+    @MainActor
+    static func performOptimizationPreset(_ preset: OptimizationPreset, state: DocumentState) {
+        state.interaction.optimizationPreset = preset
+        switch preset {
+        case .queryReduction:
+            // Chèn nút Apply all slicers nếu trang chưa có để người dùng chủ động áp bộ lọc.
+            if let page = state.page,
+               !page.visuals.contains(where: { $0.type == "actionButton" && $0.containerObjects.string("visualLink", "type") == "ApplyAllSlicers" }),
+               state.canEditLayout && state.editMode {
+                state.insertActionButton("applyAllSlicers")
+            }
+        case .interactivity:
+            if let page = state.page {
+                state.interaction.applyAllPendingSlicers(on: page)
+            }
+            state.interaction.isVisualsPaused = false
+        case .customize:
+            state.showFileOptions = true
         }
     }
 

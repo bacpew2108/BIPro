@@ -127,26 +127,7 @@ extension RibbonCatalog {
                 ]
             ),
 
-            // 4. Page refresh
-            RibbonGroupSpec(
-                id: "pageRefresh",
-                title: Bilingual(vi: "Làm mới trang", en: "Page refresh"),
-                items: [
-                    RibbonItemSpec(
-                        id: .changeDetection,
-                        title: Bilingual(vi: "Phát hiện thay đổi", en: "Change detection"),
-                        symbol: "arrow.triangle.2.circlepath.doc.on.clipboard",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Change detection (DirectQuery tự làm mới trang)",
-                            en: "BI Pro doesn't support Change detection (DirectQuery automatic page refresh)"
-                        ))
-                    ),
-                ]
-            ),
-
-            // 5. Parameters
+            // 4. Parameters (Phase L: đã gỡ Page refresh DirectQuery & Q&A đám mây)
             RibbonGroupSpec(
                 id: "parameters",
                 title: Bilingual(vi: "Tham số", en: "Parameters"),
@@ -198,55 +179,6 @@ extension RibbonCatalog {
                                 en: "File has no data model"
                             )
                         )
-                    ),
-                ]
-            ),
-
-            // 7. Q&A
-            RibbonGroupSpec(
-                id: "qna",
-                title: Bilingual(vi: "Q&A", en: "Q&A"),
-                items: [
-                    RibbonItemSpec(
-                        id: .qnaSetup,
-                        title: Bilingual(vi: "Thiết lập Q&A", en: "Q&A setup"),
-                        symbol: "bubble.left.and.exclamationmark.bubble.right",
-                        tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Q&A ngôn ngữ tự nhiên",
-                            en: "BI Pro doesn't support natural-language Q&A"
-                        ))
-                    ),
-                    RibbonItemSpec(
-                        id: .language,
-                        title: Bilingual(vi: "Ngôn ngữ", en: "Language"),
-                        symbol: "character.book.closed",
-                        tint: .info,
-                        kind: .large,
-                        hasMenu: true,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ chọn ngôn ngữ Q&A",
-                            en: "BI Pro doesn't support Q&A language settings"
-                        )),
-                        // [SUY ĐOÁN] Menu thả xuống Language chưa quan sát trên VM.
-                        observed: false,
-                        note: "[SUY ĐOÁN] Menu thả xuống Language (Q&A) chưa quan sát; nút vô hiệu."
-                    ),
-                    RibbonItemSpec(
-                        id: .linguisticSchema,
-                        title: Bilingual(vi: "Lược đồ ngôn ngữ", en: "Linguistic schema"),
-                        symbol: "textformat.abc",
-                        tint: .neutral,
-                        kind: .large,
-                        hasMenu: true,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ Linguistic schema cho Q&A",
-                            en: "BI Pro doesn't support Q&A linguistic schemas"
-                        )),
-                        // [SUY ĐOÁN] Menu thả xuống Linguistic schema chưa quan sát trên VM.
-                        observed: false,
-                        note: "[SUY ĐOÁN] Menu thả xuống Linguistic schema chưa quan sát; nút vô hiệu."
                     ),
                 ]
             ),

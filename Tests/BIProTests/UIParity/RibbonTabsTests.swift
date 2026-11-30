@@ -40,14 +40,14 @@ struct RibbonTabsTests {
         let workspace = try Workspace(data: Data(contentsOf: url))
         let state = DocumentState(workspace: workspace, fileName: "Test.pbix")
 
-        // Report không chọn visual
+        // Report không chọn visual (Phase L: bỏ tab Help trên Ribbon)
         state.mode = .report
         state.visualID = nil
-        #expect(state.tabs.map(\.rawValue) == ["file", "home", "insert", "modeling", "design", "view", "optimize", "help"])
+        #expect(state.tabs.map(\.rawValue) == ["file", "home", "insert", "modeling", "design", "view", "optimize"])
 
         // Chọn visual -> xuất hiện Format, Data / Drill
         state.visualID = SyntheticReport.a1
-        #expect(state.tabs.map(\.rawValue) == ["file", "home", "insert", "modeling", "design", "view", "optimize", "help", "format", "dataDrill"])
+        #expect(state.tabs.map(\.rawValue) == ["file", "home", "insert", "modeling", "design", "view", "optimize", "format", "dataDrill"])
 
         // Đang xem Format mà bỏ chọn visual -> tự về Home
         state.ribbonTab = .format
@@ -57,13 +57,13 @@ struct RibbonTabsTests {
         // Đang xem Design ở Report mà chuyển sang Table view -> tự về Home
         state.ribbonTab = .design
         state.mode = .table
-        #expect(state.tabs.map(\.rawValue) == ["file", "home", "help", "tableTools", "columnTools"])
+        #expect(state.tabs.map(\.rawValue) == ["file", "home", "tableTools", "columnTools"])
         #expect(state.ribbonTab == .home)
 
         // Chuyển sang Model/DAX/TMDL
         for m in [WorkspaceMode.model, .daxQuery, .tmdl] {
             state.mode = m
-            #expect(state.tabs.map(\.rawValue) == ["file", "home", "help"])
+            #expect(state.tabs.map(\.rawValue) == ["file", "home"])
         }
 
         // Bấm tab File -> đặt showBackstage = true và không giữ ribbonTab ở .file

@@ -45,6 +45,7 @@ public enum PBIRNewVisual {
 
     public static func makeJSON(name: String, type: String, x: Int, y: Int, width: Int, height: Int, z: Int,
                                 schema: String? = nil, shapeKind: String = "rectangle",
+                                buttonPreset: String? = nil,
                                 imageItemName: String? = nil, imageCaption: String? = nil) throws -> Data {
         guard PBIRLayoutPatch.isValidVisualName(name) else { throw WriteError.invalid("visual name must be 20 lowercase hex characters") }
         guard sizes[type] != nil else { throw WriteError.invalid("cannot create a visual of type \(type)") }
@@ -62,7 +63,8 @@ public enum PBIRNewVisual {
             body = #"{"visualType":"shape","objects":{"shape":[{"properties":{"tileShape":{"expr":{"Literal":{"Value":\#(literal)}}}}}],"rotation":[{"properties":{"shapeAngle":{"expr":{"Literal":{"Value":"0L"}}}}}]},"drillFilterOtherVisuals":true}"#
         case "actionButton":
             isInsertButton = true
-            body = #"{"visualType":"actionButton","objects":{"icon":[{"properties":{"shapeType":{"expr":{"Literal":{"Value":"'blank'"}}}},"selector":{"id":"default"}}]},"drillFilterOtherVisuals":true}"#
+            let preset = buttonPreset ?? "blank"
+            body = Self.actionButtonBody(preset: preset, token: token)
         case "pageNavigator", "bookmarkNavigator":
             isInsertButton = true
             body = #"{"visualType":\#(token(type)),"drillFilterOtherVisuals":true}"#
@@ -86,5 +88,45 @@ public enum PBIRNewVisual {
             throw WriteError.verificationFailed("new visual JSON is not valid")
         }
         return data
+    }
+
+    /// Dựng phần `visual` cho 9 preset `actionButton` chuẩn PBIR (Phase L Đợt 3 — REA `visualConfiguration_2.10.0`).
+    private static func actionButtonBody(preset: String, token: (String) -> String) -> String {
+        let iconLiteral = token("'\(preset)'")
+        let linkType: String?
+        let defaultText: String?
+        switch preset {
+        case "back":
+            linkType = "Back"
+            defaultText = nil
+        case "reset":
+            linkType = "Reset"
+            defaultText = nil
+        case "bookmark":
+            linkType = "Bookmark"
+            defaultText = nil
+        case "applyAllSlicers":
+            linkType = "ApplyAllSlicers"
+            defaultText = lt("Áp dụng mọi slicer", "Apply all slicers")
+        case "clearAllSlicers":
+            linkType = "ClearAllSlicers"
+            defaultText = lt("Xoá mọi slicer", "Clear all slicers")
+        default:
+            linkType = nil
+            defaultText = nil
+        }
+        var objectsParts: [String] = [
+            #""icon":[{"properties":{"shapeType":{"expr":{"Literal":{"Value":\#(iconLiteral)}}}},"selector":{"id":"default"}}]"#
+        ]
+        if let text = defaultText {
+            let textLit = token("'\(text.replacingOccurrences(of: "'", with: "''"))'")
+            objectsParts.append(#""text":[{"properties":{"show":{"expr":{"Literal":{"Value":"true"}}},"text":{"expr":{"Literal":{"Value":\#(textLit)}}}},"selector":{"id":"default"}}]"#)
+        }
+        var containerPart = ""
+        if let linkType {
+            let linkLit = token("'\(linkType)'")
+            containerPart = #","visualContainerObjects":{"visualLink":[{"properties":{"show":{"expr":{"Literal":{"Value":"true"}}},"type":{"expr":{"Literal":{"Value":\#(linkLit)}}}}}]}"#
+        }
+        return #"{"visualType":"actionButton","objects":{"# + objectsParts.joined(separator: ",") + "}" + containerPart + #","drillFilterOtherVisuals":true}"#
     }
 }
