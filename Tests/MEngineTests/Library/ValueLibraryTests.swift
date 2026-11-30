@@ -255,7 +255,8 @@ import ColumnStore
     @Test func splitterFunction() async throws {
         #expect(try await eval(#"Splitter.SplitTextByDelimiter(" ")("Bac Trung Nam")"#) == .list([.text("Bac"), .text("Trung"), .text("Nam")]))
         #expect(try await eval(#"Splitter.SplitTextByDelimiter(" ", QuoteStyle.Csv)("""Bac Trung"" Nam")"#) == .list([.text("Bac Trung"), .text("Nam")]))
-        #expect(try await eval(#"Splitter.SplitTextByDelimiter(" ")(null)"#) == .null)
+        // Desktop 2.160 (probe Đợt 2: text/splitCSV & text/splitNone [null] => {}): null trả danh sách rỗng.
+        #expect(try await eval(#"Splitter.SplitTextByDelimiter(" ")(null)"#) == .list([]))
     }
 
     @Test func combinerFunction() async throws {

@@ -2,7 +2,7 @@
 
 ## Core Principles
 
-### I. Quan sát Power BI trước, không dịch ngược
+### I. Quan sát Power BI trước
 
 - Trước khi làm một tính năng, PHẢI quan sát cách Power BI làm (bằng REA hoặc test tay), rồi làm theo.
 Phần quan sát (hành vi, đầu vào/đầu ra) PHẢI được ghi ngắn gọn trước khi viết code.

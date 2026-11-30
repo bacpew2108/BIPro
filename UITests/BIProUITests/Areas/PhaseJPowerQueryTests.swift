@@ -1,8 +1,8 @@
 import XCTest
 
-/// Phase J, US2 (`specs/018-j-chinh-giao-dien`): Power Query Editor chiếm ~97% cửa sổ, Ribbon 6 tab như Power BI và hiện hết nút, nút chưa làm
+/// Phase J, US2 (`specs/018-j-chinh-giao-dien`): Power Query Editor chiếm ~97% cửa sổ, Ribbon 5 tab (đã bỏ Help ở Phase K) và hiện hết nút, nút chưa làm
 /// xám kèm tooltip, khung Queries / Query Settings / thanh công thức / thanh trạng thái.
-/// Mã ca (khớp cột `test` của sổ phủ): UI-J-010 (cỡ cửa sổ), UI-J-011 (6 tab đủ nút), UI-J-012 (nút vô hiệu), UI-J-013 (khung).
+/// Mã ca (khớp cột `test` của sổ phủ): UI-J-010 (cỡ cửa sổ), UI-J-011 (5 tab đủ nút), UI-J-012 (nút vô hiệu), UI-J-013 (khung).
 final class PhaseJPowerQueryTests: BIProTestCase {
     private struct Row { let id: String, tab: String, enabled: Bool, reason: String }
 
@@ -13,7 +13,6 @@ final class PhaseJPowerQueryTests: BIProTestCase {
         ("addColumn", ["General", "From Number", "From Date & Time"]),
         ("view", ["Layout", "Data Preview", "Parameters", "Columns", "Advanced", "Dependencies"]),
         ("tools", ["Step Diagnostics", "Session Diagnostics", "Diagnostic Options"]),
-        ("help", ["Help", "Community"]),
     ]
 
     /// Mục `pqribbon` của sổ phủ (danh sách nút sinh từ catalog của app).
@@ -96,10 +95,10 @@ final class PhaseJPowerQueryTests: BIProTestCase {
         try checkSizeAndItems("fullscreen")
     }
 
-    /// UI-J-011: sáu tab, mỗi tab đủ nhãn nhóm và đủ nút theo sổ, nút nào cũng nằm trọn trong cửa sổ Power Query (không cuộn).
+    /// UI-J-011: năm tab, mỗi tab đủ nhãn nhóm và đủ nút theo sổ, nút nào cũng nằm trọn trong cửa sổ Power Query (không cuộn).
     func testSixTabsShowGroupsAndItems() throws {
         let rows = try Self.ledger()
-        XCTAssertGreaterThan(rows.count, 90, "Sổ phủ thiếu mục pqribbon")
+        XCTAssertGreaterThan(rows.count, 85, "Sổ phủ thiếu mục pqribbon")
         try openEditor()
         for (tab, names) in Self.groups {
             selectTab(tab)
@@ -120,10 +119,10 @@ final class PhaseJPowerQueryTests: BIProTestCase {
         }
     }
 
-    /// UI-J-012: mọi nút chưa làm đều xám; tooltip nêu đúng lý do (mỗi lý do kiểm tooltip ở một nút đại diện mỗi tab).
+    /// UI-J-012: mọi nút chưa làm đều xám; tooltip nêu đúng lý do (sau Phase K chỉ còn 2 nút R/Python).
     func testDisabledItemsHaveTooltips() throws {
         let rows = try Self.ledger().filter { !$0.enabled }
-        XCTAssertGreaterThan(rows.count, 40)
+        XCTAssertEqual(rows.count, 2, "Sau Phase K chỉ còn đúng 2 nút vô hiệu (Run R script, Run Python script)")
         try openEditor()
         var checked = Set<String>()
         for (tab, _) in Self.groups {

@@ -13,7 +13,7 @@ import Foundation
 
 public enum JoinGroupLibrary {
     public static let functions: [MFunction] = [
-        combine, join, nestedJoin, expandTableColumn, group, pivot, unpivot, unpivotOtherColumns, toRows,
+        combine, join, nestedJoin, fuzzyJoin, fuzzyNestedJoin, expandTableColumn, group, pivot, unpivot, unpivotOtherColumns, toRows,
     ]
 
     // MARK: - Trợ giúp
@@ -352,13 +352,23 @@ public enum JoinGroupLibrary {
             columns.append(groups.map { MTables.cell(table, row: $0[0], column: c) })
         }
         let subTables = try groups.map { MValue.table(try TableRowsHelper.sliceRows(table: table, rowIndices: $0)) }
+        var nested: [Int: [TableData]] = [:]
         for aggregate in aggregates {
-            names.append(aggregate.name); types.append(aggregate.type)
-            columns.append(try subTables.map { sub in
+            let colIdx = names.count
+            names.append(aggregate.name)
+            let results: [MValue] = try subTables.map { sub in
                 do { return try aggregate.function.call([sub]) } catch let error as MError { return .error(error) }
-            })
+            }
+            if !results.isEmpty, results.allSatisfy({ if case .table = $0 { return true } else { return false } }) {
+                nested[colIdx] = results.compactMap { if case .table(let t) = $0 { t } else { nil } }
+                types.append(MType(.text, isNullable: true))
+                columns.append(Array(repeating: .null, count: results.count))
+            } else {
+                types.append(aggregate.type)
+                columns.append(results)
+            }
         }
-        return .table(try assemble(names: names, types: types, columns: columns))
+        return .table(try assemble(names: names, types: types, columns: columns, nested: nested))
     }
 
     // MARK: - Table.Pivot, Unpivot

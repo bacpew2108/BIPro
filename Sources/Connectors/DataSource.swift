@@ -4,7 +4,7 @@
 import ColumnStore
 
 public enum SourceKind: String, Sendable, CaseIterable {
-    case csv, excel, json, sqlite, parquet, postgres
+    case csv, excel, json, sqlite, parquet, postgres, folder
 }
 
 public enum SourceItemKind: String, Sendable {

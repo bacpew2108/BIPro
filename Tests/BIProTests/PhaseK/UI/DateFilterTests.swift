@@ -177,11 +177,11 @@ import Testing
         var context = QueryRibbonContext(selectedColumns: ["I", "N"], columnTypes: ["I": .integer, "N": .double, "S": .string],
                                          allColumns: ["I", "N", "S"])
         let items = GridContextMenuCatalog.headerMenu(clickedColumn: "I", context: context)
-        // Desktop: Merge Columns, Sum, Product | Group By. Merge Columns thuộc đợt 2 nên chưa có trong BI Pro.
+        // Desktop: | Merge Columns, Sum, Product | Group By (Merge Columns đã hoàn thiện ở Đợt 2).
         let ids = items.map(\.id)
         let transform = try #require(ids.firstIndex(of: "transform"))
-        #expect(Array(ids[(transform + 1)...(transform + 3)]) == ["sum", "product", "groupBy"])
-        #expect(items.filter { ["sum", "product", "groupBy"].contains($0.id) }.map(\.separatorBefore) == [true, false, true])
+        #expect(Array(ids[(transform + 1)...(transform + 4)]) == ["mergeColumns", "sum", "product", "groupBy"])
+        #expect(items.filter { ["mergeColumns", "sum", "product", "groupBy"].contains($0.id) }.map(\.separatorBefore) == [true, false, false, true])
         let expected = [
             "sum": #"Table.AddColumn(Source, "Addition", each List.Sum({[I], [N]}), type number)"#,
             "product": #"Table.AddColumn(Source, "Multiplication", each List.Product({[I], [N]}), type number)"#,

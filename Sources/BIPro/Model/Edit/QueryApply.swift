@@ -9,16 +9,26 @@ import MEngine
 import PBIXKit
 
 extension QueryEditorState {
-    /// Có truy vấn nào cần đưa vào mô hình không (nút "Close & Apply" sáng, hộp "Pending changes").
+    /// Có truy vấn hoặc tham số nào cần đưa vào mô hình không (nút "Close & Apply" sáng, hộp "Pending changes").
     var hasUnappliedQueries: Bool {
-        queries.contains { query in
+        if !deletedLoadedTables.isEmpty || !deletedSavedQueries.isEmpty || !deletedSavedParameters.isEmpty || queryMetadataDirty {
+            return true
+        }
+        if parameters.contains(where: { param in
+            guard let entry = parameterEntries[param.id] else { return true }
+            return entry.isModified || entry.savedName != param.name || entry.originalDescription != param.description
+        }) {
+            return true
+        }
+        return queries.contains { query in
             query.enableLoad ? (query.isModified || query.savedQueryName != nil) : (query.loadedTableName != nil || query.isModified)
         }
     }
 
     /// Áp dụng mọi truy vấn vào mô hình. Trả lý do (tiếng Việt) khi bị từ chối hoặc có truy vấn lỗi (không đổi gì), `nil` khi xong.
     @MainActor
-    func closeAndApply(to editor: ModelEditor, existingTableNames: Set<String>) async -> String? {
+    func closeAndApply(to editor: ModelEditor, existingTableNames: Set<String>,
+                       cascadeRenameTable: ((_ oldName: String, _ newName: String) -> String?)? = nil) async -> String? {
         let pendingQueries = queries
         let parameters = parameterNames
         let reserved = Set(parameters.map { $0.lowercased() })
@@ -35,13 +45,35 @@ extension QueryEditorState {
         }
         var taken = existingTableNames
         for query in pendingQueries { if let name = query.loadedTableName { taken.remove(name) } }
+        for dropped in deletedLoadedTables { taken.remove(dropped) }
         taken.formUnion(parameters)
         var loadedTables: [LoadedTable] = []
         var drops: [ModelEdit] = []
+        var renames: [(old: String, new: String)] = []
         var queryEdits: [ModelEdit] = []
         var updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)] = [:]
         var results: [UUID: TableData] = [:]
         let replayed = queriesWithChangedDependencies()
+
+        for droppedTable in deletedLoadedTables {
+            drops.append(.dropTable(name: droppedTable))
+        }
+        for droppedQuery in deletedSavedQueries {
+            drops.append(.dropQuery(name: droppedQuery))
+        }
+        for droppedParam in deletedSavedParameters {
+            drops.append(.dropQuery(name: droppedParam))
+        }
+        // Tham số thêm mới / sửa / đổi tên (K6-01): tham số chưa sửa không phát `setQuery` để giữ nguyên byte trong PBIX.
+        for param in self.parameters {
+            guard let entry = parameterEntries[param.id] else { continue }
+            if let oldSaved = entry.savedName, oldSaved != param.name {
+                drops.append(.dropQuery(name: oldSaved))
+                queryEdits.append(.setQuery(name: param.name, expression: entry.currentSource))
+            } else if entry.savedName == nil || entry.isModified {
+                queryEdits.append(.setQuery(name: param.name, expression: entry.currentSource))
+            }
+        }
 
         for query in pendingQueries {
             // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại hoặc đổi tên (tắt nạp thì ghi lại bên dưới).
@@ -54,23 +86,134 @@ extension QueryEditorState {
                 }
                 continue
             }
-            guard query.isModified || query.savedQueryName != nil || replayed.contains(query.name) else { continue }
+            // Đổi tên truy vấn đã nạp (Phase K1-01): đổi tên bảng bằng Cascade Rename khi chỉ đổi tên hoặc trước khi thay dữ liệu.
+            let renamedFrom: String?
+            if let oldLoaded = query.loadedTableName, oldLoaded != query.name {
+                renamedFrom = oldLoaded
+                renames.append((old: oldLoaded, new: query.name))
+            } else {
+                renamedFrom = nil
+            }
+            let needsDataEval = query.appliedSource != query.source || query.dataChanged || query.savedQueryName != nil || replayed.contains(query.name)
+            if !needsDataEval {
+                if renamedFrom != nil {
+                    updates[query.id] = (query.name, query.source, nil)
+                }
+                continue
+            }
             let data: TableData
-            do { data = try await evaluateFull(query, replaying: replayed) } catch { return applyError(error, query: query) }
-            let name = query.loadedTableName ?? TableNaming.uniqueName(query.name, taken: taken)
-            taken.insert(name)
-            loadedTables.append(LoadedTable(name: name, queryName: query.name, data: data,
+            let applyClock = ContinuousClock()
+            let applyStart = applyClock.now
+            do {
+                data = try await evaluateFull(query, replaying: replayed)
+                if isRecordingDiagnostics && diagnosticsOptions.includeApply {
+                    let stepLabel = query.steps.last?.name ?? "Apply"
+                    recordedDiagnosticRows.append(QueryDiagnosticRow(
+                        queryID: query.id, queryName: query.name, stepName: "\(stepLabel) (Apply)",
+                        duration: applyClock.now - applyStart, rowCount: data.rowCount, errorMessage: nil
+                    ))
+                }
+            } catch {
+                if isRecordingDiagnostics && diagnosticsOptions.includeApply {
+                    let stepLabel = query.steps.last?.name ?? "Apply"
+                    recordedDiagnosticRows.append(QueryDiagnosticRow(
+                        queryID: query.id, queryName: query.name, stepName: "\(stepLabel) (Apply)",
+                        duration: applyClock.now - applyStart, rowCount: nil, errorMessage: applyError(error, query: query)
+                    ))
+                }
+                return applyError(error, query: query)
+            }
+            let targetName: String
+            if let oldLoaded = query.loadedTableName {
+                targetName = renamedFrom != nil ? query.name : oldLoaded
+            } else {
+                targetName = TableNaming.uniqueName(query.name, taken: taken)
+            }
+            taken.insert(targetName)
+            loadedTables.append(LoadedTable(name: targetName, queryName: query.name, data: data,
                                             status: query.loadedTableName == nil ? .new : .replaced, queryText: query.source))
-            updates[query.id] = (name, query.source, nil)
+            updates[query.id] = (targetName, query.source, nil)
             results[query.id] = data
         }
         guard queries == pendingQueries, !Task.isCancelled else {
             return biN("Bản nháp đã thay đổi hoặc Apply đã bị huỷ.", "The draft changed or Apply was cancelled.")
         }
-        let edits = drops + TableLoader.edits(for: loadedTables) + queryEdits
-        if let reason = editor.apply(edits) { return reason }
+
+        // Thực hiện Cascade Rename cho các bảng đã đổi tên trước khi thay dữ liệu / đồng bộ metadata.
+        var tableRenameEdits: [ModelEdit] = []
+        for pair in renames {
+            if let cascadeRenameTable {
+                if let reason = cascadeRenameTable(pair.old, pair.new) { return reason }
+            } else {
+                tableRenameEdits.append(.updateTable(name: pair.old, patch: TablePatch(name: pair.new)))
+            }
+        }
+
+        var metadataSyncEdits: [ModelEdit] = []
+        if queryMetadataDirty || !renames.isEmpty || !deletedLoadedTables.isEmpty || !deletedSavedQueries.isEmpty || !loadedTables.isEmpty || !queryEdits.isEmpty {
+            if let sync = buildQueryMetadataSync(using: pendingQueries, updates: updates) {
+                metadataSyncEdits.append(.syncQueryMetadata(sync))
+            }
+        }
+
+        let edits = drops + tableRenameEdits + TableLoader.edits(for: loadedTables) + queryEdits + metadataSyncEdits
+        if !edits.isEmpty, let reason = editor.apply(edits) { return reason }
         markApplied(updates, results: results)
         return nil
+    }
+
+    private func buildQueryMetadataSync(using pendingQueries: [QueryModel],
+                                        updates: [UUID: (tableName: String?, source: String, savedQueryName: String?)]) -> ModelEdit.QueryMetadataSync? {
+        guard queryMetadataDirty || !queryGroups.isEmpty
+                || pendingQueries.contains(where: { !$0.queryDescription.isEmpty || !$0.includeInRefresh })
+                || parameters.contains(where: { !$0.description.isEmpty }) else {
+            return nil
+        }
+        let folderByGroupID = groupFolderPaths()
+        let groupDefs: [ModelMetadata.QueryGroupDefinition] = queryGroups.enumerated().compactMap { offset, group in
+            guard let folder = folderByGroupID[group.id] else { return nil }
+            return ModelMetadata.QueryGroupDefinition(
+                folder: folder,
+                description: group.description.isEmpty ? nil : group.description,
+                order: offset
+            )
+        }
+        var qgFolders: [String: String] = [:]
+        var tableDescs: [String: String] = [:]
+        var exprDescs: [String: String] = [:]
+        var excluded: Set<String> = []
+        var order: [String] = []
+        for query in pendingQueries {
+            let effectiveName = updates[query.id]?.tableName ?? query.loadedTableName ?? query.name
+            let finalName = query.enableLoad ? effectiveName : query.name
+            order.append(finalName)
+            if let gid = query.groupID, let folder = folderByGroupID[gid] {
+                qgFolders[finalName] = folder
+            }
+            if query.enableLoad {
+                tableDescs[finalName] = query.queryDescription
+                if !query.includeInRefresh { excluded.insert(finalName) }
+            } else {
+                exprDescs[finalName] = query.queryDescription
+            }
+        }
+        // Ghi mô tả tham số và giữ tên tham số trong PBI_QueryOrder.
+        for param in parameters {
+            if !param.description.isEmpty || (parameterEntries[param.id]?.originalDescription != param.description) {
+                exprDescs[param.name] = param.description
+            }
+            if !order.contains(param.name) {
+                order.append(param.name)
+            }
+        }
+        return ModelEdit.QueryMetadataSync(
+            groups: groupDefs,
+            queryGroupFolders: qgFolders,
+            tableDescriptions: tableDescs,
+            expressionDescriptions: exprDescs,
+            excludedFromRefresh: excluded,
+            queryOrder: order
+        )
     }
 
     private func applyError(_ error: Error, query: QueryModel) -> String {

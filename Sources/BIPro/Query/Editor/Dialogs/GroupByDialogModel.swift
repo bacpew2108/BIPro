@@ -7,7 +7,7 @@ extension GroupOperation {
         switch self {
         case .sum, .average, .median, .min, .max:
             return true
-        case .countRows, .countDistinctRows:
+        case .countRows, .countDistinctRows, .allRows:
             return false
         }
     }
@@ -21,6 +21,7 @@ extension GroupOperation {
         case .median: return biN("Trung vị", "Median")
         case .min: return biN("Nhỏ nhất", "Minimum")
         case .max: return biN("Lớn nhất", "Maximum")
+        case .allRows: return biN("Tất cả các dòng", "All rows")
         }
     }
 }
@@ -124,14 +125,14 @@ public struct GroupByDialogModel: Sendable, Equatable {
         aggregates.remove(at: index)
     }
 
-    /// Lọc các cột hợp lệ cho một phép tính: cột số cho Tổng/TB/Trung vị, mọi cột cho Min/Max, rỗng cho Đếm dòng.
+    /// Lọc các cột hợp lệ cho một phép tính: cột số cho Tổng/TB/Trung vị, mọi cột cho Min/Max, rỗng cho Đếm dòng / Tất cả các dòng.
     public func validColumns(for operation: GroupOperation) -> [QueryColumnInfo] {
         switch operation {
         case .sum, .average, .median:
             return allColumns.filter { isNumeric($0.type) }
         case .min, .max:
             return allColumns
-        case .countRows, .countDistinctRows:
+        case .countRows, .countDistinctRows, .allRows:
             return []
         }
     }
@@ -175,18 +176,33 @@ public struct GroupByDialogModel: Sendable, Equatable {
 
     public func command() -> StepCommand? {
         guard isValid else { return nil }
+        let schemaFields = allColumns.map { col -> MTypeFieldExpr in
+            let prim: String = switch col.type {
+            case .integer, .double, .currency: "number"
+            case .boolean: "logical"
+            case .dateTime: "datetime"
+            case .string: "text"
+            }
+            return MTypeFieldExpr(name: col.name, type: .nullable(.primitive(prim)))
+        }
+        func resolvedOp(_ op: GroupOperation) -> GroupOperation {
+            if case .allRows(let cols) = op {
+                return .allRows(sourceColumns: cols.isEmpty ? schemaFields : cols)
+            }
+            return op
+        }
         switch mode {
         case .basic:
             let trimmed = basicNewColumnName.trimmingCharacters(in: .whitespacesAndNewlines)
             let col = basicOperation.needsColumn ? basicColumn : nil
-            let agg = GroupAggregate(name: trimmed, operation: basicOperation, column: col)
+            let agg = GroupAggregate(name: trimmed, operation: resolvedOp(basicOperation), column: col)
             return .groupBy(keys: [basicKey], aggregates: [agg])
 
         case .advanced:
             let aggs = aggregates.map {
                 let trimmed = $0.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 let col = $0.operation.needsColumn ? $0.column : nil
-                return GroupAggregate(name: trimmed, operation: $0.operation, column: col)
+                return GroupAggregate(name: trimmed, operation: resolvedOp($0.operation), column: col)
             }
             return .groupBy(keys: keys, aggregates: aggs)
         }

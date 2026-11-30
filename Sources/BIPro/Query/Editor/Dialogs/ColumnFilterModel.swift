@@ -405,6 +405,7 @@ final class ColumnFilterModel {
         case .duration: 6
         case .dateTimeZone: 7
         case .text: 8
+        case .parameter: 9
         }
     }
 
@@ -536,6 +537,7 @@ final class ColumnFilterModel {
         case .time(let d): return "time:\(d.bitPattern)"
         case .duration(let d): return "duration:\(d.bitPattern)"
         case .dateTimeZone(let d, let offset): return "zone:\(d.bitPattern):\(offset)"
+        case .parameter(let name): return "param:\(name)"
         }
     }
 }

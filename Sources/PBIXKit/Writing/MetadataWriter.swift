@@ -485,7 +485,8 @@ public struct MetadataWriter {
                     VALUES (?, 1, ?, NULL, 0, ?, ?, 0, 0, NULL, ?, NULL, NULL, 0)
                     """, [.int(id), .text(name), .text(expression), .int(now), .text(UUID().uuidString.lowercased())])
                 var next = id + 1
-                for (key, value) in [("PBI_NavigationStepName", "Navigation"), ("PBI_ResultType", "Table")] {
+                let resultType = Self.inferredExpressionResultType(expression)
+                for (key, value) in [("PBI_NavigationStepName", "Navigation"), ("PBI_ResultType", resultType)] {
                     try db.run("INSERT INTO Annotation (ID, ObjectID, ObjectType, Name, Value, ModifiedTime) VALUES (?, ?, 41, ?, ?, ?)",
                                [.int(next), .int(id), .text(key), .text(value), .int(now)])
                     next += 1
@@ -513,7 +514,146 @@ public struct MetadataWriter {
         }
     }
 
-    /// Đặt chú thích của mô hình (`Annotation`, ObjectType 1, ObjectID 1): sửa giá trị nếu đã có, không thì thêm dòng mới với ID `MAXID + 1`.
+    private static func inferredExpressionResultType(_ expression: String) -> String {
+        if expression.contains("IsParameterQuery") {
+            let mapping: [(String, String)] = [
+                ("\"Text\"", "Text"),
+                ("\"Number\"", "Number"),
+                ("\"Decimal Number\"", "Number"),
+                ("\"Binary\"", "Binary"),
+                ("\"Date\"", "Date"),
+                ("\"DateTime\"", "DateTime"),
+                ("\"DateTimeZone\"", "DateTimeZone"),
+                ("\"Time\"", "Time"),
+                ("\"Duration\"", "Duration"),
+                ("\"Logical\"", "Logical"),
+                ("\"Any\"", "Any"),
+            ]
+            for (token, pbiType) in mapping where expression.contains("Type=\(token)") || expression.contains("Type = \(token)") {
+                return pbiType
+            }
+            return "Any"
+        }
+        return looksLikeFunctionExpression(expression) ? "Function" : "Table"
+    }
+
+    private static func looksLikeFunctionExpression(_ expression: String) -> Bool {
+        let trimmed = expression.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("("), trimmed.contains("=>") { return true }
+        if trimmed.hasPrefix("let"), trimmed.contains("=>") {
+            // `let Source = (...) => ... in Source`
+            if let eqRange = trimmed.range(of: "=") {
+                let afterEq = trimmed[eqRange.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+                return afterEq.hasPrefix("(")
+            }
+        }
+        return false
+    }
+
+    /// Đồng bộ bảng `QueryGroup` (+ chú thích `PBI_QueryGroupOrder`, ObjectType 42), `Partition.QueryGroupID`,
+    /// `Expression.QueryGroupID`, mô tả bảng/biểu thức, `Table.ExcludeFromModelRefresh` và `PBI_QueryOrder`.
+    public mutating func syncQueryMetadata(_ sync: ModelEdit.QueryMetadataSync) throws {
+        try transaction { db, now in
+            var folderToID: [String: Int64] = [:]
+            if db.tableExists("QueryGroup") {
+                let modelID = try db.int("SELECT ID FROM Model ORDER BY ID LIMIT 1") ?? 1
+                let existingRows = (try? db.idTextPairs("SELECT ID, Folder FROM [QueryGroup] ORDER BY ID")) ?? []
+                var existingByFolder: [String: Int64] = [:]
+                for (gid, folder) in existingRows where !folder.isEmpty {
+                    existingByFolder[folder] = gid
+                }
+                let desiredFolders = Set(sync.groups.map(\.folder))
+                // Xoá nhóm không còn tồn tại cùng chú thích ObjectType 51 (QueryGroup) của nó.
+                for (folder, gid) in existingByFolder where !desiredFolders.contains(folder) {
+                    if db.tableExists("Annotation") {
+                        try db.run("DELETE FROM Annotation WHERE ObjectType = 51 AND ObjectID = ?", [.int(gid)])
+                    }
+                    try db.run("DELETE FROM [QueryGroup] WHERE ID = ?", [.int(gid)])
+                }
+                var maxID = Int64(max(try db.storedMaxID(), try db.actualMaxID()))
+                for (index, group) in sync.groups.enumerated() {
+                    let gid: Int64
+                    let descVal: MetadataDatabase.Value = (group.description?.isEmpty == false) ? .text(group.description!) : .null
+                    if let existingID = existingByFolder[group.folder] {
+                        gid = existingID
+                        try db.run("UPDATE [QueryGroup] SET Description = ? WHERE ID = ?", [descVal, .int(gid)])
+                    } else {
+                        maxID += 1
+                        gid = maxID
+                        try db.run("INSERT INTO [QueryGroup] (ID, ModelID, Folder, Description) VALUES (?, ?, ?, ?)",
+                                   [.int(gid), .int(modelID), .text(group.folder), descVal])
+                    }
+                    folderToID[group.folder] = gid
+                    if db.tableExists("Annotation") {
+                        let orderStr = String(group.order >= 0 ? group.order : index)
+                        if (try db.int("SELECT COUNT(*) FROM Annotation WHERE ObjectType = 51 AND ObjectID = ? AND Name = 'PBI_QueryGroupOrder'", [.int(gid)]) ?? 0) > 0 {
+                            try db.run("UPDATE Annotation SET Value = ?, ModifiedTime = ? WHERE ObjectType = 51 AND ObjectID = ? AND Name = 'PBI_QueryGroupOrder'",
+                                       [.text(orderStr), .int(now), .int(gid)])
+                        } else {
+                            maxID += 1
+                            try db.run("INSERT INTO Annotation (ID, ObjectID, ObjectType, Name, Value, ModifiedTime) VALUES (?, ?, 51, 'PBI_QueryGroupOrder', ?, ?)",
+                                       [.int(maxID), .int(gid), .text(orderStr), .int(now)])
+                        }
+                    }
+                }
+                try db.run("UPDATE DBPROPERTIES SET VALUE = ? WHERE NAME = 'MAXID'", [.int(maxID)])
+            }
+
+            // Cập nhật Partition.QueryGroupID, Table.Description, Table.ExcludeFromModelRefresh.
+            let hasPartQG = db.hasColumn("Partition", "QueryGroupID")
+            let hasExclude = db.hasColumn("Table", "ExcludeFromModelRefresh")
+            let tableRows = (try? db.idTextPairs("SELECT ID, Name FROM [Table] WHERE SystemFlags = 0")) ?? []
+            for (tid, name) in tableRows where !name.isEmpty {
+                if hasPartQG {
+                    let qgid = sync.queryGroupFolders[name].flatMap { folderToID[$0] } ?? 0
+                    try db.run("UPDATE Partition SET QueryGroupID = ?, ModifiedTime = ? WHERE TableID = ? AND Type = 4",
+                               [.int(qgid), .int(now), .int(tid)])
+                }
+                if let desc = sync.tableDescriptions[name] {
+                    try db.run("UPDATE [Table] SET Description = ?, ModifiedTime = ? WHERE ID = ?",
+                               [desc.isEmpty ? .null : .text(desc), .int(now), .int(tid)])
+                }
+                if hasExclude {
+                    let excluded: Int64 = sync.excludedFromRefresh.contains(name) ? 1 : 0
+                    try db.run("UPDATE [Table] SET ExcludeFromModelRefresh = ?, ModifiedTime = ? WHERE ID = ?",
+                               [.int(excluded), .int(now), .int(tid)])
+                }
+            }
+
+            // Cập nhật Expression.QueryGroupID & Expression.Description.
+            if db.tableExists("Expression") {
+                let hasExprQG = db.hasColumn("Expression", "QueryGroupID")
+                let exprRows = (try? db.idTextPairs("SELECT ID, Name FROM [Expression]")) ?? []
+                for (eid, name) in exprRows where !name.isEmpty {
+                    if hasExprQG {
+                        let qgid = sync.queryGroupFolders[name].flatMap { folderToID[$0] } ?? 0
+                        try db.run("UPDATE [Expression] SET QueryGroupID = ?, ModifiedTime = ? WHERE ID = ?",
+                                   [.int(qgid), .int(now), .int(eid)])
+                    }
+                    if let desc = sync.expressionDescriptions[name] {
+                        try db.run("UPDATE [Expression] SET Description = ?, ModifiedTime = ? WHERE ID = ?",
+                                   [desc.isEmpty ? .null : .text(desc), .int(now), .int(eid)])
+                    }
+                }
+            }
+
+            if let order = sync.queryOrder, db.tableExists("Annotation") {
+                let data = try JSONSerialization.data(withJSONObject: order, options: [.withoutEscapingSlashes])
+                let text = String(decoding: data, as: UTF8.self)
+                if (try db.int("SELECT COUNT(*) FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = 'PBI_QueryOrder'") ?? 0) > 0 {
+                    try db.run("UPDATE Annotation SET Value = ?, ModifiedTime = ? WHERE ObjectType = 1 AND ObjectID = 1 AND Name = 'PBI_QueryOrder'",
+                               [.text(text), .int(now)])
+                } else {
+                    let next = Int64(max(try db.storedMaxID(), try db.actualMaxID()) + 1)
+                    try db.run("INSERT INTO Annotation (ID, ObjectID, ObjectType, Name, Value, ModifiedTime) VALUES (?, 1, 1, 'PBI_QueryOrder', ?, ?)",
+                               [.int(next), .text(text), .int(now)])
+                    try db.run("UPDATE DBPROPERTIES SET VALUE = ? WHERE NAME = 'MAXID'", [.int(next)])
+                }
+            }
+            try db.run("UPDATE Model SET ModifiedTime = ?, StructureModifiedTime = ?", [.int(now), .int(now)])
+            try Self.bumpProperties(db, now)
+        }
+    }
     /// Dùng cho tài liệu mới (`NewDocument`): tắt Auto date/time, thêm `PBI_QueryOrder` rỗng.
     public mutating func setModelAnnotation(name: String, value: String) throws {
         try transaction { db, now in
@@ -832,6 +972,8 @@ extension MetadataWriter {
             try transaction { db, now in try Self.upsertRole(db, previousName: previousName, role: role, now: now) }
         case .deleteRole(let name):
             try transaction { db, now in try Self.deleteRole(db, name: name, now: now) }
+        case .syncQueryMetadata(let sync):
+            try syncQueryMetadata(sync)
         case .deleteRelationship(let name):
             var removed: [String] = []
             try transaction { db, now in removed = try Self.deleteRelationship(db, name: name, now: now) }
@@ -1615,6 +1757,17 @@ private final class MetadataDatabase {
         var result: [String] = []
         try query(sql, values) { statement in
             if let text = sqlite3_column_text(statement, 0) { result.append(String(cString: text)) }
+        }
+        return result
+    }
+
+    /// Returns `(Int64, String)` pairs from the first two columns of each row.
+    func idTextPairs(_ sql: String, _ values: [Value] = []) throws -> [(Int64, String)] {
+        var result: [(Int64, String)] = []
+        try query(sql, values) { statement in
+            let id = sqlite3_column_int64(statement, 0)
+            let text = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
+            result.append((id, text))
         }
         return result
     }

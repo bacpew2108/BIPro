@@ -20,8 +20,27 @@ public actor MPreviewCache {
     }
 
     /// Chạy cây M đầy đủ để giữ ngữ nghĩa lazy và tham chiếu tới binding nằm sau.
+    /// Khi chuỗi bước tới đích là tuần tự sạch (mỗi bước buộc đọc bước liền trước, không trỏ tới chính nó hay bước sau),
+    /// tính lặp từng bước để giữ độ sâu ngăn xếp O(1), tránh tràn stack 512 KB trên luồng cooperative với truy vấn nhiều bước.
     public func replay(_ query: MQuery, upTo step: String? = nil, rowLimit: Int? = nil) async throws -> MValue {
-        try await MEvaluator(environment: environment).evaluate(source: query.source, upTo: step, rowLimit: rowLimit)
+        let targetName = step ?? query.resultName
+        if let targetIndex = query.steps.firstIndex(where: { $0.name == targetName }),
+           targetIndex < Self.sequentialPrefixLength(query) {
+            var bindings = environment.bindings
+            for k in 0...targetIndex {
+                try Task.checkCancellation()
+                var env = environment
+                env.bindings = bindings
+                let single = MQuery(steps: [query.steps[k]], resultName: query.steps[k].name)
+                let limit = (k == targetIndex) ? rowLimit : nil
+                let value = try await MEvaluator(environment: env).evaluate(source: single.source, rowLimit: limit)
+                bindings[query.steps[k].name] = value
+            }
+            if let value = bindings[targetName] {
+                return Self.limited(value, to: rowLimit)
+            }
+        }
+        return try await MEvaluator(environment: environment).evaluate(source: query.source, upTo: step, rowLimit: rowLimit)
     }
 
     /// Giá trị của bước `stepIndex`; bảng thì cắt còn `rowLimit` dòng đầu (`nil` = đủ). Bước lỗi ném `MError`.

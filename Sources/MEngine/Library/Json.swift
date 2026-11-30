@@ -169,6 +169,7 @@ enum JsonLibrary {
     static let jsonDocument = MFunction(
         name: "Json.Document", parameters: [MParameter(name: "jsonText"), MParameter(name: "encoding", isOptional: true)], observed: true
     ) { args in
+        if case .null = args[0] { return .null }
         // T026: Enter Data truyền nhị phân (UTF-8) thay vì văn bản.
         if case .binary(let data) = args[0] { return try MJson.parse(data) }
         return try MJson.parse(Data(try args.text(0, "Json.Document").utf8))

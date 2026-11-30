@@ -20,6 +20,7 @@ getdata	GetDataTests
 getdata	EnterDataTests
 getdata	RefreshTests
 pq	PowerQueryTests
+pq	PhaseKPowerQueryTests
 format	FormatAnalyticsTests
 format	ConditionalFormattingTests
 format	ThemeTests
@@ -51,3 +52,7 @@ phasej	PhaseJPowerQueryTests
 phasej	PhaseJModelDiagramTests
 phasej	PhaseJWindowLayoutTests
 phasej	PhaseJHoverTests
+# phasek = Phase K (Power Query Editor Đợt 1–4 + kiểm 5 tab Ribbon)
+phasek	PowerQueryTests
+phasek	PhaseKPowerQueryTests
+phasek	PhaseJPowerQueryTests

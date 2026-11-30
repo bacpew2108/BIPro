@@ -21,10 +21,37 @@ extension DocumentState {
         if deferredQueryEditorState == nil, let metadata = workspace.metadata {
             // Dựng bảng nền lười để mở Query Editor nhanh ngay cả khi có bảng lớn.
             editor.addQueries(from: metadata) { [workspace] name in
-                let dateColumns = Set(metadata.columns.lazy.filter {
-                    $0.tableName == name && ($0.formatString == "Long Date" || $0.formatString == "Short Date")
+                let tableCols = metadata.columns.filter { $0.tableName == name }
+                let dateColumns = Set(tableCols.lazy.filter {
+                    $0.formatString == "Long Date" || $0.formatString == "Short Date"
                 }.map(\.name))
-                return (try? workspace.table(name)).flatMap { TableDataEncoding.tableData(from: $0, dateColumns: dateColumns) }
+                let timeColumns = Set(tableCols.lazy.filter {
+                    $0.formatString == "Long Time" || $0.formatString == "Short Time"
+                }.map(\.name))
+                let partitionM = metadata.partitionQueries[name] ?? ""
+                let durationColumns = Set(tableCols.lazy.filter { col in
+                    guard col.dataType == .double else { return false }
+                    if partitionM.contains("\"\(col.name)\", type duration") { return true }
+                    let esc = NSRegularExpression.escapedPattern(for: col.name)
+                    let pattern = "(?:#\"\(esc)\"|\\b\(esc)\\b)\\s*=\\s*(?:nullable\\s+)?duration\\b"
+                    return partitionM.range(of: pattern, options: .regularExpression) != nil
+                }.map(\.name))
+                let legacyDateTimeZoneColumns = Set(tableCols.lazy.filter { col in
+                    guard col.dataType == .string else { return false }
+                    if partitionM.contains("\"\(col.name)\", type datetimezone") { return true }
+                    let esc = NSRegularExpression.escapedPattern(for: col.name)
+                    let pattern = "(?:#\"\(esc)\"|\\b\(esc)\\b)\\s*=\\s*(?:nullable\\s+)?datetimezone\\b"
+                    return partitionM.range(of: pattern, options: .regularExpression) != nil
+                }.map(\.name))
+                return (try? workspace.table(name)).flatMap {
+                    TableDataEncoding.tableData(
+                        from: $0,
+                        dateColumns: dateColumns,
+                        timeColumns: timeColumns,
+                        durationColumns: durationColumns,
+                        legacyDateTimeZoneColumns: legacyDateTimeZoneColumns
+                    )
+                }
             }
         }
         let firstNewQuery = editor.queries.count
@@ -54,7 +81,19 @@ extension DocumentState {
         editor.isApplying = true
         editor.applyMessage = nil
         Task { @MainActor in
-            let reason = await editor.closeAndApply(to: modelEditor, existingTableNames: existingTableNames)
+            let reason = await editor.closeAndApply(
+                to: modelEditor,
+                existingTableNames: existingTableNames,
+                cascadeRenameTable: { [weak self] oldName, newName in
+                    guard let self, let model = self.workspace.metadata else { return nil }
+                    let plan = CascadeRenamePlanner.buildPlan(
+                        target: .table(old: oldName, new: newName),
+                        model: model, layout: self.layout, workspace: self.workspace
+                    )
+                    if let err = plan.validationError { return err }
+                    return self.executeCascadeRename(plan)
+                }
+            )
             editor.isApplying = false
             if let reason {
                 editor.applyMessage = reason

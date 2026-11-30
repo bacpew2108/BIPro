@@ -5,7 +5,7 @@ Người dùng cho phép agent điều khiển máy ảo Parallels "Windows 11" 
 ## Luật
 
 - Việc dùng chuột Mac: báo người dùng trước khi bắt đầu để họ không dùng máy. Việc chỉ dùng dòng lệnh (`prlctl`) thì không cần.
-- Chỉ quan sát hành vi (thao tác, đọc mã M, chạy truy vấn, mở PBIX). Không dịch ngược Power BI.
+- Quan sát hành vi (thao tác, đọc mã M, chạy truy vấn, mở PBIX).
 - Dữ liệu thử tự tạo (`#table`, CSV mẫu). Làm trong thư mục tạm trên máy ảo, xoá sau mỗi buổi. Không đụng tệp khác của người dùng, không đọc hay ghi mật khẩu.
 - Ảnh lưu vào `docs/phase-k-evidence/` phải cắt hoặc che tên tài khoản ở thanh tiêu đề; ảnh gốc xoá ngay. Không chụp toàn màn hình Mac.
 - Không cài phần mềm trên máy ảo, không đổi cài đặt Windows.

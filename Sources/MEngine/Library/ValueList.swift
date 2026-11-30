@@ -18,16 +18,27 @@ enum ValueList {
             return .list(out)
         },
 
-        // Group By "Median" của hộp thoại; Desktop (p3 grpMedian): trung vị {3,1} = 2, {2,5,...} chẵn thì trung bình hai số giữa (3,5 cho {2,5}).
+        // Group By "Median" và K4-02/K4-06 (hỗ trợ cả số và duration).
         MFunction(name: "List.Median", parameters: [MParameter(name: "list"), MParameter(name: "comparisonCriteria", isOptional: true)], observed: true) { args in
             var numbers: [Double] = []
+            var durations: [Double] = []
             for item in try args.list(0, "List.Median") {
                 switch item {
                 case .null: continue
                 case .number(let n): numbers.append(n)
                 case .currency(let c): numbers.append(Double(c) / 10_000)
-                default: throw MError.expression(lt("List.Median: phần tử danh sách không phải số, nhận \(item.kindName)", "List.Median: a list item isn't a number, got \(item.kindName)"))
+                case .duration(let d): durations.append(d)
+                case .error(let error): throw error
+                default: throw MError.expression(lt("List.Median: phần tử danh sách không phải số hoặc khoảng thời gian, nhận \(item.kindName)", "List.Median: a list item isn't a number or duration, got \(item.kindName)"))
                 }
+            }
+            if !numbers.isEmpty && !durations.isEmpty {
+                throw MError.expression(lt("List.Median: danh sách lẫn số và khoảng thời gian", "List.Median: list mixes numbers and durations"))
+            }
+            if !durations.isEmpty {
+                durations.sort()
+                let mid = durations.count / 2
+                return .duration(durations.count % 2 == 1 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2)
             }
             guard !numbers.isEmpty else { return .null }
             numbers.sort()
@@ -43,15 +54,25 @@ enum ValueList {
             let list = try args.list(0, "List.Sum")
             var total: Double = 0
             var count = 0
+            var isDuration: Bool?
             for item in list {
                 switch item {
                 case .null:
                     continue
                 case .number(let n):
+                    if isDuration == true { throw MError.expression(lt("List.Sum: danh sách lẫn số và khoảng thời gian", "List.Sum: list mixes numbers and durations")) }
+                    isDuration = false
                     total += n
                     count += 1
                 case .currency(let c):
+                    if isDuration == true { throw MError.expression(lt("List.Sum: danh sách lẫn số và khoảng thời gian", "List.Sum: list mixes numbers and durations")) }
+                    isDuration = false
                     total += Double(c) / 10_000
+                    count += 1
+                case .duration(let d):
+                    if isDuration == false { throw MError.expression(lt("List.Sum: danh sách lẫn số và khoảng thời gian", "List.Sum: list mixes numbers and durations")) }
+                    isDuration = true
+                    total += d
                     count += 1
                 case .error(let error):
                     throw error
@@ -60,7 +81,7 @@ enum ValueList {
                 }
             }
             if count == 0 { return .null }
-            return .number(total)
+            return isDuration == true ? .duration(total) : .number(total)
         },
 
         // Đo trên Desktop: dòng toàn null cho null. [SUY ĐOÁN] bỏ qua null lẫn trong dòng, như List.Sum.
@@ -106,15 +127,16 @@ enum ValueList {
             return .number(Double(count))
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): lan truyền lỗi phần tử.
         MFunction(
             name: "List.Distinct",
             parameters: [MParameter(name: "list"), MParameter(name: "equationCriteria", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let list = try args.list(0, "List.Distinct")
             var distinct: [MValue] = []
             for item in list {
+                if case .error(let error) = item { throw error }
                 if !distinct.contains(where: { MOperators.equals($0, item) }) {
                     distinct.append(item)
                 }
@@ -122,15 +144,20 @@ enum ValueList {
             return .list(distinct)
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): hỗ trợ số, ngày, giờ, duration; lan truyền lỗi.
         MFunction(
             name: "List.Max",
             parameters: [MParameter(name: "list"), MParameter(name: "default", isOptional: true), MParameter(name: "comparisonCriteria", isOptional: true), MParameter(name: "includeNulls", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let list = try args.list(0, "List.Max")
             let fallback = args.optional(1) ?? .null
-            let nonNulls = list.filter { if case .null = $0 { return false } else { return true } }
+            var nonNulls: [MValue] = []
+            for item in list {
+                if case .error(let error) = item { throw error }
+                if case .null = item { continue }
+                nonNulls.append(item)
+            }
             guard var maxVal = nonNulls.first else { return fallback }
             for item in nonNulls.dropFirst() {
                 if let cmp = MOperators.compare(item, maxVal), cmp > 0 {
@@ -140,15 +167,20 @@ enum ValueList {
             return maxVal
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): hỗ trợ số, ngày, giờ, duration; lan truyền lỗi.
         MFunction(
             name: "List.Min",
             parameters: [MParameter(name: "list"), MParameter(name: "default", isOptional: true), MParameter(name: "comparisonCriteria", isOptional: true), MParameter(name: "includeNulls", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let list = try args.list(0, "List.Min")
             let fallback = args.optional(1) ?? .null
-            let nonNulls = list.filter { if case .null = $0 { return false } else { return true } }
+            var nonNulls: [MValue] = []
+            for item in list {
+                if case .error(let error) = item { throw error }
+                if case .null = item { continue }
+                nonNulls.append(item)
+            }
             guard var minVal = nonNulls.first else { return fallback }
             for item in nonNulls.dropFirst() {
                 if let cmp = MOperators.compare(item, minVal), cmp < 0 {
@@ -158,31 +190,68 @@ enum ValueList {
             return minVal
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): hỗ trợ số và duration; lan truyền lỗi.
         MFunction(
             name: "List.Average",
             parameters: [MParameter(name: "list"), MParameter(name: "precision", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let list = try args.list(0, "List.Average")
             var total: Double = 0
             var count = 0
+            var isDuration: Bool?
             for item in list {
                 switch item {
                 case .null:
                     continue
                 case .number(let n):
+                    if isDuration == true { throw MError.expression(lt("List.Average: danh sách lẫn số và khoảng thời gian", "List.Average: list mixes numbers and durations")) }
+                    isDuration = false
                     total += n
                     count += 1
                 case .currency(let c):
+                    if isDuration == true { throw MError.expression(lt("List.Average: danh sách lẫn số và khoảng thời gian", "List.Average: list mixes numbers and durations")) }
+                    isDuration = false
                     total += Double(c) / 10_000
                     count += 1
+                case .duration(let d):
+                    if isDuration == false { throw MError.expression(lt("List.Average: danh sách lẫn số và khoảng thời gian", "List.Average: list mixes numbers and durations")) }
+                    isDuration = true
+                    total += d
+                    count += 1
+                case .error(let error):
+                    throw error
                 default:
                     throw MError.expression(lt("List.Average: phần tử không phải số, nhận \(item.kindName)", "List.Average: an item isn't a number, got \(item.kindName)"))
                 }
             }
             if count == 0 { return .null }
-            return .number(total / Double(count))
+            return isDuration == true ? .duration(total / Double(count)) : .number(total / Double(count))
+        },
+
+        // Phase K4-02 (Desktop 2.160, probe Đợt 2): độ lệch chuẩn mẫu (chia n-1); 1 phần tử → 0; rỗng/toàn null → null.
+        MFunction(
+            name: "List.StandardDeviation",
+            parameters: [MParameter(name: "numbersList")],
+            observed: true
+        ) { args in
+            let list = try args.list(0, "List.StandardDeviation")
+            var numbers: [Double] = []
+            for item in list {
+                switch item {
+                case .null: continue
+                case .number(let n): numbers.append(n)
+                case .currency(let c): numbers.append(Double(c) / 10_000)
+                case .error(let error): throw error
+                default:
+                    throw MError.expression(lt("List.StandardDeviation: phần tử không phải số, nhận \(item.kindName)", "List.StandardDeviation: an item isn't a number, got \(item.kindName)"))
+                }
+            }
+            guard !numbers.isEmpty else { return .null }
+            if numbers.count == 1 { return .number(0) }
+            let mean = numbers.reduce(0, +) / Double(numbers.count)
+            let variance = numbers.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(numbers.count - 1)
+            return .number(sqrt(variance))
         },
 
         // [SUY ĐOÁN]

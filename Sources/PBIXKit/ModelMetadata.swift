@@ -184,6 +184,20 @@ public struct ModelMetadata: Sendable {
         }
     }
 
+    /// Nhóm thư mục truy vấn trong Power Query (`[QueryGroup]`, Phase K1-02).
+    /// Đường dẫn nhóm con phân cách bởi `\` trong `folder` (ví dụ `Staging\Raw`).
+    public struct QueryGroupDefinition: Sendable, Hashable {
+        public let folder: String
+        public let description: String?
+        public let order: Int
+
+        public init(folder: String, description: String? = nil, order: Int = 0) {
+            self.folder = folder
+            self.description = description
+            self.order = order
+        }
+    }
+
     public let tables: [Table]
     public let columns: [Column]
     public let measures: [Measure]
@@ -216,6 +230,14 @@ public struct ModelMetadata: Sendable {
     /// Quan hệ có một đầu là bảng ngày cục bộ hay bảng mẫu của Auto date/time. Tách khỏi `relationships` vì các bảng đó ẩn với người dùng.
     public let dateTableRelationships: [Relationship]
     public let variations: [Variation]
+    /// Nhóm thư mục truy vấn (`[QueryGroup]` + chú thích `PBI_QueryGroupOrder`, ObjectType 42).
+    public let queryGroups: [QueryGroupDefinition]
+    /// Tên truy vấn (bảng hoặc biểu thức) → đường dẫn `QueryGroup.Folder`.
+    public let queryGroupFolders: [String: String]
+    /// Mô tả của các truy vấn tắt Enable load (`[Expression].Description`).
+    public let expressionDescriptions: [String: String]
+    /// Tên bảng tắt "Include in report refresh" (`[Table].ExcludeFromModelRefresh != 0`).
+    public let excludedFromRefreshTables: Set<String>
 
     public var userTables: [Table] { tables.filter(\.isUserTable) }
 
@@ -432,6 +454,54 @@ public struct ModelMetadata: Sendable {
         modelAnnotations = Dictionary(
             ((try? db.rows("SELECT Name, Value FROM Annotation WHERE ObjectType = 1 ORDER BY ID")) ?? []).map { ($0.string(0) ?? "", $0.string(1) ?? "") },
             uniquingKeysWith: { first, _ in first })
+
+        // Phase K1-02: nhóm thư mục truy vấn (`QueryGroup`), mô tả biểu thức và cờ `ExcludeFromModelRefresh`.
+        let qgOrders = Dictionary(
+            ((try? db.rows("SELECT ObjectID, Value FROM Annotation WHERE ObjectType = 51 AND Name = 'PBI_QueryGroupOrder'")) ?? [])
+                .compactMap { row -> (Int, Int)? in
+                    guard let raw = row.nonEmpty(1), let order = Int(raw) else { return nil }
+                    return (row.int(0), order)
+                },
+            uniquingKeysWith: { first, _ in first })
+        let rawGroups = (try? db.rows("SELECT ID, Folder, Description FROM [QueryGroup] ORDER BY ID")) ?? []
+        var groupFolderByID: [Int: String] = [:]
+        var parsedGroups: [QueryGroupDefinition] = []
+        for (offset, row) in rawGroups.enumerated() {
+            let gid = row.int(0)
+            guard let folder = row.nonEmpty(1) else { continue }
+            groupFolderByID[gid] = folder
+            parsedGroups.append(QueryGroupDefinition(folder: folder, description: row.nonEmpty(2), order: qgOrders[gid] ?? offset))
+        }
+        queryGroups = parsedGroups.sorted { $0.order < $1.order }
+
+        var folders: [String: String] = [:]
+        if db.hasColumn("Partition", "QueryGroupID") {
+            for row in (try? db.rows("SELECT t.Name, p.QueryGroupID FROM Partition p JOIN [Table] t ON t.ID = p.TableID WHERE p.Type = 4 AND COALESCE(p.QueryGroupID, 0) > 0")) ?? [] {
+                if let name = row.nonEmpty(0), let folder = groupFolderByID[row.int(1)] { folders[name] = folder }
+            }
+        }
+        if db.hasColumn("Expression", "QueryGroupID") {
+            for row in (try? db.rows("SELECT Name, QueryGroupID FROM [Expression] WHERE COALESCE(QueryGroupID, 0) > 0")) ?? [] {
+                if let name = row.nonEmpty(0), let folder = groupFolderByID[row.int(1)] { folders[name] = folder }
+            }
+        }
+        queryGroupFolders = folders
+
+        expressionDescriptions = Dictionary(
+            ((try? db.rows("SELECT Name, Description FROM [Expression] WHERE Description IS NOT NULL AND Description <> ''")) ?? [])
+                .compactMap { row -> (String, String)? in
+                    guard let name = row.nonEmpty(0), let desc = row.nonEmpty(1) else { return nil }
+                    return (name, desc)
+                },
+            uniquingKeysWith: { first, _ in first })
+
+        if db.hasColumn("Table", "ExcludeFromModelRefresh") {
+            excludedFromRefreshTables = Set(
+                ((try? db.rows("SELECT Name FROM [Table] WHERE COALESCE(ExcludeFromModelRefresh, 0) <> 0")) ?? [])
+                    .compactMap { $0.nonEmpty(0) })
+        } else {
+            excludedFromRefreshTables = []
+        }
     }
 
     public func storage(table: String) -> [ColumnStorage] {

@@ -96,7 +96,7 @@ public struct AppendDialogContent: View {
                 .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(bi("Nối truy vấn", "Append queries"))
+                Text(model.asNewQuery ? bi("Nối thành truy vấn mới", "Append queries as new") : bi("Nối truy vấn", "Append queries"))
                     .font(DS.Typeface.headlineMedium)
                     .foregroundStyle(DS.Palette.label)
                 Text(bi("Nối các dòng từ hai hoặc nhiều bảng có cấu trúc tương tự vào một bảng duy nhất.", "Append rows from two or more tables with a similar structure into a single table."))
@@ -396,6 +396,8 @@ public struct AppendDialog: View {
 
     public init(
         state: QueryEditorState,
+        asNewQuery: Bool = false,
+        initialCommand: StepCommand? = nil,
         scrollable: Bool = true,
         onCommit: @escaping (StepCommand) -> StepCommandOutcome,
         onCancel: @escaping () -> Void
@@ -407,10 +409,21 @@ public struct AppendDialog: View {
 
         // Append cho chọn cả truy vấn hiện tại (Desktop liệt kê nó đầu tiên): nối với bước liền trước của chính nó.
         let candidateNames = [state.selectedQuery?.name].compactMap { $0 } + state.mergeCandidates.map(\.name)
-        self._model = State(initialValue: AppendDialogModel(
-            primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
-            candidates: candidateNames
-        ))
+        if case .append(let list)? = initialCommand {
+            self._model = State(initialValue: AppendDialogModel(
+                primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
+                candidates: candidateNames,
+                mode: list.count > 1 ? .threeOrMore : .twoTables,
+                selectedQueries: list,
+                asNewQuery: asNewQuery
+            ))
+        } else {
+            self._model = State(initialValue: AppendDialogModel(
+                primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
+                candidates: candidateNames,
+                asNewQuery: asNewQuery
+            ))
+        }
     }
 
     private var primaryColumns: [String] {

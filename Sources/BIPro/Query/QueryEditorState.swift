@@ -17,12 +17,15 @@ public struct QueryStep: Identifiable, Sendable, Equatable {
     public var expression: String
     /// `nil` cho bước tuỳ ý (Advanced Editor); xem `StepKind`.
     public var kind: String?
+    /// Mô tả / chú thích M của bước (`// …` hoặc `/* … */`, Phase K1-03).
+    public var stepDescription: String
 
-    public init(id: UUID = UUID(), name: String, expression: String, kind: String? = nil) {
+    public init(id: UUID = UUID(), name: String, expression: String, kind: String? = nil, stepDescription: String = "") {
         self.id = id
         self.name = name
         self.expression = expression
         self.kind = kind
+        self.stepDescription = stepDescription
     }
 }
 
@@ -44,9 +47,16 @@ public struct QueryModel: Identifiable, Sendable, Equatable {
     public var dataChanged = false
     /// Tên mà truy vấn đang được lưu trong file dưới dạng truy vấn không nạp (dòng `Expression`, Enable load tắt); `nil` khi không có dòng nào.
     public var savedQueryName: String?
+    /// Nhóm thư mục chứa truy vấn (`nil` là cấp gốc, Phase K1-02).
+    public var groupID: UUID?
+    /// Mô tả truy vấn (`Table.Description` hoặc `Expression.Description`, Phase K1-02).
+    public var queryDescription: String
+    /// Cờ "Include in report refresh" (`!Table.ExcludeFromModelRefresh`, Phase K1-02).
+    public var includeInRefresh: Bool
 
     public init(id: UUID = UUID(), name: String, steps: [QueryStep] = [], enableLoad: Bool = true, lockedStepCount: Int = 0,
-                loadedTableName: String? = nil, appliedSource: String? = nil) {
+                loadedTableName: String? = nil, appliedSource: String? = nil,
+                groupID: UUID? = nil, queryDescription: String = "", includeInRefresh: Bool = true) {
         self.id = id
         self.name = name
         self.steps = steps
@@ -54,18 +64,21 @@ public struct QueryModel: Identifiable, Sendable, Equatable {
         self.lockedStepCount = lockedStepCount
         self.loadedTableName = loadedTableName
         self.appliedSource = appliedSource
+        self.groupID = groupID
+        self.queryDescription = queryDescription
+        self.includeInRefresh = includeInRefresh
     }
 
     /// Truy vấn dạng `MQuery` (kết quả là bước cuối).
     public var mquery: MQuery {
-        MQuery(steps: steps.map { MStep(name: $0.name, expression: $0.expression) }, resultName: steps.last?.name ?? "")
+        MQuery(steps: steps.map { MStep(name: $0.name, expression: $0.expression, comment: $0.stepDescription) }, resultName: steps.last?.name ?? "")
     }
 
     /// Văn bản M đầy đủ (Advanced Editor, `Partition.QueryDefinition`).
     public var source: String { mquery.source }
 
     /// Chưa nạp, hoặc đã sửa sau lần Close & Apply gần nhất.
-    public var isModified: Bool { appliedSource != source || dataChanged }
+    public var isModified: Bool { appliedSource != source || dataChanged || (loadedTableName != nil && loadedTableName != name) }
 
     fileprivate var valuesMayHaveChanged: Bool { appliedSource != (sourceBeforeStepRename ?? source) || dataChanged }
 }
@@ -124,9 +137,11 @@ public enum StepCommandOutcome: Equatable, Sendable {
 @Observable
 public final class QueryEditorState {
     public var queries: [QueryModel] = []
+    /// Nhóm thư mục truy vấn (Phase K1-02).
+    public internal(set) var queryGroups: [QueryGroup] = []
     public var selectedQueryID: UUID?
     /// Chỉ số bước đang chọn trong truy vấn đang chọn; `nil` khi chưa có bước.
-    public private(set) var selectedStepIndex: Int?
+    public internal(set) var selectedStepIndex: Int?
     /// Bảng xem trước tại bước đang chọn (tối đa 1000 dòng).
     public var preview: TableData?
     public var profiles: [ColumnProfile] = []
@@ -144,17 +159,37 @@ public final class QueryEditorState {
     public var applyMessage: String?
     /// Đang áp dụng (nút Close & Apply tắt, hiện vòng quay).
     public var isApplying = false
+    /// Tham số Power Query (Phase K6-01).
+    public var parameters: [QueryParameter] = []
+    /// Cho phép chọn tham số trong các hộp thoại biến đổi (View ▸ Parameters ▸ Always allow).
+    public var allowsParameterization: Bool = false
+    /// Nguồn dữ liệu đã mở gần đây trong phiên/ứng dụng (Phase K6-03; chỉ lưu địa chỉ, không lưu mật khẩu).
+    public var recentSources: [RecentQuerySource] = []
+    /// Phạm vi tính hồ sơ cột: 1.000 dòng đầu hay toàn bộ dữ liệu (Phase K7-02).
+    public var columnProfileScope: ColumnProfileScope = .preview
+    /// Đang tính hồ sơ cột trên toàn bộ dữ liệu.
+    public var isProfilingAllRows: Bool = false
+    /// Tuỳ chọn chẩn đoán truy vấn (Phase K7-03).
+    public var diagnosticsOptions = QueryDiagnosticsOptions()
+    /// Đang ghi phiên chẩn đoán (Start Diagnostics → Stop Diagnostics).
+    public var isRecordingDiagnostics: Bool = false
 
-    @ObservationIgnored private var bases: [UUID: TableData] = [:]
+    @ObservationIgnored var bases: [UUID: TableData] = [:]
     /// Bảng nền nạp lười (bảng lớn trong file): chỉ dựng khi truy vấn được xem trước hoặc áp dụng, ngoài luồng chính.
-    @ObservationIgnored private var baseLoaders: [UUID: @Sendable () -> TableData?] = [:]
+    @ObservationIgnored var baseLoaders: [UUID: @Sendable () -> TableData?] = [:]
     /// Lần dựng đang chạy: xem trước và Close & Apply cùng chờ một lần, không dựng hai lần và không chạy khi chưa có nền.
-    @ObservationIgnored private var baseTasks: [UUID: Task<TableData?, Never>] = [:]
+    @ObservationIgnored var baseTasks: [UUID: Task<TableData?, Never>] = [:]
     @ObservationIgnored private var caches: [UUID: MPreviewCache] = [:]
     @ObservationIgnored private var cacheSignatures: [UUID: String] = [:]
     @ObservationIgnored private var sourcePreviewCaches: [UUID: (signature: String, cache: MPreviewCache)] = [:]
     @ObservationIgnored private var dependencyResults: [UUID: (signature: String, table: TableData)] = [:]
-    @ObservationIgnored private var parameters: [String: (source: String, expression: MExpression)] = [:]
+    @ObservationIgnored var parameterEntries: [UUID: QueryParameterEntry] = [:]
+    @ObservationIgnored var deletedSavedParameters: [String] = []
+    @ObservationIgnored var recordedDiagnosticRows: [QueryDiagnosticRow] = []
+    @ObservationIgnored var fullProfileTask: Task<Void, Never>?
+    @ObservationIgnored var deletedLoadedTables: [String] = []
+    @ObservationIgnored var deletedSavedQueries: [String] = []
+    @ObservationIgnored var queryMetadataDirty = false
     @ObservationIgnored private var undoStack: [Snapshot] = []
     @ObservationIgnored private var redoStack: [Snapshot] = []
     @ObservationIgnored private var generation = 0
@@ -165,9 +200,16 @@ public final class QueryEditorState {
 
     private struct Snapshot {
         let queries: [QueryModel]
+        let queryGroups: [QueryGroup]
+        let parameters: [QueryParameter]
+        let parameterEntries: [UUID: QueryParameterEntry]
+        let deletedSavedParameters: [String]
         let selectedQueryID: UUID?
         let selectedStepIndex: Int?
         let pending: Bool
+        let deletedLoadedTables: [String]
+        let deletedSavedQueries: [String]
+        let queryMetadataDirty: Bool
     }
 
     public init() {}
@@ -239,7 +281,7 @@ public final class QueryEditorState {
                 let name = StepFactory.uniqueName("Result", existing: Set(parsed.steps.map(\.name)))
                 parsed.steps.append(MStep(name: name, expression: MQuery.reference(to: parsed.resultName)))
             }
-            steps = parsed.steps.map { QueryStep(name: $0.name, expression: $0.expression, kind: StepKind.file) }
+            steps = parsed.steps.map { QueryStep(name: $0.name, expression: $0.expression, kind: StepKind.file, stepDescription: $0.comment) }
         } else {
             steps = [QueryStep(name: "Source", expression: source, kind: StepKind.custom)]
         }
@@ -563,9 +605,10 @@ public final class QueryEditorState {
             if var old = byName[step.name] {
                 if old.expression != step.expression { old.kind = StepKind.custom }
                 old.expression = step.expression
+                old.stepDescription = step.comment
                 return old
             }
-            return QueryStep(name: step.name, expression: step.expression, kind: StepKind.custom)
+            return QueryStep(name: step.name, expression: step.expression, kind: StepKind.custom, stepDescription: step.comment)
         }
         commit(query, at: queryIndex, select: query.steps.count - 1)
         return nil
@@ -573,16 +616,21 @@ public final class QueryEditorState {
 
     // MARK: Truy vấn
 
-    /// Đổi tên truy vấn chưa nạp (tên bảng sẽ là tên truy vấn). Tên rỗng, trùng truy vấn khác hoặc trùng bảng đã có bị từ chối.
+    /// Đổi tên truy vấn (cả chưa nạp lẫn đã nạp; truy vấn đã nạp sẽ đổi tên bảng theo Cascade Rename lúc Close & Apply).
     @discardableResult
     public func renameQuery(_ id: UUID, to newName: String, existingTableNames: Set<String> = []) -> String? {
         guard let queryIndex = queries.firstIndex(where: { $0.id == id }) else { return biN("Không có truy vấn này.", "There is no such query.") }
         var query = queries[queryIndex]
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return biN("Tên truy vấn không được để trống.", "The query name can't be empty.") }
-        if query.loadedTableName != nil { return biN("Truy vấn đã nạp thành bảng \"\(query.loadedTableName!)\": đổi tên bảng ở khung Dữ liệu.", "The query is loaded as table \"\(query.loadedTableName!)\": rename the table in the Data pane.") }
+        if name == query.name { return nil }
         let others = Set(queries.filter { $0.id != id }.map(\.name)).union(parameterNames).map { $0.lowercased() }
-        if others.contains(name.lowercased()) || existingTableNames.contains(where: { $0.lowercased() == name.lowercased() }) {
+        let ownLoadedLower = query.loadedTableName?.lowercased()
+        let conflictsExisting = existingTableNames.contains {
+            let lower = $0.lowercased()
+            return lower == name.lowercased() && lower != ownLoadedLower
+        }
+        if others.contains(name.lowercased()) || conflictsExisting {
             return biN("Đã có truy vấn hoặc bảng tên \"\(name)\".", "A query or table named \"\(name)\" already exists.")
         }
         let oldName = query.name
@@ -600,6 +648,7 @@ public final class QueryEditorState {
         }
         commit(query, at: queryIndex, select: selectedStepIndex)
         for (index, updated) in renamedOthers { queries[index] = updated }
+        queryMetadataDirty = true
         return nil
     }
 
@@ -653,19 +702,31 @@ public final class QueryEditorState {
         }
         // Mô hình lưu kết quả cuối của phần nguồn. Muốn xem một bước sớm hơn thì chạy chính biểu thức của bước đó.
         let readsSourceStep = index + 1 < query.lockedStepCount
+        let clock = ContinuousClock()
+        let start = clock.now
         do {
             let value = try await previewValue(for: query, step: index, rowLimit: ColumnProfiler.defaultRowLimit)
+            let elapsed = clock.now - start
             guard mine == generation, !Task.isCancelled else { return }
             let table: TableData
+            let measuredRows: Int?
             if case .table(let value) = value {
                 nonTablePreview = nil
                 table = value
+                measuredRows = value.rowCount
             } else {
                 nonTablePreview = (query, index, value.kindName)
+                measuredRows = nil
                 guard let valueTable = try Self.sourceValuePreview(value, isFinal: index == query.steps.count - 1) else {
                     preview = nil; profiles = []
                     errorMessage = biN("Bước \"\(name)\" không trả về bảng (\(value.kindName)).", "Step \"\(name)\" doesn't return a table (\(value.kindName)).")
                     stepErrors[name] = errorMessage
+                    if isRecordingDiagnostics && diagnosticsOptions.includePreview {
+                        recordedDiagnosticRows.append(QueryDiagnosticRow(
+                            queryID: query.id, queryName: query.name, stepName: name,
+                            duration: elapsed, rowCount: nil, errorMessage: errorMessage
+                        ))
+                    }
                     return
                 }
                 table = valueTable
@@ -675,7 +736,17 @@ public final class QueryEditorState {
             profiles = ColumnProfiler.profile(table).map(Self.profile)
             errorMessage = nil
             stepErrors[name] = nil
+            if isRecordingDiagnostics && diagnosticsOptions.includePreview {
+                recordedDiagnosticRows.append(QueryDiagnosticRow(
+                    queryID: query.id, queryName: query.name, stepName: name,
+                    duration: elapsed, rowCount: measuredRows, errorMessage: nil
+                ))
+            }
+            if columnProfileScope == .allRows && nonTablePreview == nil {
+                scheduleAllRowsProfiling(generation: mine)
+            }
         } catch {
+            let elapsed = clock.now - start
             guard mine == generation, !Task.isCancelled else { return }
             nonTablePreview = nil
             preview = (error as? MError)?.incompleteTable?.prefix(ColumnProfiler.defaultRowLimit)
@@ -690,6 +761,12 @@ public final class QueryEditorState {
             }
             errorMessage = message
             stepErrors[name] = message
+            if isRecordingDiagnostics && diagnosticsOptions.includePreview {
+                recordedDiagnosticRows.append(QueryDiagnosticRow(
+                    queryID: query.id, queryName: query.name, stepName: name,
+                    duration: elapsed, rowCount: nil, errorMessage: message
+                ))
+            }
         }
     }
 
@@ -748,10 +825,11 @@ public final class QueryEditorState {
         switch value {
         case .list(let values):
             return try MTables.build(names: [isFinal ? "List" : "Value"], types: [nil],
-                                     columns: [Array(values.prefix(ColumnProfiler.defaultRowLimit))])
+                                     columns: [Array(values.prefix(ColumnProfiler.defaultRowLimit))], allowMixedAny: true)
         case .record(let fields):
             let shown = fields.prefix(ColumnProfiler.defaultRowLimit)
-            return try MTables.build(names: ["Name", "Value"], types: [nil, nil], columns: [shown.map { .text($0.name) }, shown.map(\.value)])
+            return try MTables.build(names: ["Name", "Value"], types: [nil, nil],
+                                     columns: [shown.map { .text($0.name) }, shown.map(\.value)], allowMixedAny: true)
         case .null, .logical, .number, .currency, .date, .dateTime, .dateTimeZone, .time, .duration, .binary, .text:
             return try MTables.build(names: ["Value"], types: [nil], rows: [[value]])
         default:
@@ -834,12 +912,21 @@ public final class QueryEditorState {
     // MARK: Nội bộ
 
     private var selectedQueryIndex: Int? { queries.firstIndex { $0.id == selectedQueryID } }
-    var parameterNames: Set<String> { Set(parameters.keys) }
+    var parameterNames: Set<String> { Set(parameters.map(\.name)) }
+    var parameterExpressionsByName: [String: (source: String, expression: MExpression)] {
+        var map: [String: (source: String, expression: MExpression)] = [:]
+        for param in parameters {
+            if let entry = parameterEntries[param.id] {
+                map[param.name] = (entry.currentSource, entry.parsed)
+            }
+        }
+        return map
+    }
 
     func lockedReason(_ query: QueryModel, _ index: Int) -> String? {
         guard query.steps.indices.contains(index), index < query.lockedStepCount else { return nil }
         let prefix = query.steps.prefix(query.lockedStepCount)
-        let knownNames = Set(query.steps.map(\.name)).union(queries.map(\.name)).union(parameters.keys)
+        let knownNames = Set(query.steps.map(\.name)).union(queries.map(\.name)).union(parameterNames)
         let sources = Set(SourceFunctions.bindings.keys)
         var missing: Set<String> = []
         for step in prefix {
@@ -857,7 +944,7 @@ public final class QueryEditorState {
     }
 
     /// Truy vấn đã sửa bằng `MQuery` về lại mô hình: giữ id và loại của bước cùng tên.
-    private func reshaped(_ query: QueryModel, from mquery: MQuery, newKinds: [String: String] = [:], keepingIDsByIndex: Bool = false) -> QueryModel {
+    func reshaped(_ query: QueryModel, from mquery: MQuery, newKinds: [String: String] = [:], keepingIDsByIndex: Bool = false) -> QueryModel {
         var result = query
         let byName = Dictionary(query.steps.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         result.steps = mquery.steps.enumerated().map { offset, step in
@@ -865,30 +952,56 @@ public final class QueryEditorState {
                 var old = query.steps[offset]
                 old.name = step.name
                 old.expression = step.expression
+                old.stepDescription = step.comment
                 return old
             }
             if var old = byName[step.name] {
                 old.expression = step.expression
+                old.stepDescription = step.comment
                 return old
             }
-            return QueryStep(name: step.name, expression: step.expression, kind: newKinds[step.name] ?? StepKind.custom)
+            return QueryStep(name: step.name, expression: step.expression, kind: newKinds[step.name] ?? StepKind.custom, stepDescription: step.comment)
         }
         return result
     }
 
     private func snapshot() -> Snapshot {
-        Snapshot(queries: queries, selectedQueryID: selectedQueryID, selectedStepIndex: selectedStepIndex, pending: hasPendingChanges)
+        Snapshot(queries: queries, queryGroups: queryGroups, parameters: parameters, parameterEntries: parameterEntries,
+                 deletedSavedParameters: deletedSavedParameters, selectedQueryID: selectedQueryID, selectedStepIndex: selectedStepIndex,
+                 pending: hasPendingChanges, deletedLoadedTables: deletedLoadedTables, deletedSavedQueries: deletedSavedQueries,
+                 queryMetadataDirty: queryMetadataDirty)
+    }
+
+    func pushUndoSnapshot() {
+        undoStack.append(snapshot())
+        redoStack.removeAll()
+    }
+
+    func triggerRefreshAfterEdit(select step: Int? = nil) {
+        if let step, let query = selectedQuery {
+            selectedStepIndex = query.steps.isEmpty ? nil : min(max(step, 0), query.steps.count - 1)
+        }
+        hasPendingChanges = true
+        scheduleRefresh()
     }
 
     private func restore(_ snapshot: Snapshot) {
         queries = snapshot.queries
+        queryGroups = snapshot.queryGroups
+        parameters = snapshot.parameters
+        parameterEntries = snapshot.parameterEntries
+        deletedSavedParameters = snapshot.deletedSavedParameters
         selectedQueryID = snapshot.selectedQueryID
         selectedStepIndex = snapshot.selectedStepIndex
         hasPendingChanges = snapshot.pending
+        deletedLoadedTables = snapshot.deletedLoadedTables
+        deletedSavedQueries = snapshot.deletedSavedQueries
+        queryMetadataDirty = snapshot.queryMetadataDirty
+        invalidatePreviews()
         scheduleRefresh()
     }
 
-    private func commit(_ query: QueryModel, at queryIndex: Int, select step: Int?, preservesValues: Bool = false) {
+    func commit(_ query: QueryModel, at queryIndex: Int, select step: Int?, preservesValues: Bool = false) {
         undoStack.append(snapshot())
         redoStack.removeAll()
         queries[queryIndex] = query
@@ -916,15 +1029,32 @@ public final class QueryEditorState {
             }
         }
         if !updates.isEmpty { invalidatePreviews() }
+        for id in parameterEntries.keys {
+            guard var entry = parameterEntries[id] else { continue }
+            entry.savedName = entry.parameter.name
+            entry.originalSource = entry.currentSource
+            entry.originalDescription = entry.parameter.description
+            entry.isModified = false
+            parameterEntries[id] = entry
+        }
+        deletedSavedParameters.removeAll()
+        deletedLoadedTables.removeAll()
+        deletedSavedQueries.removeAll()
+        queryMetadataDirty = false
         hasPendingChanges = false
         // Sau Apply, mốc hoàn tác ở editor bắt đầu từ dữ liệu vừa áp dụng vào mô hình.
         undoStack.removeAll()
         redoStack.removeAll()
     }
 
-    /// Các truy vấn có dữ liệu đầu vào thay đổi do một truy vấn khác đã sửa.
+    /// Các truy vấn có dữ liệu đầu vào thay đổi do một truy vấn hoặc tham số đã sửa.
     func queriesWithChangedDependencies() -> Set<String> {
         var changed = queries.filter(\.valuesMayHaveChanged).map(\.name)
+        for param in parameters {
+            if let entry = parameterEntries[param.id], entry.isModified || entry.savedName != param.name {
+                changed.append(param.name)
+            }
+        }
         guard !changed.isEmpty else { return [] }
         let byName = Dictionary(queries.map { ($0.name, $0.mquery) }, uniquingKeysWith: { first, _ in first })
         let graph = dependencyGraph(byName)
@@ -952,6 +1082,9 @@ public final class QueryEditorState {
     private func scheduleRefresh() {
         isPreviewPending = true
         generation += 1
+        fullProfileTask?.cancel()
+        fullProfileTask = nil
+        isProfilingAllRows = false
         for request in distinctRequests.values { request.cancel() }
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
@@ -959,6 +1092,20 @@ public final class QueryEditorState {
             await self?.recompute()
         }
     }
+
+    func invalidatePreviewsForDot4() {
+        invalidatePreviews()
+    }
+
+    func previewValueForDot4(for query: QueryModel, step: Int, rowLimit: Int?) async throws -> MValue {
+        try await previewValue(for: query, step: step, rowLimit: rowLimit)
+    }
+
+    static func profileForDot4(_ stats: ColumnStats) -> ColumnProfile {
+        profile(stats)
+    }
+
+    var currentGenerationForDot4: Int { generation }
 
     /// Chỉ bước cuối phần nguồn có kết quả đã lưu. Nếu bước mới tham chiếu một bước sớm hơn,
     /// phải chạy M để lấy đúng giá trị của bước đó.
@@ -980,9 +1127,10 @@ public final class QueryEditorState {
     }
 
     private func dependencyGraph(_ queries: [String: MQuery]) -> [String: [String]] {
-        let names = Set(queries.keys).union(parameters.keys)
+        let paramMap = parameterExpressionsByName
+        let names = Set(queries.keys).union(paramMap.keys)
         var graph = queries.mapValues { QueryDependencies.references(of: $0, among: names).sorted() }
-        for (name, parameter) in parameters {
+        for (name, parameter) in paramMap {
             graph[name] = parameter.expression.externalNames.intersection(names).sorted()
         }
         return graph
@@ -998,12 +1146,13 @@ public final class QueryEditorState {
             byName[other.name] = replaying.contains(other.name) ? other.mquery : effectiveQuery(other)
         }
         if sourcePreview { byName[query.name] = query.mquery }
+        let paramMap = parameterExpressionsByName
         let graph = dependencyGraph(byName)
         let order = try QueryDependencies.evaluationOrder(for: query.name, in: graph)
         var bindings: [String: MValue] = [:]
         var signature = ""
         for name in order {
-            if let parameter = parameters[name] {
+            if let parameter = paramMap[name] {
                 signature += "\(name)\u{3}\(parameter.source)\u{4}"
                 let environment = MEnvironment(bindings: bindings.merging(SourceFunctions.bindings) { own, _ in own })
                 bindings[name] = try await MEvaluator(environment: environment).evaluate(parameter.expression)
@@ -1072,29 +1221,95 @@ extension QueryEditorState {
     /// là bảng đang có trong mô hình (`tableData`), nên bước người dùng thêm phía sau tính từ dữ liệu đó. `tableData` trả `nil` khi
     /// chưa có dữ liệu (xem trước báo thiếu nguồn).
     func addQueries(from metadata: ModelMetadata, tableData: @escaping @Sendable (String) -> TableData?) {
+        // Phase K1-02: dựng cây nhóm thư mục (`QueryGroup.Folder` phân cách bởi `\`).
+        var folderToGroupID: [String: UUID] = [:]
+        var loadedGroups: [QueryGroup] = []
+        for def in metadata.queryGroups {
+            let parts = def.folder.split(separator: "\\", omittingEmptySubsequences: true).map(String.init)
+            guard let leafName = parts.last else { continue }
+            var parentID: UUID? = nil
+            if parts.count > 1 {
+                var prefix = ""
+                for segment in parts.dropLast() {
+                    prefix = prefix.isEmpty ? segment : "\(prefix)\\\(segment)"
+                    if let existing = folderToGroupID[prefix] {
+                        parentID = existing
+                    } else {
+                        let synthetic = QueryGroup(name: segment, description: "", parentID: parentID)
+                        folderToGroupID[prefix] = synthetic.id
+                        loadedGroups.append(synthetic)
+                        parentID = synthetic.id
+                    }
+                }
+            }
+            if let existing = folderToGroupID[def.folder], let idx = loadedGroups.firstIndex(where: { $0.id == existing }) {
+                loadedGroups[idx].description = def.description ?? ""
+            } else {
+                let group = QueryGroup(name: leafName, description: def.description ?? "", parentID: parentID)
+                folderToGroupID[def.folder] = group.id
+                loadedGroups.append(group)
+            }
+        }
+        queryGroups.append(contentsOf: loadedGroups)
+
+        var addedEntries: [(query: QueryModel, baseLoader: (@Sendable () -> TableData?)?)] = []
         for table in metadata.userTables {
             guard let text = metadata.partitionQueries[table.name], !text.isEmpty else { continue }
+            let groupID = metadata.queryGroupFolders[table.name].flatMap { folderToGroupID[$0] }
+            let desc = table.description ?? ""
+            let includeInRefresh = !metadata.excludedFromRefreshTables.contains(table.name)
             // Enter Data (T028): M tự đủ dữ liệu nên MEngine tính được, không khoá, bánh răng bước Source mở lại lưới.
             if EnterDataTable(name: table.name, m: text) != nil {
-                addQuery(Self.model(name: table.name, source: text, tableName: table.name, locked: false), base: nil)
+                var query = Self.model(name: table.name, source: text, tableName: table.name, locked: false)
+                query.groupID = groupID
+                query.queryDescription = desc
+                query.includeInRefresh = includeInRefresh
+                addedEntries.append((query, nil))
                 continue
             }
-            let query = Self.model(name: table.name, source: text, tableName: table.name, locked: true)
+            var query = Self.model(name: table.name, source: text, tableName: table.name, locked: true)
+            query.groupID = groupID
+            query.queryDescription = desc
+            query.includeInRefresh = includeInRefresh
             let name = table.name
-            addQuery(query, baseLoader: { tableData(name) })
+            addedEntries.append((query, { tableData(name) }))
         }
-        // Truy vấn không nạp (Enable load tắt) nằm ở bảng `Expression`; tham số (`IsParameterQuery`) giữ nguyên trong file, không đưa vào danh sách.
+        // Truy vấn không nạp (Enable load tắt) nằm ở bảng `Expression`; tham số (`IsParameterQuery`) đưa vào `parameters` và bảo toàn nguyên văn khi chưa sửa.
         for name in metadata.expressions {
             guard let text = metadata.expressionBodies[name], !text.isEmpty,
                   !metadata.userTables.contains(where: { $0.name == name }) else { continue }
             if let parsed = try? MParser.parse(text), Self.isParameter(parsed) {
-                parameters[name] = (text, parsed)
+                let desc = metadata.expressionDescriptions[name] ?? ""
+                let entry = QueryParameterCodec.parse(name: name, source: text, expression: parsed, description: desc)
+                parameters.append(entry.parameter)
+                parameterEntries[entry.parameter.id] = entry
                 continue
             }
             var query = Self.model(name: name, source: text, tableName: nil, locked: false)
             query.enableLoad = false
+            query.includeInRefresh = false
             query.savedQueryName = name
-            addQuery(query, base: nil)
+            query.groupID = metadata.queryGroupFolders[name].flatMap { folderToGroupID[$0] }
+            query.queryDescription = metadata.expressionDescriptions[name] ?? ""
+            addedEntries.append((query, nil))
+        }
+        // Sắp theo `PBI_QueryOrder` khi có.
+        if let rawOrder = metadata.modelAnnotations["PBI_QueryOrder"],
+           let data = rawOrder.data(using: .utf8),
+           let order = try? JSONSerialization.jsonObject(with: data) as? [String], !order.isEmpty {
+            let rank = Dictionary(order.enumerated().map { ($0.element.lowercased(), $0.offset) }, uniquingKeysWith: { a, _ in a })
+            addedEntries.sort { a, b in
+                let ra = rank[a.query.name.lowercased()] ?? Int.max
+                let rb = rank[b.query.name.lowercased()] ?? Int.max
+                return ra < rb
+            }
+        }
+        for entry in addedEntries {
+            if let loader = entry.baseLoader {
+                addQuery(entry.query, baseLoader: loader)
+            } else {
+                addQuery(entry.query, base: nil)
+            }
         }
     }
 

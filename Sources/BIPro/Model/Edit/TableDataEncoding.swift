@@ -7,10 +7,28 @@ import PBIXKit
 
 enum TableDataEncoding {
     /// `nil` khi bảng rỗng cột hoặc tên cột không hợp lệ (trùng, rỗng): khi đó Query Editor xem trước báo thiếu dữ liệu.
-    static func tableData(from columns: [DecodedColumn], dateColumns: Set<String> = []) -> TableData? {
+    /// Phase K4-01: giữ kiểu nguồn `date`, `time`, `duration` và tương thích PBIX cũ có cột `dateTimeZone` lưu dạng văn bản.
+    static func tableData(
+        from columns: [DecodedColumn],
+        dateColumns: Set<String> = [],
+        timeColumns: Set<String> = [],
+        durationColumns: Set<String> = [],
+        legacyDateTimeZoneColumns: Set<String> = []
+    ) -> TableData? {
         guard !columns.isEmpty else { return nil }
-        let converted = columns.map { column in
-            let sourceType: MSourceType? = column.dataType == .dateTime && dateColumns.contains(column.name) ? .date : nil
+        let converted = columns.map { column -> TableColumn in
+            let sourceType: MSourceType?
+            if column.dataType == .dateTime && timeColumns.contains(column.name) {
+                sourceType = .time
+            } else if column.dataType == .dateTime && dateColumns.contains(column.name) {
+                sourceType = .date
+            } else if column.dataType == .double && durationColumns.contains(column.name) {
+                sourceType = .duration
+            } else if column.dataType == .string && legacyDateTimeZoneColumns.contains(column.name) {
+                sourceType = .dateTimeZone
+            } else {
+                sourceType = nil
+            }
             return TableColumn(name: column.name, data: data(of: column), sourceType: sourceType)
         }
         return try? TableData(columns: converted)

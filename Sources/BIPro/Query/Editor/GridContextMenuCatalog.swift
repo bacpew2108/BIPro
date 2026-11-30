@@ -116,9 +116,9 @@ enum GridContextMenuCatalog {
             // Khớp thứ tự quan sát W0 cho menu nhiều cột (menu-nhieu-cot.png)
             // V-9: chọn toàn cột Binary thì Desktop cũng không có Replace Values.
             let allBinary = columns.allSatisfy { context.columnSourceTypes[$0] == .binary }
-            // V-15: cột toàn số có thêm Sum, Product (thêm cột tính từ các cột đang chọn).
+            // V-15 + K3-02: nhóm | Merge Columns, Sum, Product | Group By (separator trước Merge Columns).
             let arithmetic = effectiveContext.allNumbers(columns) ? [
-                combineItem(id: "sum", title: b("Tổng", "Sum"), columns: columns, product: false, context: context, separatorBefore: true),
+                combineItem(id: "sum", title: b("Tổng", "Sum"), columns: columns, product: false, context: context, separatorBefore: false),
                 combineItem(id: "product", title: b("Tích", "Product"), columns: columns, product: true, context: context),
             ] : []
             let items = [
@@ -138,6 +138,7 @@ enum GridContextMenuCatalog {
                 fillSubmenu,
                 changeTypeSubmenu,
                 transformSubmenu,
+                GridMenuItem(id: "mergeColumns", title: b("Gộp cột…", "Merge Columns…"), action: .popover(.mergeColumns), separatorBefore: true),
             ] + arithmetic + [
                 GridMenuItem(id: "groupBy", title: b("Nhóm theo…", "Group By…"), action: .sheet(.groupBy), separatorBefore: true),
             ] + unpivotItems + [moveSubmenu]
@@ -192,7 +193,7 @@ enum GridContextMenuCatalog {
     }
 
     private static func buildTransformSubmenu(columns: [String], context: QueryRibbonContext) -> GridMenuItem {
-        let allText = !columns.isEmpty && columns.allSatisfy { context.columnTypes[$0] == .string }
+        let allText = !columns.isEmpty && columns.allSatisfy { context.isPlainText($0) }
         if allText {
             var children: [GridMenuItem] = [
                 GridMenuItem(id: "transform.lowercase", title: b("chữ thường", "lowercase"), action: .step(.format(.lowercase, columns: columns))),
@@ -208,28 +209,181 @@ enum GridContextMenuCatalog {
                     action: .step(.extractText(column: columns[0], kind: .length, newColumnName: nil)),
                     separatorBefore: true
                 ))
+                children.append(GridMenuItem(
+                    id: "transform.addPrefix",
+                    title: b("Thêm tiền tố…", "Add Prefix…"),
+                    action: .popover(.formatAddPrefix)
+                ))
+                children.append(GridMenuItem(
+                    id: "transform.addSuffix",
+                    title: b("Thêm hậu tố…", "Add Suffix…"),
+                    action: .popover(.formatAddSuffix)
+                ))
+            }
+            children.append(GridMenuItem(
+                id: "transform.parseJSON",
+                title: b("Phân tích JSON", "JSON"),
+                action: .step(.parse(columns: columns, kind: .json, output: .replace)),
+                separatorBefore: true
+            ))
+            children.append(GridMenuItem(
+                id: "transform.parseXML",
+                title: b("Phân tích XML", "XML"),
+                action: .step(.parse(columns: columns, kind: .xml, output: .replace))
+            ))
+            return GridMenuItem(id: "transform", title: b("Chuyển đổi", "Transform"), action: .submenu(children))
+        }
+        if context.allNumbers(columns) {
+            let roundSubmenu = GridMenuItem(
+                id: "transform.round",
+                title: b("Làm tròn", "Round"),
+                action: .submenu([
+                    GridMenuItem(id: "transform.roundUp", title: b("Làm tròn lên", "Round Up"), action: .step(.numberUnary(columns: columns, operation: .roundUp, output: .replace))),
+                    GridMenuItem(id: "transform.roundDown", title: b("Làm tròn xuống", "Round Down"), action: .step(.numberUnary(columns: columns, operation: .roundDown, output: .replace))),
+                    GridMenuItem(id: "transform.roundDigits", title: b("Làm tròn…", "Round…"), action: .popover(.roundDigits)),
+                ])
+            )
+            var children: [GridMenuItem] = [
+                roundSubmenu,
+                GridMenuItem(id: "transform.abs", title: b("Giá trị tuyệt đối", "Absolute Value"), action: .step(.numberUnary(columns: columns, operation: .absolute, output: .replace)), separatorBefore: true),
+                GridMenuItem(id: "transform.square", title: b("Bình phương", "Square"), action: .step(.numberUnary(columns: columns, operation: .square, output: .replace))),
+                GridMenuItem(id: "transform.cube", title: b("Lập phương", "Cube"), action: .step(.numberUnary(columns: columns, operation: .cube, output: .replace))),
+                GridMenuItem(id: "transform.sqrt", title: b("Căn bậc hai", "Square Root"), action: .step(.numberUnary(columns: columns, operation: .squareRoot, output: .replace))),
+                GridMenuItem(id: "transform.power", title: b("Luỹ thừa…", "Power…"), action: .popover(.sciPower)),
+                GridMenuItem(id: "transform.sign", title: b("Dấu (Sign)", "Sign"), action: .step(.numberUnary(columns: columns, operation: .sign, output: .replace)), separatorBefore: true),
+                GridMenuItem(id: "transform.isEven", title: b("Là số chẵn", "Is Even"), action: .step(.numberUnary(columns: columns, operation: .isEven, output: .replace))),
+                GridMenuItem(id: "transform.isOdd", title: b("Là số lẻ", "Is Odd"), action: .step(.numberUnary(columns: columns, operation: .isOdd, output: .replace))),
+            ]
+            if columns.count == 1 {
+                children.append(GridMenuItem(id: "transform.stdAdd", title: b("Cộng…", "Add…"), action: .popover(.stdAdd), separatorBefore: true))
+                children.append(GridMenuItem(id: "transform.stdSubtract", title: b("Trừ…", "Subtract…"), action: .popover(.stdSubtract)))
+                children.append(GridMenuItem(id: "transform.stdMultiply", title: b("Nhân…", "Multiply…"), action: .popover(.stdMultiply)))
+                children.append(GridMenuItem(id: "transform.stdDivide", title: b("Chia…", "Divide…"), action: .popover(.stdDivide)))
             }
             return GridMenuItem(id: "transform", title: b("Chuyển đổi", "Transform"), action: .submenu(children))
         }
-        if columns.count == 1, let col = columns.first, context.columnTypes[col] == .dateTime {
-            let dateKinds: [(String, DateExtractKind, String, String)] = [
-                ("dateYear", .year, "Năm (Year)", "Year"),
-                ("dateQuarter", .quarter, "Quý (Quarter)", "Quarter"),
-                ("dateMonth", .month, "Tháng (Month)", "Month"),
-                ("dateMonthName", .monthName, "Tên tháng (Name of Month)", "Name of Month"),
-                ("dateDay", .day, "Ngày (Day)", "Day"),
-                ("dateDayName", .dayOfWeekName, "Tên thứ (Name of Day)", "Name of Day"),
-                ("dateStartOfMonth", .startOfMonth, "Đầu tháng (Start of Month)", "Start of Month"),
-                ("dateEndOfMonth", .endOfMonth, "Cuối tháng (End of Month)", "End of Month"),
-            ]
-            let children = dateKinds.enumerated().map { idx, spec in
+        if let pair = context.dateAndTimePair(columns) {
+            let remaining = context.allColumns.filter { $0 != pair.date && $0 != pair.time }
+            let outputName = PQColumnNaming.unique("Merged", existing: remaining)
+            return GridMenuItem(
+                id: "transform",
+                title: b("Chuyển đổi", "Transform"),
+                action: .submenu([
+                    GridMenuItem(
+                        id: "transform.combineDateTime",
+                        title: b("Gộp ngày và giờ", "Combine Date and Time"),
+                        action: .step(.combineDateAndTime(dateColumn: pair.date, timeColumn: pair.time, output: .replace, outputName: outputName))
+                    ),
+                ])
+            )
+        }
+        if columns.count == 1, let col = columns.first, context.isDateLike(col) {
+            let sourceType = context.resolvedMColumnType(of: col)
+            func dateItem(_ id: String, _ kind: DateExtractKind, _ vi: String, _ en: String, passSource: Bool = false, sep: Bool = false) -> GridMenuItem {
                 GridMenuItem(
-                    id: "transform.\(spec.0)",
-                    title: b(spec.2, spec.3),
-                    action: .step(.extractDate(column: col, kind: spec.1, newColumnName: nil)),
-                    separatorBefore: idx == 6
+                    id: "transform.\(id)",
+                    title: b(vi, en),
+                    action: .step(.extractDate(column: col, kind: kind, newColumnName: nil, sourceType: passSource ? sourceType : nil)),
+                    separatorBefore: sep
                 )
             }
+            var children: [GridMenuItem] = [
+                dateItem("dateOnly", .dateOnly, "Chỉ lấy ngày", "Date Only", passSource: true),
+                GridMenuItem(id: "transform.yearGroup", title: b("Năm", "Year"), action: .submenu([
+                    dateItem("dateYear", .year, "Năm (Year)", "Year"),
+                    dateItem("dateStartOfYear", .startOfYear, "Đầu năm (Start of Year)", "Start of Year"),
+                    dateItem("dateEndOfYear", .endOfYear, "Cuối năm (End of Year)", "End of Year"),
+                ]), separatorBefore: true),
+                GridMenuItem(id: "transform.monthGroup", title: b("Tháng", "Month"), action: .submenu([
+                    dateItem("dateMonth", .month, "Tháng (Month)", "Month"),
+                    dateItem("dateStartOfMonth", .startOfMonth, "Đầu tháng (Start of Month)", "Start of Month"),
+                    dateItem("dateEndOfMonth", .endOfMonth, "Cuối tháng (End of Month)", "End of Month"),
+                    dateItem("dateDaysInMonth", .daysInMonth, "Số ngày trong tháng", "Days in Month"),
+                    dateItem("dateMonthName", .monthName, "Tên tháng (Name of Month)", "Name of Month"),
+                ])),
+                GridMenuItem(id: "transform.quarterGroup", title: b("Quý", "Quarter"), action: .submenu([
+                    dateItem("dateQuarter", .quarter, "Quý (Quarter)", "Quarter"),
+                    dateItem("dateStartOfQuarter", .startOfQuarter, "Đầu quý (Start of Quarter)", "Start of Quarter"),
+                    dateItem("dateEndOfQuarter", .endOfQuarter, "Cuối quý (End of Quarter)", "End of Quarter"),
+                ])),
+                GridMenuItem(id: "transform.weekGroup", title: b("Tuần", "Week"), action: .submenu([
+                    dateItem("dateWeekOfYear", .weekOfYear, "Tuần trong năm", "Week of Year"),
+                    dateItem("dateWeekOfMonth", .weekOfMonth, "Tuần trong tháng", "Week of Month"),
+                    dateItem("dateStartOfWeek", .startOfWeek, "Đầu tuần (Start of Week)", "Start of Week"),
+                    dateItem("dateEndOfWeek", .endOfWeek, "Cuối tuần (End of Week)", "End of Week"),
+                ])),
+                GridMenuItem(id: "transform.dayGroup", title: b("Ngày", "Day"), action: .submenu([
+                    dateItem("dateDay", .day, "Ngày (Day)", "Day"),
+                    dateItem("dateDayOfWeek", .dayOfWeek, "Ngày trong tuần", "Day of Week"),
+                    dateItem("dateDayOfYear", .dayOfYear, "Ngày trong năm", "Day of Year"),
+                    dateItem("dateStartOfDay", .startOfDay, "Đầu ngày (Start of Day)", "Start of Day"),
+                    dateItem("dateEndOfDay", .endOfDay, "Cuối ngày (End of Day)", "End of Day"),
+                    dateItem("dateDayName", .dayOfWeekName, "Tên thứ (Name of Day)", "Name of Day"),
+                ])),
+                dateItem("dateAge", .age, "Tuổi (Age)", "Age", passSource: true, sep: true),
+            ]
+            if context.isTimeLike(col) {
+                children.append(GridMenuItem(
+                    id: "transform.timeGroup",
+                    title: b("Giờ", "Time"),
+                    action: .submenu([
+                        GridMenuItem(id: "transform.timeOnly", title: b("Chỉ lấy giờ", "Time Only"),
+                                     action: .step(.extractTime(column: col, kind: .timeOnly, output: .replace, sourceType: sourceType))),
+                        GridMenuItem(id: "transform.timeHour", title: b("Giờ (Hour)", "Hour"),
+                                     action: .step(.extractTime(column: col, kind: .hour, output: .replace, sourceType: sourceType)), separatorBefore: true),
+                        GridMenuItem(id: "transform.timeStartOfHour", title: b("Đầu giờ (Start of Hour)", "Start of Hour"),
+                                     action: .step(.extractTime(column: col, kind: .startOfHour, output: .replace, sourceType: sourceType))),
+                        GridMenuItem(id: "transform.timeEndOfHour", title: b("Cuối giờ (End of Hour)", "End of Hour"),
+                                     action: .step(.extractTime(column: col, kind: .endOfHour, output: .replace, sourceType: sourceType))),
+                        GridMenuItem(id: "transform.timeMinute", title: b("Phút (Minute)", "Minute"),
+                                     action: .step(.extractTime(column: col, kind: .minute, output: .replace, sourceType: sourceType)), separatorBefore: true),
+                        GridMenuItem(id: "transform.timeSecond", title: b("Giây (Second)", "Second"),
+                                     action: .step(.extractTime(column: col, kind: .second, output: .replace, sourceType: sourceType))),
+                    ])
+                ))
+            }
+            return GridMenuItem(id: "transform", title: b("Chuyển đổi", "Transform"), action: .submenu(children))
+        }
+        if columns.count == 1, let col = columns.first, context.isTimeOnly(col) {
+            let children: [GridMenuItem] = [
+                GridMenuItem(id: "transform.timeHour", title: b("Giờ (Hour)", "Hour"),
+                             action: .step(.extractTime(column: col, kind: .hour, output: .replace, sourceType: .time))),
+                GridMenuItem(id: "transform.timeStartOfHour", title: b("Đầu giờ (Start of Hour)", "Start of Hour"),
+                             action: .step(.extractTime(column: col, kind: .startOfHour, output: .replace, sourceType: .time))),
+                GridMenuItem(id: "transform.timeEndOfHour", title: b("Cuối giờ (End of Hour)", "End of Hour"),
+                             action: .step(.extractTime(column: col, kind: .endOfHour, output: .replace, sourceType: .time))),
+                GridMenuItem(id: "transform.timeMinute", title: b("Phút (Minute)", "Minute"),
+                             action: .step(.extractTime(column: col, kind: .minute, output: .replace, sourceType: .time)), separatorBefore: true),
+                GridMenuItem(id: "transform.timeSecond", title: b("Giây (Second)", "Second"),
+                             action: .step(.extractTime(column: col, kind: .second, output: .replace, sourceType: .time))),
+            ]
+            return GridMenuItem(id: "transform", title: b("Chuyển đổi", "Transform"), action: .submenu(children))
+        }
+        if columns.count == 1, let col = columns.first, context.isDuration(col) {
+            let children: [GridMenuItem] = [
+                GridMenuItem(id: "transform.durDays", title: b("Ngày (Days)", "Days"),
+                             action: .step(.extractDuration(column: col, kind: .days, output: .replace))),
+                GridMenuItem(id: "transform.durHours", title: b("Giờ (Hours)", "Hours"),
+                             action: .step(.extractDuration(column: col, kind: .hours, output: .replace))),
+                GridMenuItem(id: "transform.durMinutes", title: b("Phút (Minutes)", "Minutes"),
+                             action: .step(.extractDuration(column: col, kind: .minutes, output: .replace))),
+                GridMenuItem(id: "transform.durSeconds", title: b("Giây (Seconds)", "Seconds"),
+                             action: .step(.extractDuration(column: col, kind: .seconds, output: .replace))),
+                GridMenuItem(id: "transform.durTotalYears", title: b("Tổng số năm", "Total Years"),
+                             action: .step(.extractDuration(column: col, kind: .totalYears, output: .replace)), separatorBefore: true),
+                GridMenuItem(id: "transform.durTotalDays", title: b("Tổng số ngày", "Total Days"),
+                             action: .step(.extractDuration(column: col, kind: .totalDays, output: .replace))),
+                GridMenuItem(id: "transform.durTotalHours", title: b("Tổng số giờ", "Total Hours"),
+                             action: .step(.extractDuration(column: col, kind: .totalHours, output: .replace))),
+                GridMenuItem(id: "transform.durTotalMinutes", title: b("Tổng số phút", "Total Minutes"),
+                             action: .step(.extractDuration(column: col, kind: .totalMinutes, output: .replace))),
+                GridMenuItem(id: "transform.durTotalSeconds", title: b("Tổng số giây", "Total Seconds"),
+                             action: .step(.extractDuration(column: col, kind: .totalSeconds, output: .replace))),
+                GridMenuItem(id: "transform.durMultiply", title: b("Nhân…", "Multiply…"),
+                             action: .popover(.durMultiply), separatorBefore: true),
+                GridMenuItem(id: "transform.durDivide", title: b("Chia…", "Divide…"),
+                             action: .popover(.durDivide)),
+            ]
             return GridMenuItem(id: "transform", title: b("Chuyển đổi", "Transform"), action: .submenu(children))
         }
         return GridMenuItem(
@@ -237,7 +391,7 @@ enum GridContextMenuCatalog {
             title: b("Chuyển đổi", "Transform"),
             action: .submenu([]),
             isEnabled: false,
-            disabledReason: b("Chọn cột văn bản hoặc ngày để chuyển đổi tại chỗ", "Select text or date columns for inline transforms")
+            disabledReason: b("Chọn cột văn bản, số, ngày, giờ hoặc khoảng thời gian để chuyển đổi tại chỗ", "Select text, number, date, time, or duration columns for inline transforms")
         )
     }
 

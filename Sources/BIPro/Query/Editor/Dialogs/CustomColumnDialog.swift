@@ -183,7 +183,7 @@ public struct CustomColumnDialogContent: View {
     @ViewBuilder
     private var formulaEditor: some View {
         if scrollable {
-            PlainCodeEditor(text: $formula, fontSize: 11)
+            PlainCodeEditor(text: $formula, fontSize: 11, syntaxHighlightM: true)
                 .padding(6)
                 .background(DS.Palette.canvas)
         } else {

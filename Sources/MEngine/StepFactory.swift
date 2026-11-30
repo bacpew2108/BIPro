@@ -14,6 +14,7 @@ public enum MLiteral: Sendable, Equatable {
     case time(Double)
     case duration(Double)
     case dateTimeZone(Double, offsetMinutes: Int)
+    case parameter(String)
 
     public init?(_ value: StoredValue, sourceType: MSourceType?) {
         switch (sourceType, value) {
@@ -56,6 +57,7 @@ public enum MLiteral: Sendable, Equatable {
         case .time(let serial): Self.timeExpression(serial)
         case .duration(let days): Self.durationExpression(days)
         case .dateTimeZone(let serial, let offset): Self.dateTimeZoneExpression(serial, offset: offset)
+        case .parameter(let name): MQuery.reference(to: name)
         }
     }
 
@@ -137,7 +139,7 @@ public struct ErrorReplacement: Sendable, Equatable {
 
 /// Kiểu cột của lệnh Data Type (Desktop, VM-F3 và Phase K W0).
 public enum MColumnType: Sendable, Hashable {
-    case text, wholeNumber, decimal, fixedDecimal, percentage, date, dateTime, dateTimeZone, time, duration, logical, binary
+    case text, wholeNumber, decimal, fixedDecimal, percentage, date, dateTime, dateTimeZone, time, duration, logical, binary, any
 
     var m: String {
         switch self {
@@ -153,6 +155,7 @@ public enum MColumnType: Sendable, Hashable {
         case .duration: "type duration"
         case .logical: "type logical"
         case .binary: "type binary"
+        case .any: "type any"
         }
     }
 }
@@ -163,7 +166,7 @@ public struct ColumnTypeChange: Sendable, Equatable {
     public init(column: String, type: MColumnType) { self.column = column; self.type = type }
 }
 
-/// Lệnh Format (tab Transform). Tên bước `Uppercased Text` quan sát; các tên còn lại [SUY ĐOÁN] theo quy luật của Desktop.
+/// Lệnh Format (tab Transform và Add Column).
 public enum TextFormat: Sendable, Equatable {
     case lowercase, uppercase, capitalizeEachWord, trim, clean
 
@@ -174,6 +177,26 @@ public enum TextFormat: Sendable, Equatable {
         case .capitalizeEachWord: "Capitalized Each Word"
         case .trim: "Trimmed Text"
         case .clean: "Cleaned Text"
+        }
+    }
+
+    public var defaultColumnName: String {
+        switch self {
+        case .lowercase: "lowercase"
+        case .uppercase: "UPPERCASE"
+        case .capitalizeEachWord: "Capitalize Each Word"
+        case .trim: "Trim"
+        case .clean: "Clean"
+        }
+    }
+
+    var addStepName: String {
+        switch self {
+        case .lowercase: "Inserted Lowercase"
+        case .uppercase: "Inserted Uppercase"
+        case .capitalizeEachWord: "Inserted Capitalized Each Word"
+        case .trim: "Inserted Trimmed Text"
+        case .clean: "Inserted Cleaned Text"
         }
     }
 
@@ -195,8 +218,9 @@ public enum JoinChoice: String, Sendable, Equatable, CaseIterable {
 }
 
 /// Phép tổng hợp của Group By.
-public enum GroupOperation: Sendable, Equatable {
+public enum GroupOperation: Sendable, Equatable, Hashable {
     case sum, average, median, min, max, countRows, countDistinctRows
+    case allRows(sourceColumns: [MTypeFieldExpr])
 }
 
 public enum PivotAggregation: String, CaseIterable, Sendable {
@@ -255,6 +279,18 @@ public struct GroupAggregate: Sendable, Equatable {
         case .max: return "{\(StepFactory.quote(name)), each List.Max(\(source))}"
         case .countRows: return "{\(StepFactory.quote(name)), each Table.RowCount(_), Int64.Type}"
         case .countDistinctRows: return "{\(StepFactory.quote(name)), each Table.RowCount(Table.Distinct(_)), Int64.Type}"
+        case .allRows(let sourceColumns):
+            if sourceColumns.isEmpty {
+                return "{\(StepFactory.quote(name)), each _, type table}"
+            }
+            let fields = sourceColumns.map { field -> String in
+                let fieldName = MQuery.reference(to: field.name)
+                if let type = field.type {
+                    return "\(fieldName)=\(StepFactory.typeExprM(type))"
+                }
+                return "\(fieldName)=any"
+            }.joined(separator: ", ")
+            return "{\(StepFactory.quote(name)), each _, type table [\(fields)]}"
         }
     }
 }
@@ -307,54 +343,589 @@ public enum TextExtractKind: Sendable, Equatable {
     }
 }
 
-/// Phép trích xuất ngày (Wave 3C / T021).
+/// Phép trích xuất ngày (Wave 3C + Phase K4-04, Desktop 2.160).
 public enum DateExtractKind: String, Sendable, Equatable, CaseIterable {
     case year, quarter, month, monthName, day, dayOfWeekName, startOfMonth, endOfMonth
+    case age, dateOnly, parse, daysInMonth
+    case startOfYear, endOfYear, startOfQuarter, endOfQuarter
+    case weekOfYear, weekOfMonth, startOfWeek, endOfWeek, dayOfWeek, dayOfYear
+    case startOfDay, endOfDay
+
+    /// Các phép trích xuất một hàm dùng trong Column From Examples.
+    public static let exampleKinds: [DateExtractKind] = [
+        .year, .quarter, .month, .monthName, .day, .dayOfWeekName, .startOfMonth, .endOfMonth,
+        .daysInMonth, .startOfYear, .endOfYear, .startOfQuarter, .endOfQuarter,
+        .weekOfYear, .weekOfMonth, .startOfWeek, .endOfWeek, .dayOfWeek, .dayOfYear,
+    ]
 
     public var stepName: String {
         switch self {
+        case .age: "Calculated Age"
+        case .dateOnly: "Extracted Date"
+        case .parse: "Parsed Date"
         case .year: "Extracted Year"
+        case .startOfYear: "Calculated Start of Year"
+        case .endOfYear: "Calculated End of Year"
         case .quarter: "Extracted Quarter"
+        case .startOfQuarter: "Calculated Start of Quarter"
+        case .endOfQuarter: "Calculated End of Quarter"
         case .month: "Extracted Month"
-        case .monthName: "Extracted Month Name"
-        case .day: "Extracted Day"
-        case .dayOfWeekName: "Extracted Day Name"
         case .startOfMonth: "Calculated Start of Month"
         case .endOfMonth: "Calculated End of Month"
+        case .daysInMonth: "Calculated Days in Month"
+        case .monthName: "Extracted Month Name"
+        case .weekOfYear: "Calculated Week of Year"
+        case .weekOfMonth: "Calculated Week of Month"
+        case .startOfWeek: "Calculated Start of Week"
+        case .endOfWeek: "Calculated End of Week"
+        case .day: "Extracted Day"
+        case .dayOfWeek: "Calculated Day of Week"
+        case .dayOfYear: "Calculated Day of Year"
+        case .startOfDay: "Calculated Start of Day"
+        case .endOfDay: "Calculated End of Day"
+        case .dayOfWeekName: "Extracted Day Name"
+        }
+    }
+
+    public var addStepName: String {
+        switch self {
+        case .parse: "Inserted Parsed Date"
+        case .dateOnly: "Inserted Date"
+        default: "Inserted \(defaultColumnName)"
         }
     }
 
     public var defaultColumnName: String {
         switch self {
+        case .age: "Age"
+        case .dateOnly: "Date"
+        case .parse: "Parse"
         case .year: "Year"
+        case .startOfYear: "Start of Year"
+        case .endOfYear: "End of Year"
         case .quarter: "Quarter"
+        case .startOfQuarter: "Start of Quarter"
+        case .endOfQuarter: "End of Quarter"
         case .month: "Month"
-        case .monthName: "Month Name"
-        case .day: "Day"
-        case .dayOfWeekName: "Day Name"
         case .startOfMonth: "Start of Month"
         case .endOfMonth: "End of Month"
+        case .daysInMonth: "Days in Month"
+        case .monthName: "Month Name"
+        case .weekOfYear: "Week of Year"
+        case .weekOfMonth: "Week of Month"
+        case .startOfWeek: "Start of Week"
+        case .endOfWeek: "End of Week"
+        case .day: "Day"
+        case .dayOfWeek: "Day of Week"
+        case .dayOfYear: "Day of Year"
+        case .startOfDay: "Start of Day"
+        case .endOfDay: "End of Day"
+        case .dayOfWeekName: "Day Name"
         }
     }
 
     public var functionName: String {
         switch self {
+        case .age: ""
+        case .dateOnly: "DateTime.Date"
+        case .parse: ""
         case .year: "Date.Year"
+        case .startOfYear: "Date.StartOfYear"
+        case .endOfYear: "Date.EndOfYear"
         case .quarter: "Date.QuarterOfYear"
+        case .startOfQuarter: "Date.StartOfQuarter"
+        case .endOfQuarter: "Date.EndOfQuarter"
         case .month: "Date.Month"
-        case .monthName: "Date.MonthName"
-        case .day: "Date.Day"
-        case .dayOfWeekName: "Date.DayOfWeekName"
         case .startOfMonth: "Date.StartOfMonth"
         case .endOfMonth: "Date.EndOfMonth"
+        case .daysInMonth: "Date.DaysInMonth"
+        case .monthName: "Date.MonthName"
+        case .weekOfYear: "Date.WeekOfYear"
+        case .weekOfMonth: "Date.WeekOfMonth"
+        case .startOfWeek: "Date.StartOfWeek"
+        case .endOfWeek: "Date.EndOfWeek"
+        case .day: "Date.Day"
+        case .dayOfWeek: "Date.DayOfWeek"
+        case .dayOfYear: "Date.DayOfYear"
+        case .startOfDay: "Date.StartOfDay"
+        case .endOfDay: "Date.EndOfDay"
+        case .dayOfWeekName: "Date.DayOfWeekName"
         }
     }
 
     public var resultType: String {
         switch self {
-        case .year, .quarter, .month, .day: "Int64.Type"
+        case .age: "type duration"
+        case .year, .quarter, .month, .day, .daysInMonth, .weekOfYear, .weekOfMonth, .dayOfWeek, .dayOfYear: "Int64.Type"
         case .monthName, .dayOfWeekName: "type text"
-        case .startOfMonth, .endOfMonth: "type date"
+        case .dateOnly, .parse, .startOfYear, .endOfYear, .startOfQuarter, .endOfQuarter,
+             .startOfMonth, .endOfMonth, .startOfWeek, .endOfWeek, .startOfDay, .endOfDay: "type date"
+        }
+    }
+}
+
+// MARK: - Phase K Đợt 2 (K3 + K4) Contract Types
+
+public enum ColumnOutput: Sendable, Equatable {
+    case replace
+    case add(name: String)
+}
+
+public enum ColumnParseKind: Sendable, Equatable {
+    case json, xml
+
+    public var defaultColumnName: String { self == .xml ? "XML" : "JSON" }
+    var functionName: String { self == .xml ? "Xml.Tables" : "Json.Document" }
+    var transformStepName: String { self == .xml ? "Parsed XML" : "Parsed JSON" }
+    var addStepName: String { self == .xml ? "Inserted Parsed XML" : "Inserted Parsed JSON" }
+}
+
+public enum SplitDelimiterPosition: Sendable, Equatable {
+    case leftmost, rightmost, everyOccurrence
+}
+
+public enum SplitQuoteStyle: Sendable, Equatable {
+    case none, csv
+
+    var m: String { self == .csv ? "QuoteStyle.Csv" : "QuoteStyle.None" }
+}
+
+public enum SplitTarget: Sendable, Equatable {
+    case columns, rows
+}
+
+public enum NumberStatistic: String, Sendable, Equatable, CaseIterable {
+    case sum, minimum, maximum, median, average, standardDeviation, count, countDistinct
+
+    public var defaultColumnName: String {
+        switch self {
+        case .sum: "Addition"
+        case .minimum: "Minimum"
+        case .maximum: "Maximum"
+        case .median: "Median"
+        case .average: "Average"
+        case .standardDeviation: "Standard Deviation"
+        case .count: "Count"
+        case .countDistinct: "Distinct Count"
+        }
+    }
+
+    var transformStepName: String {
+        switch self {
+        case .sum: "Calculated Sum"
+        case .minimum: "Calculated Minimum"
+        case .maximum: "Calculated Maximum"
+        case .median: "Calculated Median"
+        case .average: "Calculated Average"
+        case .standardDeviation: "Calculated Standard Deviation"
+        case .count: "Calculated Count"
+        case .countDistinct: "Calculated Distinct Count"
+        }
+    }
+
+    var addStepName: String {
+        switch self {
+        case .sum: "Inserted Sum"
+        case .minimum: "Inserted Minimum"
+        case .maximum: "Inserted Maximum"
+        case .median: "Inserted Median"
+        case .average: "Inserted Average"
+        case .standardDeviation: "Inserted Standard Deviation"
+        case .count: "Inserted Count"
+        case .countDistinct: "Inserted Distinct Count"
+        }
+    }
+
+    var resultType: String {
+        switch self {
+        case .count, .countDistinct: "Int64.Type"
+        default: "type number"
+        }
+    }
+
+    func mExpression(target: String) -> String {
+        switch self {
+        case .sum: "List.Sum(\(target))"
+        case .minimum: "List.Min(\(target))"
+        case .maximum: "List.Max(\(target))"
+        case .median: "List.Median(\(target))"
+        case .average: "List.Average(\(target))"
+        case .standardDeviation: "List.StandardDeviation(\(target))"
+        case .count: "List.NonNullCount(\(target))"
+        case .countDistinct: "List.NonNullCount(List.Distinct(\(target)))"
+        }
+    }
+}
+
+public enum NumberArithmetic: String, Sendable, Equatable, CaseIterable {
+    case add, subtract, multiply, divide, integerDivide, modulo, percentage, percentOf
+
+    public var defaultColumnName: String {
+        switch self {
+        case .add: "Addition"
+        case .subtract: "Subtraction"
+        case .multiply: "Multiplication"
+        case .divide: "Division"
+        case .integerDivide: "Integer-Division"
+        case .modulo: "Modulo"
+        case .percentage: "Percentage"
+        case .percentOf: "Percent Of"
+        }
+    }
+
+    var transformStepName: String {
+        switch self {
+        case .add: "Added to Column"
+        case .subtract: "Subtracted from Column"
+        case .multiply: "Multiplied Column"
+        case .divide: "Divided Column"
+        case .integerDivide: "Integer-Divided Column"
+        case .modulo: "Calculated Modulo"
+        case .percentage: "Calculated Percentage"
+        case .percentOf: "Calculated Percent Of"
+        }
+    }
+
+    var addStepName: String {
+        switch self {
+        case .add: "Inserted Addition"
+        case .subtract: "Inserted Subtraction"
+        case .multiply: "Inserted Multiplication"
+        case .divide: "Inserted Division"
+        case .integerDivide: "Inserted Integer-Division"
+        case .modulo: "Inserted Modulo"
+        case .percentage: "Inserted Percentage"
+        case .percentOf: "Inserted Percent Of"
+        }
+    }
+
+    var resultType: String {
+        self == .integerDivide ? "Int64.Type" : "type number"
+    }
+
+    func binaryExpression(lhs: String, rhs: String) -> String {
+        switch self {
+        case .add: "\(lhs) + \(rhs)"
+        case .subtract: "\(lhs) - \(rhs)"
+        case .multiply: "\(lhs) * \(rhs)"
+        case .divide: "\(lhs) / \(rhs)"
+        case .integerDivide: "Number.IntegerDivide(\(lhs), \(rhs))"
+        case .modulo: "Number.Mod(\(lhs), \(rhs))"
+        case .percentage: "\(lhs) * \(rhs) / 100"
+        case .percentOf: "\(lhs) / \(rhs) * 100"
+        }
+    }
+}
+
+public enum NumberOperand: Sendable, Equatable {
+    case constant(Double)
+    case column(String)
+    case parameter(String)
+
+    var m: String {
+        switch self {
+        case .constant(let v): MLiteral.number(v).m
+        case .column(let c): StepFactory.fieldSelector(c)
+        case .parameter(let name): MQuery.reference(to: name)
+        }
+    }
+}
+
+public enum NumberUnaryOperation: Sendable, Equatable {
+    case absolute, power(NumberOperand), square, squareRoot, cube, exponent
+    case naturalLogarithm, logarithmBase10, factorial
+    case sine, cosine, tangent, arcSine, arcCosine, arcTangent
+    case round(digits: Int), roundBy(NumberOperand), roundUp, roundDown
+    case isEven, isOdd, sign
+
+    public var defaultColumnName: String {
+        switch self {
+        case .absolute: "Absolute Value"
+        case .power: "Power"
+        case .square: "Square"
+        case .squareRoot: "Square Root"
+        case .cube: "Cube"
+        case .exponent: "Exponent"
+        case .naturalLogarithm: "Natural Logarithm"
+        case .logarithmBase10: "Base-10 Logarithm"
+        case .factorial: "Factorial"
+        case .sine: "Sine"
+        case .cosine: "Cosine"
+        case .tangent: "Tangent"
+        case .arcSine: "Arcsine"
+        case .arcCosine: "Arccosine"
+        case .arcTangent: "Arctangent"
+        case .round, .roundBy: "Round"
+        case .roundUp: "Round Up"
+        case .roundDown: "Round Down"
+        case .isEven: "Is Even"
+        case .isOdd: "Is Odd"
+        case .sign: "Sign"
+        }
+    }
+
+    var transformStepName: String {
+        switch self {
+        case .absolute: "Calculated Absolute Value"
+        case .power: "Calculated Power"
+        case .square: "Calculated Square"
+        case .squareRoot: "Calculated Square Root"
+        case .cube: "Calculated Cube"
+        case .exponent: "Calculated Exponent"
+        case .naturalLogarithm: "Calculated Natural Logarithm"
+        case .logarithmBase10: "Calculated Base 10 Logarithm"
+        case .factorial: "Calculated Factorial"
+        case .sine: "Calculated Sine"
+        case .cosine: "Calculated Cosine"
+        case .tangent: "Calculated Tangent"
+        case .arcSine: "Calculated Arcsine"
+        case .arcCosine: "Calculated Arccosine"
+        case .arcTangent: "Calculated Arctangent"
+        case .round, .roundBy: "Rounded Off"
+        case .roundUp: "Rounded Up"
+        case .roundDown: "Rounded Down"
+        case .isEven: "Checked Is Even"
+        case .isOdd: "Checked Is Odd"
+        case .sign: "Extracted Sign"
+        }
+    }
+
+    var addStepName: String {
+        switch self {
+        case .round, .roundBy: "Inserted Rounding"
+        default: "Inserted \(defaultColumnName)"
+        }
+    }
+
+    var resultType: String {
+        switch self {
+        case .roundUp, .roundDown, .sign: "Int64.Type"
+        case .isEven, .isOdd: "type logical"
+        default: "type number"
+        }
+    }
+
+    /// Hàm truyền cho `Table.TransformColumns` (tên hàm trực tiếp hoặc `each ...`).
+    func transformArg() -> String {
+        switch self {
+        case .absolute: "Number.Abs"
+        case .power(let op): "each Number.Power(_, \(op.m))"
+        case .square: "each Number.Power(_, 2)"
+        case .squareRoot: "Number.Sqrt"
+        case .cube: "each Number.Power(_, 3)"
+        case .exponent: "Number.Exp"
+        case .naturalLogarithm: "Number.Ln"
+        case .logarithmBase10: "Number.Log10"
+        case .factorial: "Number.Factorial"
+        case .sine: "Number.Sin"
+        case .cosine: "Number.Cos"
+        case .tangent: "Number.Tan"
+        case .arcSine: "Number.Asin"
+        case .arcCosine: "Number.Acos"
+        case .arcTangent: "Number.Atan"
+        case .round(let digits): "each Number.Round(_, \(digits))"
+        case .roundBy(let op): "each Number.Round(_, \(op.m))"
+        case .roundUp: "Number.RoundUp"
+        case .roundDown: "Number.RoundDown"
+        case .isEven: "Number.IsEven"
+        case .isOdd: "Number.IsOdd"
+        case .sign: "Number.Sign"
+        }
+    }
+
+    /// Biểu thức thân `each` cho `Table.AddColumn`.
+    func addBody(field: String) -> String {
+        switch self {
+        case .absolute: "Number.Abs(\(field))"
+        case .power(let op): "Number.Power(\(field), \(op.m))"
+        case .square: "Number.Power(\(field), 2)"
+        case .squareRoot: "Number.Sqrt(\(field))"
+        case .cube: "Number.Power(\(field), 3)"
+        case .exponent: "Number.Exp(\(field))"
+        case .naturalLogarithm: "Number.Ln(\(field))"
+        case .logarithmBase10: "Number.Log10(\(field))"
+        case .factorial: "Number.Factorial(\(field))"
+        case .sine: "Number.Sin(\(field))"
+        case .cosine: "Number.Cos(\(field))"
+        case .tangent: "Number.Tan(\(field))"
+        case .arcSine: "Number.Asin(\(field))"
+        case .arcCosine: "Number.Acos(\(field))"
+        case .arcTangent: "Number.Atan(\(field))"
+        case .round(let digits): "Number.Round(\(field), \(digits))"
+        case .roundBy(let op): "Number.Round(\(field), \(op.m))"
+        case .roundUp: "Number.RoundUp(\(field))"
+        case .roundDown: "Number.RoundDown(\(field))"
+        case .isEven: "Number.IsEven(\(field))"
+        case .isOdd: "Number.IsOdd(\(field))"
+        case .sign: "Number.Sign(\(field))"
+        }
+    }
+}
+
+public enum TemporalSubtractKind: Sendable, Equatable {
+    case date, time, duration
+
+    public var defaultColumnName: String { "Subtraction" }
+
+    var addStepName: String {
+        switch self {
+        case .date: "Inserted Date Subtraction"
+        case .time: "Inserted Time Subtraction"
+        case .duration: "Inserted Duration Subtraction"
+        }
+    }
+}
+
+public enum DateExtremum: Sendable, Equatable {
+    case earliest, latest
+
+    var stepName: String { self == .earliest ? "Calculated Earliest" : "Calculated Latest" }
+    var listFunction: String { self == .earliest ? "List.Min" : "List.Max" }
+}
+
+public enum TimeExtractKind: String, Sendable, Equatable, CaseIterable {
+    case timeOnly, localTime, parse, hour, startOfHour, endOfHour, minute, second
+
+    public var defaultColumnName: String {
+        switch self {
+        case .timeOnly: "Time"
+        case .localTime: "Local Time"
+        case .parse: "Parse"
+        case .hour: "Hour"
+        case .startOfHour: "Start of Hour"
+        case .endOfHour: "End of Hour"
+        case .minute: "Minute"
+        case .second: "Second"
+        }
+    }
+
+    var transformStepName: String {
+        switch self {
+        case .timeOnly: "Extracted Time"
+        case .localTime: "Calculated Local Time"
+        case .parse: "Parsed Time"
+        case .hour: "Extracted Hour"
+        case .startOfHour: "Calculated Start of Hour"
+        case .endOfHour: "Calculated End of Hour"
+        case .minute: "Extracted Minute"
+        case .second: "Extracted Second"
+        }
+    }
+
+    var addStepName: String {
+        switch self {
+        case .parse: "Inserted Parsed Time"
+        default: "Inserted \(defaultColumnName)"
+        }
+    }
+
+    var resultType: String {
+        switch self {
+        case .timeOnly, .parse, .startOfHour, .endOfHour: "type time"
+        case .localTime: "type datetimezone"
+        case .hour, .minute: "Int64.Type"
+        case .second: "type number"
+        }
+    }
+
+    var functionName: String {
+        switch self {
+        case .timeOnly: "DateTime.Time"
+        case .localTime: "DateTimeZone.ToLocal"
+        case .parse: ""
+        case .hour: "Time.Hour"
+        case .startOfHour: "Time.StartOfHour"
+        case .endOfHour: "Time.EndOfHour"
+        case .minute: "Time.Minute"
+        case .second: "Time.Second"
+        }
+    }
+}
+
+public enum DurationScale: Sendable, Equatable {
+    case multiply, divide
+
+    public var defaultColumnName: String { self == .multiply ? "Multiplication" : "Division" }
+    var transformStepName: String { self == .multiply ? "Multiplied Column" : "Divided Column" }
+    var addStepName: String { self == .multiply ? "Inserted Multiplication" : "Inserted Division" }
+    var opSymbol: String { self == .multiply ? "*" : "/" }
+}
+
+public enum DurationStatistic: String, Sendable, Equatable, CaseIterable {
+    case sum, minimum, maximum, median, average
+
+    var stepName: String {
+        switch self {
+        case .sum: "Calculated Sum"
+        case .minimum: "Calculated Minimum"
+        case .maximum: "Calculated Maximum"
+        case .median: "Calculated Median"
+        case .average: "Calculated Average"
+        }
+    }
+
+    var listFunction: String {
+        switch self {
+        case .sum: "List.Sum"
+        case .minimum: "List.Min"
+        case .maximum: "List.Max"
+        case .median: "List.Median"
+        case .average: "List.Average"
+        }
+    }
+}
+
+public enum DurationExtractKind: String, Sendable, Equatable, CaseIterable {
+    case days, hours, minutes, seconds, totalYears, totalDays, totalHours, totalMinutes, totalSeconds
+
+    public var defaultColumnName: String {
+        switch self {
+        case .days: "Days"
+        case .hours: "Hours"
+        case .minutes: "Minutes"
+        case .seconds: "Seconds"
+        case .totalYears: "Total Years"
+        case .totalDays: "Total Days"
+        case .totalHours: "Total Hours"
+        case .totalMinutes: "Total Minutes"
+        case .totalSeconds: "Total Seconds"
+        }
+    }
+
+    var transformStepName: String {
+        switch self {
+        case .days: "Extracted Days"
+        case .hours: "Extracted Hours"
+        case .minutes: "Extracted Minutes"
+        case .seconds: "Extracted Seconds"
+        case .totalYears: "Calculated Total Years"
+        case .totalDays: "Calculated Total Days"
+        case .totalHours: "Calculated Total Hours"
+        case .totalMinutes: "Calculated Total Minutes"
+        case .totalSeconds: "Calculated Total Seconds"
+        }
+    }
+
+    var addStepName: String { "Inserted \(defaultColumnName)" }
+
+    var resultType: String {
+        switch self {
+        case .days, .hours, .minutes: "Int64.Type"
+        default: "type number"
+        }
+    }
+
+    var functionName: String {
+        switch self {
+        case .days: "Duration.Days"
+        case .hours: "Duration.Hours"
+        case .minutes: "Duration.Minutes"
+        case .seconds: "Duration.Seconds"
+        case .totalYears: ""
+        case .totalDays: "Duration.TotalDays"
+        case .totalHours: "Duration.TotalHours"
+        case .totalMinutes: "Duration.TotalMinutes"
+        case .totalSeconds: "Duration.TotalSeconds"
         }
     }
 }
@@ -453,6 +1024,68 @@ public struct FilterClause: Sendable, Equatable {
     }
 }
 
+public enum ConditionalOperand: Sendable, Equatable {
+    case literal(MLiteral)
+    case column(String)
+
+    var m: String {
+        switch self {
+        case .literal(let lit): lit.m
+        case .column(let col): StepFactory.fieldSelector(col)
+        }
+    }
+}
+
+public struct ConditionalClause: Sendable, Equatable {
+    public var column: String
+    public var op: FilterOperator
+    public var compareTo: ConditionalOperand
+    public var result: ConditionalOperand
+
+    public init(column: String, op: FilterOperator, compareTo: ConditionalOperand, result: ConditionalOperand) {
+        self.column = column
+        self.op = op
+        self.compareTo = compareTo
+        self.result = result
+    }
+}
+
+public enum FunctionArgumentValue: Sendable, Equatable {
+    case literal(MLiteral)
+    case column(String)
+    case query(String)
+
+    var m: String {
+        switch self {
+        case .literal(let lit): lit.m
+        case .column(let col): StepFactory.fieldSelector(col)
+        case .query(let name): MQuery.reference(to: name)
+        }
+    }
+}
+
+public struct FunctionArgument: Sendable, Equatable {
+    public var parameter: String
+    public var value: FunctionArgumentValue
+
+    public init(parameter: String, value: FunctionArgumentValue) {
+        self.parameter = parameter
+        self.value = value
+    }
+}
+
+public struct FuzzyMergeOptions: Sendable, Equatable {
+    public var threshold: Double
+    public var ignoreCase: Bool
+    public var matchByCombiningTextParts: Bool
+
+    public init(threshold: Double = 0.8, ignoreCase: Bool = true, matchByCombiningTextParts: Bool = true) {
+        self.threshold = threshold
+        self.ignoreCase = ignoreCase
+        self.matchByCombiningTextParts = matchByCombiningTextParts
+    }
+}
+
 public enum StepCommand: Sendable, Equatable {
     case promoteHeaders
     case changeType([ColumnTypeChange], culture: String? = nil)
@@ -482,10 +1115,13 @@ public enum StepCommand: Sendable, Equatable {
     case fillDown([String])
     /// [SUY ĐOÁN] tên bước "Filled Up".
     case fillUp([String])
-    case splitByDelimiter(column: String, delimiter: String, into: [String])
+    case splitByDelimiter(column: String, delimiter: String, into: [String],
+                          position: SplitDelimiterPosition = .everyOccurrence,
+                          quoteStyle: SplitQuoteStyle = .csv,
+                          target: SplitTarget = .columns)
     case splitByPositions(column: String, positions: [Int], into: [String])
     case splitByTransition(column: String, transition: TextSplitTransition)
-    case format(TextFormat, columns: [String])
+    case format(TextFormat, columns: [String], output: ColumnOutput = .replace)
     /// Group By cơ bản, Count Rows.
     case groupByCount(keys: [String], newColumn: String)
     case unpivotColumns(keep: [String], attribute: String = "Attribute", value: String = "Value")
@@ -505,8 +1141,8 @@ public enum StepCommand: Sendable, Equatable {
     case keepErrorRows([String])
     case removeErrorRows([String])
     case replaceErrors([ErrorReplacement])
-    /// Merge Queries (Desktop 2.159, VM-F4): `Table.NestedJoin` với truy vấn khác, cột lồng tên `newColumn`; bước `Merged Queries`.
-    case merge(otherQuery: String, leftKeys: [String], rightKeys: [String], kind: JoinChoice, newColumn: String)
+    /// Merge Queries (Desktop 2.159/2.160): `Table.NestedJoin` hoặc `Table.FuzzyNestedJoin` khi `fuzzy != nil`.
+    case merge(otherQuery: String, leftKeys: [String], rightKeys: [String], kind: JoinChoice, newColumn: String, fuzzy: FuzzyMergeOptions? = nil)
     /// Mở cột bảng lồng sau Merge [SUY ĐOÁN]; `prefixed` đặt tên mới `Cột.tên` như mặc định của Desktop.
     case expandColumn(column: String, names: [String], prefixed: Bool)
     /// Mở cột bản ghi (Desktop, VM-F7a: bước `Expanded <cột>`, `Table.ExpandRecordColumn(prev, cột, {trường}, {tên mới})`); `prefixed` đặt
@@ -522,8 +1158,33 @@ public enum StepCommand: Sendable, Equatable {
     case splitByRepeatedLengths(column: String, length: Int, into: [String])
     /// Wave 3C (T021): Trích xuất chuỗi (Transform tại chỗ hoặc Add Column thành cột mới).
     case extractText(column: String, kind: TextExtractKind, newColumnName: String? = nil)
-    /// Wave 3C (T021): Trích xuất phần ngày (Transform tại chỗ hoặc Add Column thành cột mới).
-    case extractDate(column: String, kind: DateExtractKind, newColumnName: String? = nil)
+    /// Wave 3C (T021) + Phase K4-04: Trích xuất phần ngày (Transform tại chỗ hoặc Add Column thành cột mới).
+    case extractDate(column: String, kind: DateExtractKind, newColumnName: String? = nil, sourceType: MColumnType? = nil)
+    /// Phase K5-01 (REA `AddConditionalColumnFormula`): `Table.AddColumn(prev, name, each if ... then ... else ...)`.
+    case conditionalColumn(name: String, clauses: [ConditionalClause], otherwise: ConditionalOperand)
+    /// Phase K5-02 (REA `GenericInvokeFormula`): `Table.AddColumn(prev, name, each Func(args...))`.
+    case invokeFunction(name: String, function: String, arguments: [FunctionArgument])
+    // MARK: Phase K Đợt 2 (K3 + K4)
+    case transpose
+    case countRows
+    case detectType([ColumnTypeChange])
+    case mergeColumns(columns: [String], separator: String, outputName: String,
+                      nonTextColumns: [String] = [], keepSourceColumns: Bool = false)
+    case parse(columns: [String], kind: ColumnParseKind, output: ColumnOutput = .replace)
+    case addPrefix(column: String, prefix: String, isParameter: Bool = false, output: ColumnOutput = .replace)
+    case addSuffix(column: String, suffix: String, isParameter: Bool = false, output: ColumnOutput = .replace)
+    case numberStatistic(columns: [String], statistic: NumberStatistic, output: ColumnOutput = .replace)
+    case numberArithmetic(column: String, operation: NumberArithmetic, operands: [NumberOperand],
+                          output: ColumnOutput = .replace)
+    case numberUnary(columns: [String], operation: NumberUnaryOperation, output: ColumnOutput = .replace)
+    case dateExtremum(column: String, kind: DateExtremum, output: ColumnOutput = .replace)
+    case extractTime(column: String, kind: TimeExtractKind, output: ColumnOutput = .replace, sourceType: MColumnType? = nil)
+    case timeExtremum(column: String, kind: DateExtremum, output: ColumnOutput = .replace)
+    case extractDuration(column: String, kind: DurationExtractKind, output: ColumnOutput = .replace)
+    case scaleDuration(column: String, operation: DurationScale, factor: Double, factorParameter: String? = nil, output: ColumnOutput = .replace)
+    case durationStatistic(column: String, statistic: DurationStatistic)
+    case combineDateAndTime(dateColumn: String, timeColumn: String, output: ColumnOutput = .replace, outputName: String = "Merged")
+    case subtractTemporal(leftColumn: String, rightColumn: String, kind: TemporalSubtractKind, outputName: String = "Subtraction")
 }
 
 public enum StepFactory {
@@ -629,9 +1290,29 @@ public enum StepFactory {
             return [make("Filled Down", "Table.FillDown(\(p),\(list(columns)))")]
         case .fillUp(let columns):
             return [make("Filled Up", "Table.FillUp(\(p),\(list(columns)))")]
-        case .splitByDelimiter(let column, let delimiter, let into):
-            return namedSplit("Split Column by Delimiter", column: column,
-                              splitter: "Splitter.SplitTextByDelimiter(\(quote(delimiter)), QuoteStyle.Csv)", into: into)
+        case .splitByDelimiter(let column, let delimiter, let into, let position, let quoteStyle, let target):
+            let splitter: String
+            switch position {
+            case .everyOccurrence:
+                splitter = "Splitter.SplitTextByDelimiter(\(quote(delimiter)), \(quoteStyle.m))"
+            case .leftmost:
+                splitter = "Splitter.SplitTextByEachDelimiter({\(quote(delimiter))}, \(quoteStyle.m), false)"
+            case .rightmost:
+                splitter = "Splitter.SplitTextByEachDelimiter({\(quote(delimiter))}, \(quoteStyle.m), true)"
+            }
+            switch target {
+            case .columns:
+                guard !into.isEmpty else { return [] }
+                return namedSplit("Split Column by Delimiter", column: column, splitter: splitter, into: into)
+            case .rows:
+                let itemTypeExpr = "let itemType = (type nullable text) meta [Serialized.Text = true] in type {itemType}"
+                let split = make("Split Column by Delimiter",
+                                 "Table.ExpandListColumn(Table.TransformColumns(\(p), {{\(quote(column)), \(splitter), \(itemTypeExpr)}}), \(quote(column)))")
+                let retype = make("Changed Type",
+                                  "Table.TransformColumnTypes(\(MQuery.reference(to: split.name)),{{\(quote(column)), type text}})",
+                                  taken: [split.name])
+                return [split, retype]
+            }
         case .splitByPositions(let column, let positions, let into):
             let offsets = positions.map(String.init).joined(separator: ", ")
             return namedSplit("Split Column by Positions", column: column,
@@ -655,9 +1336,16 @@ public enum StepFactory {
                     Table.SplitColumn(\(p), \(quote(column)), \(splitter), \(names))
                 """
             return [make(transition.stepName, expression)]
-        case .format(let format, let columns):
-            let pairs = columns.map { "{\(quote($0)), \(format.function), type text}" }
-            return [make(format.stepName, "Table.TransformColumns(\(p),{\(pairs.joined(separator: ", "))})")]
+        case .format(let format, let columns, let output):
+            switch output {
+            case .replace:
+                guard !columns.isEmpty else { return [] }
+                let pairs = columns.map { "{\(quote($0)), \(format.function), type text}" }
+                return [make(format.stepName, "Table.TransformColumns(\(p),{\(pairs.joined(separator: ", "))})")]
+            case .add(let name):
+                guard let col = columns.first, !name.isEmpty else { return [] }
+                return [make(format.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(format.function)(\(fieldSelector(col))), type text)")]
+            }
         case .groupByCount(let keys, let newColumn):
             return [make("Grouped Rows", "Table.Group(\(p), \(list(keys)), {{\(quote(newColumn)), each Table.RowCount(_), Int64.Type}})")]
         case .unpivotColumns(let keep, let attribute, let value), .unpivotOtherColumns(let keep, let attribute, let value):
@@ -713,7 +1401,14 @@ public enum StepFactory {
         case .replaceErrors(let replacements):
             let pairs = replacements.map { "{\(quote($0.column)), \($0.value.m)}" }
             return [make("Replaced Errors", "Table.ReplaceErrorValues(\(p), {\(pairs.joined(separator: ", "))})")]
-        case .merge(let other, let leftKeys, let rightKeys, let kind, let newColumn):
+        case .merge(let other, let leftKeys, let rightKeys, let kind, let newColumn, let fuzzy):
+            if let fuzzy {
+                let threshold = min(max(fuzzy.threshold.isFinite ? fuzzy.threshold : 0.8, 0.0), 1.0)
+                let threshStr = MLiteral.number(threshold).m
+                let opts = "[IgnoreCase=\(fuzzy.ignoreCase ? "true" : "false"), IgnoreSpace=\(fuzzy.matchByCombiningTextParts ? "true" : "false"), Threshold=\(threshStr)]"
+                return [make("Merged Queries",
+                             "Table.FuzzyNestedJoin(\(p), \(list(leftKeys)), \(MQuery.reference(to: other)), \(list(rightKeys)), \(quote(newColumn)), \(kind.rawValue), \(opts))")]
+            }
             return [make("Merged Queries",
                          "Table.NestedJoin(\(p), \(list(leftKeys)), \(MQuery.reference(to: other)), \(list(rightKeys)), \(quote(newColumn)), \(kind.rawValue))")]
         case .expandColumn(let column, let names, let prefixed):
@@ -740,12 +1435,271 @@ public enum StepFactory {
                 let expr = kind.transformExpression("_")
                 return [make(kind.stepName, "Table.TransformColumns(\(p), {{\(quote(column)), each \(expr), \(kind.resultType)}})")]
             }
-        case .extractDate(let column, let kind, let newColumnName):
-            if let colName = newColumnName {
-                return [make("Inserted \(kind.defaultColumnName)", "Table.AddColumn(\(p), \(quote(colName)), each \(kind.functionName)(\(fieldSelector(column))), \(kind.resultType))")]
-            } else {
-                return [make(kind.stepName, "Table.TransformColumns(\(p), {{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
+        case .extractDate(let column, let kind, let newColumnName, let sourceType):
+            let field = fieldSelector(column)
+            switch kind {
+            case .age:
+                let nowExpr: String = switch sourceType {
+                case .dateTimeZone: "DateTimeZone.LocalNow()"
+                case .dateTime: "DateTime.LocalNow()"
+                default: "Date.From(DateTime.LocalNow())"
+                }
+                if let colName = newColumnName {
+                    return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(colName)), each \(nowExpr) - \(field), type duration)")]
+                } else {
+                    return [make(kind.stepName, "Table.TransformColumns(\(p),{{\(quote(column)), each \(nowExpr) - _, type duration}})")]
+                }
+            case .dateOnly:
+                if let colName = newColumnName {
+                    return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(colName)), each DateTime.Date(\(field)), type date)")]
+                } else if sourceType == .date {
+                    return [make(kind.stepName, "Table.TransformColumns(\(p),{})")]
+                } else {
+                    return [make(kind.stepName, "Table.TransformColumns(\(p),{{\(quote(column)), DateTime.Date, type date}})")]
+                }
+            case .parse:
+                if let colName = newColumnName {
+                    return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(colName)), each Date.From(DateTimeZone.From(\(field))), type date)")]
+                } else {
+                    return [make(kind.stepName, "Table.TransformColumns(\(p),{{\(quote(column)), each Date.From(DateTimeZone.From(_)), type date}})")]
+                }
+            default:
+                if let colName = newColumnName {
+                    return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(colName)), each \(kind.functionName)(\(field)), \(kind.resultType))")]
+                } else {
+                    return [make(kind.stepName, "Table.TransformColumns(\(p),{{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
+                }
             }
+        case .conditionalColumn(let name, let clauses, let otherwise):
+            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !clauses.isEmpty else { return [] }
+            var parts: [String] = []
+            for (index, clause) in clauses.enumerated() {
+                let cond = conditionalPredicate(clause)
+                let prefix = index == 0 ? "if" : "else if"
+                parts.append("\(prefix) \(cond) then \(clause.result.m)")
+            }
+            parts.append("else \(otherwise.m)")
+            let body = parts.joined(separator: " ")
+            return [make("Added Conditional Column", "Table.AddColumn(\(p), \(quote(name)), each \(body))")]
+        case .invokeFunction(let name, let function, let arguments):
+            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !function.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+            let fnRef = MQuery.reference(to: function)
+            let argList = arguments.map(\.value.m).joined(separator: ", ")
+            return [make("Invoked Custom Function", "Table.AddColumn(\(p), \(quote(name)), each \(fnRef)(\(argList)))")]
+
+        // MARK: Phase K Đợt 2 (K3 + K4)
+
+        case .transpose:
+            return [make("Transposed Table", "Table.Transpose(\(p))")]
+        case .countRows:
+            return [make("Counted Rows", "Table.RowCount(\(p))")]
+        case .detectType(let changes):
+            guard !changes.isEmpty else { return [] }
+            return [make("Changed Type", "Table.TransformColumnTypes(\(p),\(typePairs(changes)))")]
+        case .mergeColumns(let columns, let separator, let outputName, let nonTextColumns, let keepSourceColumns):
+            guard columns.count >= 2, !outputName.isEmpty else { return [] }
+            let nonTextSet = Set(nonTextColumns)
+            if keepSourceColumns {
+                let items = columns.map { col -> String in
+                    let sel = fieldSelector(col)
+                    return nonTextSet.contains(col) ? "Text.From(\(sel), \"en-US\")" : sel
+                }.joined(separator: ", ")
+                return [make("Inserted Merged Column",
+                             "Table.AddColumn(\(p), \(quote(outputName)), each Text.Combine({\(items)}, \(quote(separator))), type text)")]
+            } else {
+                let sourceExpr: String
+                if !nonTextColumns.isEmpty {
+                    let coercePairs = nonTextColumns.map { "{\(quote($0)), type text}" }.joined(separator: ", ")
+                    sourceExpr = "Table.TransformColumnTypes(\(p), {\(coercePairs)}, \"en-US\")"
+                } else {
+                    sourceExpr = p
+                }
+                return [make("Merged Columns",
+                             "Table.CombineColumns(\(sourceExpr),\(list(columns)),Combiner.CombineTextByDelimiter(\(quote(separator)), QuoteStyle.None),\(quote(outputName)))")]
+            }
+        case .parse(let columns, let kind, let output):
+            guard !columns.isEmpty else { return [] }
+            switch output {
+            case .replace:
+                let pairs = columns.map { "{\(quote($0)), \(kind.functionName)}" }.joined(separator: ", ")
+                return [make(kind.transformStepName, "Table.TransformColumns(\(p),{\(pairs)})")]
+            case .add(let name):
+                guard let col = columns.first, !name.isEmpty else { return [] }
+                return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(kind.functionName)(\(fieldSelector(col))))")]
+            }
+        case .addPrefix(let column, let prefix, let isParameter, let output):
+            let rhs = isParameter ? MQuery.reference(to: prefix) : quote(prefix)
+            switch output {
+            case .replace:
+                return [make("Added Prefix", "Table.TransformColumns(\(p), {{\(quote(column)), each \(rhs) & _, type text}})")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                return [make("Inserted Prefix", "Table.AddColumn(\(p), \(quote(name)), each \(rhs) & \(fieldSelector(column)), type text)")]
+            }
+        case .addSuffix(let column, let suffix, let isParameter, let output):
+            let rhs = isParameter ? MQuery.reference(to: suffix) : quote(suffix)
+            switch output {
+            case .replace:
+                return [make("Added Suffix", "Table.TransformColumns(\(p), {{\(quote(column)), each _ & \(rhs), type text}})")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                return [make("Inserted Suffix", "Table.AddColumn(\(p), \(quote(name)), each \(fieldSelector(column)) & \(rhs), type text)")]
+            }
+        case .numberStatistic(let columns, let statistic, let output):
+            switch output {
+            case .replace:
+                guard let col = columns.first else { return [] }
+                let expr = statistic.mExpression(target: "\(p)\(fieldSelector(col))")
+                return [make(statistic.transformStepName, expr)]
+            case .add(let name):
+                guard columns.count >= 2, !name.isEmpty else { return [] }
+                let listExpr = "{\(columns.map(fieldSelector).joined(separator: ", "))}"
+                let expr = statistic.mExpression(target: listExpr)
+                return [make(statistic.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(expr), \(statistic.resultType))")]
+            }
+        case .numberArithmetic(let column, let operation, let operands, let output):
+            guard !operands.isEmpty else { return [] }
+            switch output {
+            case .replace:
+                guard operands.count == 1 else { return [] }
+                let rhs = operands[0].m
+                let body = operation.binaryExpression(lhs: "_", rhs: rhs)
+                return [make(operation.transformStepName,
+                             "Table.TransformColumns(\(p), {{\(quote(column)), each \(body), \(operation.resultType)}})")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                let lhs = fieldSelector(column)
+                let body: String
+                if operands.count >= 2 && (operation == .add || operation == .multiply) {
+                    let allTerms = ([lhs] + operands.map(\.m)).joined(separator: ", ")
+                    body = operation == .add ? "List.Sum({\(allTerms)})" : "List.Product({\(allTerms)})"
+                } else {
+                    guard operands.count == 1 else { return [] }
+                    body = operation.binaryExpression(lhs: lhs, rhs: operands[0].m)
+                }
+                return [make(operation.addStepName,
+                             "Table.AddColumn(\(p), \(quote(name)), each \(body), \(operation.resultType))")]
+            }
+        case .numberUnary(let columns, let operation, let output):
+            guard !columns.isEmpty else { return [] }
+            switch output {
+            case .replace:
+                let arg = operation.transformArg()
+                let pairs = columns.map { "{\(quote($0)), \(arg), \(operation.resultType)}" }.joined(separator: ", ")
+                return [make(operation.transformStepName, "Table.TransformColumns(\(p),{\(pairs)})")]
+            case .add(let name):
+                guard let col = columns.first, !name.isEmpty else { return [] }
+                let body = operation.addBody(field: fieldSelector(col))
+                return [make(operation.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(body), \(operation.resultType))")]
+            }
+        case .dateExtremum(let column, let kind, let output), .timeExtremum(let column, let kind, let output):
+            switch output {
+            case .replace:
+                return [make(kind.stepName, "\(kind.listFunction)(\(p)\(fieldSelector(column)))")]
+            case .add:
+                return []
+            }
+        case .extractTime(let column, let kind, let output, let sourceType):
+            let field = fieldSelector(column)
+            switch output {
+            case .replace:
+                switch kind {
+                case .timeOnly:
+                    if sourceType == .time {
+                        return [make(kind.transformStepName, "Table.TransformColumns(\(p),{})")]
+                    }
+                    return [make(kind.transformStepName, "Table.TransformColumns(\(p),{{\(quote(column)), DateTime.Time, type time}})")]
+                case .parse:
+                    return [make(kind.transformStepName, "Table.TransformColumns(\(p),{{\(quote(column)), each Time.From(DateTimeZone.From(_)), type time}})")]
+                default:
+                    return [make(kind.transformStepName, "Table.TransformColumns(\(p),{{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
+                }
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                let body = kind == .parse ? "Time.From(DateTimeZone.From(\(field)))" : "\(kind.functionName)(\(field))"
+                return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(body), \(kind.resultType))")]
+            }
+        case .extractDuration(let column, let kind, let output):
+            let field = fieldSelector(column)
+            switch output {
+            case .replace:
+                if kind == .totalYears {
+                    return [make(kind.transformStepName, "Table.TransformColumns(\(p),{{\(quote(column)), each Duration.TotalDays(_) / 365, type number}})")]
+                }
+                return [make(kind.transformStepName, "Table.TransformColumns(\(p),{{\(quote(column)), \(kind.functionName), \(kind.resultType)}})")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                let body = kind == .totalYears ? "Duration.TotalDays(\(field)) / 365" : "\(kind.functionName)(\(field))"
+                return [make(kind.addStepName, "Table.AddColumn(\(p), \(quote(name)), each \(body), \(kind.resultType))")]
+            }
+        case .scaleDuration(let column, let operation, let factor, let factorParameter, let output):
+            let factorM = factorParameter.map { MQuery.reference(to: $0) } ?? MLiteral.number(factor).m
+            switch output {
+            case .replace:
+                return [make(operation.transformStepName,
+                             "Table.TransformColumns(\(p), {{\(quote(column)), each _ \(operation.opSymbol) \(factorM), type duration}})")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                return [make(operation.addStepName,
+                             "Table.AddColumn(\(p), \(quote(name)), each \(fieldSelector(column)) \(operation.opSymbol) \(factorM), type duration)")]
+            }
+        case .durationStatistic(let column, let statistic):
+            return [make(statistic.stepName, "\(statistic.listFunction)(\(p)\(fieldSelector(column)))")]
+        case .combineDateAndTime(let dateColumn, let timeColumn, let output, let outputName):
+            switch output {
+            case .replace:
+                guard !outputName.isEmpty else { return [] }
+                return [make("Merged Date and Time",
+                             "Table.CombineColumns(\(p),{\(quote(dateColumn)), \(quote(timeColumn))},(columns) => List.First(columns) & List.Last(columns),\(quote(outputName)))")]
+            case .add(let name):
+                guard !name.isEmpty else { return [] }
+                return [make("Inserted Merged Date and Time",
+                             "Table.AddColumn(\(p), \(quote(name)), each \(fieldSelector(dateColumn)) & \(fieldSelector(timeColumn)), type datetime)")]
+            }
+        case .subtractTemporal(let leftColumn, let rightColumn, let kind, let outputName):
+            guard !outputName.isEmpty else { return [] }
+            return [make(kind.addStepName,
+                         "Table.AddColumn(\(p), \(quote(outputName)), each \(fieldSelector(leftColumn)) - \(fieldSelector(rightColumn)), type duration)")]
+        }
+    }
+
+    static func typeExprM(_ expr: MTypeExpr) -> String {
+        switch expr {
+        case .primitive(let name): name
+        case .nullable(let inner): "nullable \(typeExprM(inner))"
+        case .list(let item): "{\(typeExprM(item))}"
+        case .record(let fields):
+            "[" + fields.map { f in
+                let name = MQuery.reference(to: f.name)
+                return f.type.map { "\(name)=\(typeExprM($0))" } ?? name
+            }.joined(separator: ", ") + "]"
+        case .table(let fields):
+            "table [" + fields.map { f in
+                let name = MQuery.reference(to: f.name)
+                return f.type.map { "\(name)=\(typeExprM($0))" } ?? name
+            }.joined(separator: ", ") + "]"
+        case .function: "function"
+        }
+    }
+
+    private static func conditionalPredicate(_ clause: ConditionalClause) -> String {
+        let field = fieldSelector(clause.column)
+        let rhs = clause.compareTo.m
+        switch clause.op {
+        case .equals: return "\(field) = \(rhs)"
+        case .notEquals: return "\(field) <> \(rhs)"
+        case .greaterThan: return "\(field) > \(rhs)"
+        case .greaterThanOrEqual: return "\(field) >= \(rhs)"
+        case .lessThan: return "\(field) < \(rhs)"
+        case .lessThanOrEqual: return "\(field) <= \(rhs)"
+        case .beginsWith: return "Text.StartsWith(\(field), \(rhs))"
+        case .notBeginsWith: return "not Text.StartsWith(\(field), \(rhs))"
+        case .endsWith: return "Text.EndsWith(\(field), \(rhs))"
+        case .notEndsWith: return "not Text.EndsWith(\(field), \(rhs))"
+        case .contains: return "Text.Contains(\(field), \(rhs))"
+        case .notContains: return "not Text.Contains(\(field), \(rhs))"
+        default: return "\(field) = \(rhs)"
         }
     }
 

@@ -34,6 +34,7 @@ struct NavigatorView: View {
         case .parquet: return "Apache Parquet"
         case .sqlite: return bi("Cơ sở dữ liệu SQLite", "SQLite Database")
         case .postgres: return bi("Cơ sở dữ liệu PostgreSQL", "PostgreSQL Database")
+        case .folder: return bi("Thư mục", "Folder")
         }
     }
 

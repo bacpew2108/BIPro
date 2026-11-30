@@ -37,7 +37,7 @@ public struct MParameter: Sendable, Equatable {
 }
 
 /// Biểu thức kiểu (sau `as`, `is`, `type`).
-public indirect enum MTypeExpr: Sendable, Equatable {
+public indirect enum MTypeExpr: Sendable, Equatable, Hashable {
     /// `number`, `text`, `table`, `any`, ... (tên kiểu nguyên thuỷ).
     case primitive(String)
     case nullable(MTypeExpr)
@@ -47,7 +47,7 @@ public indirect enum MTypeExpr: Sendable, Equatable {
     case function
 }
 
-public struct MTypeFieldExpr: Sendable, Equatable {
+public struct MTypeFieldExpr: Sendable, Equatable, Hashable {
     public let name: String
     public let type: MTypeExpr?
     public let isOptional: Bool

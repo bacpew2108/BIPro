@@ -1,7 +1,9 @@
 import AppKit
 import SwiftUI
 import ColumnStore
+import Connectors
 import MEngine
+import UniformTypeIdentifiers
 
 public struct QueryEditorWindow: View {
     public let state: QueryEditorState
@@ -33,6 +35,7 @@ public struct QueryEditorWindow: View {
     @State private var isAdvancedEditorPresented: Bool = false
     @State private var showGoToColumn: Bool = false
     @State private var scrollToColumnRequest: ColumnScrollRequest? = nil
+    @State private var renameColumnRequest: ColumnScrollRequest? = nil
     @State private var pendingInsertConfirmation: StepCommand? = nil
     /// Hộp đang chờ người dùng đồng ý "Insert Step" (V-11).
     @State private var pendingDialog: PendingDialog? = nil
@@ -46,21 +49,65 @@ public struct QueryEditorWindow: View {
     @State private var pendingNavigationConfirmation: StepCommand? = nil
     @State private var showUnappliedChangesDialog: Bool = false
     @State private var ribbonErrorMessage: String? = nil
+    /// Phase K1-04: chỉ số bước đang sửa qua bánh răng (nil khi đang thêm bước mới).
+    @State private var editingStepIndex: Int? = nil
 
     private enum ActiveSheet: Identifiable {
         case merge
+        case mergeAsNew
         case append
+        case appendAsNew
         case groupBy
         case customColumn
         case dependencies
+        case queryProperties(UUID)
+        case conditionalColumn(editingIndex: Int?, initial: StepCommand?)
+        case createFunction(UUID)
+        case invokeFunction(editingIndex: Int?, initial: StepCommand?)
+        case columnFromExamples(selectionOnly: Bool)
+        case editMerge(index: Int, command: StepCommand)
+        case editAppend(index: Int, command: StepCommand)
+        case mergeColumns(keepSourceColumns: Bool)
+        case splitByDelimiter
+        case affix(isSuffix: Bool, isAddColumn: Bool)
+        case indexCustom
+        case numericOperand(kind: NumericDialogKind, isAddColumn: Bool)
+        case manageParameters(startWithNew: Bool)
+        case dataSourceSettings
+        case recentSources
+        case combineFiles
+        case diagnosticOptions
+        case enterData
+        case newSource(NavigatorState)
 
-        var id: Int {
+        var id: String {
             switch self {
-            case .merge: return 1
-            case .append: return 2
-            case .groupBy: return 3
-            case .customColumn: return 4
-            case .dependencies: return 5
+            case .merge: return "merge"
+            case .mergeAsNew: return "mergeAsNew"
+            case .append: return "append"
+            case .appendAsNew: return "appendAsNew"
+            case .groupBy: return "groupBy"
+            case .customColumn: return "customColumn"
+            case .dependencies: return "dependencies"
+            case .queryProperties(let qid): return "queryProperties-\(qid.uuidString)"
+            case .conditionalColumn(let idx, _): return "conditional-\(idx ?? -1)"
+            case .createFunction(let qid): return "createFunction-\(qid.uuidString)"
+            case .invokeFunction(let idx, _): return "invokeFunction-\(idx ?? -1)"
+            case .columnFromExamples(let sel): return "fromExamples-\(sel)"
+            case .editMerge(let idx, _): return "editMerge-\(idx)"
+            case .editAppend(let idx, _): return "editAppend-\(idx)"
+            case .mergeColumns(let keep): return "mergeColumns-\(keep)"
+            case .splitByDelimiter: return "splitByDelimiter"
+            case .affix(let isSuffix, let isAdd): return "affix-\(isSuffix)-\(isAdd)"
+            case .indexCustom: return "indexCustom"
+            case .numericOperand(let kind, let isAdd): return "numeric-\(kind.title.en)-\(isAdd)"
+            case .manageParameters(let isNew): return "manageParameters-\(isNew)"
+            case .dataSourceSettings: return "dataSourceSettings"
+            case .recentSources: return "recentSources"
+            case .combineFiles: return "combineFiles"
+            case .diagnosticOptions: return "diagnosticOptions"
+            case .enterData: return "enterData"
+            case .newSource: return "newSource"
             }
         }
     }
@@ -109,11 +156,17 @@ public struct QueryEditorWindow: View {
                     context: ribbonContext,
                     options: $options,
                     hasMergeCandidates: !state.mergeCandidates.isEmpty,
+                    hasBinaryColumn: state.preview?.columns.contains(where: { $0.sourceType == .binary }) ?? false,
+                    isRecordingDiagnostics: state.isRecordingDiagnostics,
+                    hasSelectedStep: state.selectedStepIndex != nil,
                     scrollable: scrollable,
                     isEditingFormula: isEditingFormula,
                     onCommand: handleRibbonCommand,
                     onAction: handleRibbonAction
                 )
+                .onChange(of: options.alwaysAllow) { _, newValue in
+                    _ = state.setAllowsParameterization(newValue)
+                }
 
                 // Ribbon Error message strip
                 if let err = ribbonErrorMessage {
@@ -155,6 +208,12 @@ public struct QueryEditorWindow: View {
                         onInteract: {
                             textFocus.endEditing()
                             focusModel.focusQueriesPane()
+                        },
+                        onOpenProperties: { qid in
+                            activeSheet = .queryProperties(qid)
+                        },
+                        onCreateFunction: { qid in
+                            activeSheet = .createFunction(qid)
                         }
                     )
                     .hairline(.trailing)
@@ -175,6 +234,7 @@ public struct QueryEditorWindow: View {
                             scrollable: scrollable,
                             hasMergeCandidates: !state.mergeCandidates.isEmpty,
                             scrollToColumnRequest: scrollToColumnRequest,
+                            renameColumnRequest: renameColumnRequest,
                             onFilterColumn: { col in
                                 textFocus.endEditing()
                                 openFilterPopover(for: col)
@@ -228,6 +288,17 @@ public struct QueryEditorWindow: View {
                             onInteract: {
                                 textFocus.endEditing()
                                 focusModel.focusStepsPane()
+                            },
+                            onOpenQueryProperties: {
+                                if let qid = state.selectedQueryID {
+                                    activeSheet = .queryProperties(qid)
+                                }
+                            },
+                            onEditStep: { index, command in
+                                openGearEditor(forStepAt: index, command: command)
+                            },
+                            onFocusFormulaBar: {
+                                options.formulaBar = true
                             }
                         )
                         .hairline(.leading)
@@ -261,11 +332,14 @@ public struct QueryEditorWindow: View {
                     columnSourceTypes: ribbonContext.columnSourceTypes,
                     allColumns: ribbonContext.allColumns,
                     initialReplaceOld: popover.initialReplaceOld,
+                    parameterNames: state.parameters.map(\.name),
+                    alwaysAllowParameters: options.alwaysAllow,
                     onCommit: { cmd in
                         activePopover = nil
-                        executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        _ = commitDialogCommand(cmd)
                     },
                     onCancel: {
+                        editingStepIndex = nil
                         activePopover = nil
                     }
                 )
@@ -332,9 +406,10 @@ public struct QueryEditorWindow: View {
                     scrollable: scrollable,
                     onCommit: { cmd in
                         activeFilterRows = nil
-                        executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        _ = commitDialogCommand(cmd)
                     },
                     onCancel: {
+                        editingStepIndex = nil
                         activeFilterRows = nil
                     }
                 )
@@ -439,24 +514,100 @@ public struct QueryEditorWindow: View {
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        let outcome = commitDialogCommand(cmd)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
                     },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+            case .mergeAsNew:
+                MergeDialog(
+                    state: state,
+                    asNewQuery: true,
+                    scrollable: scrollable,
+                    onCommit: { cmd in
+                        guard case .merge(let other, let lKeys, let rKeys, let kind, let newCol, let fuzzy) = cmd,
+                              let leftID = state.selectedQueryID,
+                              let rightID = state.queries.first(where: { $0.name == other })?.id else {
+                            return .rejected(biN("Không tìm thấy truy vấn cần gộp.", "Query to merge was not found."))
+                        }
+                        switch state.mergeAsNew(leftQuery: leftID, rightQuery: rightID, leftKeys: lKeys, rightKeys: rKeys, kind: kind, newColumn: newCol, fuzzy: fuzzy) {
+                        case .success:
+                            activeSheet = nil
+                            return .applied
+                        case .failure(.rejected(let msg)):
+                            return .rejected(msg)
+                        case .failure(.hasDependents(let deps)):
+                            return .rejected(deps.joined(separator: ", "))
+                        }
+                    },
                     onCancel: { activeSheet = nil }
+                )
+            case .editMerge(let idx, let initialCmd):
+                MergeDialog(
+                    state: state,
+                    initialCommand: initialCmd,
+                    scrollable: scrollable,
+                    onCommit: { cmd in
+                        if let err = state.replaceStep(at: idx, with: cmd) { return .rejected(err) }
+                        editingStepIndex = nil
+                        activeSheet = nil
+                        return .applied
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
                 )
             case .append:
                 AppendDialog(
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        let outcome = commitDialogCommand(cmd)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
                     },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+            case .appendAsNew:
+                AppendDialog(
+                    state: state,
+                    asNewQuery: true,
+                    scrollable: scrollable,
+                    onCommit: { cmd in
+                        guard case .append(let others) = cmd, let primaryID = state.selectedQueryID else {
+                            return .rejected(biN("Cần chọn ít nhất hai truy vấn.", "Select at least two queries."))
+                        }
+                        var ids: [UUID] = [primaryID]
+                        for name in others {
+                            if let q = state.queries.first(where: { $0.name == name }) {
+                                ids.append(q.id)
+                            }
+                        }
+                        switch state.appendAsNew(queries: ids) {
+                        case .success:
+                            activeSheet = nil
+                            return .applied
+                        case .failure(.rejected(let msg)):
+                            return .rejected(msg)
+                        case .failure(.hasDependents(let deps)):
+                            return .rejected(deps.joined(separator: ", "))
+                        }
+                    },
                     onCancel: { activeSheet = nil }
+                )
+            case .editAppend(let idx, let initialCmd):
+                AppendDialog(
+                    state: state,
+                    initialCommand: initialCmd,
+                    scrollable: scrollable,
+                    onCommit: { cmd in
+                        if let err = state.replaceStep(at: idx, with: cmd) { return .rejected(err) }
+                        editingStepIndex = nil
+                        activeSheet = nil
+                        return .applied
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
                 )
             case .groupBy:
                 GroupByDialog(
@@ -464,24 +615,24 @@ public struct QueryEditorWindow: View {
                     initialSelectedColumns: selectedColumns,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        let outcome = commitDialogCommand(cmd)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
                     },
-                    onCancel: { activeSheet = nil }
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
                 )
             case .customColumn:
                 CustomColumnDialog(
                     state: state,
                     scrollable: scrollable,
                     onCommit: { cmd in
-                        let outcome = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        let outcome = commitDialogCommand(cmd)
                         if case .applied = outcome { activeSheet = nil }
                         if case .needsInsertConfirmation = outcome { activeSheet = nil }
                         return outcome
                     },
-                    onCancel: { activeSheet = nil }
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
                 )
             case .dependencies:
                 QueryDependenciesView(
@@ -489,6 +640,290 @@ public struct QueryEditorWindow: View {
                     scrollable: scrollable,
                     onClose: { activeSheet = nil }
                 )
+            case .queryProperties(let qid):
+                if let query = state.queries.first(where: { $0.id == qid }) {
+                    QueryPropertiesDialog(
+                        query: query,
+                        isFunctionQuery: state.functionParameterNames(of: qid) != nil,
+                        onCommit: { newName, props in
+                            if newName != query.name, let err = state.renameQuery(qid, to: newName, existingTableNames: existingTableNames) {
+                                return err
+                            }
+                            switch state.setQueryProperties(props, for: qid) {
+                            case .success:
+                                activeSheet = nil
+                                return nil
+                            case .failure(.rejected(let msg)):
+                                return msg
+                            case .failure(.hasDependents(let deps)):
+                                return deps.joined(separator: ", ")
+                            }
+                        },
+                        onCancel: { activeSheet = nil }
+                    )
+                    .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+                }
+            case .conditionalColumn(let editIdx, let initialCmd):
+                let model = initialCmd.flatMap {
+                    ConditionalColumnDialogModel(from: $0, availableColumns: ribbonContext.allColumns, columnTypes: ribbonContext.columnTypes)
+                } ?? ConditionalColumnDialogModel(availableColumns: ribbonContext.allColumns, columnTypes: ribbonContext.columnTypes)
+                ConditionalColumnDialog(
+                    model: model,
+                    isEditing: editIdx != nil,
+                    onCommit: { cmd in
+                        if let editIdx {
+                            if let err = state.replaceStep(at: editIdx, with: cmd) { ribbonErrorMessage = err }
+                        } else {
+                            _ = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        }
+                        editingStepIndex = nil
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .createFunction(let qid):
+                if let query = state.queries.first(where: { $0.id == qid }) {
+                    let otherNames = state.queries.filter { $0.id != qid }.map(\.name) + state.parameterNames.sorted()
+                    CreateFunctionDialog(
+                        sourceQueryName: query.name,
+                        candidateSourceQueries: otherNames,
+                        suggestedName: "fx\(query.name)",
+                        onCommit: { fnName, params in
+                            switch state.createFunction(from: qid, name: fnName, parameters: params) {
+                            case .success:
+                                activeSheet = nil
+                                return nil
+                            case .failure(.rejected(let msg)):
+                                return msg
+                            case .failure(.hasDependents(let deps)):
+                                return deps.joined(separator: ", ")
+                            }
+                        },
+                        onCancel: { activeSheet = nil }
+                    )
+                    .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+                }
+            case .invokeFunction(let editIdx, let initialCmd):
+                let fnOptions: [InvokeFunctionDialogModel.FunctionOption] = state.queries.compactMap { q in
+                    guard let params = state.functionParameterNames(of: q.id) else { return nil }
+                    return InvokeFunctionDialogModel.FunctionOption(name: q.name, parameters: params)
+                }
+                let otherQueries = state.queries.filter { $0.id != state.selectedQueryID && state.functionParameterNames(of: $0.id) == nil }.map(\.name)
+                    + state.parameterNames.sorted()
+                let model = initialCmd.flatMap {
+                    InvokeFunctionDialogModel(from: $0, availableFunctions: fnOptions, availableColumns: ribbonContext.allColumns, availableQueries: otherQueries)
+                } ?? InvokeFunctionDialogModel(availableFunctions: fnOptions, availableColumns: ribbonContext.allColumns, availableQueries: otherQueries)
+                InvokeFunctionDialog(
+                    model: model,
+                    onCommit: { cmd in
+                        if let editIdx {
+                            if let err = state.replaceStep(at: editIdx, with: cmd) { ribbonErrorMessage = err }
+                        } else if case .invokeFunction(let name, let fn, let args) = cmd {
+                            let outcome = state.invokeFunction(name: name, function: fn, arguments: args, confirmInsert: dialogInsertConfirmed)
+                            handle(outcome, of: cmd)
+                        }
+                        editingStepIndex = nil
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .columnFromExamples(let selectionOnly):
+                ColumnFromExamplesDialog(
+                    state: state,
+                    sourceColumns: selectionOnly ? selectedColumns : ribbonContext.allColumns,
+                    fromSelectionOnly: selectionOnly,
+                    onCommit: { cmd in
+                        _ = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        activeSheet = nil
+                    },
+                    onCancel: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .mergeColumns(let keepSource):
+                let orderedCols = selectedColumns
+                MergeColumnsDialog(
+                    model: MergeColumnsDialogModel(
+                        columns: orderedCols,
+                        allColumns: ribbonContext.allColumns,
+                        columnTypes: ribbonContext.columnTypes,
+                        columnSourceTypes: ribbonContext.columnSourceTypes,
+                        keepSourceColumns: keepSource
+                    ),
+                    onCommit: { cmd in
+                        _ = commitDialogCommand(cmd)
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .splitByDelimiter:
+                let col = selectedColumns.first ?? ""
+                let sampleInfo: ([String?], Bool) = {
+                    guard let table = state.preview, let idx = table.index(ofColumn: col) else { return ([], false) }
+                    let hasErrors = !(table.errorMask[idx]?.isEmpty ?? true)
+                    let limit = min(table.rowCount, 50)
+                    let vals: [String?] = (0..<limit).map { row in
+                        if case .string(let s) = table.value(row: row, column: idx) { return s }
+                        return nil
+                    }
+                    return (vals, hasErrors)
+                }()
+                SplitByDelimiterDialog(
+                    model: SplitByDelimiterDialogModel(
+                        column: col,
+                        allColumns: ribbonContext.allColumns,
+                        sampleValues: sampleInfo.0,
+                        sampleHasErrors: sampleInfo.1
+                    ),
+                    onCommit: { cmd in
+                        _ = commitDialogCommand(cmd)
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .affix(let isSuffix, let isAddColumn):
+                AffixDialog(
+                    model: AffixDialogModel(
+                        column: selectedColumns.first ?? "",
+                        allColumns: ribbonContext.allColumns,
+                        isSuffix: isSuffix,
+                        isAddColumn: isAddColumn,
+                        parameterNames: state.parameters.map(\.name),
+                        alwaysAllowParameters: options.alwaysAllow
+                    ),
+                    onCommit: { cmd in
+                        _ = commitDialogCommand(cmd)
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .indexCustom:
+                IndexCustomDialog(
+                    model: IndexCustomDialogModel(),
+                    onCommit: { cmd in
+                        _ = commitDialogCommand(cmd)
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .numericOperand(let kind, let isAddColumn):
+                let numericCols = ribbonContext.allColumns.filter { ribbonContext.allNumbers([$0]) }
+                NumericOperandDialog(
+                    model: NumericOperandDialogModel(
+                        kind: kind,
+                        column: selectedColumns.first ?? "",
+                        columns: selectedColumns,
+                        allColumns: ribbonContext.allColumns,
+                        numericColumns: numericCols,
+                        isAddColumn: isAddColumn,
+                        parameterNames: state.parameters.map(\.name),
+                        alwaysAllowParameters: options.alwaysAllow
+                    ),
+                    onCommit: { cmd in
+                        _ = commitDialogCommand(cmd)
+                        activeSheet = nil
+                    },
+                    onCancel: { editingStepIndex = nil; activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .manageParameters(let startWithNew):
+                ManageParametersDialog(
+                    state: state,
+                    startWithNew: startWithNew,
+                    onClose: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .dataSourceSettings:
+                DataSourceSettingsDialog(
+                    state: state,
+                    onClose: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .recentSources:
+                RecentSourcesDialog(
+                    state: state,
+                    onClose: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .combineFiles:
+                let binaryCols = state.preview?.columns.filter { $0.sourceType == .binary }.map(\.name) ?? ["Content"]
+                let fileNames: [String] = {
+                    guard let tbl = state.preview, let nameCol = tbl.index(ofColumn: "Name") else { return [] }
+                    return (0..<min(tbl.rowCount, 50)).compactMap { r in
+                        if case .string(let s) = tbl.value(row: r, column: nameCol) { return s }
+                        return nil
+                    }
+                }()
+                CombineFilesDialog(
+                    availableColumns: binaryCols,
+                    sampleFileNames: fileNames,
+                    onCommit: { opts in
+                        guard let qid = state.selectedQueryID else { activeSheet = nil; return }
+                        if case .failure(let err) = state.combineFiles(from: qid, options: opts) {
+                            ribbonErrorMessage = err.localizedDescription
+                        }
+                        activeSheet = nil
+                    },
+                    onCancel: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .diagnosticOptions:
+                DiagnosticOptionsDialog(
+                    options: state.diagnosticsOptions,
+                    onCommit: { opts in
+                        _ = state.setDiagnosticsOptions(opts)
+                        activeSheet = nil
+                    },
+                    onCancel: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .enterData:
+                let taken = existingTableNames.union(state.queries.map(\.name)).union(state.parameterNames)
+                EnterDataView(
+                    table: EnterDataTable(name: EnterDataTable.defaultName(taken: taken)),
+                    mode: .create,
+                    scrollable: scrollable,
+                    onCommit: { table in
+                        let res = state.addEnteredData(name: table.name, columns: table.columns, rows: table.rows)
+                        switch res {
+                        case .success:
+                            activeSheet = nil
+                            return nil
+                        case .failure(let err):
+                            return err.localizedDescription
+                        }
+                    },
+                    onCancel: { activeSheet = nil }
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .newSource(let navState):
+                GetDataFlowView(
+                    state: navState,
+                    existingTableNames: existingTableNames.union(state.queries.map(\.name)),
+                    onLoad: { tables in
+                        switch state.addQueries(from: tables) {
+                        case .success:
+                            activeSheet = nil
+                            return nil
+                        case .failure(let err):
+                            return err.localizedDescription
+                        }
+                    },
+                    onTransform: { tables in
+                        if case .failure(let err) = state.addQueries(from: tables) {
+                            ribbonErrorMessage = err.localizedDescription
+                        }
+                        activeSheet = nil
+                    },
+                    onClose: { activeSheet = nil },
+                    scrollable: scrollable
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
             }
         }
         .background {
@@ -613,10 +1048,49 @@ public struct QueryEditorWindow: View {
                     .lineLimit(1)
                     .axID(AXID.pqStatusLeft)
 
-                Text(bi("Phân tích cột dựa trên 1000 dòng đầu", "Column profiling based on top 1000 rows"))
-                    .font(DS.Typeface.labelSmall)
-                    .foregroundStyle(DS.Palette.secondaryLabel)
-                    .lineLimit(1)
+                Menu {
+                    Button {
+                        state.setColumnProfileScope(.preview)
+                    } label: {
+                        HStack {
+                            if state.columnProfileScope == .preview { Image(systemName: "checkmark") }
+                            Text(bi("Phân tích cột dựa trên 1000 dòng đầu", "Column profiling based on top 1000 rows"))
+                        }
+                    }
+                    Button {
+                        state.setColumnProfileScope(.allRows)
+                    } label: {
+                        HStack {
+                            if state.columnProfileScope == .allRows { Image(systemName: "checkmark") }
+                            Text(bi("Phân tích cột dựa trên toàn bộ dữ liệu", "Column profiling based on entire data set"))
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if state.isProfilingAllRows {
+                            ProgressView().controlSize(.mini)
+                        }
+                        Text(state.columnProfileScope == .preview
+                             ? bi("Phân tích cột dựa trên 1000 dòng đầu", "Column profiling based on top 1000 rows")
+                             : bi("Phân tích cột dựa trên toàn bộ dữ liệu", "Column profiling based on entire data set"))
+                            .font(DS.Typeface.labelSmall)
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                            .lineLimit(1)
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .biHover()
+                .fixedSize()
+                .accessibilityIdentifier("bipro.pq.status.profileScope")
+
+                if state.isRecordingDiagnostics {
+                    HStack(spacing: 4) {
+                        Circle().fill(DS.Palette.danger).frame(width: 6, height: 6)
+                        Text(bi("Đang ghi chẩn đoán", "Recording diagnostics"))
+                            .font(DS.Typeface.labelSmall)
+                            .foregroundStyle(DS.Palette.danger)
+                    }
+                }
 
                 Spacer(minLength: 8)
 
@@ -902,7 +1376,7 @@ public struct QueryEditorWindow: View {
         case .chooseColumns: type = .chooseColumns
         case .changeTypeUsingLocale: type = .changeTypeUsingLocale
         case .pivot: type = .pivot
-        case .splitByDelimiter: type = .splitByDelimiter
+        case .splitByDelimiter: return present { activeSheet = .splitByDelimiter }
         case .splitByNumberOfChars: type = .splitByNumberOfChars
         case .splitByPositions: type = .splitByPositions
         case .extractFirstChars, .extractLastChars, .addExtractFirstChars, .addExtractLastChars: type = .charCount
@@ -910,7 +1384,18 @@ public struct QueryEditorWindow: View {
         case .extractBetweenDelimiters, .addExtractBetweenDelimiters: type = .betweenDelimiters
         case .addCustomColumn: return present { activeSheet = .customColumn }
         case .groupByCount: return present { activeSheet = .groupBy }
-        default: return
+        case .mergeColumns: return present { activeSheet = .mergeColumns(keepSourceColumns: false) }
+        case .addMergeColumns: return present { activeSheet = .mergeColumns(keepSourceColumns: true) }
+        case .formatAddPrefix: return present { activeSheet = .affix(isSuffix: false, isAddColumn: false) }
+        case .formatAddSuffix: return present { activeSheet = .affix(isSuffix: true, isAddColumn: false) }
+        case .addFormatAddPrefix: return present { activeSheet = .affix(isSuffix: false, isAddColumn: true) }
+        case .addFormatAddSuffix: return present { activeSheet = .affix(isSuffix: true, isAddColumn: true) }
+        case .addIndexColumnCustom: return present { activeSheet = .indexCustom }
+        default:
+            if let numKind = command.dot2NumericDialogKind {
+                return present { activeSheet = .numericOperand(kind: numKind, isAddColumn: command.isDot2AddColumn) }
+            }
+            return
         }
         present { activePopover = PopoverInfo(command: command, type: type, initialReplaceOld: initialReplaceOld) }
     }
@@ -949,7 +1434,7 @@ public struct QueryEditorWindow: View {
             return
         }
 
-        if command.needsParameters {
+        if command.requiresDialog(context: ribbonContext) {
             if command == .filterEquals {
                 if let name = selectedColumns.first { openFilterPopover(for: name) }
             } else {
@@ -1069,7 +1554,9 @@ public struct QueryEditorWindow: View {
             columns: metas,
             initialOperator: initialOperator,
             secondOperator: secondOperator,
-            initialMode: .basic
+            initialMode: .basic,
+            parameterNames: state.parameters.map(\.name),
+            alwaysAllowParameters: options.alwaysAllow
         )
     }
 
@@ -1093,18 +1580,176 @@ public struct QueryEditorWindow: View {
         }
     }
 
+    @discardableResult
+    private func commitDialogCommand(_ command: StepCommand) -> StepCommandOutcome {
+        if let idx = editingStepIndex {
+            editingStepIndex = nil
+            if let reason = state.replaceStep(at: idx, with: command) {
+                ribbonErrorMessage = reason
+                return .rejected(reason)
+            }
+            ribbonErrorMessage = nil
+            return .applied
+        }
+        return executeCommand(command, confirmInsert: dialogInsertConfirmed)
+    }
+
+    private func openGearEditor(forStepAt index: Int, command: StepCommand) {
+        editingStepIndex = index
+        switch command {
+        case .conditionalColumn:
+            activeSheet = .conditionalColumn(editingIndex: index, initial: command)
+        case .invokeFunction:
+            activeSheet = .invokeFunction(editingIndex: index, initial: command)
+        case .merge:
+            activeSheet = .editMerge(index: index, command: command)
+        case .append:
+            activeSheet = .editAppend(index: index, command: command)
+        case .groupBy, .groupByCount:
+            activeSheet = .groupBy
+        case .addCustomColumn:
+            activeSheet = .customColumn
+        case .filterRows(let col, let clauses, _):
+            openFilterRowsDialog(for: col, initialOperator: clauses.first?.op ?? .equals, secondOperator: clauses.dropFirst().first?.op)
+        case .replaceValue:
+            activePopover = PopoverInfo(command: .replaceValue, type: .replaceValue)
+        case .replaceErrors:
+            activePopover = PopoverInfo(command: .replaceErrors, type: .replaceErrors)
+        case .splitByDelimiter:
+            activePopover = PopoverInfo(command: .splitByDelimiter, type: .splitByDelimiter)
+        case .splitByRepeatedLengths:
+            activePopover = PopoverInfo(command: .splitByNumberOfChars, type: .splitByNumberOfChars)
+        case .splitByPositions:
+            activePopover = PopoverInfo(command: .splitByPositions, type: .splitByPositions)
+        case .pivot:
+            activePopover = PopoverInfo(command: .pivot, type: .pivot)
+        case .keepTopRows:
+            activePopover = PopoverInfo(command: .keepTopRows, type: .rowCount)
+        case .keepBottomRows:
+            activePopover = PopoverInfo(command: .keepBottomRows, type: .rowCount)
+        case .keepRowRange:
+            activePopover = PopoverInfo(command: .keepRowRange, type: .rowRange)
+        case .removeTopRows:
+            activePopover = PopoverInfo(command: .removeTopRows, type: .rowCount)
+        case .removeBottomRows:
+            activePopover = PopoverInfo(command: .removeBottomRows, type: .rowCount)
+        case .removeAlternateRows:
+            activePopover = PopoverInfo(command: .removeAlternateRows, type: .alternateRows)
+        default:
+            editingStepIndex = nil
+            options.formulaBar = true
+        }
+    }
+
     private func handleRibbonAction(_ action: PQAction) {
         textFocus.endEditing()
+        editingStepIndex = nil
         switch action {
         case .closeAndApply: onApply(true)
         case .apply: onApply(false)
         case .close: handleCloseAttempt()
         case .merge: present { activeSheet = .merge }
+        case .mergeAsNew: activeSheet = .mergeAsNew
         case .append: present { activeSheet = .append }
+        case .appendAsNew: activeSheet = .appendAsNew
         case .dependencies: activeSheet = .dependencies
         case .advancedEditor: isAdvancedEditorPresented = true
         case .refreshPreview: handleRefreshSource()
         case .goToColumn: showGoToColumn = true
+        case .properties:
+            if let qid = state.selectedQueryID { activeSheet = .queryProperties(qid) }
+        case .deleteQuery:
+            guard let qid = state.selectedQueryID else { return }
+            switch state.deleteQuery(qid) {
+            case .success: ribbonErrorMessage = nil
+            case .failure(.rejected(let msg)): ribbonErrorMessage = msg
+            case .failure(.hasDependents(let deps)):
+                ribbonErrorMessage = biN("Không thể xoá vì đang được dùng bởi: \(deps.joined(separator: ", "))",
+                                         "Can't delete because it is referenced by: \(deps.joined(separator: ", "))")
+            }
+        case .duplicateQuery:
+            guard let qid = state.selectedQueryID else { return }
+            if case .failure(.rejected(let msg)) = state.duplicateQuery(qid) { ribbonErrorMessage = msg }
+        case .referenceQuery:
+            guard let qid = state.selectedQueryID else { return }
+            if case .failure(.rejected(let msg)) = state.referenceQuery(qid) { ribbonErrorMessage = msg }
+        case .newBlankQuery:
+            if case .failure(.rejected(let msg)) = state.newBlankQuery() { ribbonErrorMessage = msg }
+        case .conditionalColumn:
+            present { activeSheet = .conditionalColumn(editingIndex: nil, initial: nil) }
+        case .invokeCustomFunction:
+            present { activeSheet = .invokeFunction(editingIndex: nil, initial: nil) }
+        case .columnFromExamplesAll:
+            present { activeSheet = .columnFromExamples(selectionOnly: false) }
+        case .columnFromExamplesSelection:
+            present { activeSheet = .columnFromExamples(selectionOnly: true) }
+        case .detectDataType:
+            let cols = selectedColumns
+            guard !cols.isEmpty else { return }
+            Task { @MainActor in
+                guard let changes = await state.detectedColumnTypes(columns: cols), !changes.isEmpty else { return }
+                executeCommand(.detectType(changes))
+            }
+        case .renameSelectedColumn:
+            guard selectedColumns.count == 1, let col = selectedColumns.first else { return }
+            renameColumnRequest = ColumnScrollRequest(column: col)
+        case .newSource:
+            present { activeSheet = .newSource(NavigatorState()) }
+        case .newFolderSource:
+            if let path = GetDataFilePicker.pick(.folder) {
+                if case .failure(let err) = state.addFolderQuery(url: URL(fileURLWithPath: path)) {
+                    ribbonErrorMessage = err.localizedDescription
+                }
+            }
+        case .recentSources:
+            present { activeSheet = .recentSources }
+        case .enterData:
+            present { activeSheet = .enterData }
+        case .dataSourceSettings:
+            present { activeSheet = .dataSourceSettings }
+        case .manageParameters:
+            present { activeSheet = .manageParameters(startWithNew: false) }
+        case .newParameter:
+            present { activeSheet = .manageParameters(startWithNew: true) }
+        case .exportResults:
+            guard let qid = state.selectedQueryID, let query = state.selectedQuery else { return }
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.commaSeparatedText]
+            panel.nameFieldStringValue = "\(query.name).csv"
+            if panel.runModal() == .OK, let dest = panel.url {
+                Task { @MainActor in
+                    do {
+                        try await state.exportQueryResults(of: qid, to: dest)
+                    } catch {
+                        ribbonErrorMessage = error.localizedDescription
+                    }
+                }
+            }
+        case .combineFiles:
+            present { activeSheet = .combineFiles }
+        case .diagnoseStep:
+            guard let stepIdx = state.selectedStepIndex else { return }
+            Task { @MainActor in
+                switch await state.diagnoseStep(at: stepIdx) {
+                case .success(let row):
+                    state.addDiagnosticsResultQuery(prefix: "Diagnostics_Step", rows: [row])
+                case .failure(let err):
+                    ribbonErrorMessage = err.localizedDescription
+                }
+            }
+        case .startDiagnostics:
+            if case .failure(let err) = state.startDiagnostics() {
+                ribbonErrorMessage = err.localizedDescription
+            }
+        case .stopDiagnostics:
+            let rows = state.stopDiagnostics()
+            if rows.isEmpty {
+                ribbonErrorMessage = bi("Không có sự kiện nào được ghi trong phiên chẩn đoán.", "No evaluations were recorded during the diagnostics session.")
+            } else {
+                state.addDiagnosticsResultQuery(prefix: "Diagnostics_Session", rows: rows)
+            }
+        case .diagnosticOptions:
+            present { activeSheet = .diagnosticOptions }
         }
     }
 

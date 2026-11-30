@@ -191,3 +191,11 @@ enum ColumnTypeFormats {
         return time
     }
 }
+
+/// Phase K4-01: chuyển đổi giá trị DateTimeZone ở ranh giới nạp vào mô hình Tabular (lấy ngày giờ cục bộ ghi trong giá trị, bỏ offset).
+public enum MTemporalModelConverter {
+    public static func dateTimeZoneLocalSerial(_ text: String) -> Double? {
+        guard case .dateTimeZone(let serial, _)? = ColumnTypeFormats.zone(text) else { return nil }
+        return serial
+    }
+}

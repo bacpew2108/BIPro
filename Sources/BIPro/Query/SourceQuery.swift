@@ -153,6 +153,8 @@ enum SourceQuery {
                               kind: StepKind.source)]
         case .postgres:
             return postgresSteps(origin)
+        case .folder:
+            return [QueryStep(name: "Source", expression: "Folder.Files(\(path))", kind: StepKind.source)]
         }
         let changes = typeChanges(data)
         if !changes.isEmpty {

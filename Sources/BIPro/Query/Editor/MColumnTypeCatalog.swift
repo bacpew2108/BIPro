@@ -33,6 +33,7 @@ enum MColumnTypeCatalog {
         case .text: Bilingual(vi: "Văn bản", en: "Text")
         case .logical: Bilingual(vi: "Đúng-Sai", en: "True/False")
         case .binary: Bilingual(vi: "Nhị phân", en: "Binary")
+        case .any: Bilingual(vi: "Bất kỳ", en: "Any")
         }
     }
 
@@ -50,6 +51,7 @@ enum MColumnTypeCatalog {
         case .text: "text"
         case .logical: "logical"
         case .binary: "binary"
+        case .any: "any"
         }
     }
 
@@ -67,6 +69,7 @@ enum MColumnTypeCatalog {
         case .text: .changeTypeText
         case .logical: .changeTypeLogical
         case .binary: .changeTypeBinary
+        case .any: .changeTypeText
         }
     }
 
@@ -106,7 +109,7 @@ enum MColumnTypeCatalog {
         case .dateTimeZone: return "2025-01-02T13:04:05+07:00"
         case .duration: return "1.02:03:04"
         case .logical: return "true, false"
-        case .text, .binary: return nil
+        case .text, .binary, .any: return nil
         }
     }
 }

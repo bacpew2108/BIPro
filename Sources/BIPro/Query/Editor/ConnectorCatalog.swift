@@ -25,6 +25,7 @@ struct ConnectorEntry: Identifiable {
         case .parquet: bi(title, "Apache Parquet")
         case .sqlite: bi(title, "SQLite Database")
         case .postgres: bi(title, "PostgreSQL Database")
+        case .folder: bi(title, "Folder")
         }
     }
 
@@ -36,12 +37,13 @@ struct ConnectorEntry: Identifiable {
         case .parquet: bi(detail, "Columnar binary storage format (.parquet)")
         case .sqlite: bi(detail, "Local embedded relational database (.sqlite, .db)")
         case .postgres: bi(detail, "Open-source relational database server")
+        case .folder: bi(detail, "List and combine files from a local folder")
         }
     }
 }
 
 enum ConnectorCatalog {
-    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres]
+    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres, .folder]
 
     static let entries: [ConnectorEntry] = [
         ConnectorEntry(
@@ -69,6 +71,13 @@ enum ConnectorCatalog {
             kind: .parquet,
             title: "Apache Parquet",
             detail: "Định dạng lưu trữ nhị phân dạng cột tối ưu (.parquet)",
+            category: .file,
+            isDefault: false
+        ),
+        ConnectorEntry(
+            kind: .folder,
+            title: "Thư mục",
+            detail: "Liệt kê và gộp tệp từ một thư mục cục bộ",
             category: .file,
             isDefault: false
         ),

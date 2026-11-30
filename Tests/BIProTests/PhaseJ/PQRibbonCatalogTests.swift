@@ -49,16 +49,12 @@ struct PQRibbonCatalogTests {
             ("Session Diagnostics", ["Start Diagnostics", "Stop Diagnostics"]),
             ("Diagnostic Options", ["Diagnostic Options"]),
         ],
-        .help: [
-            ("Help", ["Guided Learning", "Documentation", "Training Videos", "Support", "About"]),
-            ("Community", ["Power BI Blog", "Community", "Power BI for developers", "Samples", "Community Galleries", "Submit an Idea"]),
-        ],
     ]
 
-    @Test("Sáu tab theo thứ tự của Power BI")
+    @Test("Năm tab Power Query (bỏ tab Help link web Microsoft)")
     func tabs() {
-        #expect(QueryRibbonTab.allCases == [.home, .transform, .addColumn, .view, .tools, .help])
-        #expect(QueryRibbonTab.allCases.map { $0.localizedTitle(language: .en) } == ["Home", "Transform", "Add Column", "View", "Tools", "Help"])
+        #expect(QueryRibbonTab.allCases == [.home, .transform, .addColumn, .view, .tools])
+        #expect(QueryRibbonTab.allCases.map { $0.localizedTitle(language: .en) } == ["Home", "Transform", "Add Column", "View", "Tools"])
     }
 
     @Test("Mỗi tab có đúng nhóm và nút theo thứ tự quan sát", arguments: QueryRibbonTab.allCases)
@@ -116,12 +112,13 @@ struct PQRibbonCatalogTests {
         }
     }
 
-    @Test("Chạy R/Python, chẩn đoán và Help bị vô hiệu kèm lý do")
+    @Test("Chạy R/Python bị vô hiệu kèm lý do; các nút Đợt 4 đã bật")
     func unsupportedExamples() {
         let byID = Dictionary(uniqueKeysWithValues: PQRibbonCatalog.allItems.map { ($0.id, $0) })
-        for id in ["transform.runRScript", "transform.runPythonScript", "tools.startDiagnostics", "help.documentation", "help.about"] {
+        for id in ["transform.runRScript", "transform.runPythonScript"] {
             #expect(byID[id]?.disabledReason != nil, Comment(rawValue: id))
         }
         #expect(byID["home.closeApply"]?.disabledReason == nil)
+        #expect(byID["tools.startDiagnostics"]?.disabledReason == nil)
     }
 }

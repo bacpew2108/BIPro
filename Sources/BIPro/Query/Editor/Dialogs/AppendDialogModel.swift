@@ -18,12 +18,14 @@ public struct AppendDialogModel: Sendable, Equatable {
         }
     }
     public var selectedQueries: [String]
+    public var asNewQuery: Bool
 
     public init(
         primaryQueryName: String,
         candidates: [String] = [],
         mode: Mode = .twoTables,
-        selectedQueries: [String] = []
+        selectedQueries: [String] = [],
+        asNewQuery: Bool = false
     ) {
         self.primaryQueryName = primaryQueryName
         self.candidates = candidates
@@ -33,6 +35,7 @@ public struct AppendDialogModel: Sendable, Equatable {
         } else {
             self.selectedQueries = selectedQueries
         }
+        self.asNewQuery = asNewQuery
     }
 
     /// Chọn một bảng thứ hai trong chế độ "Hai bảng".

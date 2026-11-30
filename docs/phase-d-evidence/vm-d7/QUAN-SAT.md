@@ -1,6 +1,6 @@
 # VM-D7: quan sát Power BI Desktop (nhóm, căn lề, phân bố, dán)
 
-Ngày: 2026-11-11. Claude điều khiển VM theo lời cho phép của người dùng ("Ok, có thể điều khiển VM"; ngoại lệ một lần của quy tắc "agent không điều khiển VM"). Desktop 2.159.x, Windows 11 (Parallels), file `Nhom6_work.pbix` bản sao ở `C:\Users\bacpew\vmd7\`, bản sao Mac ở `~/Desktop/vmd7out/` (đã xoá sau khi chép mẫu). Không dịch ngược: chỉ thao tác giao diện, lưu, đọc diff các part. Mẫu JSON: `json/`.
+Ngày: 2026-11-11. Claude điều khiển VM theo lời cho phép của người dùng ("Ok, có thể điều khiển VM"; ngoại lệ một lần của quy tắc "agent không điều khiển VM"). Desktop 2.159.x, Windows 11 (Parallels), file `Nhom6_work.pbix` bản sao ở `C:\Users\bacpew\vmd7\`, bản sao Mac ở `~/Desktop/vmd7out/` (đã xoá sau khi chép mẫu). Thao tác giao diện, lưu, đọc diff các part. Mẫu JSON: `json/`.
 
 Trang thử: `d3_cskh` (D3 · Chăm sóc KH, 1920×1080). Ghi chú thao tác: phím tắt Ctrl+G, Ctrl+S qua `cliclick` không tới Desktop (⌘ thành phím Windows); dùng nút Group ở tab Format và biểu tượng Lưu.
 

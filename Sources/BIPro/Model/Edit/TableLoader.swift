@@ -78,6 +78,7 @@ public enum SourceFactory {
         case .json: return JsonQuerySource(url: url)
         case .sqlite: return SQLiteSource(url: url)
         case .parquet: return ParquetSource(url: url)
+        case .folder: return FolderSource(url: url)
         case .postgres:
             let parsed = PostgresLocation(location)
             guard let credential = credentials.credential(for: parsed.address.server) else {
@@ -173,24 +174,48 @@ extension TableLoader {
                         attachment: ModelText.normalize(data))
     }
 
-    /// Dữ liệu vào mô hình: cột Binary, Record, List bị bỏ như Desktop (VM-F15: cột `bytea` không có trong mô hình sau khi nạp; cột struct/list
-    /// của Parquet "does not exist in the rowset" khi làm mới). `[SUY ĐOÁN]` cột bản ghi/danh sách do M dựng (JSON chưa mở rộng) chưa quan sát.
+    /// Dữ liệu vào mô hình:
+    /// - Cột Binary, Record, List bị bỏ như Desktop (VM-F15).
+    /// - Phase K4-01 (Desktop 2.160, `model-types-roundtrip.json`): cột `DateTimeZone` (lưu chuỗi ISO kèm offset ở lớp M preview)
+    ///   được chuyển sang cột `.dateTime` lấy ngày giờ cục bộ ghi trong giá trị (giữ `sourceType: .dateTimeZone` để đặt format `General Date`).
     static func modelData(_ data: TableData) -> TableData {
         let dropped: Set<MSourceType> = [.binary, .record, .list]
-        guard data.columns.contains(where: { $0.sourceType.map(dropped.contains) == true }),
-              let kept = try? TableData(columns: data.columns.filter { !($0.sourceType.map(dropped.contains) ?? false) }), !kept.columns.isEmpty
-        else { return data }
-        return kept
+        var transformed = false
+        var outColumns: [TableColumn] = []
+        outColumns.reserveCapacity(data.columns.count)
+        for col in data.columns {
+            if let src = col.sourceType, dropped.contains(src) {
+                transformed = true
+                continue
+            }
+            if col.sourceType == .dateTimeZone, col.data.type == .string {
+                var serials: [Double?] = []
+                serials.reserveCapacity(data.rowCount)
+                for row in 0..<data.rowCount {
+                    if case .string(let text) = col.data.value(at: row) {
+                        serials.append(MTemporalModelConverter.dateTimeZoneLocalSerial(text))
+                    } else {
+                        serials.append(nil)
+                    }
+                }
+                outColumns.append(TableColumn(name: col.name, data: ColumnBuilder.dateTimes(serials), sourceType: .dateTimeZone))
+                transformed = true
+                continue
+            }
+            outColumns.append(col)
+        }
+        guard transformed, !outColumns.isEmpty, let rebuilt = try? TableData(columns: outColumns) else { return data }
+        return rebuilt
     }
 
-    /// Định dạng Desktop đặt theo kiểu Power Query (VM-F15): Time → "Long Time", DateTime → "General Date". Áp sau `addTable`/`replaceTable`
-    /// trong cùng bước.
+    /// Định dạng Desktop đặt theo kiểu Power Query (VM-F15 + Phase K4-01):
+    /// Time → "Long Time", DateTime / DateTimeZone → "General Date", Duration → không đặt format riêng.
     static func formatEdits(for loaded: LoadedTable) -> [ModelEdit] {
         loaded.data.columns.compactMap { column -> ModelEdit? in
             let format: String
             switch column.sourceType {
             case .time: format = "Long Time"
-            case .dateTime: format = "General Date"
+            case .dateTime, .dateTimeZone: format = "General Date"
             default: return nil
             }
             return .updateColumn(table: loaded.name, name: column.name, patch: ColumnPatch(formatString: .set(format)))

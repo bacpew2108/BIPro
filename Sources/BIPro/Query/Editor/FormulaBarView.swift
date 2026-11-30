@@ -133,7 +133,12 @@ struct FormulaBarView: View {
             } else {
                 Group {
                     if isExpanded {
-                        PlainCodeEditor(text: $draft.text, fontSize: 12)
+                        PlainCodeEditor(
+                            text: $draft.text,
+                            fontSize: 12,
+                            syntaxHighlightM: true,
+                            completionProvider: { src, off in state.completionItems(for: src, cursorUTF16Offset: off) }
+                        )
                             .frame(height: 70)
                     } else {
                         TextField("", text: $draft.text, onCommit: {

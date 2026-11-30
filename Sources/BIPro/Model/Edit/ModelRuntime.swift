@@ -261,7 +261,7 @@ extension ModelEdits {
                  .updateCalculatedColumn, .deleteCalculatedColumn, .updateCalculatedTable,
                  .addHierarchy, .dropHierarchy, .addVariation, .dropVariation: true
             case .addMeasure, .updateMeasure, .deleteMeasure, .setQuery, .dropQuery, .setModelAnnotation,
-                 .upsertRole, .deleteRole: false
+                 .upsertRole, .deleteRole, .syncQueryMetadata: false
             }
         }
     }

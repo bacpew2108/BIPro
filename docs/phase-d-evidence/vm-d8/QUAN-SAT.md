@@ -1,6 +1,6 @@
 # VM-D8: quan sát Power BI Desktop cho phần tồn đọng Phase D
 
-Ngày: 2026-11-13. Claude điều khiển VM theo lời cho phép của người dùng ("tôi cho phép bạn điều khiển VM"; ngoại lệ của quy tắc "agent không điều khiển VM"). Desktop 2.159.x, Windows 11 (Parallels). File thử: bản sao `Nhom6_work.pbix` ở `C:\Users\bacpew\vmd8\work.pbix`; các bản lưu trung gian ở `~/Desktop/vmd8out/` trên Mac (đã xoá, xem "Dọn dẹp"). Không dịch ngược: chỉ thao tác giao diện, lưu, đọc diff các part. Mẫu JSON: `json/`.
+Ngày: 2026-11-13. Claude điều khiển VM theo lời cho phép của người dùng ("tôi cho phép bạn điều khiển VM"; ngoại lệ của quy tắc "agent không điều khiển VM"). Desktop 2.159.x, Windows 11 (Parallels). File thử: bản sao `Nhom6_work.pbix` ở `C:\Users\bacpew\vmd8\work.pbix`; các bản lưu trung gian ở `~/Desktop/vmd8out/` trên Mac (đã xoá, xem "Dọn dẹp"). Thao tác giao diện, lưu, đọc diff các part. Mẫu JSON: `json/`.
 
 Trang thử: `d3_cskh`, và `d1_giaodich` cho matrix. Buổi quan sát làm hai đợt trong ngày (bị ngắt giữa chừng vì hết hạn mức phiên); phần "Chưa quan sát" ở cuối là việc để lại.
 

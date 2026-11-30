@@ -85,21 +85,27 @@ enum ValueDate {
             }
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): Date.From hỗ trợ date, datetime, datetimezone, text (en-US/ISO).
         MFunction(
             name: "Date.From",
             parameters: [MParameter(name: "value"), MParameter(name: "culture", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             switch args[0] {
             case .null: return .null
-            case .date(let d): return .date(d)
-            case .dateTime(let d): return .date(floor(d))
+            case .date(let d): return .date(floor(d))
+            case .dateTime(let d), .dateTimeZone(let d, _): return .date(floor(d))
+            case .number(let n): return .date(floor(n))
             case .text(let s):
-                guard let serial = ValueDateHelper.parseDateString(s) else {
-                    throw MError.expression(lt("DataFormat.Error: Không thể chuyển '\(s)' sang Date", "DataFormat.Error: Couldn't convert '\(s)' to Date"))
+                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let serial = ValueDateHelper.parseDateString(trimmed) {
+                    return .date(serial)
                 }
-                return .date(serial)
+                let locale = try TableColumnsTypesHelper.locale(from: args[1])
+                if case .dateTimeZone(let serial, _)? = ColumnTypeFormats.converter(for: .datetimezone, locale: locale)(args[0]) {
+                    return .date(floor(serial))
+                }
+                throw MError.expression(lt("DataFormat.Error: Không thể chuyển '\(s)' sang Date", "DataFormat.Error: Couldn't convert '\(s)' to Date"))
             default:
                 throw MError.expression(lt("Date.From: chưa hỗ trợ chuyển đổi từ kiểu \(args[0].kindName)", "Date.From: conversion from type \(args[0].kindName) isn't supported yet"))
             }
@@ -157,17 +163,17 @@ enum ValueDate {
             return isDateTime ? .dateTime(newSerial + timeFraction) : .date(newSerial)
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): hỗ trợ date, datetime, datetimezone.
         MFunction(
             name: "Date.DayOfWeek",
             parameters: [MParameter(name: "dateTime"), MParameter(name: "firstDayOfWeek", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             if case .null = args[0] { return .null }
             let d: Double
             switch args[0] {
             case .date(let val): d = val
-            case .dateTime(let val): d = floor(val)
+            case .dateTime(let val), .dateTimeZone(let val, _): d = floor(val)
             default:
                 throw MError.expression(lt("Date.DayOfWeek: đối số 1 phải là date hoặc datetime, nhận \(args[0].kindName)", "Date.DayOfWeek: argument 1 must be a date or datetime, got \(args[0].kindName)"))
             }
@@ -186,7 +192,7 @@ enum ValueDate {
         MFunction(
             name: "Date.QuarterOfYear",
             parameters: [MParameter(name: "dateTime")],
-            observed: false
+            observed: true
         ) { args in
             switch args[0] {
             case .null: return .null
@@ -202,7 +208,7 @@ enum ValueDate {
         MFunction(
             name: "Date.StartOfMonth",
             parameters: [MParameter(name: "dateTime")],
-            observed: false
+            observed: true
         ) { args in
             switch args[0] {
             case .null: return .null
@@ -214,6 +220,10 @@ enum ValueDate {
                 let civil = ValueDateHelper.civilFromSerial(d)
                 guard let serial = MDates.serial(year: civil.year, month: civil.month, day: 1) else { return .null }
                 return .dateTime(serial)
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: civil.month, day: 1) else { return .null }
+                return .dateTimeZone(serial, offsetMinutes: offset)
             default:
                 throw MError.expression(lt("Date.StartOfMonth: đối số 1 phải là date hoặc datetime, nhận \(args[0].kindName)", "Date.StartOfMonth: argument 1 must be a date or datetime, got \(args[0].kindName)"))
             }
@@ -222,7 +232,7 @@ enum ValueDate {
         MFunction(
             name: "Date.EndOfMonth",
             parameters: [MParameter(name: "dateTime")],
-            observed: false
+            observed: true
         ) { args in
             switch args[0] {
             case .null: return .null
@@ -235,7 +245,12 @@ enum ValueDate {
                 let civil = ValueDateHelper.civilFromSerial(d)
                 let last = MDates.daysInMonth(year: civil.year, month: civil.month)
                 guard let serial = MDates.serial(year: civil.year, month: civil.month, day: last) else { return .null }
-                return .dateTime(serial + (86399.0 / 86400.0))
+                return .dateTime(serial + (86_399.9999999 / 86_400.0))
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let last = MDates.daysInMonth(year: civil.year, month: civil.month)
+                guard let serial = MDates.serial(year: civil.year, month: civil.month, day: last) else { return .null }
+                return .dateTimeZone(serial + (86_399.9999999 / 86_400.0), offsetMinutes: offset)
             default:
                 throw MError.expression(lt("Date.EndOfMonth: đối số 1 phải là date hoặc datetime, nhận \(args[0].kindName)", "Date.EndOfMonth: argument 1 must be a date or datetime, got \(args[0].kindName)"))
             }
@@ -244,13 +259,13 @@ enum ValueDate {
         MFunction(
             name: "Date.MonthName",
             parameters: [MParameter(name: "date"), MParameter(name: "culture", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let names = ["January", "February", "March", "April", "May", "June",
                          "July", "August", "September", "October", "November", "December"]
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let civil = ValueDateHelper.civilFromSerial(d)
                 let idx = max(1, min(12, civil.month)) - 1
                 return .text(names[idx])
@@ -262,17 +277,359 @@ enum ValueDate {
         MFunction(
             name: "Date.DayOfWeekName",
             parameters: [MParameter(name: "date"), MParameter(name: "culture", isOptional: true)],
-            observed: false
+            observed: true
         ) { args in
             let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
             switch args[0] {
             case .null: return .null
-            case .date(let d), .dateTime(let d):
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
                 let serialInt = try MInt.from(floor(d), "Date.DayOfWeekName")
                 let idx = ((serialInt + 6) % 7 + 7) % 7
                 return .text(names[idx])
             default:
                 throw MError.expression(lt("Date.DayOfWeekName: đối số 1 phải là date hoặc datetime, nhận \(args[0].kindName)", "Date.DayOfWeekName: argument 1 must be a date or datetime, got \(args[0].kindName)"))
+            }
+        },
+
+        // MARK: - Phase K4-04 (Desktop 2.160, probe Đợt 2): Date.*, DateTime.*, DateTimeZone.*
+
+        MFunction(
+            name: "Date.DaysInMonth",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                return .number(Double(MDates.daysInMonth(year: civil.year, month: civil.month)))
+            default:
+                throw MError.expression(lt("Date.DaysInMonth: đối số 1 phải là date, datetime hoặc datetimezone", "Date.DaysInMonth: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.StartOfYear",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 1, day: 1) else { return .null }
+                return .date(serial)
+            case .dateTime(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 1, day: 1) else { return .null }
+                return .dateTime(serial)
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 1, day: 1) else { return .null }
+                return .dateTimeZone(serial, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.StartOfYear: đối số 1 phải là date, datetime hoặc datetimezone", "Date.StartOfYear: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.EndOfYear",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            let endFrac = 86_399.9999999 / 86_400.0
+            switch args[0] {
+            case .null: return .null
+            case .date(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 12, day: 31) else { return .null }
+                return .date(serial)
+            case .dateTime(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 12, day: 31) else { return .null }
+                return .dateTime(serial + endFrac)
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let serial = MDates.serial(year: civil.year, month: 12, day: 31) else { return .null }
+                return .dateTimeZone(serial + endFrac, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.EndOfYear: đối số 1 phải là date, datetime hoặc datetimezone", "Date.EndOfYear: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.StartOfQuarter",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qStart = ((civil.month - 1) / 3) * 3 + 1
+                guard let serial = MDates.serial(year: civil.year, month: qStart, day: 1) else { return .null }
+                return .date(serial)
+            case .dateTime(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qStart = ((civil.month - 1) / 3) * 3 + 1
+                guard let serial = MDates.serial(year: civil.year, month: qStart, day: 1) else { return .null }
+                return .dateTime(serial)
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qStart = ((civil.month - 1) / 3) * 3 + 1
+                guard let serial = MDates.serial(year: civil.year, month: qStart, day: 1) else { return .null }
+                return .dateTimeZone(serial, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.StartOfQuarter: đối số 1 phải là date, datetime hoặc datetimezone", "Date.StartOfQuarter: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.EndOfQuarter",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            let endFrac = 86_399.9999999 / 86_400.0
+            switch args[0] {
+            case .null: return .null
+            case .date(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qEnd = ((civil.month - 1) / 3 + 1) * 3
+                let last = MDates.daysInMonth(year: civil.year, month: qEnd)
+                guard let serial = MDates.serial(year: civil.year, month: qEnd, day: last) else { return .null }
+                return .date(serial)
+            case .dateTime(let d):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qEnd = ((civil.month - 1) / 3 + 1) * 3
+                let last = MDates.daysInMonth(year: civil.year, month: qEnd)
+                guard let serial = MDates.serial(year: civil.year, month: qEnd, day: last) else { return .null }
+                return .dateTime(serial + endFrac)
+            case .dateTimeZone(let d, let offset):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                let qEnd = ((civil.month - 1) / 3 + 1) * 3
+                let last = MDates.daysInMonth(year: civil.year, month: qEnd)
+                guard let serial = MDates.serial(year: civil.year, month: qEnd, day: last) else { return .null }
+                return .dateTimeZone(serial + endFrac, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.EndOfQuarter: đối số 1 phải là date, datetime hoặc datetimezone", "Date.EndOfQuarter: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.DayOfYear",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _):
+                let civil = ValueDateHelper.civilFromSerial(d)
+                guard let jan1 = MDates.serial(year: civil.year, month: 1, day: 1) else { return .null }
+                return .number(floor(d) - jan1 + 1)
+            default:
+                throw MError.expression(lt("Date.DayOfYear: đối số 1 phải là date, datetime hoặc datetimezone", "Date.DayOfYear: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.WeekOfYear",
+            parameters: [MParameter(name: "dateTime"), MParameter(name: "firstDayOfWeek", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let d: Double
+            switch args[0] {
+            case .date(let val), .dateTime(let val), .dateTimeZone(let val, _): d = floor(val)
+            default:
+                throw MError.expression(lt("Date.WeekOfYear: đối số 1 phải là date, datetime hoặc datetimezone", "Date.WeekOfYear: argument 1 must be date, datetime, or datetimezone"))
+            }
+            let firstDay = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else { throw MError.expression(lt("Date.WeekOfYear: firstDayOfWeek phải là số", "Date.WeekOfYear: firstDayOfWeek must be a number")) }
+                return try MInt.from(n, "Date.WeekOfYear")
+            } ?? 0
+            let civil = ValueDateHelper.civilFromSerial(d)
+            guard let jan1 = MDates.serial(year: civil.year, month: 1, day: 1) else { return .null }
+            let jan1Dow = (((Int(jan1) + 6) % 7 + 7) % 7 - firstDay + 7) % 7
+            let doy = Int(d - jan1)
+            return .number(Double((doy + jan1Dow) / 7 + 1))
+        },
+
+        MFunction(
+            name: "Date.WeekOfMonth",
+            parameters: [MParameter(name: "dateTime"), MParameter(name: "firstDayOfWeek", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let d: Double
+            switch args[0] {
+            case .date(let val), .dateTime(let val), .dateTimeZone(let val, _): d = floor(val)
+            default:
+                throw MError.expression(lt("Date.WeekOfMonth: đối số 1 phải là date, datetime hoặc datetimezone", "Date.WeekOfMonth: argument 1 must be date, datetime, or datetimezone"))
+            }
+            let firstDay = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else { throw MError.expression(lt("Date.WeekOfMonth: firstDayOfWeek phải là số", "Date.WeekOfMonth: firstDayOfWeek must be a number")) }
+                return try MInt.from(n, "Date.WeekOfMonth")
+            } ?? 0
+            let civil = ValueDateHelper.civilFromSerial(d)
+            guard let firstOfMonth = MDates.serial(year: civil.year, month: civil.month, day: 1) else { return .null }
+            let firstDow = (((Int(firstOfMonth) + 6) % 7 + 7) % 7 - firstDay + 7) % 7
+            let dom = civil.day - 1
+            return .number(Double((dom + firstDow) / 7 + 1))
+        },
+
+        MFunction(
+            name: "Date.StartOfWeek",
+            parameters: [MParameter(name: "dateTime"), MParameter(name: "firstDayOfWeek", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let firstDay = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else { throw MError.expression(lt("Date.StartOfWeek: firstDayOfWeek phải là số", "Date.StartOfWeek: firstDayOfWeek must be a number")) }
+                return try MInt.from(n, "Date.StartOfWeek")
+            } ?? 0
+            func weekStart(_ d: Double) -> Double {
+                let day = floor(d)
+                let dow = (((Int(day) + 6) % 7 + 7) % 7 - firstDay + 7) % 7
+                return day - Double(dow)
+            }
+            switch args[0] {
+            case .date(let d): return .date(weekStart(d))
+            case .dateTime(let d): return .dateTime(weekStart(d))
+            case .dateTimeZone(let d, let offset): return .dateTimeZone(weekStart(d), offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.StartOfWeek: đối số 1 phải là date, datetime hoặc datetimezone", "Date.StartOfWeek: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.EndOfWeek",
+            parameters: [MParameter(name: "dateTime"), MParameter(name: "firstDayOfWeek", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let firstDay = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else { throw MError.expression(lt("Date.EndOfWeek: firstDayOfWeek phải là số", "Date.EndOfWeek: firstDayOfWeek must be a number")) }
+                return try MInt.from(n, "Date.EndOfWeek")
+            } ?? 0
+            let endFrac = 86_399.9999999 / 86_400.0
+            func weekEndDay(_ d: Double) -> Double {
+                let day = floor(d)
+                let dow = (((Int(day) + 6) % 7 + 7) % 7 - firstDay + 7) % 7
+                return day - Double(dow) + 6.0
+            }
+            switch args[0] {
+            case .date(let d): return .date(weekEndDay(d))
+            case .dateTime(let d): return .dateTime(weekEndDay(d) + endFrac)
+            case .dateTimeZone(let d, let offset): return .dateTimeZone(weekEndDay(d) + endFrac, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.EndOfWeek: đối số 1 phải là date, datetime hoặc datetimezone", "Date.EndOfWeek: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.StartOfDay",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d): return .date(floor(d))
+            case .dateTime(let d): return .dateTime(floor(d))
+            case .dateTimeZone(let d, let offset): return .dateTimeZone(floor(d), offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.StartOfDay: đối số 1 phải là date, datetime hoặc datetimezone", "Date.StartOfDay: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "Date.EndOfDay",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            let endFrac = 86_399.9999999 / 86_400.0
+            switch args[0] {
+            case .null: return .null
+            case .date(let d): return .date(floor(d))
+            case .dateTime(let d): return .dateTime(floor(d) + endFrac)
+            case .dateTimeZone(let d, let offset): return .dateTimeZone(floor(d) + endFrac, offsetMinutes: offset)
+            default:
+                throw MError.expression(lt("Date.EndOfDay: đối số 1 phải là date, datetime hoặc datetimezone", "Date.EndOfDay: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "DateTime.Date",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .date(let d), .dateTime(let d), .dateTimeZone(let d, _): return .date(floor(d))
+            default:
+                throw MError.expression(lt("DateTime.Date: đối số 1 phải là date, datetime hoặc datetimezone", "DateTime.Date: argument 1 must be date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "DateTime.Time",
+            parameters: [MParameter(name: "dateTime")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .time(let t): return .time(t)
+            case .dateTime(let d), .dateTimeZone(let d, _): return .time(ColumnTypeFormats.normalizedSeconds(in: d - floor(d)))
+            case .date: return .time(0)
+            default:
+                throw MError.expression(lt("DateTime.Time: đối số 1 phải là time, date, datetime hoặc datetimezone", "DateTime.Time: argument 1 must be time, date, datetime, or datetimezone"))
+            }
+        },
+
+        MFunction(
+            name: "DateTime.LocalNow",
+            parameters: [],
+            observed: true
+        ) { _ in
+            .dateTime(MClock.now.serial)
+        },
+
+        MFunction(
+            name: "DateTimeZone.LocalNow",
+            parameters: [],
+            observed: true
+        ) { _ in
+            let now = MClock.now
+            return .dateTimeZone(now.serial, offsetMinutes: now.offsetMinutes)
+        },
+
+        MFunction(
+            name: "DateTimeZone.From",
+            parameters: [MParameter(name: "value"), MParameter(name: "culture", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let locale = try TableColumnsTypesHelper.locale(from: args[1])
+            let conv = ColumnTypeFormats.converter(for: .datetimezone, locale: locale)
+            guard let result = conv(args[0]) else {
+                throw MError.expression(ColumnTypeFormats.conversionError(.datetimezone))
+            }
+            return result
+        },
+
+        MFunction(
+            name: "DateTimeZone.ToLocal",
+            parameters: [MParameter(name: "dateTimeZone")],
+            observed: true
+        ) { args in
+            switch args[0] {
+            case .null: return .null
+            case .dateTimeZone(let serial, let offset):
+                let utc = serial - Double(offset) / 1440.0
+                let localOffset = MClock.now.offsetMinutes(atUTC: utc)
+                return .dateTimeZone(utc + Double(localOffset) / 1440.0, offsetMinutes: localOffset)
+            default:
+                throw MError.expression(lt("DateTimeZone.ToLocal: đối số 1 phải là datetimezone, nhận \(args[0].kindName)",
+                                           "DateTimeZone.ToLocal: argument 1 must be datetimezone, got \(args[0].kindName)"))
             }
         }
     ]

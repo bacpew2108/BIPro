@@ -11,6 +11,7 @@ struct PQViewOptions: Equatable {
     var columnQuality = false
     var columnDistribution = false
     var columnProfile = false
+    var alwaysAllow = false
 
     subscript(toggle: PQViewToggle) -> Bool {
         get { self[keyPath: Self.path(toggle)] }
@@ -26,6 +27,7 @@ struct PQViewOptions: Equatable {
         case .columnQuality: \.columnQuality
         case .columnDistribution: \.columnDistribution
         case .columnProfile: \.columnProfile
+        case .alwaysAllow: \.alwaysAllow
         }
     }
 }
@@ -40,6 +42,9 @@ struct QueryRibbonView: View {
     let context: QueryRibbonContext
     @Binding var options: PQViewOptions
     var hasMergeCandidates: Bool = false
+    var hasBinaryColumn: Bool = false
+    var isRecordingDiagnostics: Bool = false
+    var hasSelectedStep: Bool = true
     var scrollable: Bool = true
     /// Thanh công thức đang có chữ chưa ghi (V-12).
     var isEditingFormula: Bool = false
@@ -229,7 +234,11 @@ struct QueryRibbonView: View {
     /// (`.biPlain` trên nút vô hiệu trong sheet làm tooltip không hiện: đo 2026-11-26).
     private func disabledView(_ item: PQRibbonItem, title: String, reason: String, density: PQRibbonDensity) -> some View {
         Button {} label: {
-            if item.size == .checkbox { checkboxFace(title: title, isOn: false) } else { face(item, title: title, density: density) }
+            Group {
+                if item.size == .checkbox { checkboxFace(title: title, isOn: false) } else { face(item, title: title, density: density) }
+            }
+            .background(Color.black.opacity(0.0001))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)   // biHover-exempt: nút vô hiệu, không hover
         .disabled(true)
@@ -368,7 +377,12 @@ struct QueryRibbonView: View {
     nonisolated static func waitsForFormula(_ target: PQTarget) -> Bool {
         switch target {
         case .command: true
-        case .action(let action): action == .refreshPreview || action == .merge || action == .append
+        case .action(let action):
+            action == .refreshPreview || action == .merge || action == .mergeAsNew
+                || action == .append || action == .appendAsNew
+                || action == .conditionalColumn || action == .invokeCustomFunction
+                || action == .columnFromExamplesAll || action == .columnFromExamplesSelection
+                || action == .detectDataType || action == .renameSelectedColumn
         }
     }
 
@@ -376,8 +390,23 @@ struct QueryRibbonView: View {
         if isEditingFormula, Self.waitsForFormula(target) { return false }
         return switch target {
         case .command(let command): command.isEnabled(context: context)
-        case .action(.merge), .action(.append): hasMergeCandidates
-        case .action(.goToColumn): !context.allColumns.isEmpty
+        case .action(.merge), .action(.mergeAsNew), .action(.append), .action(.appendAsNew): hasMergeCandidates
+        case .action(.goToColumn), .action(.conditionalColumn), .action(.invokeCustomFunction), .action(.columnFromExamplesAll):
+            !context.allColumns.isEmpty
+        case .action(.columnFromExamplesSelection), .action(.detectDataType):
+            !context.selectedColumns.isEmpty
+        case .action(.renameSelectedColumn):
+            context.selectedColumns.count == 1
+        case .action(.combineFiles):
+            hasBinaryColumn
+        case .action(.exportResults):
+            !context.allColumns.isEmpty
+        case .action(.diagnoseStep):
+            hasSelectedStep
+        case .action(.startDiagnostics):
+            !isRecordingDiagnostics
+        case .action(.stopDiagnostics):
+            isRecordingDiagnostics
         case .action: true
         }
     }
@@ -389,18 +418,57 @@ struct QueryRibbonView: View {
             || item.actions.contains(where: { Self.waitsForFormula(.action($0)) }) {
             return bi("Ghi hoặc huỷ công thức đang sửa trước", "Commit or discard the formula you're editing first")
         }
-        if item.actions == [.merge], !hasMergeCandidates { return bi("Cần có truy vấn khác để gộp", "Requires another query to merge") }
-        if item.actions == [.append], !hasMergeCandidates { return bi("Cần có truy vấn khác để nối", "Requires another query to append") }
-        if item.actions == [.goToColumn], context.allColumns.isEmpty { return bi("Bảng hiện chưa có cột nào", "Table has no columns") }
+        if item.actions.contains(.merge), !hasMergeCandidates { return bi("Cần có truy vấn khác để gộp", "Requires another query to merge") }
+        if item.actions.contains(.append), !hasMergeCandidates { return bi("Cần có truy vấn khác để nối", "Requires another query to append") }
+        if item.actions == [.combineFiles], !hasBinaryColumn {
+            return bi("Cần bảng có cột nhị phân (ví dụ Folder.Files)", "Requires a table with a binary column (such as Folder.Files)")
+        }
+        if item.actions == [.exportResults], context.allColumns.isEmpty {
+            return bi("Truy vấn chưa có dữ liệu bảng để xuất", "Query has no table data to export")
+        }
+        if item.actions == [.diagnoseStep], !hasSelectedStep {
+            return bi("Chọn một bước để chẩn đoán", "Select a step to diagnose")
+        }
+        if item.actions == [.startDiagnostics], isRecordingDiagnostics {
+            return bi("Phiên chẩn đoán đang chạy", "Diagnostics recording is already running")
+        }
+        if item.actions == [.stopDiagnostics], !isRecordingDiagnostics {
+            return bi("Chưa bắt đầu phiên chẩn đoán", "Diagnostics recording hasn't started")
+        }
+        if item.actions == [.detectDataType], context.selectedColumns.isEmpty {
+            return bi("Chọn ít nhất một cột để dò kiểu", "Select at least one column to detect data type")
+        }
+        if item.actions == [.renameSelectedColumn], context.selectedColumns.count != 1 {
+            return bi("Chọn đúng 1 cột để đổi tên", "Select a single column to rename")
+        }
+        if item.actions == [.goToColumn] || item.actions == [.conditionalColumn] || item.actions == [.invokeCustomFunction] || item.actions.contains(.columnFromExamplesAll),
+           context.allColumns.isEmpty {
+            return bi("Bảng hiện chưa có cột nào", "Table has no columns")
+        }
         let commands = item.commands
         guard !commands.isEmpty, !commands.contains(where: { $0.isEnabled(context: context) }) else { return nil }
         if commands == [.pivot] {
             return bi("Xoay cột: chọn cột thuộc tính trước, cột giá trị sau", "Pivot: select attribute column first, then value column")
         }
-        if item.id.hasSuffix(".format") || item.id.hasSuffix(".extract") || item.id.hasSuffix(".splitColumn") {
-            return bi("Chọn 1 cột kiểu văn bản", "Select a single text column")
+        if item.id.hasSuffix(".mergeColumns") {
+            return bi("Chọn ít nhất 2 cột để gộp", "Select at least two columns to merge")
         }
-        if item.id.hasSuffix(".date") { return bi("Chọn 1 cột kiểu Ngày/Giờ", "Select a single Date/DateTime column") }
+        if item.id.hasSuffix(".convertToList") {
+            return bi("Chọn đúng 1 cột để chuyển thành danh sách", "Select a single column to convert to a list")
+        }
+        if item.id.hasSuffix(".format") || item.id.hasSuffix(".extract") || item.id.hasSuffix(".splitColumn") || item.id.hasSuffix(".parse") {
+            return bi("Chọn cột kiểu văn bản phù hợp", "Select a compatible text column")
+        }
+        if item.id == "add.statistics" {
+            return bi("Chọn ít nhất 2 cột số để tính thống kê theo dòng", "Select at least two numeric columns for row statistics")
+        }
+        if item.id.hasSuffix(".statistics") || item.id.hasSuffix(".standard") || item.id.hasSuffix(".scientific")
+            || item.id.hasSuffix(".trigonometry") || item.id.hasSuffix(".rounding") || item.id.hasSuffix(".information") {
+            return bi("Chọn cột kiểu số phù hợp", "Select a compatible numeric column")
+        }
+        if item.id.hasSuffix(".date") { return bi("Chọn 1 cột kiểu Ngày/Giờ hoặc văn bản (Parse)", "Select a single Date/DateTime or text (Parse) column") }
+        if item.id.hasSuffix(".time") { return bi("Chọn 1 cột kiểu Giờ/Ngày giờ hoặc văn bản (Parse)", "Select a single Time/DateTime or text (Parse) column") }
+        if item.id.hasSuffix(".duration") { return bi("Chọn 1 cột kiểu Khoảng thời gian (Duration)", "Select a single Duration column") }
         return bi("Chọn ít nhất một cột", "Select at least one column")
     }
 

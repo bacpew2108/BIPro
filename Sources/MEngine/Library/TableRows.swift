@@ -402,8 +402,12 @@ public enum TableRowsLibrary {
                         newValues.append(replaced)
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                if let newColData = try? MTables.column(newValues, type: MTables.type(of: col), name: col.name) {
+                    newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                } else {
+                    let built = try MTables.build(names: [col.name], types: [nil], columns: [newValues], allowMixedAny: true)
+                    newColumns.append(built.columns[0])
+                }
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
@@ -440,8 +444,12 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                if let newColData = try? MTables.column(newValues, type: MTables.type(of: col), name: col.name) {
+                    newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                } else {
+                    let built = try MTables.build(names: [col.name], types: [nil], columns: [newValues], allowMixedAny: true)
+                    newColumns.append(built.columns[0])
+                }
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
@@ -478,8 +486,12 @@ public enum TableRowsLibrary {
                         }
                     }
                 }
-                let newColData = try MTables.column(newValues, type: MTables.type(of: col), name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                if let newColData = try? MTables.column(newValues, type: MTables.type(of: col), name: col.name) {
+                    newColumns.append(TableColumn(name: col.name, data: newColData, sourceType: col.sourceType))
+                } else {
+                    let built = try MTables.build(names: [col.name], types: [nil], columns: [newValues], allowMixedAny: true)
+                    newColumns.append(built.columns[0])
+                }
             }
 
             return .table(try TableData(columns: newColumns, errorMask: table.errorMask))

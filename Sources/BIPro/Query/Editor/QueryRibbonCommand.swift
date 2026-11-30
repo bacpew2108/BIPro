@@ -8,7 +8,6 @@ public enum QueryRibbonTab: String, CaseIterable, Sendable {
     case addColumn
     case view
     case tools
-    case help
 
     public var title: String {
         localizedTitle(language: .vi)
@@ -22,7 +21,6 @@ public enum QueryRibbonTab: String, CaseIterable, Sendable {
         case .addColumn: return en ? "Add Column" : "Thêm cột"
         case .view: return en ? "View" : "Xem"
         case .tools: return en ? "Tools" : "Công cụ"
-        case .help: return en ? "Help" : "Trợ giúp"
         }
     }
 }
@@ -34,6 +32,8 @@ public struct QueryRibbonContext: Sendable {
     public var rowCount: Int?
     public var replaceOld: String?
     public var replaceNew: String?
+    public var replaceOldParameter: String? = nil
+    public var replaceNewParameter: String? = nil
     public var filterValues: [MLiteral]?
     public var delimiter: String?
     public var endDelimiter: String?
@@ -103,6 +103,55 @@ public struct QueryRibbonContext: Sendable {
         !columns.isEmpty && columns.allSatisfy {
             [.integer, .double, .currency].contains(columnTypes[$0] ?? .string) && literalSource(of: $0) == nil
         }
+    }
+
+    func isPlainText(_ column: String) -> Bool {
+        columnTypes[column] == .string && literalSource(of: column) == nil
+    }
+
+    func isDateLike(_ column: String) -> Bool {
+        if dateColumns.contains(column) { return true }
+        let src = columnSourceTypes[column]
+        if src == .date || src == .dateTime || src == .dateTimeZone { return true }
+        if src == .time || src == .duration || src == .binary { return false }
+        return columnTypes[column] == .dateTime
+    }
+
+    func isTimeLike(_ column: String) -> Bool {
+        let src = columnSourceTypes[column]
+        if src == .time || src == .dateTime || src == .dateTimeZone { return true }
+        if src == .date || src == .duration || src == .binary { return false }
+        if dateColumns.contains(column) { return false }
+        return columnTypes[column] == .dateTime
+    }
+
+    func isDateOnly(_ column: String) -> Bool {
+        if dateColumns.contains(column) { return true }
+        return columnSourceTypes[column] == .date
+    }
+
+    func isTimeOnly(_ column: String) -> Bool {
+        columnSourceTypes[column] == .time
+    }
+
+    func dateAndTimePair(_ columns: [String]) -> (date: String, time: String)? {
+        guard columns.count == 2 else { return nil }
+        if isDateOnly(columns[0]) && isTimeOnly(columns[1]) { return (columns[0], columns[1]) }
+        if isTimeOnly(columns[0]) && isDateOnly(columns[1]) { return (columns[1], columns[0]) }
+        return nil
+    }
+
+    func isDateTimeZone(_ column: String) -> Bool {
+        columnSourceTypes[column] == .dateTimeZone
+    }
+
+    func isDuration(_ column: String) -> Bool {
+        columnSourceTypes[column] == .duration
+    }
+
+    func resolvedMColumnType(of column: String) -> MColumnType {
+        if dateColumns.contains(column) { return .date }
+        return MColumnTypeCatalog.defaultType(for: columnTypes[column], sourceType: columnSourceTypes[column])
     }
 
     func replacementLiteral(_ raw: String, for column: String, defaultType: DAXType = .string) -> MLiteral? {
@@ -202,6 +251,46 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
     case addDateStartOfMonth
     case addDateEndOfMonth
 
+    // MARK: Phase K Đợt 2 (K3 + K4)
+    case transpose
+    case countRows
+    case convertToList
+    case mergeColumns, addMergeColumns
+    case parseXML, parseJSON, addParseXML, addParseJSON
+    case formatAddPrefix, formatAddSuffix
+    case addFormatLowercase, addFormatUppercase, addFormatCapitalizeEachWord, addFormatTrim, addFormatClean, addFormatAddPrefix, addFormatAddSuffix
+    case addIndexColumnCustom
+
+    case statSum, statMin, statMax, statMedian, statAverage, statStdDev, statCount, statCountDistinct
+    case addStatSum, addStatMin, addStatMax, addStatMedian, addStatAverage, addStatStdDev, addStatCount, addStatCountDistinct
+
+    case stdAdd, stdMultiply, stdSubtract, stdDivide, stdIntDivide, stdModulo, stdPercentage, stdPercentOf
+    case addStdAdd, addStdMultiply, addStdSubtract, addStdDivide, addStdIntDivide, addStdModulo, addStdPercentage, addStdPercentOf
+
+    case sciAbs, sciSqrt, sciSquare, sciCube, sciPower, sciExp, sciLog10, sciLn, sciFactorial
+    case addSciAbs, addSciSqrt, addSciSquare, addSciCube, addSciPower, addSciExp, addSciLog10, addSciLn, addSciFactorial
+    case trigSin, trigCos, trigTan, trigAsin, trigAcos, trigAtan
+    case addTrigSin, addTrigCos, addTrigTan, addTrigAsin, addTrigAcos, addTrigAtan
+    case roundUp, roundDown, roundDigits
+    case addRoundUp, addRoundDown, addRoundDigits
+    case infoIsEven, infoIsOdd, infoSign
+    case addInfoIsEven, addInfoIsOdd, addInfoSign
+
+    case dateAge, dateOnly, dateParse, dateCombineDateTime, dateStartOfYear, dateEndOfYear, dateDaysInMonth
+    case dateStartOfQuarter, dateEndOfQuarter, dateWeekOfYear, dateWeekOfMonth, dateStartOfWeek, dateEndOfWeek
+    case dateDayOfWeek, dateDayOfYear, dateStartOfDay, dateEndOfDay, dateEarliest, dateLatest
+    case addDateAge, addDateOnly, addDateParse, addDateCombineDateTime, addDateSubtractDays, addDateStartOfYear, addDateEndOfYear, addDateDaysInMonth
+    case addDateStartOfQuarter, addDateEndOfQuarter, addDateWeekOfYear, addDateWeekOfMonth, addDateStartOfWeek, addDateEndOfWeek
+    case addDateDayOfWeek, addDateDayOfYear, addDateStartOfDay, addDateEndOfDay
+
+    case timeOnly, timeLocal, timeParse, timeCombineDateTime, timeHour, timeStartOfHour, timeEndOfHour, timeMinute, timeSecond, timeEarliest, timeLatest
+    case addTimeOnly, addTimeLocal, addTimeParse, addTimeCombineDateTime, addTimeSubtract, addTimeHour, addTimeStartOfHour, addTimeEndOfHour, addTimeMinute, addTimeSecond
+
+    case durDays, durHours, durMinutes, durSeconds, durTotalYears, durTotalDays, durTotalHours, durTotalMinutes, durTotalSeconds
+    case durMultiply, durDivide, durSum, durMin, durMax, durMedian, durAverage
+    case addDurDays, addDurHours, addDurMinutes, addDurSeconds, addDurTotalYears, addDurTotalDays, addDurTotalHours, addDurTotalMinutes, addDurTotalSeconds
+    case addDurMultiply, addDurDivide, addDurSubtract
+
     public var title: String {
         localizedTitle(language: .vi)
     }
@@ -283,6 +372,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .addIndexColumnFrom0: return en ? "From 0" : "Từ 0"
         case .addIndexColumnFrom1: return en ? "From 1" : "Từ 1"
         case .addCustomColumn: return en ? "Custom Column" : "Cột tuỳ chỉnh"
+        default: return dot2LocalizedTitle(language: language)
         }
     }
 
@@ -309,6 +399,8 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
              .addExtractLength, .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters,
              .addDateYear, .addDateQuarter, .addDateMonth, .addDateMonthName, .addDateDay, .addDateDayName, .addDateStartOfMonth, .addDateEndOfMonth:
             return .addColumn
+        default:
+            return dot2Tab
         }
     }
 
@@ -364,6 +456,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .pivot: return "tablecells"
         case .addIndexColumnFrom0, .addIndexColumnFrom1: return "list.number"
         case .addCustomColumn: return "plus.rectangle"
+        default: return dot2Symbol
         }
     }
 
@@ -374,7 +467,11 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
              .splitByDelimiter, .splitByNumberOfChars, .splitByPositions,
              .extractFirstChars, .extractLastChars, .extractBeforeDelimiter, .extractAfterDelimiter, .extractBetweenDelimiters,
              .addExtractFirstChars, .addExtractLastChars, .addExtractBeforeDelimiter, .addExtractAfterDelimiter, .addExtractBetweenDelimiters,
-             .addCustomColumn, .groupByCount, .pivot:
+             .addCustomColumn, .groupByCount, .pivot,
+             .mergeColumns, .addMergeColumns, .formatAddPrefix, .formatAddSuffix, .addFormatAddPrefix, .addFormatAddSuffix,
+             .addIndexColumnCustom,
+             .stdAdd, .stdMultiply, .stdSubtract, .stdDivide, .stdIntDivide, .stdModulo, .stdPercentage, .stdPercentOf,
+             .sciPower, .roundDigits, .addRoundDigits, .durMultiply, .durDivide, .addDurMultiply, .addDurDivide:
             return true
         default:
             return false
@@ -504,23 +601,26 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             return .changeType(context.selectedColumns.map { ColumnTypeChange(column: $0, type: target) }, culture: culture)
 
         case .replaceValue:
-            guard let first = context.selectedColumns.first,
-                  let old = context.replaceOld,
-                  let new = context.replaceNew else { return nil }
+            guard let first = context.selectedColumns.first else { return nil }
+            let oldParam = context.replaceOldParameter?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let newParam = context.replaceNewParameter?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if (oldParam == nil || oldParam?.isEmpty == true) && context.replaceOld == nil { return nil }
+            if (newParam == nil || newParam?.isEmpty == true) && context.replaceNew == nil { return nil }
             // V-8: cột khác kiểu, hay cột Binary từ Ribbon, dùng hộp kiểu Any của Desktop: chữ, thay cả giá trị.
             // [SUY ĐOÁN] Số và ngày gõ vào hộp Any cũng thành chữ.
             let numbers = context.allNumbers(context.selectedColumns)
-            if !numbers, !context.sharesValueKind(context.selectedColumns) || context.columnSourceTypes[first] == .binary {
-                func literal(_ raw: String) -> MLiteral { raw.trimmingCharacters(in: .whitespacesAndNewlines) == "(null)" ? .null : .text(raw) }
-                return .replaceValue(old: literal(old), new: literal(new), columns: context.selectedColumns, wholeValue: true)
-            }
-            // [SUY ĐOÁN] Nhiều cột số khác kiểu đọc như số thập phân: chữ trong hộp Any sẽ không khớp dòng nào.
+            let anyBox = !numbers && (!context.sharesValueKind(context.selectedColumns) || context.columnSourceTypes[first] == .binary)
             let mixedNumbers = numbers && !context.sharesValueKind(context.selectedColumns)
-            let literal: (String) -> MLiteral? = { raw in
-                mixedNumbers ? Self.replacementLiteral(raw, type: .double) : context.replacementLiteral(raw, for: first)
+            func parseValue(_ raw: String) -> MLiteral? {
+                if anyBox {
+                    return raw.trimmingCharacters(in: .whitespacesAndNewlines) == "(null)" ? .null : .text(raw)
+                }
+                return mixedNumbers ? Self.replacementLiteral(raw, type: .double) : context.replacementLiteral(raw, for: first)
             }
-            guard let oldLiteral = literal(old), let newLiteral = literal(new) else { return nil }
-            return .replaceValue(old: oldLiteral, new: newLiteral, columns: context.selectedColumns)
+            let oldLiteral: MLiteral? = if let oldParam, !oldParam.isEmpty { .parameter(oldParam) } else { context.replaceOld.flatMap(parseValue) }
+            let newLiteral: MLiteral? = if let newParam, !newParam.isEmpty { .parameter(newParam) } else { context.replaceNew.flatMap(parseValue) }
+            guard let oldLiteral, let newLiteral else { return nil }
+            return .replaceValue(old: oldLiteral, new: newLiteral, columns: context.selectedColumns, wholeValue: anyBox)
 
         case .filterEquals:
             guard context.selectedColumns.count == 1,
@@ -649,7 +749,7 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
         case .dateYear, .dateQuarter, .dateMonth, .dateMonthName, .dateDay, .dateDayName, .dateStartOfMonth, .dateEndOfMonth,
              .addDateYear, .addDateQuarter, .addDateMonth, .addDateMonthName, .addDateDay, .addDateDayName, .addDateStartOfMonth, .addDateEndOfMonth:
             guard context.selectedColumns.count == 1, let col = context.selectedColumns.first,
-                  context.columnTypes[col] == .dateTime else { return nil }
+                  context.isDateLike(col) else { return nil }
             let (kind, isAdd): (DateExtractKind, Bool) = switch self {
             case .dateYear: (.year, false)
             case .dateQuarter: (.quarter, false)
@@ -669,8 +769,8 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
             case .addDateEndOfMonth: (.endOfMonth, true)
             default: (.year, false)
             }
-            let newName = isAdd ? StepFactory.uniqueName(kind.defaultColumnName, existing: Set(context.allColumns)) : nil
-            return .extractDate(column: col, kind: kind, newColumnName: newName)
+            let newName = isAdd ? PQColumnNaming.unique(kind.defaultColumnName, existing: context.allColumns) : nil
+            return .extractDate(column: col, kind: kind, newColumnName: newName, sourceType: context.resolvedMColumnType(of: col))
 
         case .groupByCount:
             guard !context.selectedColumns.isEmpty else { return nil }
@@ -701,6 +801,9 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
                   let formula = context.customColumnFormula?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !formula.isEmpty else { return nil }
             return .addCustomColumn(name: name, formula: formula)
+
+        default:
+            return dot2StepCommand(context: context)
         }
     }
 
@@ -806,9 +909,10 @@ public enum QueryRibbonCommand: String, CaseIterable, Sendable {
                 guard context.selectedColumns.count == 1, let col = context.selectedColumns.first else { return false }
                 return context.columnTypes[col] == .string
             default:
-                return true
+                return dot2IsEnabled(context: context)
             }
         } else {
+            if let special = dot2DirectIsEnabled(context: context) { return special }
             return stepCommand(context: context) != nil
         }
     }

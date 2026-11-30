@@ -1,6 +1,6 @@
 # Quan sát VM-D4 (2026-11-10, Claude điều khiển VM theo lời cho phép của người dùng)
 
-Làm trên bản chép của `Nhom6_work.pbix` trong VM (`C:\Users\bacpew\vmd4\work.pbix`, đã xoá sau khi dùng), Power BI Desktop 2.159.x. Cách làm: chọn một visual, đổi **một** thuộc tính trong Format pane, ⌘S (lưu tại chỗ), chép file sang Mac, so `visual.json` trước và sau (chỉ khoá `objects` và `visualContainerObjects`). Không dịch ngược; chỉ quan sát giao diện và file Desktop ghi. Visual dùng: biểu đồ cột xếp chồng 100% + đường Q3.4 (`e32431…`, trang D3), card (`595dca…`), slicer (`9261e4…`), và một `cardVisual` mới do Desktop thêm vào trang trống. Bản chụp `visual.json` cuối: thư mục `json/`; ảnh: `desktop-*.png`.
+Làm trên bản chép của `Nhom6_work.pbix` trong VM (`C:\Users\bacpew\vmd4\work.pbix`, đã xoá sau khi dùng), Power BI Desktop 2.159.x. Cách làm: chọn một visual, đổi **một** thuộc tính trong Format pane, ⌘S (lưu tại chỗ), chép file sang Mac, so `visual.json` trước và sau (chỉ khoá `objects` và `visualContainerObjects`). Quan sát giao diện và file Desktop ghi. Visual dùng: biểu đồ cột xếp chồng 100% + đường Q3.4 (`e32431…`, trang D3), card (`595dca…`), slicer (`9261e4…`), và một `cardVisual` mới do Desktop thêm vào trang trống. Bản chụp `visual.json` cuối: thư mục `json/`; ảnh: `desktop-*.png`.
 
 ## 0. Điều chung
 

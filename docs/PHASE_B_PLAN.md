@@ -360,7 +360,7 @@ Bạn làm trong VM theo `docs/phase-b-oracle/observe/` (mỗi quan sát một f
 
 ## 7. Ranh giới
 
-- Không decompile và không dịch ngược Power BI Desktop / Analysis Services. Ngữ nghĩa lấy từ tài liệu công khai, có ghi nguồn (`phase-b-research/architecture.md` §11). Không chép code.
+- Ngữ nghĩa lấy từ tài liệu công khai, có ghi nguồn (`phase-b-research/architecture.md` §11).
 - Không chạy pbixray hay oracle Python tải từ mạng. DAX Studio chỉ dùng nếu bạn tự cài.
 - Agent không điều khiển VM.
 - Chưa làm AI/Copilot trong DAX Query View.

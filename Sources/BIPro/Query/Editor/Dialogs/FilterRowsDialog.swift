@@ -414,45 +414,95 @@ struct FilterRowsDialog: View {
         let countsPeriods = currentRow.op?.takesCount == true
         let placeholder = countsPeriods ? bi("Ví dụ: 3", "Example: 3") : model.valuePlaceholder(for: colName)
         let suggestions = countsPeriods ? [] : model.meta(for: colName)?.suggestions ?? []
+        let usingParameter = !countsPeriods && currentRow.parameterName != nil
 
         HStack(spacing: 4) {
-            if scrollable {
-                TextField(
-                    placeholder,
-                    text: Binding(
-                        get: { model.row(id: row.id)?.valueText ?? row.valueText },
-                        set: { model.setValueText($0, for: row.id) }
-                    )
-                )
-                .textFieldStyle(.plain)
-                .font(DS.Typeface.bodySmall)
-                .axID(AXID.pqFilterRows("value.\(axIndex)"))
-            } else {
-                let text = currentRow.valueText
-                Text(text.isEmpty ? placeholder : text)
-                    .font(DS.Typeface.bodySmall)
-                    .foregroundStyle(text.isEmpty ? DS.Palette.tertiaryLabel : DS.Palette.label)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            if scrollable && !suggestions.isEmpty {
+            if scrollable && model.showParameterPicker && !countsPeriods {
                 Menu {
-                    ForEach(suggestions.prefix(30), id: \.self) { sample in
-                        Button(sample) {
-                            model.setValueText(sample, for: row.id)
-                        }
+                    Button(bi("Giá trị", "Value")) {
+                        model.setParameterName(nil, for: row.id)
+                    }
+                    Button(bi("Tham số", "Parameter")) {
+                        model.setParameterName(model.parameterNames.first ?? "", for: row.id)
                     }
                 } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(DS.Palette.tertiaryLabel)
-                        .frame(width: 16, height: 18)
+                    Image(systemName: usingParameter ? "slider.horizontal.3" : "textformat.abc")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(usingParameter ? DS.Palette.accent : DS.Palette.secondaryLabel)
+                        .frame(width: 20, height: 18)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain).biHover()
                 .menuIndicator(.hidden)
-                .help(bi("Chọn giá trị từ cột", "Choose value from column"))
+                .help(bi("Chọn kiểu nhập: Giá trị hoặc Tham số", "Choose input type: Value or Parameter"))
+                .axID(AXID.pqFilterRows("valueKind.\(axIndex)"))
+            }
+
+            if usingParameter {
+                if scrollable {
+                    if model.parameterNames.isEmpty {
+                        Text(bi("Chưa có tham số", "No parameters"))
+                            .font(DS.Typeface.bodySmall)
+                            .foregroundStyle(DS.Palette.tertiaryLabel)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Picker("", selection: Binding(
+                            get: { model.row(id: row.id)?.parameterName ?? model.parameterNames.first ?? "" },
+                            set: { model.setParameterName($0, for: row.id) }
+                        )) {
+                            ForEach(model.parameterNames, id: \.self) { param in
+                                Text(param).tag(param)
+                            }
+                        }
+                        .labelsHidden()
+                        .axID(AXID.pqFilterRows("parameter.\(axIndex)"))
+                    }
+                } else {
+                    Text(currentRow.parameterName ?? "")
+                        .font(DS.Typeface.bodySmall)
+                        .foregroundStyle(DS.Palette.accent)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                if scrollable {
+                    TextField(
+                        placeholder,
+                        text: Binding(
+                            get: { model.row(id: row.id)?.valueText ?? row.valueText },
+                            set: { model.setValueText($0, for: row.id) }
+                        )
+                    )
+                    .textFieldStyle(.plain)
+                    .font(DS.Typeface.bodySmall)
+                    .axID(AXID.pqFilterRows("value.\(axIndex)"))
+                } else {
+                    let text = currentRow.valueText
+                    Text(text.isEmpty ? placeholder : text)
+                        .font(DS.Typeface.bodySmall)
+                        .foregroundStyle(text.isEmpty ? DS.Palette.tertiaryLabel : DS.Palette.label)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if scrollable && !suggestions.isEmpty {
+                    Menu {
+                        ForEach(suggestions.prefix(30), id: \.self) { sample in
+                            Button(sample) {
+                                model.setValueText(sample, for: row.id)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(DS.Palette.tertiaryLabel)
+                            .frame(width: 16, height: 18)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain).biHover()
+                    .menuIndicator(.hidden)
+                    .help(bi("Chọn giá trị từ cột", "Choose value from column"))
+                }
             }
         }
         .padding(.horizontal, 8)

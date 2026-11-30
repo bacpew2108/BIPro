@@ -1,6 +1,6 @@
 # Quan sát VM-D6 (2026-11-11, Claude điều khiển VM theo lời cho phép của người dùng)
 
-Làm trên bản chép của `Nhom6_work.pbix` trong VM (`C:\Users\bacpew\vmd6\work.pbix`, đã xoá sau khi dùng), Power BI Desktop 2.159.x, trang D3 (`d3_cskh`). Cách làm: đổi **một** thứ trong Desktop, Ctrl+S (lưu tại chỗ), chép file sang Mac, so các part `Report/definition/bookmarks/`, `report.json`, `page.json`, `visual.json`. Không dịch ngược; chỉ nhìn giao diện và file Desktop ghi. Bản chụp JSON: `json/`; ảnh: `desktop-*.png`. File `.pbix` trung gian đã xoá (bản sao dữ liệu của người dùng).
+Làm trên bản chép của `Nhom6_work.pbix` trong VM (`C:\Users\bacpew\vmd6\work.pbix`, đã xoá sau khi dùng), Power BI Desktop 2.159.x, trang D3 (`d3_cskh`). Cách làm: đổi **một** thứ trong Desktop, Ctrl+S (lưu tại chỗ), chép file sang Mac, so các part `Report/definition/bookmarks/`, `report.json`, `page.json`, `visual.json`. Nhìn giao diện và file Desktop ghi. Bản chụp JSON: `json/`; ảnh: `desktop-*.png`. File `.pbix` trung gian đã xoá (bản sao dữ liệu của người dùng).
 
 ## 0. Điều chung
 

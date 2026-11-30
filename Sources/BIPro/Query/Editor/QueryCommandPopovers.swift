@@ -35,6 +35,8 @@ struct QueryCommandPopoverView: View {
     let columnTypes: [String: DAXType]
     let columnSourceTypes: [String: MSourceType]
     let allColumns: [String]
+    let parameterNames: [String]
+    let alwaysAllowParameters: Bool
     let onCommit: (StepCommand) -> Void
     let onCancel: () -> Void
 
@@ -44,6 +46,10 @@ struct QueryCommandPopoverView: View {
     @State private var rowsToKeepText: String = "1"
     @State private var replaceOldText: String = ""
     @State private var replaceNewText: String = ""
+    @State private var replaceOldUsesParam: Bool = false
+    @State private var replaceNewUsesParam: Bool = false
+    @State private var replaceOldParam: String = ""
+    @State private var replaceNewParam: String = ""
     @State private var replaceErrorText: String = "0"
     @State private var delimiterText: String = " "
     @State private var endDelimiterText: String = ")"
@@ -65,6 +71,8 @@ struct QueryCommandPopoverView: View {
         columnSourceTypes: [String: MSourceType] = [:],
         allColumns: [String],
         initialReplaceOld: String? = nil,
+        parameterNames: [String] = [],
+        alwaysAllowParameters: Bool = false,
         onCommit: @escaping (StepCommand) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -74,8 +82,15 @@ struct QueryCommandPopoverView: View {
         self.columnTypes = columnTypes
         self.columnSourceTypes = columnSourceTypes
         self.allColumns = allColumns
+        self.parameterNames = parameterNames
+        self.alwaysAllowParameters = alwaysAllowParameters
         self.onCommit = onCommit
         self.onCancel = onCancel
+
+        if let firstParam = parameterNames.first {
+            _replaceOldParam = State(initialValue: firstParam)
+            _replaceNewParam = State(initialValue: firstParam)
+        }
 
         if let initialReplaceOld {
             _replaceOldText = State(initialValue: initialReplaceOld)
@@ -132,8 +147,16 @@ struct QueryCommandPopoverView: View {
             ctx.rowCount = Int(rowCountText)
             ctx.alternateKeepRows = Int(rowsToKeepText)
         case .replaceValue:
-            ctx.replaceOld = replaceOldText
-            ctx.replaceNew = replaceNewText
+            if replaceOldUsesParam {
+                ctx.replaceOldParameter = replaceOldParam
+            } else {
+                ctx.replaceOld = replaceOldText
+            }
+            if replaceNewUsesParam {
+                ctx.replaceNewParameter = replaceNewParam
+            } else {
+                ctx.replaceNew = replaceNewText
+            }
         case .replaceErrors:
             ctx.replaceErrorText = replaceErrorText
         case .splitByDelimiter:
@@ -234,6 +257,61 @@ struct QueryCommandPopoverView: View {
     }
 
     @ViewBuilder
+    private func replaceField(
+        label: String,
+        text: Binding<String>,
+        usesParam: Binding<Bool>,
+        paramName: Binding<String>,
+        showParams: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(label)
+                    .font(DS.Typeface.labelSmall)
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                Spacer()
+                if showParams {
+                    Menu {
+                        Button(bi("Giá trị", "Value")) { usesParam.wrappedValue = false }
+                        Button(bi("Tham số", "Parameter")) { usesParam.wrappedValue = true }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: usesParam.wrappedValue ? "slider.horizontal.3" : "textformat.abc")
+                                .font(.system(size: 10))
+                            Text(usesParam.wrappedValue ? bi("Tham số", "Parameter") : bi("Giá trị", "Value"))
+                                .font(DS.Typeface.labelSmall)
+                        }
+                        .foregroundStyle(usesParam.wrappedValue ? DS.Palette.accent : DS.Palette.secondaryLabel)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain).biHover()
+                    .menuIndicator(.hidden)
+                }
+            }
+            if showParams && usesParam.wrappedValue {
+                if parameterNames.isEmpty {
+                    Text(bi("Chưa có tham số nào", "No parameters defined"))
+                        .font(DS.Typeface.bodySmall)
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                } else {
+                    Picker("", selection: paramName) {
+                        ForEach(parameterNames, id: \.self) { name in
+                            Text(name).tag(name)
+                        }
+                    }
+                    .labelsHidden()
+                }
+            } else {
+                TextField("", text: text)
+                    .textFieldStyle(.roundedBorder)
+                    .font(DS.Typeface.body)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var contentFields: some View {
         switch type {
         case .rowCount:
@@ -253,23 +331,22 @@ struct QueryCommandPopoverView: View {
             }
 
         case .replaceValue:
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(bi("Tìm:", "Find:"))
-                        .font(DS.Typeface.labelSmall)
-                        .foregroundStyle(DS.Palette.secondaryLabel)
-                    TextField("", text: $replaceOldText)
-                        .textFieldStyle(.roundedBorder)
-                        .font(DS.Typeface.body)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(bi("Thay bằng:", "Replace with:"))
-                        .font(DS.Typeface.labelSmall)
-                        .foregroundStyle(DS.Palette.secondaryLabel)
-                    TextField("", text: $replaceNewText)
-                        .textFieldStyle(.roundedBorder)
-                        .font(DS.Typeface.body)
-                }
+            let showParams = alwaysAllowParameters || !parameterNames.isEmpty
+            VStack(alignment: .leading, spacing: 8) {
+                replaceField(
+                    label: bi("Tìm:", "Find:"),
+                    text: $replaceOldText,
+                    usesParam: $replaceOldUsesParam,
+                    paramName: $replaceOldParam,
+                    showParams: showParams
+                )
+                replaceField(
+                    label: bi("Thay bằng:", "Replace with:"),
+                    text: $replaceNewText,
+                    usesParam: $replaceNewUsesParam,
+                    paramName: $replaceNewParam,
+                    showParams: showParams
+                )
             }
 
         case .replaceErrors:

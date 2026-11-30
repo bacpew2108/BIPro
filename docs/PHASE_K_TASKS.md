@@ -9,9 +9,9 @@ Từ đợt 2, một agent (Claude Code, phiên chính) làm cả đợt, không
 | Đợt | Lát | Nút Ribbon bật | Trạng thái |
 |---|---|---|---|
 | 1 | K0 Nền + K2 Lưới | 1 | Xong |
-| 2 | K3 Bảng, cột, văn bản + K4 Số, ngày, giờ | 26 | Chưa bắt đầu |
-| 3 | K1 Truy vấn và bước + K5 Cột nâng cao, hàm | 5 | |
-| 4 | K6 Tham số, nguồn + K7 Soạn M, hồ sơ, chẩn đoán | 12 | |
+| 2 | K3 Bảng, cột, văn bản + K4 Số, ngày, giờ | 26 | Đạt cổng Desktop 8/8 + 26 nút Ribbon + 5 hộp thoại (working tree chưa commit) |
+| 3 | K1 Truy vấn và bước + K5 Cột nâng cao, hàm | 5 | Đạt cổng Desktop 7/7 + UI-K3 3/3 (chờ chạy lại 1 ca tooltip sau khi Đợt 2 build xanh) |
+| 4 | K6 Tham số, nguồn + K7 Soạn M, hồ sơ, chẩn đoán | 12 | Đạt cổng Desktop 3/3 + 12 nút Ribbon + 5 hộp thoại (working tree chưa commit) |
 
 Một đợt:
 
@@ -24,7 +24,7 @@ Quan sát W0 phải đủ để không đoán: mọi mục menu (một cột, nh
 ### Luật khi làm
 
 - Commit, push chỉ khi người dùng bảo. Không cài package, không tải từ mạng, không thêm thư viện ngoài khi chưa hỏi.
-- Chỉ quan sát hành vi, không dịch ngược Power BI. Không ghi vào `~/Downloads`, không đọc hay in mật khẩu.
+- Không ghi vào `~/Downloads`, không đọc hay in mật khẩu.
 - Không hard-code kết quả; không sửa, tắt hay xoá test cho qua. Hành vi đổi theo việc thì sửa test và liệt kê trong báo cáo.
 - Lỗi thì giữ nguyên mô hình; không `try!`, không `fatalError`, không lập chỉ mục chưa kiểm biên.
 - Chuỗi giao diện song ngữ bằng `bi()`/`biN()`, thông điệp engine bằng `lt(vi, en)`; mã M sinh ra không phụ thuộc ngôn ngữ giao diện.
@@ -119,26 +119,26 @@ extension QueryEditorState {
 
 ## Đợt 2: K3 + K4
 
-Chữ ký dự kiến: [phase-k-contracts/dot-2.md](phase-k-contracts/dot-2.md). Mỗi việc gồm cả hàm M cần thêm (test từng hàm, không trùng tên trong registry), nút Ribbon, mục menu và hộp thoại của nó.
+Chữ ký dự kiến ở [hợp đồng đợt 2](phase-k-contracts/dot-2.md). Mỗi việc gồm hàm M (test từng hàm, kiểm registry), lệnh Ribbon, menu và hộp thoại. Dùng bố cục và thành phần gốc của BI Pro để cung cấp các thao tác tương ứng với Desktop.
 
 | ID | Việc | Xong khi | ID cũ |
 |---|---|---|---|
-| K3-W0 | Quan sát K3, K4; sửa hợp đồng và bảng này; người dùng duyệt | `dot2/QUAN-SAT.md` đủ theo mục "Một đợt" | W0 |
+| K3-W0 | Chờ duyệt [hồ sơ K3, K4 và các điểm chưa xác nhận](phase-k-evidence/dot2/QUAN-SAT.md) cùng hợp đồng cập nhật | `dot2/QUAN-SAT.md` đủ theo mục "Một đợt" | W0 |
 | K3-01 | Transpose, Count Rows, Convert to List, Detect Data Type (sinh `TransformColumnTypes` theo kiểu dò được); Rename ở Transform | M và giá trị đúng; kết quả không phải bảng vẫn xem trước được; nút bật | A01, B01 |
-| K3-02 | Merge Columns ở hai tab và ở menu nhiều cột (đứng trước Sum, Product) | Gồm null, ô lỗi; test model hộp thoại | A02, B01, B02 |
+| K3-02 | Merge Columns ở hai tab và ở menu nhiều cột (đứng trước Sum, Product) | Gồm null, ô lỗi, thứ tự chọn và giữ cột gốc ở Add Column. Test model hộp thoại | A02, B01, B02 |
 | K3-03 | Parse JSON, XML (`XMLParser` của Foundation) ở hai tab | Gồm null, ô lỗi, JSON hỏng | A02, B01, B02 |
 | K3-04 | Format ▸ Add Prefix, Add Suffix; Format ở Add Column | M ở Transform và Add Column | A03, B01, B02 |
-| K3-05 | Split by Delimiter đủ tuỳ chọn: dấu có sẵn, trái nhất, phải nhất, mỗi lần, kiểu nháy, tách thành dòng | Test M và giá trị từng tuỳ chọn | A03, B03 |
-| K3-06 | Group By ▸ All Rows | Cột lồng mở rộng được | A03, B03 |
+| K3-05 | Split by Delimiter đủ tuỳ chọn: dấu có sẵn và tuỳ chỉnh, trái nhất, phải nhất, mỗi lần, kiểu nháy, số cột, tách thành dòng | Test M và giá trị từng tuỳ chọn. Undo cả Split và Changed Type một lần | A03, B03 |
+| K3-06 | Group By ▸ All Rows | Cột lồng mang schema nguồn và mở rộng được | A03, B03 |
 | K3-07 | Index tuỳ chỉnh | Test M, hộp thoại | A03, B02 |
 | K4-01 | Time, Duration, DateTimeZone đi từ preview tới mô hình và lưu PBIX (gồm khác biệt DateTimeZone sau làm mới đã ghi ở đợt 1) | Lưu, mở lại giữ giá trị và định dạng; Desktop mở và làm mới khớp | A04 |
 | K4-02 | Statistics (sum, min, max, median, average, standard deviation, count, count distinct) và Standard (cộng, trừ, nhân, chia, chia nguyên, modulo, percentage, percent of); hộp nhập hằng | Như "chung cho K4" | A01, A03, B01–B03 |
 | K4-03 | Scientific, Trigonometry, Rounding, Information; hộp nhập số chữ số, luỹ thừa | Như trên | A01, A03, B01–B03 |
-| K4-04 | Date còn thiếu (age, date only, đầu/cuối năm và quý, tuần, ngày trong năm, ngày sớm/muộn nhất) | Như trên, theo en-US | A02, A03, B01, B02 |
-| K4-05 | Time | Như trên | A02, A03, B01, B02 |
-| K4-06 | Duration | Như trên | A02, A03, B01, B02 |
+| K4-04 | Date còn thiếu (age, date only, đầu/cuối năm và quý, tuần, Days in Month, ngày trong tuần/năm, ngày sớm/muộn nhất) | Như trên, theo en-US | A02, A03, B01, B02 |
+| K4-05 | Time, gồm đầu/cuối giờ và cực trị | Như trên | A02, A03, B01, B02 |
+| K4-06 | Duration, gồm Total Years, phép toán và tổng hợp của menu | Như trên | A02, A03, B01, B02 |
 
-Chung cho K4: mỗi phép có M ở Transform và Add Column; test giá trị biên (0, âm, null, lỗi, chia 0); mục chỉ bật khi kiểu cột và số cột chọn hợp lệ, kèm lý do. Sau Replace Values trên hai cột số khác kiểu, Desktop đổi cột sang Decimal còn BI Pro giữ kiểu: xem lại ở K4-02.
+Chung cho K4: đối chiếu M ở Transform và Add Column tại các điểm vào Desktop bật. Test giá trị biên (0, âm, null, lỗi, chia 0). Mục chỉ bật khi kiểu cột và số cột chọn hợp lệ, kèm lý do. Kiểm riêng kiểu cột sau Replace Values trên hai cột số khác kiểu ở K4-02.
 
 ---
 

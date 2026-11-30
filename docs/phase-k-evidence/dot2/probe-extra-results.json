@@ -1,0 +1,352 @@
+[
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "leap",
+        "Result":  "number:29"
+    },
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "sunday",
+        "Result":  "number:31"
+    },
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "yearEnd",
+        "Result":  "number:31"
+    },
+    {
+        "Operation":  "date/daysInMonth",
+        "Sample":  "zone",
+        "Result":  "number:31"
+    },
+    {
+        "Operation":  "duration/divide0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/divide0",
+        "Sample":  "negative",
+        "Result":  "Expression.Error: The Duration operation failed because the resulting duration falls outside the range of allowed values."
+    },
+    {
+        "Operation":  "duration/divide0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/divide0",
+        "Sample":  "positive",
+        "Result":  "Expression.Error: The Duration operation failed because the resulting duration falls outside the range of allowed values."
+    },
+    {
+        "Operation":  "duration/divide0",
+        "Sample":  "zero",
+        "Result":  "Expression.Error: The Duration operation failed because the resulting duration falls outside the range of allowed values."
+    },
+    {
+        "Operation":  "duration/divide2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/divide2",
+        "Sample":  "negative",
+        "Result":  "duration:-13:01:32.2500000"
+    },
+    {
+        "Operation":  "duration/divide2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/divide2",
+        "Sample":  "positive",
+        "Result":  "duration:13:01:32.2500000"
+    },
+    {
+        "Operation":  "duration/divide2",
+        "Sample":  "zero",
+        "Result":  "duration:00:00:00"
+    },
+    {
+        "Operation":  "duration/multiply2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/multiply2",
+        "Sample":  "negative",
+        "Result":  "duration:-2.04:06:09"
+    },
+    {
+        "Operation":  "duration/multiply2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/multiply2",
+        "Sample":  "positive",
+        "Result":  "duration:2.04:06:09"
+    },
+    {
+        "Operation":  "duration/multiply2",
+        "Sample":  "zero",
+        "Result":  "duration:00:00:00"
+    },
+    {
+        "Operation":  "duration/totalYears",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/totalYears",
+        "Sample":  "negative",
+        "Result":  "number:-0.00297388698630137"
+    },
+    {
+        "Operation":  "duration/totalYears",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/totalYears",
+        "Sample":  "positive",
+        "Result":  "number:0.00297388698630137"
+    },
+    {
+        "Operation":  "duration/totalYears",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/nonNullDistinct",
+        "Sample":  "empty",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/nonNullDistinct",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/nonNullDistinct",
+        "Sample":  "mixed",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/nonNullDistinct",
+        "Sample":  "null",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/nonNullDistinct",
+        "Sample":  "one",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r1",
+        "Result":  "text:\"a\""
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r1",
+        "Result":  "text:\"b\""
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r1",
+        "Result":  "text:\"c\""
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r2",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r3",
+        "Result":  "text:\"\""
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r5",
+        "Result":  "text:\"x,y\""
+    },
+    {
+        "Operation":  "split/serialized-rows",
+        "Sample":  "r5",
+        "Result":  "text:\"z\""
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "custom",
+        "Result":  "{text:\"x\", text:\"y\", text:\"z\"}"
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "linebreak",
+        "Result":  "{text:\"x\\u000ay\"}"
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/custom",
+        "Sample":  "quoted",
+        "Result":  "{text:\"\\\"x,y\\\",z,w\"}"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "custom",
+        "Result":  "{text:\"x::y::z\"}"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "linebreak",
+        "Result":  "{text:\"x\\u000ay\"}"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/leftNoQuote",
+        "Sample":  "quoted",
+        "Result":  "{text:\"\\\"x\", text:\"y\\\",z,w\"}"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "custom",
+        "Result":  "{text:\"x::y::z\"}"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "linebreak",
+        "Result":  "{text:\"x\", text:\"y\"}"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/quotedLineBreak",
+        "Sample":  "quoted",
+        "Result":  "{text:\"x,y,z,w\"}"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "custom",
+        "Result":  "{text:\"x::y::z\"}"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "linebreak",
+        "Result":  "{text:\"x\\u000ay\"}"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/rightNoQuote",
+        "Sample":  "quoted",
+        "Result":  "{text:\"\\\"x,y\\\",z\", text:\"w\"}"
+    },
+    {
+        "Operation":  "time/hourEnd",
+        "Sample":  "datetime",
+        "Result":  "datetime:1/1/2025 12:59:59 AM"
+    },
+    {
+        "Operation":  "time/hourEnd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/hourEnd",
+        "Sample":  "fraction",
+        "Result":  "time:11:59 PM"
+    },
+    {
+        "Operation":  "time/hourEnd",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "time/hourStart",
+        "Sample":  "datetime",
+        "Result":  "datetime:1/1/2025 12:00:00 AM"
+    },
+    {
+        "Operation":  "time/hourStart",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/hourStart",
+        "Sample":  "fraction",
+        "Result":  "time:11:00 PM"
+    },
+    {
+        "Operation":  "time/hourStart",
+        "Sample":  "null",
+        "Result":  "null"
+    }
+]

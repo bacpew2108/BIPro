@@ -8,7 +8,9 @@ extension ModelMetadata {
          expressions: [String]? = nil, expressionBodies: [String: String]? = nil,
          calculatedTableExpressions: [String: String]? = nil, modelAnnotations: [String: String]? = nil,
          dateTableRelationships: [Relationship]? = nil, variations: [Variation]? = nil,
-         roleDefinitions: [RoleDefinition]? = nil) {
+         roleDefinitions: [RoleDefinition]? = nil,
+         queryGroups: [QueryGroupDefinition]? = nil, queryGroupFolders: [String: String]? = nil,
+         expressionDescriptions: [String: String]? = nil, excludedFromRefreshTables: Set<String>? = nil) {
         self.tables = tables ?? other.tables
         self.columns = columns ?? other.columns
         self.measures = measures ?? other.measures
@@ -31,6 +33,10 @@ extension ModelMetadata {
         discourageImplicitMeasures = other.discourageImplicitMeasures
         self.dateTableRelationships = dateTableRelationships ?? other.dateTableRelationships
         self.variations = variations ?? other.variations
+        self.queryGroups = queryGroups ?? other.queryGroups
+        self.queryGroupFolders = queryGroupFolders ?? other.queryGroupFolders
+        self.expressionDescriptions = expressionDescriptions ?? other.expressionDescriptions
+        self.excludedFromRefreshTables = excludedFromRefreshTables ?? other.excludedFromRefreshTables
     }
 
     /// Mô hình hiệu lực sau khi áp `edits` lên mô hình này. Không đụng ABF. Ném `ModelEditError` khi một thao tác không hợp lệ.
@@ -311,6 +317,31 @@ extension ModelMetadata {
             }
             let updated = roleDefinitions.filter { $0.name.caseInsensitiveCompare(name) != .orderedSame }
             return ModelMetadata(copying: self, roleDefinitions: updated)
+
+        case .syncQueryMetadata(let sync):
+            var updatedTables = tables
+            for i in updatedTables.indices where updatedTables[i].isUserTable {
+                if let desc = sync.tableDescriptions[updatedTables[i].name] {
+                    let t = updatedTables[i]
+                    updatedTables[i] = Table(
+                        id: t.id, name: t.name, isHidden: t.isHidden, systemFlags: t.systemFlags,
+                        description: desc.isEmpty ? nil : desc, lineageTag: t.lineageTag,
+                        dataCategory: t.dataCategory, isCalculatedUserTable: t.isCalculatedUserTable
+                    )
+                }
+            }
+            var updatedAnnotations = modelAnnotations
+            if let order = sync.queryOrder,
+               let data = try? JSONSerialization.data(withJSONObject: order, options: [.withoutEscapingSlashes]) {
+                updatedAnnotations["PBI_QueryOrder"] = String(decoding: data, as: UTF8.self)
+            }
+            let nonEmptyExprDescs = sync.expressionDescriptions.filter { !$0.value.isEmpty }
+            return ModelMetadata(
+                copying: self, tables: updatedTables, modelAnnotations: updatedAnnotations,
+                queryGroups: sync.groups, queryGroupFolders: sync.queryGroupFolders,
+                expressionDescriptions: nonEmptyExprDescs,
+                excludedFromRefreshTables: sync.excludedFromRefresh
+            )
 
         case .deleteRelationship(let name):
             guard relationships.contains(where: { $0.name == name }) || dateTableRelationships.contains(where: { $0.name == name }) else {

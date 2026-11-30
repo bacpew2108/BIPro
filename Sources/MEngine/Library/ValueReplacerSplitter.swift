@@ -59,6 +59,67 @@ enum ValueReplacerSplitter {
         return result
     }
 
+    /// Tách văn bản một lần theo dấu phân cách (trái nhất khi `fromEnd == false`, phải nhất khi `fromEnd == true`).
+    static func splitEachDelimiter(input: String, delimiters: [String], quoteStyle: Int, fromEnd: Bool) -> [String] {
+        guard let delim = delimiters.first, !delim.isEmpty else { return [input] }
+        if quoteStyle == 1 {
+            // Quét ranh giới phân cách ngoài cặp nháy kép (QuoteStyle.Csv).
+            let chars = Array(input)
+            let delimChars = Array(delim)
+            var inQuotes = false
+            var positions: [Int] = []
+            var i = 0
+            while i < chars.count {
+                if chars[i] == "\"" {
+                    if inQuotes && i + 1 < chars.count && chars[i + 1] == "\"" {
+                        i += 2
+                        continue
+                    }
+                    inQuotes.toggle()
+                    i += 1
+                } else if !inQuotes && chars[i...].starts(with: delimChars) {
+                    positions.append(i)
+                    i += delimChars.count
+                } else {
+                    i += 1
+                }
+            }
+            func unquoteCsv(_ slice: ArraySlice<Character>) -> String {
+                var out = ""
+                var q = false
+                var k = slice.startIndex
+                while k < slice.endIndex {
+                    if slice[k] == "\"" {
+                        if q && k + 1 < slice.endIndex && slice[k + 1] == "\"" {
+                            out.append("\"")
+                            k += 2
+                            continue
+                        }
+                        q.toggle()
+                        k += 1
+                    } else {
+                        out.append(slice[k])
+                        k += 1
+                    }
+                }
+                return out
+            }
+            guard let splitPos = fromEnd ? positions.last : positions.first else {
+                return [unquoteCsv(chars[...])]
+            }
+            let left = unquoteCsv(chars[..<splitPos])
+            let rightStart = splitPos + delimChars.count
+            let right = unquoteCsv(chars[rightStart...])
+            return [left, right]
+        } else {
+            let range = fromEnd
+                ? input.range(of: delim, options: .backwards)
+                : input.range(of: delim)
+            guard let range else { return [input] }
+            return [String(input[..<range.lowerBound]), String(input[range.upperBound...])]
+        }
+    }
+
     static let functions: [MFunction] = [
         MFunction(
             name: "Replacer.ReplaceText",
@@ -93,21 +154,62 @@ enum ValueReplacerSplitter {
             let quoteStyle = try args.optional(1).map { v -> Int in
                 guard let n = MOperators.number(v) else { throw MError.expression(lt("Splitter.SplitTextByDelimiter: quoteStyle phải là số", "Splitter.SplitTextByDelimiter: quoteStyle must be a number")) }
                 return try MInt.from(n, "Splitter.SplitTextByDelimiter")
-            } ?? 0
+            } ?? 1
 
             let inner = MFunction(
                 name: "Splitter.SplitTextByDelimiter_inner",
                 parameters: [MParameter(name: "text")],
                 observed: true
             ) { innerArgs in
-                if case .null = innerArgs[0] { return .null }
+                // Desktop 2.160 (probe Đợt 2): null → {}.
+                if case .null = innerArgs[0] { return .list([]) }
                 let text = try innerArgs.text(0, "Splitter")
                 let parts: [String]
                 if quoteStyle == 1 { // QuoteStyle.Csv
                     parts = splitCsv(input: text, delimiter: delimiter)
                 } else {
-                    parts = text.components(separatedBy: delimiter)
+                    parts = delimiter.isEmpty ? [text] : text.components(separatedBy: delimiter)
                 }
+                return .list(parts.map { .text($0) })
+            }
+            return .function(inner)
+        },
+
+        // Phase K3-05 (Desktop 2.160, probe Đợt 2): tách theo dấu phân cách trái nhất / phải nhất.
+        MFunction(
+            name: "Splitter.SplitTextByEachDelimiter",
+            parameters: [
+                MParameter(name: "delimiters"),
+                MParameter(name: "quoteStyle", isOptional: true),
+                MParameter(name: "startAtEnd", isOptional: true),
+            ],
+            observed: true
+        ) { args in
+            let delimList = try args.list(0, "Splitter.SplitTextByEachDelimiter")
+            let delimiters = try delimList.map { item -> String in
+                guard case .text(let s) = item else {
+                    throw MError.expression(lt("Splitter.SplitTextByEachDelimiter: dấu phân cách phải là text", "Splitter.SplitTextByEachDelimiter: delimiters must be text"))
+                }
+                return s
+            }
+            let quoteStyle = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else {
+                    throw MError.expression(lt("Splitter.SplitTextByEachDelimiter: quoteStyle phải là số", "Splitter.SplitTextByEachDelimiter: quoteStyle must be a number"))
+                }
+                return try MInt.from(n, "Splitter.SplitTextByEachDelimiter")
+            } ?? 1
+            let startAtEnd: Bool = {
+                if case .logical(let b)? = args.optional(2) { return b }
+                return false
+            }()
+            let inner = MFunction(
+                name: "Splitter.SplitTextByEachDelimiter_inner",
+                parameters: [MParameter(name: "text")],
+                observed: true
+            ) { innerArgs in
+                if case .null = innerArgs[0] { return .list([]) }
+                let text = try innerArgs.text(0, "Splitter.SplitTextByEachDelimiter")
+                let parts = splitEachDelimiter(input: text, delimiters: delimiters, quoteStyle: quoteStyle, fromEnd: startAtEnd)
                 return .list(parts.map { .text($0) })
             }
             return .function(inner)
@@ -202,26 +304,39 @@ enum ValueReplacerSplitter {
             })
         },
 
-        // [SUY ĐOÁN]
+        // Phase K3-02 (Desktop 2.160, probe Đợt 2): null giữ vị trí (thành ""), lan truyền lỗi, hỗ trợ QuoteStyle.
         MFunction(
             name: "Combiner.CombineTextByDelimiter",
-            parameters: [MParameter(name: "delimiter")],
-            observed: false
+            parameters: [MParameter(name: "delimiter"), MParameter(name: "quoteStyle", isOptional: true)],
+            observed: true
         ) { args in
             let delimiter = try args.text(0, "Combiner.CombineTextByDelimiter")
+            let quoteStyle = try args.optional(1).map { v -> Int in
+                guard let n = MOperators.number(v) else {
+                    throw MError.expression(lt("Combiner.CombineTextByDelimiter: quoteStyle phải là số", "Combiner.CombineTextByDelimiter: quoteStyle must be a number"))
+                }
+                return try MInt.from(n, "Combiner.CombineTextByDelimiter")
+            } ?? 1
             let inner = MFunction(
                 name: "Combiner.CombineTextByDelimiter_inner",
                 parameters: [MParameter(name: "list")],
-                observed: false
+                observed: true
             ) { innerArgs in
                 let list = try innerArgs.list(0, "Combiner")
                 var parts: [String] = []
+                parts.reserveCapacity(list.count)
                 for item in list {
                     switch item {
                     case .null:
-                        continue
+                        parts.append("")
                     case .text(let s):
-                        parts.append(s)
+                        if quoteStyle == 1 && (s.contains("\"") || (!delimiter.isEmpty && s.contains(delimiter)) || s.contains("\n") || s.contains("\r")) {
+                            parts.append("\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"")
+                        } else {
+                            parts.append(s)
+                        }
+                    case .error(let error):
+                        throw error
                     default:
                         throw MError.expression(lt("Combiner: phần tử danh sách phải là text hoặc null, nhận \(item.kindName)", "Combiner: a list item must be text or null, got \(item.kindName)"))
                     }

@@ -28,6 +28,9 @@ enum GetDataFilePicker {
                     UTType(filenameExtension: "sqlite"),
                     UTType(filenameExtension: "db")
                 ].compactMap { $0 }
+            case .folder:
+                panel.canChooseFiles = false
+                panel.canChooseDirectories = true
             case .postgres:
                 break
             }
@@ -350,6 +353,7 @@ struct GetDataDialogView: View {
         case .parquet: return DS.Palette.indigo.opacity(0.15)
         case .sqlite: return DS.Palette.danger.opacity(0.12)
         case .postgres: return DS.Palette.accent.opacity(0.15)
+        case .folder: return Color.blue.opacity(0.14)
         }
     }
 
@@ -361,6 +365,7 @@ struct GetDataDialogView: View {
         case .parquet: return DS.Palette.indigo
         case .sqlite: return DS.Palette.danger
         case .postgres: return DS.Palette.accent
+        case .folder: return Color.blue
         }
     }
 
@@ -373,6 +378,7 @@ struct GetDataDialogView: View {
         case .parquet: Image(systemName: "square.stack.3d.down.right.fill")
         case .sqlite: Image(systemName: "cylinder.split.1x2.fill")
         case .postgres: Image(systemName: "server.rack")
+        case .folder: Image(systemName: "folder.fill")
         }
     }
 

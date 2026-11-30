@@ -7,10 +7,42 @@ import Foundation
 public struct MStep: Sendable, Equatable {
     public var name: String
     public var expression: String
+    /// Chú thích M đứng ngay trước bước (`// …` hoặc `/* … */`), rỗng khi không có.
+    public var comment: String
 
-    public init(name: String, expression: String) {
+    public init(name: String, expression: String, comment: String = "") {
         self.name = name
         self.expression = expression
+        self.comment = comment
+    }
+
+    /// Văn bản mô tả thuần (đã bỏ dấu `//` hoặc `/* … */`) để hiển thị ở hộp Step Properties.
+    public var descriptionText: String {
+        let trimmed = comment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if trimmed.hasPrefix("/*"), trimmed.hasSuffix("*/"), trimmed.count >= 4 {
+            let inner = String(trimmed.dropFirst(2).dropLast(2))
+            return inner.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return trimmed
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                let s = line.trimmingCharacters(in: .whitespaces)
+                if s.hasPrefix("// ") { return String(s.dropFirst(3)) }
+                if s.hasPrefix("//") { return String(s.dropFirst(2)) }
+                return s
+            }
+            .joined(separator: "\n")
+    }
+
+    /// Chuyển mô tả thuần từ hộp Step Properties thành chú thích M chuẩn (`// …` theo từng dòng).
+    public static func formattedComment(from description: String) -> String {
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        return trimmed
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line in line.isEmpty ? "//" : "// \(line)" }
+            .joined(separator: "\n")
     }
 }
 
@@ -42,6 +74,8 @@ public struct MQuery: Sendable, Equatable {
             guard let name = bindingName(tokens[i].kind), case .symbol("=") = tokens[i + 1].kind else {
                 throw MSyntaxError(line: tokens[i].line, column: tokens[i].column, message: lt("Cú pháp M: mong đợi 'tên bước ='", "M syntax: expected 'step name ='"))
             }
+            let leadingGap = text(tokens[i - 1].end, tokens[i].start)
+            let comment = leadingGap.isEmpty ? "" : leadingGap
             let first = i + 2
             var j = first, parens = 0, lets = 0
             scan: while j < tokens.count {
@@ -59,7 +93,7 @@ public struct MQuery: Sendable, Equatable {
             guard j > first else {
                 throw MSyntaxError(line: tokens[j].line, column: tokens[j].column, message: lt("Bước '\(name)' thiếu biểu thức", "Step '\(name)' has no expression"))
             }
-            steps.append(MStep(name: name, expression: text(tokens[first].start, tokens[j - 1].end)))
+            steps.append(MStep(name: name, expression: text(tokens[first].start, tokens[j - 1].end), comment: comment))
             if case .symbol(",") = tokens[j].kind { i = j + 1; continue }
             i = j + 1   // sau `in`
             break
@@ -80,9 +114,28 @@ public struct MQuery: Sendable, Equatable {
         }
     }
 
-    /// Văn bản M đầy đủ, dạng Desktop ghi.
+    /// Văn bản M đầy đủ, dạng Desktop ghi. Giữ nguyên chú thích `//` hoặc `/* … */` của từng bước.
     public var source: String {
-        let body = steps.map { "    \(Self.reference(to: $0.name)) = \($0.expression)" }.joined(separator: ",\n")
+        let body = steps.map { step -> String in
+            let line = "    \(Self.reference(to: step.name)) = \(step.expression)"
+            let trimmedComment = step.comment.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedComment.isEmpty else { return line }
+            let formatted: String
+            if trimmedComment.hasPrefix("/*") {
+                formatted = "    \(trimmedComment)"
+            } else if trimmedComment.hasPrefix("//") {
+                formatted = trimmedComment
+                    .split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { "    \($0.trimmingCharacters(in: .whitespaces))" }
+                    .joined(separator: "\n")
+            } else {
+                formatted = MStep.formattedComment(from: trimmedComment)
+                    .split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { "    \($0)" }
+                    .joined(separator: "\n")
+            }
+            return "\(formatted)\n\(line)"
+        }.joined(separator: ",\n")
         return "let\n\(body)\nin\n    \(Self.reference(to: resultName))"
     }
 

@@ -177,7 +177,8 @@ public struct GroupByDialogContent: View {
                                 GroupOperation.average,
                                 GroupOperation.median,
                                 GroupOperation.min,
-                                GroupOperation.max
+                                GroupOperation.max,
+                                GroupOperation.allRows(sourceColumns: [])
                             ], id: \.self) { op in
                                 Button(op.title) {
                                     model.basicOperation = op

@@ -17,6 +17,12 @@ public struct MergeDialogModel: Sendable, Equatable {
     public var rightKeys: [String]
     public var kind: JoinChoice
     public var secondQuery: String?
+    /// Phase K5-03: khớp mờ (Table.FuzzyNestedJoin) và chế độ Merge as New.
+    public var useFuzzyMatching: Bool
+    public var fuzzyThreshold: Double
+    public var fuzzyIgnoreCase: Bool
+    public var fuzzyMatchByCombiningTextParts: Bool
+    public var asNewQuery: Bool
 
     public init(
         primaryQueryName: String,
@@ -25,7 +31,12 @@ public struct MergeDialogModel: Sendable, Equatable {
         leftKeys: [String] = [],
         rightKeys: [String] = [],
         kind: JoinChoice = .leftOuter,
-        secondQuery: String? = nil
+        secondQuery: String? = nil,
+        useFuzzyMatching: Bool = false,
+        fuzzyThreshold: Double = 0.8,
+        fuzzyIgnoreCase: Bool = true,
+        fuzzyMatchByCombiningTextParts: Bool = true,
+        asNewQuery: Bool = false
     ) {
         self.primaryQueryName = primaryQueryName
         self.leftColumns = leftColumns
@@ -34,6 +45,11 @@ public struct MergeDialogModel: Sendable, Equatable {
         self.rightKeys = rightKeys
         self.kind = kind
         self.secondQuery = secondQuery
+        self.useFuzzyMatching = useFuzzyMatching
+        self.fuzzyThreshold = fuzzyThreshold
+        self.fuzzyIgnoreCase = fuzzyIgnoreCase
+        self.fuzzyMatchByCombiningTextParts = fuzzyMatchByCombiningTextParts
+        self.asNewQuery = asNewQuery
     }
 
     /// Chọn hoặc bỏ chọn cột khoá bảng trái; thứ tự chọn là thứ tự khoá.
@@ -57,6 +73,7 @@ public struct MergeDialogModel: Sendable, Equatable {
     public var isValid: Bool {
         guard let secondQuery, !secondQuery.isEmpty else { return false }
         guard !leftKeys.isEmpty else { return false }
+        if useFuzzyMatching && (!fuzzyThreshold.isFinite || fuzzyThreshold < 0.0 || fuzzyThreshold > 1.0) { return false }
         return leftKeys.count == rightKeys.count
     }
 
@@ -86,6 +103,15 @@ public struct MergeDialogModel: Sendable, Equatable {
         return biN("Đã chọn \(leftKeys.count) cặp cột khoá.", "\(leftKeys.count) key column pair(s) selected.")
     }
 
+    public var fuzzyOptions: FuzzyMergeOptions? {
+        guard useFuzzyMatching else { return nil }
+        return FuzzyMergeOptions(
+            threshold: min(max(fuzzyThreshold, 0.0), 1.0),
+            ignoreCase: fuzzyIgnoreCase,
+            matchByCombiningTextParts: fuzzyMatchByCombiningTextParts
+        )
+    }
+
     public func command() -> StepCommand? {
         guard isValid, let second = secondQuery else { return nil }
         return .merge(
@@ -93,7 +119,8 @@ public struct MergeDialogModel: Sendable, Equatable {
             leftKeys: leftKeys,
             rightKeys: rightKeys,
             kind: kind,
-            newColumn: second
+            newColumn: second,
+            fuzzy: fuzzyOptions
         )
     }
 

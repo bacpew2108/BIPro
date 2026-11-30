@@ -73,12 +73,25 @@ public enum MTables {
     /// Chữ hiển thị của giá trị đơn nằm lẫn trong cột có cấu trúc.
     static func scalarText(_ value: MValue) -> String {
         switch value {
-        case .text(let s): s
-        case .number(let d): d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
-        case .logical(let b): b ? "TRUE" : "FALSE"
-        case .dateTimeZone(let serial, let offset): ColumnTypeFormats.zoneText(serial, offset: offset) ?? ""
-        case .binary: "Binary"
-        default: ""
+        case .text(let s): return s
+        case .number(let d): return d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
+        case .currency(let c): return String(Double(c) / 10_000)
+        case .logical(let b): return b ? "TRUE" : "FALSE"
+        case .date(let serial):
+            let civil = ValueDateHelper.civilFromSerial(serial)
+            return String(format: "%04d-%02d-%02d", civil.year, civil.month, civil.day)
+        case .dateTime(let serial):
+            let wholeDay = floor(serial)
+            let civil = ValueDateHelper.civilFromSerial(wholeDay)
+            let secs = Int(((serial - wholeDay) * 86_400).rounded())
+            return String(format: "%04d-%02d-%02d %02d:%02d:%02d", civil.year, civil.month, civil.day, secs / 3600, secs / 60 % 60, secs % 60)
+        case .time(let serial):
+            let secs = Int((serial * 86_400).rounded())
+            return String(format: "%02d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
+        case .duration(let days): return ColumnTypeFormats.durationText(days) ?? String(days)
+        case .dateTimeZone(let serial, let offset): return ColumnTypeFormats.zoneText(serial, offset: offset) ?? ""
+        case .binary: return "Binary"
+        default: return ""
         }
     }
 
@@ -118,7 +131,8 @@ public enum MTables {
 
     /// Dựng bảng từ các cột giá trị. Cột có bản ghi, danh sách hoặc bảng (kiểu `any`) thành cột giữ chỗ kèm `TableData.structured` (kiểu khai
     /// báo `text` cũng nhận, vì cột giữ chỗ là cột chuỗi khi phép biến đổi khác chép lại kiểu cột).
-    public static func build(names: [String], types: [MType?], columns values: [[MValue]], nested: [Int: [TableData]] = [:]) throws -> TableData {
+    public static func build(names: [String], types: [MType?], columns values: [[MValue]], nested: [Int: [TableData]] = [:],
+                             allowMixedAny: Bool = false) throws -> TableData {
         guard names.count == types.count, names.count == values.count else {
             throw MError.expression(lt("Số tên cột, số kiểu và số cột dữ liệu phải bằng nhau", "The column names, types and data must have the same count"))
         }
@@ -132,14 +146,14 @@ public enum MTables {
                 if case .error(let error) = value { mask[index, default: [:]][row] = error.message; values[row] = .null }
             }
             let declared = types[index]?.kind
-            let mixedSpecialTypes = (declared == nil || declared == .any || declared == .anynonnull)
-                && values.contains { value in
+            let mixedAny = (declared == nil || declared == .any || declared == .anynonnull)
+                && (allowMixedAny || values.contains { value in
                     switch value {
                     case .dateTimeZone, .binary, .time, .duration: true
                     default: false
                     }
-                } && (try? inferType(values, name: name)) == nil
-            if mixedSpecialTypes || values.contains(where: { placeholder($0) != nil }) {
+                }) && (try? inferType(values, name: name)) == nil
+            if mixedAny || values.contains(where: { placeholder($0) != nil }) {
                 guard declared == nil || declared == .any || declared == .anynonnull || declared == .text || declared == .record || declared == .list || declared == .table else {
                     throw MError.expression(lt("Giá trị không khớp kiểu \(declared!.rawValue) của cột '\(name)'", "A value doesn't match type \(declared!.rawValue) of column '\(name)'"))
                 }

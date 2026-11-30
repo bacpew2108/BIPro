@@ -15,6 +15,7 @@ struct PreviewGridView: View {
     var scrollable: Bool = true
     var hasMergeCandidates: Bool = false
     var scrollToColumnRequest: ColumnScrollRequest? = nil
+    var renameColumnRequest: ColumnScrollRequest? = nil
     var onFilterColumn: ((String) -> Void)? = nil
     var onExpandColumn: ((String) -> Void)? = nil
     var onGridMenuAction: ((GridMenuAction) -> Void)? = nil
@@ -56,6 +57,11 @@ struct PreviewGridView: View {
                     onCellInteract?()
                 }
         )
+        .onChange(of: renameColumnRequest) { _, req in
+            guard let col = req?.column else { return }
+            renameText = col
+            renamingColumn = col
+        }
     }
 
     // MARK: - Top Context Bar

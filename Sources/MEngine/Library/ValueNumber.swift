@@ -97,32 +97,238 @@ enum ValueNumber {
             return .number(up)
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): Number.Mod(x, 0) → NaN, Number.Mod(-2.5, 2) → -0.5.
         MFunction(
             name: "Number.Mod",
             parameters: [MParameter(name: "number"), MParameter(name: "divisor")],
-            observed: false
+            observed: true
         ) { args in
             if case .null = args[0] { return .null }
             if case .null = args[1] { return .null }
             let n = try args.number(0, "Number.Mod")
             let d = try args.number(1, "Number.Mod")
-            guard d != 0 else { throw MError.expression("Number.Mod: chia cho 0") }
+            if d == 0 { return .number(.nan) }
             return .number(n.truncatingRemainder(dividingBy: d))
         },
 
-        // [SUY ĐOÁN]
+        // Desktop 2.160 (probe Đợt 2): Number.IntegerDivide(x, 0) → NaN; trunc(x / d).
         MFunction(
             name: "Number.IntegerDivide",
             parameters: [MParameter(name: "number"), MParameter(name: "divisor")],
-            observed: false
+            observed: true
         ) { args in
             if case .null = args[0] { return .null }
             if case .null = args[1] { return .null }
             let n = try args.number(0, "Number.IntegerDivide")
             let d = try args.number(1, "Number.IntegerDivide")
-            guard d != 0 else { throw MError.expression("Number.IntegerDivide: chia cho 0") }
+            if d == 0 { return .number(.nan) }
             return .number(trunc(n / d))
+        },
+
+        // Phase K4-03 (Desktop 2.160, probe Đợt 2): Scientific, Trigonometry, Information.
+        MFunction(
+            name: "Number.Power",
+            parameters: [MParameter(name: "number"), MParameter(name: "power")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            if case .null = args[1] { return .null }
+            let n = try args.number(0, "Number.Power")
+            let p = try args.number(1, "Number.Power")
+            return .number(pow(n, p))
+        },
+
+        MFunction(
+            name: "Number.Sqrt",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Sqrt")
+            return .number(n < 0 ? .nan : sqrt(n))
+        },
+
+        MFunction(
+            name: "Number.Exp",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Exp")
+            return .number(exp(n))
+        },
+
+        MFunction(
+            name: "Number.Ln",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Ln")
+            if n < 0 { return .number(.nan) }
+            if n == 0 { return .number(-.infinity) }
+            return .number(log(n))
+        },
+
+        MFunction(
+            name: "Number.Log10",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Log10")
+            if n < 0 { return .number(.nan) }
+            if n == 0 { return .number(-.infinity) }
+            return .number(log10(n))
+        },
+
+        MFunction(
+            name: "Number.Log",
+            parameters: [MParameter(name: "number"), MParameter(name: "base", isOptional: true)],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Log")
+            guard let baseVal = args.optional(1) else {
+                if n < 0 { return .number(.nan) }
+                if n == 0 { return .number(-.infinity) }
+                return .number(log(n))
+            }
+            guard let base = MOperators.number(baseVal) else {
+                throw MError.expression(lt("Number.Log: cơ số phải là số", "Number.Log: base must be a number"))
+            }
+            if n < 0 || base <= 0 || base == 1 { return .number(.nan) }
+            if n == 0 { return .number(base > 1 ? -.infinity : .infinity) }
+            return .number(log(n) / log(base))
+        },
+
+        // Desktop 2.160 (probe Đợt 2): âm báo lỗi Unsigned, số lẻ báo lỗi out of range of 64-bit integer, 0 → 1, null → null.
+        MFunction(
+            name: "Number.Factorial",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Factorial")
+            if n < 0 {
+                throw MError.expression(lt("Number.Factorial chỉ nhận số không âm, nhận \(n).",
+                                           "This function operates only on Unsigned values, but value \(n) doesn't match the Unsigned pattern."))
+            }
+            guard n.isFinite, n == n.rounded(), n <= Double(Int64.max) else {
+                throw MError.expression(lt("Số nằm ngoài phạm vi số nguyên 64 bit.",
+                                           "The number is out of range of a 64 bit integer value."))
+            }
+            let k = Int(n)
+            if k > 170 { return .number(.infinity) }
+            var acc = 1.0
+            if k >= 2 {
+                for i in 2...k { acc *= Double(i) }
+            }
+            return .number(acc)
+        },
+
+        MFunction(
+            name: "Number.Sin",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            return .number(sin(try args.number(0, "Number.Sin")))
+        },
+
+        MFunction(
+            name: "Number.Cos",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            return .number(cos(try args.number(0, "Number.Cos")))
+        },
+
+        MFunction(
+            name: "Number.Tan",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            return .number(tan(try args.number(0, "Number.Tan")))
+        },
+
+        MFunction(
+            name: "Number.Asin",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Asin")
+            return .number((-1...1).contains(n) ? asin(n) : .nan)
+        },
+
+        MFunction(
+            name: "Number.Acos",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Acos")
+            return .number((-1...1).contains(n) ? acos(n) : .nan)
+        },
+
+        MFunction(
+            name: "Number.Atan",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            return .number(atan(try args.number(0, "Number.Atan")))
+        },
+
+        // Desktop 2.160 (probe Đợt 2): null báo lỗi kiểu; 2.5 → true (floor=2), -2.5 → false (floor=-3).
+        MFunction(
+            name: "Number.IsEven",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] {
+                throw MError.expression(lt("Không thể chuyển đổi giá trị null sang kiểu Number.",
+                                           "We cannot convert the value null to type Number."))
+            }
+            let n = try args.number(0, "Number.IsEven")
+            let floored = floor(n)
+            guard floored.isFinite, let intVal = Int64(exactly: floored) else {
+                return .logical(floored.truncatingRemainder(dividingBy: 2) == 0)
+            }
+            return .logical(intVal % 2 == 0)
+        },
+
+        MFunction(
+            name: "Number.IsOdd",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] {
+                throw MError.expression(lt("Không thể chuyển đổi giá trị null sang kiểu Number.",
+                                           "We cannot convert the value null to type Number."))
+            }
+            let n = try args.number(0, "Number.IsOdd")
+            let floored = floor(n)
+            guard floored.isFinite, let intVal = Int64(exactly: floored) else {
+                return .logical(floored.truncatingRemainder(dividingBy: 2) != 0)
+            }
+            return .logical(intVal % 2 != 0)
+        },
+
+        MFunction(
+            name: "Number.Sign",
+            parameters: [MParameter(name: "number")],
+            observed: true
+        ) { args in
+            if case .null = args[0] { return .null }
+            let n = try args.number(0, "Number.Sign")
+            if n.isNaN { return .number(.nan) }
+            if n > 0 { return .number(1) }
+            if n < 0 { return .number(-1) }
+            return .number(0)
         }
     ]
 }

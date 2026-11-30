@@ -223,6 +223,8 @@ enum ValueText {
                     continue
                 case .text(let s):
                     parts.append(s)
+                case .error(let error):
+                    throw error
                 default:
                     throw MError.expression(lt("Text.Combine: phần tử danh sách phải là text hoặc null, nhận \(item.kindName)", "Text.Combine: a list item must be text or null, got \(item.kindName)"))
                 }

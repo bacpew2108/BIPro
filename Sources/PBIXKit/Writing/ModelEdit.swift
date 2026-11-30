@@ -279,6 +279,32 @@ public enum ModelEdit: Sendable, Hashable {
     case upsertRole(previousName: String?, role: ModelMetadata.RoleDefinition)
     /// Xoá vai trò bảo mật cấp dòng RLS theo tên (v1.2).
     case deleteRole(name: String)
+    /// Đồng bộ nhóm thư mục truy vấn (`QueryGroup`), mô tả truy vấn/bảng, `ExcludeFromModelRefresh` và `PBI_QueryOrder` (Phase K1-02).
+    case syncQueryMetadata(QueryMetadataSync)
+
+    /// Gói đồng bộ metadata Power Query vào `metadata.sqlitedb`.
+    public struct QueryMetadataSync: Sendable, Hashable {
+        public var groups: [ModelMetadata.QueryGroupDefinition]
+        public var queryGroupFolders: [String: String]
+        public var tableDescriptions: [String: String]
+        public var expressionDescriptions: [String: String]
+        public var excludedFromRefresh: Set<String>
+        public var queryOrder: [String]?
+
+        public init(groups: [ModelMetadata.QueryGroupDefinition],
+                    queryGroupFolders: [String: String],
+                    tableDescriptions: [String: String],
+                    expressionDescriptions: [String: String],
+                    excludedFromRefresh: Set<String>,
+                    queryOrder: [String]? = nil) {
+            self.groups = groups
+            self.queryGroupFolders = queryGroupFolders
+            self.tableDescriptions = tableDescriptions
+            self.expressionDescriptions = expressionDescriptions
+            self.excludedFromRefresh = excludedFromRefresh
+            self.queryOrder = queryOrder
+        }
+    }
 
     /// Thao tác thuộc Phase F cần tầng T3.
     /// Thao tác nhắm vào bảng `lowercasedName` (thêm/sửa/xoá measure, cột, bảng, cột tính toán của nó).

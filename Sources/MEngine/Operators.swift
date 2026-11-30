@@ -1,5 +1,6 @@
 // Phase F (T049): toán tử của M. Ngữ nghĩa theo tài liệu ngôn ngữ; điểm chưa đối chiếu Desktop (VM-F3) ghi [SUY ĐOÁN].
 
+import Foundation
 import PBIXKit
 import ColumnStore
 
@@ -50,6 +51,8 @@ enum MOperators {
                     if let i = merged.firstIndex(where: { $0.name == field.name }) { merged[i] = field } else { merged.append(field) }
                 }
                 return .record(merged)
+            case (.date(let d), .time(let t)), (.time(let t), .date(let d)):
+                return .dateTime(floor(d) + t)
             default: throw invalid("&", a, b)
             }
         case .and, .or, .meta:
@@ -66,20 +69,40 @@ enum MOperators {
             default: return .number(x / y)   // 1/0 = #infinity như M
             }
         }
+        func checkedDuration(_ days: Double) throws -> MValue {
+            guard days.isFinite, ColumnTypeFormats.validDuration(days) else {
+                throw MError.expression(lt("Phép tính Duration thất bại vì kết quả nằm ngoài phạm vi giá trị cho phép.",
+                                           "The Duration operation failed because the resulting duration falls outside the range of allowed values."))
+            }
+            return .duration(days)
+        }
         switch (op, a, b) {
         case (.add, .date(let d), .duration(let u)), (.add, .duration(let u), .date(let d)): return .date(d + u)
         case (.add, .dateTime(let d), .duration(let u)), (.add, .duration(let u), .dateTime(let d)): return .dateTime(d + u)
+        case (.add, .dateTimeZone(let d, let o), .duration(let u)), (.add, .duration(let u), .dateTimeZone(let d, let o)):
+            return .dateTimeZone(d + u, offsetMinutes: o)
         case (.add, .time(let d), .duration(let u)), (.add, .duration(let u), .time(let d)): return .time(d + u)
-        case (.add, .duration(let x), .duration(let y)): return .duration(x + y)
+        case (.add, .duration(let x), .duration(let y)): return try checkedDuration(x + y)
         case (.subtract, .date(let d), .duration(let u)): return .date(d - u)
         case (.subtract, .dateTime(let d), .duration(let u)): return .dateTime(d - u)
+        case (.subtract, .dateTimeZone(let d, let o), .duration(let u)): return .dateTimeZone(d - u, offsetMinutes: o)
         case (.subtract, .time(let d), .duration(let u)): return .time(d - u)
         case (.subtract, .date(let x), .date(let y)), (.subtract, .dateTime(let x), .dateTime(let y)),
              (.subtract, .time(let x), .time(let y)), (.subtract, .duration(let x), .duration(let y)):
-            return .duration(x - y)
-        case (.multiply, .duration(let u), _) where number(b) != nil: return .duration(u * number(b)!)
-        case (.multiply, _, .duration(let u)) where number(a) != nil: return .duration(u * number(a)!)
-        case (.divide, .duration(let u), _) where number(b) != nil: return .duration(u / number(b)!)
+            return try checkedDuration(x - y)
+        case (.subtract, .dateTimeZone(let x, let ox), .dateTimeZone(let y, let oy)):
+            let utcX = x - Double(ox) / 1440.0
+            let utcY = y - Double(oy) / 1440.0
+            return try checkedDuration(utcX - utcY)
+        case (.multiply, .duration(let u), _) where number(b) != nil: return try checkedDuration(u * number(b)!)
+        case (.multiply, _, .duration(let u)) where number(a) != nil: return try checkedDuration(u * number(a)!)
+        case (.divide, .duration(let u), _) where number(b) != nil:
+            let d = number(b)!
+            guard d != 0 else {
+                throw MError.expression(lt("Phép tính Duration thất bại vì kết quả nằm ngoài phạm vi giá trị cho phép.",
+                                           "The Duration operation failed because the resulting duration falls outside the range of allowed values."))
+            }
+            return try checkedDuration(u / d)
         case (.divide, .duration(let x), .duration(let y)): return .number(x / y)
         default: throw invalid(op.rawValue, a, b)
         }

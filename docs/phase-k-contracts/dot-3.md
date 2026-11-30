@@ -1,6 +1,6 @@
 # Hợp đồng Swift Đợt 3 — K1 và K5
 
-Chữ ký **dự kiến**, chốt lại ở lượt quan sát (W0) của đợt. Chúng dùng kiểu Đợt 1 cùng `UUID` của `QueryModel` và `QueryStep`. Mã M và quy tắc tương tác chi tiết sẽ đối chiếu trong Đợt 3.
+Chữ ký đã đối chiếu ở lượt quan sát **K1-W0 (2026-11-29)** bằng REA trên Power BI Desktop `2.160.1151.0` ([dot3/QUAN-SAT.md](../phase-k-evidence/dot3/QUAN-SAT.md)). Chúng dùng kiểu Đợt 1 cùng `UUID` của `QueryModel` và `QueryStep`.
 
 ## K1 — truy vấn và nhóm
 
@@ -14,8 +14,9 @@ public enum QueryEditError: Error, Sendable, Equatable {
 public struct QueryGroup: Identifiable, Sendable, Equatable {
     public let id: UUID
     public var name: String
+    public var description: String
     public var parentID: UUID?
-    public init(id: UUID = UUID(), name: String, parentID: UUID? = nil)
+    public init(id: UUID = UUID(), name: String, description: String = "", parentID: UUID? = nil)
 }
 
 public struct QueryProperties: Sendable, Equatable {

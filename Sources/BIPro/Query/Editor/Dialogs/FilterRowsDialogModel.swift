@@ -22,17 +22,20 @@ struct FilterClauseRow: Identifiable, Equatable, Sendable {
     /// Trong Basic, dòng 2 có thể để `nil` để chỉ lọc theo 1 điều kiện.
     var op: FilterOperator?
     var valueText: String
+    /// Tên tham số Power Query nếu dòng chọn so sánh với Parameter thay vì giá trị tĩnh.
+    var parameterName: String? = nil
     /// Đơn vị của `is in the next`, `is in the previous`.
     var unit: DateUnit = .day
     /// Lựa chọn của `is in year`….
     var period: DatePeriod = .previous
 
-    init(id: UUID = UUID(), join: FilterJoin = .and, column: String, op: FilterOperator?, valueText: String = "") {
+    init(id: UUID = UUID(), join: FilterJoin = .and, column: String, op: FilterOperator?, valueText: String = "", parameterName: String? = nil) {
         self.id = id
         self.join = join
         self.column = column
         self.op = op
         self.valueText = valueText
+        self.parameterName = parameterName
     }
 }
 
@@ -40,19 +43,29 @@ struct FilterClauseRow: Identifiable, Equatable, Sendable {
 struct FilterRowsDialogModel: Equatable, Sendable {
     let primaryColumn: String
     let columns: [FilterRowsColumnMeta]
+    let parameterNames: [String]
+    let alwaysAllowParameters: Bool
     var mode: FilterRowsMode
     var basicJoin: FilterJoin
     var rows: [FilterClauseRow]
+
+    var showParameterPicker: Bool {
+        alwaysAllowParameters || !parameterNames.isEmpty
+    }
 
     init(
         primaryColumn: String,
         columns: [FilterRowsColumnMeta],
         initialOperator: FilterOperator? = nil,
         secondOperator: FilterOperator? = nil,
-        initialMode: FilterRowsMode = .basic
+        initialMode: FilterRowsMode = .basic,
+        parameterNames: [String] = [],
+        alwaysAllowParameters: Bool = false
     ) {
         self.primaryColumn = primaryColumn
         self.columns = columns
+        self.parameterNames = parameterNames
+        self.alwaysAllowParameters = alwaysAllowParameters
         self.mode = initialMode
         self.basicJoin = .and
 
@@ -193,6 +206,11 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         rows[idx].valueText = text
     }
 
+    mutating func setParameterName(_ name: String?, for id: UUID) {
+        guard let idx = index(of: id) else { return }
+        rows[idx].parameterName = name
+    }
+
     func row(id: UUID) -> FilterClauseRow? {
         rows.first { $0.id == id }
     }
@@ -280,23 +298,37 @@ struct FilterRowsDialogModel: Equatable, Sendable {
         buildResult().command
     }
 
+    private func resolveClauseLiteral(_ row: FilterClauseRow, column: String, op: FilterOperator) -> MLiteral? {
+        if op.extreme != nil || op.periodUnit != nil { return .null }
+        if let param = row.parameterName {
+            let trimmed = param.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : .parameter(trimmed)
+        }
+        return parseLiteral(row.valueText, for: column, op: op)
+    }
+
     private func buildResult() -> (command: StepCommand?, error: String?) {
         switch mode {
         case .basic:
             guard let first = rows.first, let op1 = first.op else {
                 return (nil, biN("Chọn toán tử cho điều kiện thứ nhất.", "Select an operator for the first clause."))
             }
-            guard let val1 = parseLiteral(first.valueText, for: primaryColumn, op: op1) else {
-                return (nil, invalidValueMessage(for: primaryColumn, raw: first.valueText, op: op1))
+            guard let val1 = resolveClauseLiteral(first, column: primaryColumn, op: op1) else {
+                return (nil, first.parameterName != nil
+                        ? biN("Chọn tham số cho điều kiện thứ nhất.", "Select a parameter for the first clause.")
+                        : invalidValueMessage(for: primaryColumn, raw: first.valueText, op: op1))
             }
             var clauses: [FilterClause] = [FilterClause(op: op1, value: val1, unit: first.unit, period: first.period)]
 
             if rows.count >= 2 {
                 let second = rows[1]
                 let hasSecondText = !second.valueText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || !(second.parameterName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 if let op2 = second.op {
-                    guard let val2 = parseLiteral(second.valueText, for: primaryColumn, op: op2) else {
-                        return (nil, invalidValueMessage(for: primaryColumn, raw: second.valueText, op: op2))
+                    guard let val2 = resolveClauseLiteral(second, column: primaryColumn, op: op2) else {
+                        return (nil, second.parameterName != nil
+                                ? biN("Chọn tham số cho điều kiện thứ hai.", "Select a parameter for the second clause.")
+                                : invalidValueMessage(for: primaryColumn, raw: second.valueText, op: op2))
                     }
                     clauses.append(FilterClause(op: op2, value: val2, unit: second.unit, period: second.period))
                 } else if hasSecondText {
@@ -315,8 +347,10 @@ struct FilterRowsDialogModel: Equatable, Sendable {
                 guard let op = row.op else {
                     return (nil, biN("Dòng \(idx + 1): chưa chọn toán tử.", "Clause \(idx + 1): select an operator."))
                 }
-                guard let val = parseLiteral(row.valueText, for: row.column, op: op) else {
-                    return (nil, invalidValueMessage(for: row.column, raw: row.valueText, op: op))
+                guard let val = resolveClauseLiteral(row, column: row.column, op: op) else {
+                    return (nil, row.parameterName != nil
+                            ? biN("Dòng \(idx + 1): chưa chọn tham số.", "Clause \(idx + 1): select a parameter.")
+                            : invalidValueMessage(for: row.column, raw: row.valueText, op: op))
                 }
                 clauses.append(FilterClause(
                     op: op,

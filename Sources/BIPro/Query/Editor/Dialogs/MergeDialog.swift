@@ -106,7 +106,7 @@ public struct MergeDialogContent: View {
                 .clipShape(RoundedRectangle(cornerRadius: DS.Radius.control))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(bi("Gộp truy vấn", "Merge queries"))
+                Text(model.asNewQuery ? bi("Gộp thành truy vấn mới", "Merge queries as new") : bi("Gộp truy vấn", "Merge queries"))
                     .font(DS.Typeface.headlineMedium)
                     .foregroundStyle(DS.Palette.label)
                 Text(bi("Chọn bảng và các cột khớp nhau để ghép dữ liệu.", "Select tables and matching columns to combine data."))
@@ -231,6 +231,41 @@ public struct MergeDialogContent: View {
                     .menuStyle(.borderlessButton).biHover()
                 } else {
                     joinChoiceDropdownLabel
+                }
+            }
+
+            // Phase K5-03: Fuzzy matching options (REA: AddJoinColumnFormula)
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(bi("Dùng khớp mờ để gộp", "Use fuzzy matching to perform the merge"), isOn: $model.useFuzzyMatching)
+                    .font(DS.Typeface.body)
+                    .accessibilityIdentifier("bipro.pq.merge.fuzzyToggle")
+
+                if model.useFuzzyMatching {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) {
+                            Text(bi("Ngưỡng tương đồng (0–1)", "Similarity threshold (0–1)"))
+                                .font(DS.Typeface.bodySmall)
+                                .foregroundStyle(DS.Palette.secondaryLabel)
+                            Slider(value: $model.fuzzyThreshold, in: 0.0...1.0, step: 0.05)
+                                .frame(width: 180)
+                                .accessibilityIdentifier("bipro.pq.merge.fuzzyThreshold")
+                            Text(String(format: "%.2f", model.fuzzyThreshold))
+                                .font(DS.Typeface.mono)
+                                .foregroundStyle(DS.Palette.label)
+                                .frame(width: 40, alignment: .trailing)
+                        }
+                        HStack(spacing: 18) {
+                            Toggle(bi("Không phân biệt hoa thường", "Ignore case"), isOn: $model.fuzzyIgnoreCase)
+                                .font(DS.Typeface.bodySmall)
+                                .accessibilityIdentifier("bipro.pq.merge.fuzzyIgnoreCase")
+                            Toggle(bi("Khớp bằng cách ghép phần văn bản", "Match by combining text parts"), isOn: $model.fuzzyMatchByCombiningTextParts)
+                                .font(DS.Typeface.bodySmall)
+                                .accessibilityIdentifier("bipro.pq.merge.fuzzyIgnoreSpace")
+                        }
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: DS.Radius.control).fill(DS.Palette.chrome))
+                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.control).strokeBorder(DS.Palette.separator))
                 }
             }
         }
@@ -422,6 +457,8 @@ public struct MergeDialog: View {
 
     public init(
         state: QueryEditorState,
+        asNewQuery: Bool = false,
+        initialCommand: StepCommand? = nil,
         scrollable: Bool = true,
         onCommit: @escaping (StepCommand) -> StepCommandOutcome,
         onCancel: @escaping () -> Void
@@ -434,10 +471,27 @@ public struct MergeDialog: View {
         let leftCols = (state.preview?.columns ?? []).map {
             QueryColumnInfo(name: $0.name, type: $0.data.type)
         }
-        self._model = State(initialValue: MergeDialogModel(
-            primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
-            leftColumns: leftCols
-        ))
+        if case .merge(let other, let lKeys, let rKeys, let kind, _, let fuzzy)? = initialCommand {
+            self._model = State(initialValue: MergeDialogModel(
+                primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
+                leftColumns: leftCols,
+                leftKeys: lKeys,
+                rightKeys: rKeys,
+                kind: kind,
+                secondQuery: other,
+                useFuzzyMatching: fuzzy != nil,
+                fuzzyThreshold: fuzzy?.threshold ?? 0.8,
+                fuzzyIgnoreCase: fuzzy?.ignoreCase ?? true,
+                fuzzyMatchByCombiningTextParts: fuzzy?.matchByCombiningTextParts ?? true,
+                asNewQuery: asNewQuery
+            ))
+        } else {
+            self._model = State(initialValue: MergeDialogModel(
+                primaryQueryName: state.selectedQuery?.name ?? biN("Bảng chính", "Primary table"),
+                leftColumns: leftCols,
+                asNewQuery: asNewQuery
+            ))
+        }
     }
 
     public var body: some View {

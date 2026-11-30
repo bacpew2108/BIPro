@@ -51,7 +51,7 @@ struct AdvancedEditorContent: View {
             // Editor body
             Group {
                 if scrollable {
-                    PlainCodeEditor(text: sourceBinding, fontSize: 12)
+                    PlainCodeEditor(text: sourceBinding, fontSize: 12, syntaxHighlightM: true)
                         .padding(12)
                 } else {
                     // Non-scrollable for ImageRenderer

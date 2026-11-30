@@ -323,14 +323,25 @@ public enum TableColumnsLibrary {
             newVals.reserveCapacity(table.rowCount)
             for r in 0..<table.rowCount {
                 let rowRecord = MTables.row(table, r)
-                newVals.append(try generator.call([rowRecord]))
+                do {
+                    newVals.append(try generator.call([rowRecord]))
+                } catch let error as MError {
+                    newVals.append(.error(error))
+                }
             }
 
-            let newColData = try MTables.column(newVals, type: declaredType, name: newColName)
+            let addedTable = try MTables.build(names: [newColName], types: [declaredType], columns: [newVals])
+            let newIndex = table.columns.count
             var newColumns = table.columns
-            newColumns.append(TableColumn(name: newColName, data: newColData))
+            newColumns.append(addedTable.columns[0])
+            var newMask = table.errorMask
+            if let colErrors = addedTable.errorMask[0] { newMask[newIndex] = colErrors }
+            var newStructured = table.structured
+            if let colStructured = addedTable.structured[0] { newStructured[newIndex] = colStructured }
+            var newNested = table.nested
+            if let colNested = addedTable.nested[0] { newNested[newIndex] = colNested }
 
-            return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
+            return .table(try TableData(columns: newColumns, errorMask: newMask, nested: newNested, structured: newStructured))
         },
 
         MFunction(
@@ -414,11 +425,11 @@ public enum TableColumnsLibrary {
             return .table(try table.keeping(columns: columns, sources: sources, errorMask: errors))
         },
 
-        // [SUY ĐOÁN]
+        // Phase K3-02 (Desktop 2.160, probe Đợt 2): hỗ trợ per-cell error, giữ structured/nested các cột còn lại.
         MFunction(
             name: "Table.CombineColumns",
             parameters: [MParameter(name: "table"), MParameter(name: "sourceColumns"), MParameter(name: "combiner"), MParameter(name: "column")],
-            observed: false
+            observed: true
         ) { args in
             let table = try args.table(0, "Table.CombineColumns")
             let srcNames = try TableRowsHelper.extractColumnNames(args[1], functionName: "Table.CombineColumns")
@@ -436,36 +447,38 @@ public enum TableColumnsLibrary {
                 throw MError.expression(lt("Table.CombineColumns: danh sách cột nguồn rỗng", "Table.CombineColumns: the source column list is empty"))
             }
 
-            var combinedVals: [String?] = []
+            var combinedVals: [MValue] = []
             combinedVals.reserveCapacity(table.rowCount)
 
             for r in 0..<table.rowCount {
                 let rowItems: [MValue] = srcIndices.map { MTables.cell(table, row: r, column: $0) }
-                let res = try combiner.call([.list(rowItems)])
-                if case .text(let s) = res {
-                    combinedVals.append(s)
-                } else if case .null = res {
-                    combinedVals.append(nil)
-                } else {
-                    throw MError.expression(lt("Table.CombineColumns: combiner phải trả text hoặc null", "Table.CombineColumns: the combiner must return text or null"))
+                do {
+                    combinedVals.append(try combiner.call([.list(rowItems)]))
+                } catch let error as MError {
+                    combinedVals.append(.error(error))
                 }
             }
 
+            let mergedTable = try MTables.build(names: [newColName], types: [nil], columns: [combinedVals])
             var newColumns: [TableColumn] = []
+            var sources: [Int?] = []
             var newMask: [Int: [Int: String]] = [:]
 
             for (oldIdx, col) in table.columns.enumerated() {
                 if oldIdx == insertIdx {
-                    let newIdx = newColumns.count
-                    newColumns.append(TableColumn(name: newColName, data: ColumnBuilder.strings(combinedVals)))
+                    let mergedIdx = newColumns.count
+                    newColumns.append(mergedTable.columns[0])
+                    sources.append(nil)
+                    if let errs = mergedTable.errorMask[0] { newMask[mergedIdx] = errs }
                 }
                 if srcSet.contains(col.name) { continue }
                 let newIdx = newColumns.count
                 newColumns.append(col)
+                sources.append(oldIdx)
                 if let errs = table.errorMask[oldIdx] { newMask[newIdx] = errs }
             }
 
-            return .table(try TableData(columns: newColumns, errorMask: newMask))
+            return .table(try table.keeping(columns: newColumns, sources: sources, errorMask: newMask))
         },
 
         MFunction(
@@ -496,6 +509,10 @@ public enum TableColumnsLibrary {
             }
 
             var newColumns: [TableColumn] = []
+            var newMask = table.errorMask
+            var newStructured = table.structured
+            var newNested = table.nested
+
             for (colIdx, col) in table.columns.enumerated() {
                 guard let op = opMap[col.name] else {
                     newColumns.append(col)
@@ -505,14 +522,66 @@ public enum TableColumnsLibrary {
                 newVals.reserveCapacity(table.rowCount)
                 for r in 0..<table.rowCount {
                     let cur = MTables.cell(table, row: r, column: colIdx)
-                    let res = try op.fn.call([cur])
-                    newVals.append(res)
+                    if case .error(let err) = cur {
+                        newVals.append(.error(err))
+                        continue
+                    }
+                    do {
+                        let res = try op.fn.call([cur])
+                        newVals.append(res)
+                    } catch let error as MError {
+                        newVals.append(.error(error))
+                    }
                 }
-                let newColData = try MTables.column(newVals, type: op.targetType, name: col.name)
-                newColumns.append(TableColumn(name: col.name, data: newColData))
+                let built = try MTables.build(names: [col.name], types: [op.targetType], columns: [newVals])
+                newColumns.append(built.columns[0])
+                newMask[colIdx] = built.errorMask[0]
+                newStructured[colIdx] = built.structured[0]
+                newNested[colIdx] = built.nested[0]
             }
 
-            return .table(try TableData(columns: newColumns, errorMask: table.errorMask))
+            return .table(try TableData(columns: newColumns, errorMask: newMask, nested: newNested, structured: newStructured))
+        },
+
+        // Phase K3-01 (Desktop 2.160, probe Đợt 2): hoán vị bảng (bỏ tên cột gốc; tên cột mới Column1..ColumnN; bảng rỗng → 0 cột 0 dòng).
+        MFunction(
+            name: "Table.Transpose",
+            parameters: [MParameter(name: "table"), MParameter(name: "columns", isOptional: true)],
+            observed: true
+        ) { args in
+            let table = try args.table(0, "Table.Transpose")
+            let rowCount = table.rowCount
+            let colCount = table.columns.count
+            guard rowCount > 0, colCount > 0 else {
+                return .table(try TableData(columns: []))
+            }
+            let explicitNames: [String]? = try args.optional(1).map {
+                switch $0 {
+                case .list:
+                    return try TableRowsHelper.extractColumnNames($0, functionName: "Table.Transpose")
+                case .type(let t) where t.kind == .table:
+                    return t.fields.map(\.name)
+                default:
+                    throw MError.expression(lt("Table.Transpose: tham số columns không hợp lệ", "Table.Transpose: invalid columns parameter"))
+                }
+            }
+            let outColCount = explicitNames?.count ?? rowCount
+            let names = explicitNames ?? (1...outColCount).map { "Column\($0)" }
+            var outColumns: [[MValue]] = []
+            outColumns.reserveCapacity(outColCount)
+            for outC in 0..<outColCount {
+                var colVals: [MValue] = []
+                colVals.reserveCapacity(colCount)
+                for outR in 0..<colCount {
+                    if outC < rowCount {
+                        colVals.append(MTables.cell(table, row: outC, column: outR))
+                    } else {
+                        colVals.append(.null)
+                    }
+                }
+                outColumns.append(colVals)
+            }
+            return .table(try MTables.build(names: names, types: Array(repeating: nil, count: outColCount), columns: outColumns, allowMixedAny: true))
         },
 
         // [SUY ĐOÁN]

@@ -1,3 +1,4 @@
+import ColumnStore
 import DAXEngine
 import Foundation
 
@@ -63,6 +64,30 @@ enum VisualCSVExporter {
     /// Xuất `DataView` ra dữ liệu CSV UTF-8 BOM, xuống dòng `\r\n` chuẩn RFC 4180.
     static func export(_ view: DataView) throws -> Data {
         let (headers, rows) = try tabularRows(from: view)
+        return encodeCSV(headers: headers, rows: rows)
+    }
+
+    /// Phase K6-05: Xuất `TableData` của Power Query ra CSV chuẩn RFC 4180 + UTF-8 BOM (`\r\n`), tái dùng `escapeCSV`.
+    static func exportTable(_ table: TableData) -> Data {
+        let headers = table.columns.map(\.name)
+        var rows: [[String]] = []
+        rows.reserveCapacity(table.rowCount)
+        for row in 0..<table.rowCount {
+            var line: [String] = []
+            line.reserveCapacity(table.columns.count)
+            for col in 0..<table.columns.count {
+                if table.error(row: row, column: col) != nil {
+                    line.append("")
+                } else {
+                    line.append(formatTableCell(table.value(row: row, column: col), sourceType: table.columns[col].sourceType))
+                }
+            }
+            rows.append(line)
+        }
+        return encodeCSV(headers: headers, rows: rows)
+    }
+
+    private static func encodeCSV(headers: [String], rows: [[String]]) -> Data {
         var lines: [String] = []
         lines.reserveCapacity(rows.count + 1)
         lines.append(headers.map(escapeCSV).joined(separator: ","))
@@ -73,6 +98,20 @@ enum VisualCSVExporter {
         var out = utf8BOM
         out.append(Data(body.utf8))
         return out
+    }
+
+    private static func formatTableCell(_ value: StoredValue, sourceType: MSourceType?) -> String {
+        switch value {
+        case .blank: return ""
+        case .integer(let i): return String(i)
+        case .double(let d):
+            if d.isNaN || d.isInfinite { return String(d) }
+            return d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
+        case .currency(let scaled): return String(Double(scaled) / 10_000.0)
+        case .boolean(let b): return b ? "true" : "false"
+        case .string(let s): return s
+        case .dateTime(let serial): return NavigatorFormat.cell(.dateTime(serial))
+        }
     }
 
     // MARK: - Bảng từng loại DataView

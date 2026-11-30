@@ -20,7 +20,8 @@ enum SourceFunctions {
     /// Như `bindings`, với kho thông tin đăng nhập riêng cho nguồn cơ sở dữ liệu (test dùng kho tạm).
     static func bindings(credentials: CredentialVault) -> [String: MValue] {
         let postgres = postgresDatabase(credentials)
-        return [fileContents.name: .function(fileContents), csvDocument.name: .function(csvDocument), excelWorkbook.name: .function(excelWorkbook),
+        return [fileContents.name: .function(fileContents), folderFiles.name: .function(folderFiles),
+                csvDocument.name: .function(csvDocument), excelWorkbook.name: .function(excelWorkbook),
                 jsonDocument.name: .function(jsonDocument), parquetDocument.name: .function(parquetDocument),
                 postgres.name: .function(postgres), nativeQuery.name: .function(nativeQuery), odbcDataSource.name: .function(odbcDataSource)]
     }
@@ -157,10 +158,67 @@ enum SourceFunctions {
         return .text(path)
     }
 
+    // MARK: Folder.Files (Phase K6-04)
+
+    /// `Folder.Files(path)` (REA `FolderFormula`, `ev_d93c0408ce8d591a`): trả bảng 8 cột chuẩn Desktop
+    /// (`Content`, `Name`, `Extension`, `Date accessed`, `Date modified`, `Date created`, `Attributes`, `Folder Path`).
+    /// Cột `Content` chứa `MDeferred` đọc nhị phân lười từ đĩa; `Attributes` chứa Record có `Hidden`, `Size`, `ReadOnly`, `Kind`.
+    static let folderFiles = MFunction(
+        name: "Folder.Files",
+        parameters: [MParameter(name: "path"), MParameter(name: "options", isOptional: true)],
+        observed: true
+    ) { args in
+        guard case .text(let path) = args[0] else {
+            throw MError.expression(biN("Folder.Files: đường dẫn thư mục phải là text", "Folder.Files: the folder path must be text"))
+        }
+        let files: [FolderFileMetadata]
+        do {
+            files = try FolderSource.enumerateFiles(at: URL(fileURLWithPath: path))
+        } catch let err as SourceError {
+            throw MError(reason: "DataSource.Error", message: message(for: err), detail: path)
+        }
+        var contentCells: [Int: any Sendable] = [:]
+        var attributeCells: [Int: any Sendable] = [:]
+        for (row, file) in files.enumerated() {
+            let fileURL = file.url
+            contentCells[row] = MDeferred(tag: fileURL.path) {
+                do {
+                    return .binary(try Data(contentsOf: fileURL))
+                } catch {
+                    throw MError(reason: "DataSource.Error",
+                                 message: biN("Không đọc được tệp \"\(fileURL.path)\".", "Couldn't read the file \"\(fileURL.path)\"."),
+                                 detail: fileURL.path)
+                }
+            }
+            let kindLabel = file.fileExtension.isEmpty ? "File" : "\(file.fileExtension.dropFirst().uppercased()) File"
+            attributeCells[row] = MValue.record([
+                MField(name: "Content Type", value: .text("application/octet-stream")),
+                MField(name: "Kind", value: .text(kindLabel)),
+                MField(name: "Size", value: .number(Double(file.size))),
+                MField(name: "ReadOnly", value: .logical(file.isReadOnly)),
+                MField(name: "Hidden", value: .logical(file.isHidden)),
+                MField(name: "System", value: .logical(false)),
+                MField(name: "Directory", value: .logical(false)),
+                MField(name: "Archive", value: .logical(true)),
+                MField(name: "Normal", value: .logical(!file.isHidden && !file.isReadOnly)),
+            ])
+        }
+        let columns = [
+            TableColumn(name: "Content", data: ColumnBuilder.strings(Array(repeating: "Binary", count: files.count)), sourceType: .binary),
+            TableColumn(name: "Name", data: ColumnBuilder.strings(files.map(\.name))),
+            TableColumn(name: "Extension", data: ColumnBuilder.strings(files.map(\.fileExtension))),
+            TableColumn(name: "Date accessed", data: ColumnBuilder.dateTimes(files.map(\.dateAccessed))),
+            TableColumn(name: "Date modified", data: ColumnBuilder.dateTimes(files.map(\.dateModified))),
+            TableColumn(name: "Date created", data: ColumnBuilder.dateTimes(files.map(\.dateCreated))),
+            TableColumn(name: "Attributes", data: ColumnBuilder.strings(Array(repeating: "Record", count: files.count)), sourceType: .record),
+            TableColumn(name: "Folder Path", data: ColumnBuilder.strings(files.map(\.folderPath))),
+        ]
+        return .table(try TableData(columns: columns, structured: [0: contentCells, 6: attributeCells]))
+    }
+
     // MARK: Csv.Document
 
     static let csvDocument = MFunction(name: "Csv.Document", parameters: [MParameter(name: "source"), MParameter(name: "options", isOptional: true)], observed: false) { args in
-        guard case .text(let path) = args[0] else { throw MError.expression(biN("Csv.Document: nguồn phải là kết quả của File.Contents", "Csv.Document: the source must be the result of File.Contents")) }
         var delimiter: Character?
         var encoding: String.Encoding?
         if case .record(let fields) = args[1] {
@@ -173,8 +231,22 @@ enum SourceFunctions {
             }
         }
         let options = CSVSource.Options(delimiter: delimiter, encoding: encoding, promoteHeaders: false, detectTypes: false)
+        let url: URL
+        var tempURL: URL?
+        switch args[0] {
+        case .text(let path):
+            url = URL(fileURLWithPath: path)
+        case .binary(let data):
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-csv-\(UUID().uuidString).csv")
+            try data.write(to: tmp)
+            url = tmp
+            tempURL = tmp
+        default:
+            throw MError.expression(biN("Csv.Document: nguồn phải là kết quả của File.Contents hoặc Binary", "Csv.Document: the source must be the result of File.Contents or Binary"))
+        }
+        defer { if let tempURL { try? FileManager.default.removeItem(at: tempURL) } }
         let table = try blocking {
-            let source = CSVSource(url: URL(fileURLWithPath: path), options: options)
+            let source = CSVSource(url: url, options: options)
             guard let item = try await source.items().first else { throw SourceError.empty }
             return try await item.load(progress: nil)
         }
@@ -259,11 +331,24 @@ enum SourceFunctions {
         name: "Excel.Workbook", parameters: [MParameter(name: "workbook"), MParameter(name: "useHeaders", isOptional: true), MParameter(name: "delayTypes", isOptional: true)],
         observed: false
     ) { args in
-        guard case .text(let path) = args[0] else { throw MError.expression(biN("Excel.Workbook: nguồn phải là kết quả của File.Contents", "Excel.Workbook: the source must be the result of File.Contents")) }
+        let url: URL
+        var tempURL: URL?
+        switch args[0] {
+        case .text(let path):
+            url = URL(fileURLWithPath: path)
+        case .binary(let data):
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-xlsx-\(UUID().uuidString).xlsx")
+            try data.write(to: tmp)
+            url = tmp
+            tempURL = tmp
+        default:
+            throw MError.expression(biN("Excel.Workbook: nguồn phải là kết quả của File.Contents hoặc Binary", "Excel.Workbook: the source must be the result of File.Contents or Binary"))
+        }
+        defer { if let tempURL { try? FileManager.default.removeItem(at: tempURL) } }
         let useHeaders: Bool
         if case .logical(let flag) = args[1] { useHeaders = flag } else { useHeaders = false }
         let loaded: [(name: String, kind: String, data: TableData)] = try blocking {
-            let source = ExcelSource(url: URL(fileURLWithPath: path), options: .init(promoteHeaders: useHeaders, detectTypes: true))
+            let source = ExcelSource(url: url, options: .init(promoteHeaders: useHeaders, detectTypes: true))
             var out: [(String, String, TableData)] = []
             for item in try await source.items() {
                 let data: TableData

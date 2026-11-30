@@ -1,6 +1,6 @@
 # Hợp đồng Swift Đợt 4 — K6 và K7
 
-Chữ ký **dự kiến**, chốt lại ở lượt quan sát (W0) của đợt. Chúng dùng `QueryEditError` của Đợt 3, `LoadedTable` của Navigator và `ColumnProfile` của editor hiện nay. Giao diện chỉ đi qua `QueryEditorState`, với công việc đọc nguồn và đánh giá M ở ngoài luồng chính.
+Chữ ký **đã chốt** sau lượt phân tích REA Power BI Desktop `2.160.1151.0` ([dot4/QUAN-SAT.md](../phase-k-evidence/dot4/QUAN-SAT.md)). Chúng dùng `QueryEditError` của Đợt 3, `LoadedTable` của Navigator và `ColumnProfile` của editor hiện nay. Giao diện chỉ đi qua `QueryEditorState`, với công việc đọc nguồn và đánh giá M ở ngoài luồng chính.
 
 ## K6 — tham số
 

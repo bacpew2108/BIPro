@@ -20,6 +20,11 @@ struct AppliedStepsView: View {
     var onClose: () -> Void = {}
     /// B-F1: thông báo người dùng vừa bấm trong khung Applied Steps để bỏ tiêu điểm lưới.
     var onInteract: () -> Void = {}
+    /// Phase K1-02: mở hộp Query Properties ("All Properties").
+    var onOpenQueryProperties: () -> Void = {}
+    /// Phase K1-03 / K1-04: bấm bánh răng sửa bước hoặc chèn bước cần tiêu điểm thanh công thức.
+    var onEditStep: (_ index: Int, _ command: StepCommand) -> Void = { _, _ in }
+    var onFocusFormulaBar: () -> Void = {}
 
     @State private var queryNameText: String = ""
     /// Truy vấn mà chữ trong ô tên được lấy ra, và truy vấn có bước đang đổi tên: ô chữ ghi trễ không được áp sang truy vấn khác.
@@ -31,6 +36,10 @@ struct AppliedStepsView: View {
     @State private var stepRenameText: String = ""
     /// Lưới Enter Data đang sửa qua bánh răng bước Source (T028); nil khi hộp đóng.
     @State private var editingEnterData: EnterDataTable?
+    /// Phase K1-03: hộp Step Properties, Extract Previous, xác nhận xoá bước có bước sau phụ thuộc.
+    @State private var stepPropertiesIndex: Int? = nil
+    @State private var extractPreviousIndex: Int? = nil
+    @State private var pendingDeleteStepIndex: Int? = nil
 
     private var currentQuery: QueryModel? {
         state.selectedQuery
@@ -77,6 +86,55 @@ struct AppliedStepsView: View {
                 .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
                 .interactiveDismissDisabled()
             }
+        }
+        .sheet(isPresented: Binding(get: { stepPropertiesIndex != nil }, set: { if !$0 { stepPropertiesIndex = nil } })) {
+            if let idx = stepPropertiesIndex, let query = currentQuery, query.steps.indices.contains(idx) {
+                StepPropertiesDialog(step: query.steps[idx], onCommit: { newName, newDesc in
+                    if newName != query.steps[idx].name, let err = state.renameStep(at: idx, to: newName) {
+                        return err
+                    }
+                    if let err = state.setStepDescription(at: idx, to: newDesc) {
+                        return err
+                    }
+                    stepPropertiesIndex = nil
+                    return nil
+                }, onCancel: { stepPropertiesIndex = nil })
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            }
+        }
+        .sheet(isPresented: Binding(get: { extractPreviousIndex != nil }, set: { if !$0 { extractPreviousIndex = nil } })) {
+            if let idx = extractPreviousIndex, let query = currentQuery {
+                ExtractPreviousDialog(suggestedName: "\(query.name) (Base)", onCommit: { newName in
+                    switch state.extractPrevious(before: idx, name: newName) {
+                    case .success:
+                        extractPreviousIndex = nil
+                        noticeMessage = nil
+                        return nil
+                    case .failure(.rejected(let msg)):
+                        return msg
+                    case .failure(.hasDependents(let deps)):
+                        return deps.joined(separator: ", ")
+                    }
+                }, onCancel: { extractPreviousIndex = nil })
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            }
+        }
+        .confirmationDialog(
+            bi("Xoá bước đang được tham chiếu?", "Delete step referenced by subsequent steps?"),
+            isPresented: Binding(get: { pendingDeleteStepIndex != nil }, set: { if !$0 { pendingDeleteStepIndex = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(bi("Xoá", "Delete"), role: .destructive) {
+                if let idx = pendingDeleteStepIndex {
+                    pendingDeleteStepIndex = nil
+                    noticeMessage = state.deleteStep(at: idx)
+                }
+            }
+            Button(bi("Huỷ", "Cancel"), role: .cancel) {
+                pendingDeleteStepIndex = nil
+            }
+        } message: {
+            Text(bi("Các bước phía sau có thể bị ảnh hưởng khi xoá bước này.", "Deleting this step may affect subsequent steps in this query."))
         }
         .onAppear {
             syncQueryName()
@@ -183,11 +241,16 @@ struct AppliedStepsView: View {
                     }
                 }
 
-                // Power BI có liên kết "All Properties"; BI Pro chưa có hộp đó nên để xám kèm lý do.
-                Text(bi("Tất cả thuộc tính", "All Properties"))
-                    .font(DS.Typeface.labelSmall)
-                    .foregroundStyle(DS.Palette.tertiaryLabel)
-                    .help(bi("BI Pro chưa hỗ trợ hộp thuộc tính truy vấn", "The query properties dialog is not yet supported in BI Pro"))
+                Button {
+                    onInteract()
+                    onOpenQueryProperties()
+                } label: {
+                    Text(bi("Tất cả thuộc tính", "All Properties"))
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(DS.Palette.accent)
+                }
+                .buttonStyle(.plain).biHover()
+                .accessibilityIdentifier("bipro.pq.settings.allProperties")
             }
 
             // Section 2: Các bước đã áp dụng
@@ -227,14 +290,36 @@ struct AppliedStepsView: View {
                 Button { editingEnterData = enterData } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 11))
-                        .foregroundStyle(isSelected ? Color.white.opacity(0.8) : DS.Palette.accent)
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.85) : DS.Palette.accent)
                 }
                 .buttonStyle(.plain).biHover()
                 .help(bi("Sửa bảng nhập tay", "Edit entered table"))
+            } else if scrollable, let recognized = state.command(ofStep: index) {
+                // Phase K1-04: bánh răng mở lại hộp thoại điền sẵn cho mọi bước nhận dạng được.
+                Button {
+                    onInteract()
+                    state.selectStep(index)
+                    onEditStep(index, recognized)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.9) : DS.Palette.accent)
+                }
+                .buttonStyle(.plain).biHover()
+                .help(bi("Chỉnh sửa cài đặt bước", "Edit step settings"))
+                .accessibilityIdentifier("bipro.pq.step.gear.\(index)")
             } else {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 11))
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.8) : DS.Palette.secondaryLabel)
+                Button {
+                    onInteract()
+                    state.selectStep(index)
+                    onFocusFormulaBar()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.7) : DS.Palette.secondaryLabel)
+                }
+                .buttonStyle(.plain).biHover()
+                .help(bi("Sửa công thức M của bước ở thanh công thức", "Edit step M formula in the formula bar"))
             }
 
             // Name
@@ -253,6 +338,15 @@ struct AppliedStepsView: View {
 
             Spacer()
 
+            // Description info icon (Phase K1-03)
+            if !step.stepDescription.isEmpty {
+                let descText = MStep(name: step.name, expression: step.expression, comment: step.stepDescription).descriptionText
+                Image(systemName: "info.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.85) : DS.Palette.tertiaryLabel)
+                    .help(descText.isEmpty ? step.stepDescription : descText)
+            }
+
             // Warning icon if step has error
             if let error {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -265,11 +359,7 @@ struct AppliedStepsView: View {
             if isSelected && !isLocked {
                 Button {
                     onInteract()
-                    if let reason = state.deleteStep(at: index) {
-                        noticeMessage = reason
-                    } else {
-                        noticeMessage = nil
-                    }
+                    requestDeleteStep(at: index)
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
@@ -295,6 +385,14 @@ struct AppliedStepsView: View {
         }
         .contextMenu {
             if !isLocked {
+                if let recognized = state.command(ofStep: index) {
+                    Button(bi("Chỉnh sửa cài đặt…", "Edit Settings…")) {
+                        onInteract()
+                        state.selectStep(index)
+                        onEditStep(index, recognized)
+                    }
+                }
+
                 Button(bi("Đổi tên…", "Rename…")) {
                     onInteract()
                     renamingStepQueryID = state.selectedQueryID
@@ -305,31 +403,62 @@ struct AppliedStepsView: View {
 
                 Button(bi("Xoá", "Delete")) {
                     onInteract()
-                    if let reason = state.deleteStep(at: index) {
-                        noticeMessage = reason
-                    } else {
-                        noticeMessage = nil
+                    requestDeleteStep(at: index)
+                }
+
+                if index > 0 {
+                    Button(bi("Xoá tới cuối", "Delete Until End")) {
+                        onInteract()
+                        noticeMessage = state.deleteSteps(from: index)
                     }
                 }
 
-                Button(bi("Chuyển lên", "Move up")) {
+                Divider()
+
+                Button(bi("Chèn bước sau", "Insert Step After")) {
                     onInteract()
-                    if let reason = state.moveStep(at: index, by: -1) {
+                    if let reason = state.insertStep(after: index) {
                         noticeMessage = reason
                     } else {
                         noticeMessage = nil
+                        onFocusFormulaBar()
                     }
+                }
+
+                if index > 0 {
+                    Button(bi("Tách các bước trước…", "Extract Previous…")) {
+                        onInteract()
+                        extractPreviousIndex = index
+                    }
+                }
+
+                Divider()
+
+                Button(bi("Chuyển lên", "Move up")) {
+                    onInteract()
+                    noticeMessage = state.moveStep(at: index, by: -1)
                 }
 
                 Button(bi("Chuyển xuống", "Move down")) {
                     onInteract()
-                    if let reason = state.moveStep(at: index, by: 1) {
-                        noticeMessage = reason
-                    } else {
-                        noticeMessage = nil
-                    }
+                    noticeMessage = state.moveStep(at: index, by: 1)
+                }
+
+                Divider()
+
+                Button(bi("Thuộc tính…", "Properties…")) {
+                    onInteract()
+                    stepPropertiesIndex = index
                 }
             }
+        }
+    }
+
+    private func requestDeleteStep(at index: Int) {
+        if state.hasDependentSteps(after: index) {
+            pendingDeleteStepIndex = index
+        } else {
+            noticeMessage = state.deleteStep(at: index)
         }
     }
 

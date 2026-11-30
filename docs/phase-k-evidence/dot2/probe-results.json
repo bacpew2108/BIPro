@@ -1,0 +1,2042 @@
+[
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "leap",
+        "Result":  "date:2/29/2024"
+    },
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/dateOnly",
+        "Sample":  "zone",
+        "Result":  "date:1/1/2025"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "leap",
+        "Result":  "date:2/29/2024"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/dayEnd",
+        "Sample":  "zone",
+        "Result":  "datetimezone:1/1/2025 11:59:59 PM +07:00"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "leap",
+        "Result":  "number:4"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "sunday",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "yearEnd",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "date/dayOfWeek",
+        "Sample":  "zone",
+        "Result":  "number:3"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "leap",
+        "Result":  "number:60"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "sunday",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "yearEnd",
+        "Result":  "number:366"
+    },
+    {
+        "Operation":  "date/dayOfYear",
+        "Sample":  "zone",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "leap",
+        "Result":  "date:2/29/2024"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/dayStart",
+        "Sample":  "zone",
+        "Result":  "datetimezone:1/1/2025 12:00:00 AM +07:00"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "leap",
+        "Result":  "date:3/31/2024"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "sunday",
+        "Result":  "date:3/31/2023"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/quarterEnd",
+        "Sample":  "zone",
+        "Result":  "datetimezone:3/31/2025 11:59:59 PM +07:00"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "leap",
+        "Result":  "date:1/1/2024"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "yearEnd",
+        "Result":  "date:10/1/2024"
+    },
+    {
+        "Operation":  "date/quarterStart",
+        "Sample":  "zone",
+        "Result":  "datetimezone:1/1/2025 12:00:00 AM +07:00"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "leap",
+        "Result":  "date:3/2/2024"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "sunday",
+        "Result":  "date:1/7/2023"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "yearEnd",
+        "Result":  "date:1/4/2025"
+    },
+    {
+        "Operation":  "date/weekEnd",
+        "Sample":  "zone",
+        "Result":  "datetimezone:1/4/2025 11:59:59 PM +07:00"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "leap",
+        "Result":  "number:5"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "sunday",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "yearEnd",
+        "Result":  "number:5"
+    },
+    {
+        "Operation":  "date/weekOfMonth",
+        "Sample":  "zone",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "leap",
+        "Result":  "number:9"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "sunday",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "yearEnd",
+        "Result":  "number:53"
+    },
+    {
+        "Operation":  "date/weekOfYear",
+        "Sample":  "zone",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "leap",
+        "Result":  "date:2/25/2024"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/29/2024"
+    },
+    {
+        "Operation":  "date/weekStart",
+        "Sample":  "zone",
+        "Result":  "datetimezone:12/29/2024 12:00:00 AM +07:00"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "leap",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "sunday",
+        "Result":  "date:12/31/2023"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "yearEnd",
+        "Result":  "date:12/31/2024"
+    },
+    {
+        "Operation":  "date/yearEnd",
+        "Sample":  "zone",
+        "Result":  "datetimezone:12/31/2025 11:59:59 PM +07:00"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "leap",
+        "Result":  "date:1/1/2024"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "sunday",
+        "Result":  "date:1/1/2023"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "yearEnd",
+        "Result":  "date:1/1/2024"
+    },
+    {
+        "Operation":  "date/yearStart",
+        "Sample":  "zone",
+        "Result":  "datetimezone:1/1/2025 12:00:00 AM +07:00"
+    },
+    {
+        "Operation":  "duration/days",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/days",
+        "Sample":  "negative",
+        "Result":  "number:-1"
+    },
+    {
+        "Operation":  "duration/days",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/days",
+        "Sample":  "positive",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "duration/days",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/hours",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/hours",
+        "Sample":  "negative",
+        "Result":  "number:-2"
+    },
+    {
+        "Operation":  "duration/hours",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/hours",
+        "Sample":  "positive",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "duration/hours",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/minutes",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/minutes",
+        "Sample":  "negative",
+        "Result":  "number:-3"
+    },
+    {
+        "Operation":  "duration/minutes",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/minutes",
+        "Sample":  "positive",
+        "Result":  "number:3"
+    },
+    {
+        "Operation":  "duration/minutes",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/seconds",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/seconds",
+        "Sample":  "negative",
+        "Result":  "number:-4.5"
+    },
+    {
+        "Operation":  "duration/seconds",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/seconds",
+        "Sample":  "positive",
+        "Result":  "number:4.5"
+    },
+    {
+        "Operation":  "duration/seconds",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/totalDays",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/totalDays",
+        "Sample":  "negative",
+        "Result":  "number:-1.08546875"
+    },
+    {
+        "Operation":  "duration/totalDays",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/totalDays",
+        "Sample":  "positive",
+        "Result":  "number:1.08546875"
+    },
+    {
+        "Operation":  "duration/totalDays",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/totalHours",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/totalHours",
+        "Sample":  "negative",
+        "Result":  "number:-26.05125"
+    },
+    {
+        "Operation":  "duration/totalHours",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/totalHours",
+        "Sample":  "positive",
+        "Result":  "number:26.05125"
+    },
+    {
+        "Operation":  "duration/totalHours",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/totalMinutes",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/totalMinutes",
+        "Sample":  "negative",
+        "Result":  "number:-1563.075"
+    },
+    {
+        "Operation":  "duration/totalMinutes",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/totalMinutes",
+        "Sample":  "positive",
+        "Result":  "number:1563.075"
+    },
+    {
+        "Operation":  "duration/totalMinutes",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "duration/totalSeconds",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "duration/totalSeconds",
+        "Sample":  "negative",
+        "Result":  "number:-93784.5"
+    },
+    {
+        "Operation":  "duration/totalSeconds",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "duration/totalSeconds",
+        "Sample":  "positive",
+        "Result":  "number:93784.5"
+    },
+    {
+        "Operation":  "duration/totalSeconds",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/average",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/average",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/average",
+        "Sample":  "mixed",
+        "Result":  "number:0.66666666666666674"
+    },
+    {
+        "Operation":  "list/average",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/average",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/count",
+        "Sample":  "empty",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/count",
+        "Sample":  "error",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/count",
+        "Sample":  "mixed",
+        "Result":  "number:4"
+    },
+    {
+        "Operation":  "list/count",
+        "Sample":  "null",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "list/count",
+        "Sample":  "one",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "list/distinctCount",
+        "Sample":  "empty",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/distinctCount",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/distinctCount",
+        "Sample":  "mixed",
+        "Result":  "number:3"
+    },
+    {
+        "Operation":  "list/distinctCount",
+        "Sample":  "null",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "list/distinctCount",
+        "Sample":  "one",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "list/max",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/max",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/max",
+        "Sample":  "mixed",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/max",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/max",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/median",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/median",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/median",
+        "Sample":  "mixed",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/median",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/median",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/min",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/min",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/min",
+        "Sample":  "mixed",
+        "Result":  "number:-2"
+    },
+    {
+        "Operation":  "list/min",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/min",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/nonNullCount",
+        "Sample":  "empty",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/nonNullCount",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/nonNullCount",
+        "Sample":  "mixed",
+        "Result":  "number:3"
+    },
+    {
+        "Operation":  "list/nonNullCount",
+        "Sample":  "null",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/nonNullCount",
+        "Sample":  "one",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "list/product",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/product",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/product",
+        "Sample":  "mixed",
+        "Result":  "number:-8"
+    },
+    {
+        "Operation":  "list/product",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/product",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/sampleSD",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/sampleSD",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/sampleSD",
+        "Sample":  "mixed",
+        "Result":  "number:2.3094010767585034"
+    },
+    {
+        "Operation":  "list/sampleSD",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/sampleSD",
+        "Sample":  "one",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "list/sum",
+        "Sample":  "empty",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/sum",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "list/sum",
+        "Sample":  "mixed",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "list/sum",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "list/sum",
+        "Sample":  "one",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "number/abs",
+        "Sample":  "+2.5",
+        "Result":  "number:2.5"
+    },
+    {
+        "Operation":  "number/abs",
+        "Sample":  "-2.5",
+        "Result":  "number:2.5"
+    },
+    {
+        "Operation":  "number/abs",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/abs",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/abs",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/acos",
+        "Sample":  "+2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/acos",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/acos",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/acos",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/acos",
+        "Sample":  "zero",
+        "Result":  "number:1.5707963267948966"
+    },
+    {
+        "Operation":  "number/add2",
+        "Sample":  "+2.5",
+        "Result":  "number:4.5"
+    },
+    {
+        "Operation":  "number/add2",
+        "Sample":  "-2.5",
+        "Result":  "number:-0.5"
+    },
+    {
+        "Operation":  "number/add2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/add2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/add2",
+        "Sample":  "zero",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "number/asin",
+        "Sample":  "+2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/asin",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/asin",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/asin",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/asin",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/atan",
+        "Sample":  "+2.5",
+        "Result":  "number:1.1902899496825317"
+    },
+    {
+        "Operation":  "number/atan",
+        "Sample":  "-2.5",
+        "Result":  "number:-1.1902899496825317"
+    },
+    {
+        "Operation":  "number/atan",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/atan",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/atan",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/cos",
+        "Sample":  "+2.5",
+        "Result":  "number:-0.8011436155469337"
+    },
+    {
+        "Operation":  "number/cos",
+        "Sample":  "-2.5",
+        "Result":  "number:-0.8011436155469337"
+    },
+    {
+        "Operation":  "number/cos",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/cos",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/cos",
+        "Sample":  "zero",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "number/divide0",
+        "Sample":  "+2.5",
+        "Result":  "number:∞"
+    },
+    {
+        "Operation":  "number/divide0",
+        "Sample":  "-2.5",
+        "Result":  "number:-∞"
+    },
+    {
+        "Operation":  "number/divide0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/divide0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/divide0",
+        "Sample":  "zero",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/down0",
+        "Sample":  "+2.5",
+        "Result":  "number:2"
+    },
+    {
+        "Operation":  "number/down0",
+        "Sample":  "-2.5",
+        "Result":  "number:-3"
+    },
+    {
+        "Operation":  "number/down0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/down0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/down0",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/even",
+        "Sample":  "+2.5",
+        "Result":  "logical:true"
+    },
+    {
+        "Operation":  "number/even",
+        "Sample":  "-2.5",
+        "Result":  "logical:false"
+    },
+    {
+        "Operation":  "number/even",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/even",
+        "Sample":  "null",
+        "Result":  "Expression.Error: We cannot convert the value null to type Number."
+    },
+    {
+        "Operation":  "number/even",
+        "Sample":  "zero",
+        "Result":  "logical:true"
+    },
+    {
+        "Operation":  "number/exp",
+        "Sample":  "+2.5",
+        "Result":  "number:12.182493960703473"
+    },
+    {
+        "Operation":  "number/exp",
+        "Sample":  "-2.5",
+        "Result":  "number:0.0820849986238988"
+    },
+    {
+        "Operation":  "number/exp",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/exp",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/exp",
+        "Sample":  "zero",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "number/factorial",
+        "Sample":  "+2.5",
+        "Result":  "Expression.Error: The number is out of range of a 64 bit integer value."
+    },
+    {
+        "Operation":  "number/factorial",
+        "Sample":  "-2.5",
+        "Result":  "Expression.Error: This function operates only on Unsigned values, but value -2.5 doesn\u0027t match the Unsigned pattern."
+    },
+    {
+        "Operation":  "number/factorial",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/factorial",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/factorial",
+        "Sample":  "zero",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "number/integerDivide0",
+        "Sample":  "+2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/integerDivide0",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/integerDivide0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/integerDivide0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/integerDivide0",
+        "Sample":  "zero",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/integerDivide2",
+        "Sample":  "+2.5",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "number/integerDivide2",
+        "Sample":  "-2.5",
+        "Result":  "number:-1"
+    },
+    {
+        "Operation":  "number/integerDivide2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/integerDivide2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/integerDivide2",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/ln",
+        "Sample":  "+2.5",
+        "Result":  "number:0.91629073187415511"
+    },
+    {
+        "Operation":  "number/ln",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/ln",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/ln",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/ln",
+        "Sample":  "zero",
+        "Result":  "number:-∞"
+    },
+    {
+        "Operation":  "number/log10",
+        "Sample":  "+2.5",
+        "Result":  "number:0.3979400086720376"
+    },
+    {
+        "Operation":  "number/log10",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/log10",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/log10",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/log10",
+        "Sample":  "zero",
+        "Result":  "number:-∞"
+    },
+    {
+        "Operation":  "number/log2",
+        "Sample":  "+2.5",
+        "Result":  "number:1.3219280948873624"
+    },
+    {
+        "Operation":  "number/log2",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/log2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/log2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/log2",
+        "Sample":  "zero",
+        "Result":  "number:-∞"
+    },
+    {
+        "Operation":  "number/mod0",
+        "Sample":  "+2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/mod0",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/mod0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/mod0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/mod0",
+        "Sample":  "zero",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/mod2",
+        "Sample":  "+2.5",
+        "Result":  "number:0.5"
+    },
+    {
+        "Operation":  "number/mod2",
+        "Sample":  "-2.5",
+        "Result":  "number:-0.5"
+    },
+    {
+        "Operation":  "number/mod2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/mod2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/mod2",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/multiply2",
+        "Sample":  "+2.5",
+        "Result":  "number:5"
+    },
+    {
+        "Operation":  "number/multiply2",
+        "Sample":  "-2.5",
+        "Result":  "number:-5"
+    },
+    {
+        "Operation":  "number/multiply2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/multiply2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/multiply2",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/odd",
+        "Sample":  "+2.5",
+        "Result":  "logical:false"
+    },
+    {
+        "Operation":  "number/odd",
+        "Sample":  "-2.5",
+        "Result":  "logical:true"
+    },
+    {
+        "Operation":  "number/odd",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/odd",
+        "Sample":  "null",
+        "Result":  "Expression.Error: We cannot convert the value null to type Number."
+    },
+    {
+        "Operation":  "number/odd",
+        "Sample":  "zero",
+        "Result":  "logical:false"
+    },
+    {
+        "Operation":  "number/percent10",
+        "Sample":  "+2.5",
+        "Result":  "number:0.25"
+    },
+    {
+        "Operation":  "number/percent10",
+        "Sample":  "-2.5",
+        "Result":  "number:-0.25"
+    },
+    {
+        "Operation":  "number/percent10",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/percent10",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/percent10",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/percentOf0",
+        "Sample":  "+2.5",
+        "Result":  "number:∞"
+    },
+    {
+        "Operation":  "number/percentOf0",
+        "Sample":  "-2.5",
+        "Result":  "number:-∞"
+    },
+    {
+        "Operation":  "number/percentOf0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/percentOf0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/percentOf0",
+        "Sample":  "zero",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/power3",
+        "Sample":  "+2.5",
+        "Result":  "number:15.625"
+    },
+    {
+        "Operation":  "number/power3",
+        "Sample":  "-2.5",
+        "Result":  "number:-15.625"
+    },
+    {
+        "Operation":  "number/power3",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/power3",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/power3",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/round0",
+        "Sample":  "+2.5",
+        "Result":  "number:2.0"
+    },
+    {
+        "Operation":  "number/round0",
+        "Sample":  "-2.5",
+        "Result":  "number:-2.0"
+    },
+    {
+        "Operation":  "number/round0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/round0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/round0",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/sign",
+        "Sample":  "+2.5",
+        "Result":  "number:1"
+    },
+    {
+        "Operation":  "number/sign",
+        "Sample":  "-2.5",
+        "Result":  "number:-1"
+    },
+    {
+        "Operation":  "number/sign",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/sign",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/sign",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/sin",
+        "Sample":  "+2.5",
+        "Result":  "number:0.59847214410395644"
+    },
+    {
+        "Operation":  "number/sin",
+        "Sample":  "-2.5",
+        "Result":  "number:-0.59847214410395644"
+    },
+    {
+        "Operation":  "number/sin",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/sin",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/sin",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/sqrt",
+        "Sample":  "+2.5",
+        "Result":  "number:1.5811388300841898"
+    },
+    {
+        "Operation":  "number/sqrt",
+        "Sample":  "-2.5",
+        "Result":  "number:NaN"
+    },
+    {
+        "Operation":  "number/sqrt",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/sqrt",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/sqrt",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/subtract2",
+        "Sample":  "+2.5",
+        "Result":  "number:0.5"
+    },
+    {
+        "Operation":  "number/subtract2",
+        "Sample":  "-2.5",
+        "Result":  "number:-4.5"
+    },
+    {
+        "Operation":  "number/subtract2",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/subtract2",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/subtract2",
+        "Sample":  "zero",
+        "Result":  "number:-2"
+    },
+    {
+        "Operation":  "number/tan",
+        "Sample":  "+2.5",
+        "Result":  "number:-0.74702229723866032"
+    },
+    {
+        "Operation":  "number/tan",
+        "Sample":  "-2.5",
+        "Result":  "number:0.74702229723866032"
+    },
+    {
+        "Operation":  "number/tan",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/tan",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/tan",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "number/up0",
+        "Sample":  "+2.5",
+        "Result":  "number:3"
+    },
+    {
+        "Operation":  "number/up0",
+        "Sample":  "-2.5",
+        "Result":  "number:-2"
+    },
+    {
+        "Operation":  "number/up0",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "number/up0",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "number/up0",
+        "Sample":  "zero",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "table/addMerged",
+        "Sample":  "empty",
+        "Result":  "table({text:\"A\", text:\"B\", text:\"Merged\"}) {}"
+    },
+    {
+        "Operation":  "table/addMerged",
+        "Sample":  "source",
+        "Result":  "table({text:\"A\", text:\"B\", text:\"Merged\"}) {{text:\"a,b\", text:\"x\", text:\"a,b,x\"}, {null, text:\"y\", text:\"y\"}, {text:\"\", null, text:\"\"}, Expression.Error: upstream}"
+    },
+    {
+        "Operation":  "table/allRows",
+        "Sample":  "empty",
+        "Result":  "table({text:\"B\", text:\"Rows\"}) {}"
+    },
+    {
+        "Operation":  "table/allRows",
+        "Sample":  "source",
+        "Result":  "table({text:\"B\", text:\"Rows\"}) {{text:\"x\", table({text:\"A\", text:\"B\"}) {{text:\"a,b\", text:\"x\"}}}, {text:\"y\", table({text:\"A\", text:\"B\"}) {{null, text:\"y\"}}}, {null, table({text:\"A\", text:\"B\"}) {{text:\"\", null}}}, {text:\"z\", table({text:\"A\", text:\"B\"}) {Expression.Error: upstream}}}"
+    },
+    {
+        "Operation":  "table/expandedGroup",
+        "Sample":  "empty",
+        "Result":  "table({text:\"B\", text:\"A\"}) {}"
+    },
+    {
+        "Operation":  "table/expandedGroup",
+        "Sample":  "source",
+        "Result":  "table({text:\"B\", text:\"A\"}) {{text:\"x\", text:\"a,b\"}, {text:\"y\", null}, {null, text:\"\"}, Expression.Error: upstream}"
+    },
+    {
+        "Operation":  "table/index",
+        "Sample":  "empty",
+        "Result":  "table({text:\"A\", text:\"B\", text:\"Index\"}) {}"
+    },
+    {
+        "Operation":  "table/index",
+        "Sample":  "source",
+        "Result":  "table({text:\"A\", text:\"B\", text:\"Index\"}) {{text:\"a,b\", text:\"x\", number:5}, {null, text:\"y\", number:3}, {text:\"\", null, number:1}, Expression.Error: upstream}"
+    },
+    {
+        "Operation":  "table/list",
+        "Sample":  "empty",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "table/list",
+        "Sample":  "source",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "table/mergeComma",
+        "Sample":  "empty",
+        "Result":  "table({text:\"Merged\"}) {}"
+    },
+    {
+        "Operation":  "table/mergeComma",
+        "Sample":  "source",
+        "Result":  "table({text:\"Merged\"}) {{text:\"a,b,x\"}, {text:\",y\"}, {text:\",\"}, Expression.Error: upstream}"
+    },
+    {
+        "Operation":  "table/rows",
+        "Sample":  "empty",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "table/rows",
+        "Sample":  "source",
+        "Result":  "number:4"
+    },
+    {
+        "Operation":  "table/splitColumns",
+        "Sample":  "empty",
+        "Result":  "table({text:\"A.1\", text:\"A.2\", text:\"B\"}) {}"
+    },
+    {
+        "Operation":  "table/splitColumns",
+        "Sample":  "source",
+        "Result":  "table({text:\"A.1\", text:\"A.2\", text:\"B\"}) {{text:\"a\", text:\"b\", text:\"x\"}, {null, null, text:\"y\"}, {text:\"\", null, null}, Expression.Error: upstream}"
+    },
+    {
+        "Operation":  "table/splitRows",
+        "Sample":  "empty",
+        "Result":  "table({text:\"A\", text:\"B\"}) {}"
+    },
+    {
+        "Operation":  "table/splitRows",
+        "Sample":  "source",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "table/transpose",
+        "Sample":  "empty",
+        "Result":  "table({}) {}"
+    },
+    {
+        "Operation":  "table/transpose",
+        "Sample":  "source",
+        "Result":  "table({text:\"Column1\", text:\"Column2\", text:\"Column3\", text:\"Column4\"}) {Expression.Error: upstream, {text:\"x\", text:\"y\", null, text:\"z\"}}"
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "empty",
+        "Result":  "DataFormat.Error: We reached the end of the buffer."
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "JSON",
+        "Result":  "record({text:\"a\"}) {number:1}"
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "quoted",
+        "Result":  "DataFormat.Error: We found extra characters at the end of the JSON input."
+    },
+    {
+        "Operation":  "text/json",
+        "Sample":  "XML",
+        "Result":  "DataFormat.Error: We found an unexpected character in the JSON input."
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "JSON",
+        "Result":  "{text:\"{a:1}\"}"
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "quoted",
+        "Result":  "{text:\"x,y\", text:\"z,w\"}"
+    },
+    {
+        "Operation":  "text/left",
+        "Sample":  "XML",
+        "Result":  "{text:\"\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003e\"}"
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "empty",
+        "Result":  "text:\"pre\""
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "JSON",
+        "Result":  "text:\"pre{\\\"a\\\":1}\""
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "quoted",
+        "Result":  "text:\"pre\\\"x,y\\\",z,w\""
+    },
+    {
+        "Operation":  "text/prefix",
+        "Sample":  "XML",
+        "Result":  "text:\"pre\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003e\""
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "JSON",
+        "Result":  "{text:\"{a:1}\"}"
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "quoted",
+        "Result":  "{text:\"x,y,z\", text:\"w\"}"
+    },
+    {
+        "Operation":  "text/right",
+        "Sample":  "XML",
+        "Result":  "{text:\"\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003e\"}"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "JSON",
+        "Result":  "{text:\"{a:1}\"}"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "quoted",
+        "Result":  "{text:\"x,y\", text:\"z\", text:\"w\"}"
+    },
+    {
+        "Operation":  "text/splitCSV",
+        "Sample":  "XML",
+        "Result":  "{text:\"\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003e\"}"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "empty",
+        "Result":  "{text:\"\"}"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "JSON",
+        "Result":  "{text:\"{\\\"a\\\":1}\"}"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "null",
+        "Result":  "{}"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "quoted",
+        "Result":  "{text:\"\\\"x\", text:\"y\\\"\", text:\"z\", text:\"w\"}"
+    },
+    {
+        "Operation":  "text/splitNone",
+        "Sample":  "XML",
+        "Result":  "{text:\"\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003e\"}"
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "empty",
+        "Result":  "text:\"end\""
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "JSON",
+        "Result":  "text:\"{\\\"a\\\":1}end\""
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "quoted",
+        "Result":  "text:\"\\\"x,y\\\",z,wend\""
+    },
+    {
+        "Operation":  "text/suffix",
+        "Sample":  "XML",
+        "Result":  "text:\"\u003cr\u003e\u003ca\u003e1\u003c\\/a\u003e\u003ca\u003e2\u003c\\/a\u003e\u003c\\/r\u003eend\""
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "empty",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Root element is missing.)"
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "JSON",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Data at the root level is invalid. Line 1, position 1.)"
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "null",
+        "Result":  "Expression.Error: The parameter is expected to be of type Text.Type or Binary.Type."
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "quoted",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Data at the root level is invalid. Line 1, position 1.)"
+    },
+    {
+        "Operation":  "text/xmlDocument",
+        "Sample":  "XML",
+        "Result":  "table({text:\"Name\", text:\"Namespace\", text:\"Value\", text:\"Attributes\"}) {{text:\"r\", text:\"\", table({text:\"Name\", text:\"Namespace\", text:\"Value\", text:\"Attributes\"}) {{text:\"a\", text:\"\", text:\"1\", table({text:\"Name\", text:\"Namespace\", text:\"Value\"}) {}}, {text:\"a\", text:\"\", text:\"2\", table({text:\"Name\", text:\"Namespace\", text:\"Value\"}) {}}}, table({text:\"Name\", text:\"Namespace\", text:\"Value\"}) {}}}"
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "empty",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Root element is missing.)"
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "JSON",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Data at the root level is invalid. Line 1, position 1.)"
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "null",
+        "Result":  "Expression.Error: The parameter is expected to be of type Text.Type or Binary.Type."
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "quoted",
+        "Result":  "DataFormat.Error: Xml processing failed. Either the input is invalid or it isn\u0027t supported. (Internal error: Data at the root level is invalid. Line 1, position 1.)"
+    },
+    {
+        "Operation":  "text/xmlTables",
+        "Sample":  "XML",
+        "Result":  "table({text:\"Name\", text:\"Table\"}) {{text:\"a\", table({text:\"Element:Text\"}) {{text:\"1\"}, {text:\"2\"}}}}"
+    },
+    {
+        "Operation":  "time/hour",
+        "Sample":  "datetime",
+        "Result":  "number:0"
+    },
+    {
+        "Operation":  "time/hour",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/hour",
+        "Sample":  "fraction",
+        "Result":  "number:23"
+    },
+    {
+        "Operation":  "time/hour",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "time/minute",
+        "Sample":  "datetime",
+        "Result":  "number:30"
+    },
+    {
+        "Operation":  "time/minute",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/minute",
+        "Sample":  "fraction",
+        "Result":  "number:59"
+    },
+    {
+        "Operation":  "time/minute",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "time/second",
+        "Sample":  "datetime",
+        "Result":  "number:1.5"
+    },
+    {
+        "Operation":  "time/second",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/second",
+        "Sample":  "fraction",
+        "Result":  "number:58.125"
+    },
+    {
+        "Operation":  "time/second",
+        "Sample":  "null",
+        "Result":  "null"
+    },
+    {
+        "Operation":  "time/timeOnly",
+        "Sample":  "datetime",
+        "Result":  "time:12:30 AM"
+    },
+    {
+        "Operation":  "time/timeOnly",
+        "Sample":  "error",
+        "Result":  "Expression.Error: upstream"
+    },
+    {
+        "Operation":  "time/timeOnly",
+        "Sample":  "fraction",
+        "Result":  "time:11:59 PM"
+    },
+    {
+        "Operation":  "time/timeOnly",
+        "Sample":  "null",
+        "Result":  "null"
+    }
+]
