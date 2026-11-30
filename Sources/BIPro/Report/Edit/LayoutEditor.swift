@@ -53,6 +53,8 @@ struct PageEdit: Equatable {
     var wallpaper: PageBackgroundEdit? = nil
     /// Sửa `visual.syncGroup` cho slicer trên trang (visualID → VisualSyncGroup? — nil = xoá syncGroup, Phase L Đợt 3).
     var syncGroups: [String: VisualSyncGroup?] = [:]
+    /// Sửa bố cục di động độc lập với toạ độ Desktop (`objects.mobileState`, Phase L Đợt 5).
+    var mobileLayout: MobileLayoutState? = nil
 }
 
 struct CustomThemeEdit: Equatable {
@@ -373,6 +375,14 @@ final class LayoutEditor {
                 }
                 page.objects = ObjectProperties(.object(dict))
             }
+            if let mobile = edit.mobileLayout {
+                if mobile.isEmpty {
+                    page.annotations.removeValue(forKey: MobileLayoutState.annotationName)
+                } else if let encoded = try? JSONEncoder().encode(mobile),
+                          let raw = String(data: encoded, encoding: .utf8) {
+                    page.annotations[MobileLayoutState.annotationName] = raw
+                }
+            }
         }
         return page
     }
@@ -437,6 +447,16 @@ final class LayoutEditor {
         }
         var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
         edit.wallpaper = wallpaper
+        edited[pageID] = edit
+    }
+
+    /// Đặt bố cục di động (`objects.mobileState`, Phase L Đợt 5, độc lập với toạ độ Desktop, có hoàn tác ⌘Z).
+    func setMobileLayout(_ mobile: MobileLayoutState, on pageID: String) {
+        guard !isLegacy, let base = page(pageID) else { return }
+        if edited[pageID]?.mobileLayout == mobile { return }
+        pushUndoStep(for: pageID)
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.mobileLayout = mobile
         edited[pageID] = edit
     }
 
@@ -1984,6 +2004,9 @@ final class LayoutEditor {
                     imageScaling: wp.imageScaling,
                     in: data
                 )
+            }
+            if let mobile = edit.mobileLayout {
+                data = try PBIRPagePatch.setPageMobileState(mobile.isEmpty ? nil : mobile, in: data)
             }
             return data
         }

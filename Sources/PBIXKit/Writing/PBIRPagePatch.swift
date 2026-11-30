@@ -220,6 +220,54 @@ public enum PBIRPagePatch {
         return encoded
     }
 
+    /// Đọc `MobileLayoutState` từ `ReportPage` (ưu tiên `page.annotations["BIPro_MobileState"]` chuẩn `page_2.1.0`, tương thích ngược `page.objects.mobileState`).
+    public static func readPageMobileState(from page: ReportPage) -> MobileLayoutState? {
+        if let raw = page.annotations[MobileLayoutState.annotationName],
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(MobileLayoutState.self, from: data) {
+            return decoded
+        }
+        return readPageMobileState(from: page.objects)
+    }
+
+    /// Đọc `MobileLayoutState` từ `page.objects` (tương thích ngược tệp cũ).
+    public static func readPageMobileState(from objects: ObjectProperties) -> MobileLayoutState? {
+        guard case .array(let entries)? = objects.json[MobileLayoutState.pbirObjectKey],
+              let raw = entries.first?["properties"]?["state"]?["expr"]?["Literal"]?["Value"]?.string else {
+            return nil
+        }
+        var s = raw
+        if s.hasPrefix("'"), s.hasSuffix("'"), s.count >= 2 {
+            s = String(s.dropFirst().dropLast()).replacingOccurrences(of: "''", with: "'")
+        }
+        guard let data = s.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(MobileLayoutState.self, from: data)
+    }
+
+    /// Ghi hoặc xoá `BIPro_MobileState` trong `page.annotations` chuẩn `page_2.1.0` mà không động tới `page.objects` hay toạ độ Desktop của bất kỳ visual nào (Phase L5-06).
+    public static func setPageMobileState(_ state: MobileLayoutState?, in pageJSON: Data) throws -> Data {
+        var root = try parseObject(pageJSON)
+        // Dọn khoá cũ trong objects nếu tồn tại để bảo đảm tương thích tuyệt đối Desktop 2.160.
+        if var objects = root["objects"] as? [String: Any], objects.removeValue(forKey: MobileLayoutState.pbirObjectKey) != nil {
+            if objects.isEmpty { root.removeValue(forKey: "objects") } else { root["objects"] = objects }
+        }
+        var annotations = (root["annotations"] as? [[String: Any]]) ?? []
+        annotations.removeAll { ($0["name"] as? String) == MobileLayoutState.annotationName }
+        if let state, !state.isEmpty {
+            let data = try JSONEncoder().encode(state)
+            let json = String(data: data, encoding: .utf8) ?? "{}"
+            annotations.append(["name": MobileLayoutState.annotationName, "value": json])
+        }
+        if annotations.isEmpty {
+            root.removeValue(forKey: "annotations")
+        } else {
+            root["annotations"] = annotations
+        }
+        let encoded = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        try verify(encoded, equals: root, what: "page.json mobileState")
+        return encoded
+    }
+
     /// A copy of `source` (a `page.json`) for a new page: `name` and `displayName` replaced, `pageBinding` dropped (a
     /// copy is not a second drillthrough page), and the visual ids in `visualInteractions` mapped to the copies' ids.
     public static func duplicatedPageJSON(_ source: Data, newName: String, displayName: String, visualIDMap: [String: String]) throws -> Data {

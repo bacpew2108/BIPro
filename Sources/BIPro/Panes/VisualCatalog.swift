@@ -74,6 +74,10 @@ enum VisualCatalog {
         let t = visual.type
         var wells: [Well]
         switch t {
+        case "decompositionTreeVisual", "keyInfluencers":
+            wells = [Well(role: "Analyze", label: biN("Phân tích", "Analyze")), Well(role: "ExplainBy", label: biN("Giải thích theo", "Explain by"))]
+        case "narrative":
+            wells = []
         case _ where t.contains("Combo"):
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y (cột)"),
                      Well(role: "Y2", label: "Trục Y (đường)"), Well(role: "Series", label: "Chú giải cột")]

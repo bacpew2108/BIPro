@@ -32,6 +32,42 @@ public struct PageVisualInteraction: Sendable, Equatable, Hashable {
     }
 }
 
+/// Vị trí một visual trong lưới Mobile Layout (12 cột, khung `320×568` — Phase L5-06).
+public struct MobileVisualPlacement: Sendable, Equatable, Hashable, Codable, Identifiable {
+    public var id: String { visualID }
+    public var visualID: String
+    public var row: Int
+    public var col: Int
+    public var rowSpan: Int
+    public var colSpan: Int
+    public var zOrder: Int
+
+    public init(visualID: String, row: Int, col: Int, rowSpan: Int = 6, colSpan: Int = 12, zOrder: Int = 0) {
+        self.visualID = visualID
+        self.row = max(0, row)
+        self.col = max(0, min(11, col))
+        self.rowSpan = max(1, rowSpan)
+        self.colSpan = max(1, min(12, colSpan))
+        self.zOrder = zOrder
+    }
+}
+
+/// Trạng thái bố cục di động của một trang báo cáo (`page.annotations` với tên `BIPro_MobileState`, chuẩn `page_2.1.0`, độc lập hoàn toàn với toạ độ Desktop — Phase L5-06).
+public struct MobileLayoutState: Sendable, Equatable, Hashable, Codable {
+    public static let pbirObjectKey = "mobileState"
+    public static let annotationName = "BIPro_MobileState"
+
+    public var gridColumns: Int
+    public var placements: [MobileVisualPlacement]
+
+    public init(gridColumns: Int = 12, placements: [MobileVisualPlacement] = []) {
+        self.gridColumns = max(1, gridColumns)
+        self.placements = placements
+    }
+
+    public var isEmpty: Bool { placements.isEmpty }
+}
+
 /// Nhóm đồng bộ slicer (`visual.syncGroup` theo schema PBIR `visualConfiguration_2.10.0` — Phase L Đợt 3).
 public struct VisualSyncGroup: Sendable, Equatable, Hashable, Codable {
     public var groupName: String
@@ -58,13 +94,15 @@ public struct ReportPage: Sendable, Identifiable, Hashable {
     public var groups: [ReportVisual]
     /// Tương tác chéo tuỳ chỉnh giữa các visual trên trang (`page.json` `visualInteractions`, VM-V11B).
     public var visualInteractions: [PageVisualInteraction]
+    /// Chú thích mở rộng chuẩn `page_2.1.0` (`annotations: [{name, value}]`), dùng cho `BIPro_MobileState`.
+    public var annotations: [String: String]
 
     public init(id: String, displayName: String, width: Double, height: Double, isHidden: Bool = false,
                 objects: ObjectProperties = ObjectProperties(nil), visuals: [ReportVisual] = [], groups: [ReportVisual] = [],
-                visualInteractions: [PageVisualInteraction] = []) {
+                visualInteractions: [PageVisualInteraction] = [], annotations: [String: String] = [:]) {
         self.id = id; self.displayName = displayName; self.width = width; self.height = height
         self.isHidden = isHidden; self.objects = objects; self.visuals = visuals; self.groups = groups
-        self.visualInteractions = visualInteractions
+        self.visualInteractions = visualInteractions; self.annotations = annotations
     }
 }
 
@@ -258,13 +296,19 @@ extension PBIXFile {
                       let rawType = row["type"]?.string, let kind = PBIRInteractionType(rawValue: rawType) else { return nil }
                 return PageVisualInteraction(source: src, target: tgt, type: kind)
             }
+            var pageAnnotations: [String: String] = [:]
+            for item in page["annotations"]?.array ?? [] {
+                if let k = item["name"]?.string, let v = item["value"]?.string {
+                    pageAnnotations[k] = v
+                }
+            }
             pages.append(ReportPage(
                 id: name, displayName: page["displayName"]?.string ?? name,
                 width: page["width"]?.number ?? 1280, height: page["height"]?.number ?? 720,
                 isHidden: page["visibility"]?.string == "HiddenInViewMode",
                 objects: ObjectProperties(page["objects"]),
                 visuals: visuals.sorted { $0.z < $1.z }, groups: groups.sorted { $0.z < $1.z },
-                visualInteractions: interactions))
+                visualInteractions: interactions, annotations: pageAnnotations))
         }
 
         let themes = report["themeCollection"]

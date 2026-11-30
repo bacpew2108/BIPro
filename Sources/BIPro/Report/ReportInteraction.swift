@@ -741,7 +741,7 @@ final class ReportInteraction {
             guard let metadata = workspace.metadata else {
                 throw DAXError(.runtime, workspace.modelError ?? biN("File không có mô hình dữ liệu", "The file has no data model"))
             }
-            return (VisualQuerySpecReader(metadata: metadata), VisualDataLoader(engine: try workspace.daxEngine()))
+            return (VisualQuerySpecReader(metadata: metadata), VisualDataLoader(engine: try workspace.daxEngine(), metadata: metadata))
         }
         servicesTask = task
         let result = try await task.value

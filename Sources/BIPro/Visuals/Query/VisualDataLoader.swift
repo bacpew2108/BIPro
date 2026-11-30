@@ -5,6 +5,7 @@
 // - Huỷ: gọi trong một Task; khi trạng thái lọc đổi, phần ghép (gói G) huỷ Task cũ. Engine kiểm Task.isCancelled.
 import DAXEngine
 import Foundation
+import PBIXKit
 
 actor VisualDataLoader {
     struct Loaded: Sendable {
@@ -15,6 +16,7 @@ actor VisualDataLoader {
     }
 
     private let engine: DAXEngine
+    private let metadata: ModelMetadata?
     private let maxConcurrent: Int
     private var running = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -22,14 +24,16 @@ actor VisualDataLoader {
     private var cacheOrder: [String] = []
     private let cacheLimit: Int
 
-    init(engine: DAXEngine, maxConcurrent: Int = ProcessInfo.processInfo.activeProcessorCount, cacheLimit: Int = 512) {
+    init(engine: DAXEngine, metadata: ModelMetadata? = nil, maxConcurrent: Int = ProcessInfo.processInfo.activeProcessorCount, cacheLimit: Int = 512) {
         self.engine = engine
+        self.metadata = metadata
         self.maxConcurrent = max(1, maxConcurrent)
         self.cacheLimit = cacheLimit
     }
 
     /// Chạy truy vấn của `spec` và trả DataView. Ném `DAXError` (kể cả `.cancelled`).
-    func load(_ spec: VisualQuerySpec) async throws -> Loaded {
+    func load(_ rawSpec: VisualQuerySpec) async throws -> Loaded {
+        let spec = await FieldsParameterResolver.resolve(spec: rawSpec, metadata: metadata, engine: engine)
         // Bản đồ hình có ô Series (Legend): Desktop vẽ chú giải các giá trị của nó dưới bản đồ, có hay chưa có cột vị trí
         // (VM-D15 mục 3, VM-D16 mục 2); chú giải bỏ giá trị mà measure Value để trống (bắt đầu từ 2013, không phải 2011 của bảng ngày).
         guard case .shapeMap = spec.shape, let legendField = spec.secondary.first else { return try await loadPlain(spec) }

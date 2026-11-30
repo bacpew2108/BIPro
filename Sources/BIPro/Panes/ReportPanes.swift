@@ -291,10 +291,10 @@ struct VisualizationsPane: View {
         VisualGallerySlot(id: "rScript", type: nil, title: Bilingual(vi: "Visual kịch bản R", en: "R script visual"), symbol: "r.square"),
         VisualGallerySlot(id: "pythonScript", type: nil, title: Bilingual(vi: "Visual kịch bản Python", en: "Python script visual"), symbol: "p.square"),
         // Hàng 6
-        VisualGallerySlot(id: "keyInfluencers", type: nil, title: Bilingual(vi: "Nhân tố chính", en: "Key influencers"), symbol: "sparkles"),
-        VisualGallerySlot(id: "decompositionTree", type: nil, title: Bilingual(vi: "Cây phân rã", en: "Decomposition tree"), symbol: "point.3.connected.trianglepath.dotted"),
+        VisualGallerySlot(id: "keyInfluencers", type: "keyInfluencers", title: Bilingual(vi: "Nhân tố chính", en: "Key influencers"), symbol: "sparkles"),
+        VisualGallerySlot(id: "decompositionTree", type: "decompositionTreeVisual", title: Bilingual(vi: "Cây phân rã", en: "Decomposition tree"), symbol: "point.3.connected.trianglepath.dotted"),
         VisualGallerySlot(id: "qa", type: nil, title: Bilingual(vi: "Hỏi đáp Q&A", en: "Q&A"), symbol: "bubble.left.and.text.bubble.right"),
-        VisualGallerySlot(id: "smartNarrative", type: nil, title: Bilingual(vi: "Tường thuật thông minh", en: "Smart narrative"), symbol: "text.alignleft"),
+        VisualGallerySlot(id: "smartNarrative", type: "narrative", title: Bilingual(vi: "Tường thuật thông minh", en: "Smart narrative"), symbol: "text.alignleft"),
         VisualGallerySlot(id: "paginatedReport", type: nil, title: Bilingual(vi: "Báo cáo phân trang", en: "Paginated report"), symbol: "doc.plaintext"),
         VisualGallerySlot(id: "powerApps", type: nil, title: Bilingual(vi: "Power Apps", en: "Power Apps for Power BI"), symbol: "app.badge"),
         // Hàng 7

@@ -79,6 +79,8 @@ enum WellRules {
         "map": ["Category": ([.column], true), "Series": ([.column], true), "Size": ([.measure], true), "Tooltips": ([.measure], false)],
         "filledMap": ["Category": ([.column], true), "Series": ([.column], true), "Y": ([.measure], true), "Tooltips": ([.measure], false)],
         "treemap": ["Group": ([.column], false), "Tooltips": ([.measure], false), "Values": ([.measure], true)],
+        "decompositionTreeVisual": ["Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false)],
+        "keyInfluencers": ["Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false)],
     ]
 
     /// Các ô của visual, theo thứ tự hiện trong Build pane, mỗi ô kèm luật.

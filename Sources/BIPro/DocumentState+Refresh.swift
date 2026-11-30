@@ -12,12 +12,12 @@ extension DocumentState {
     }
 
     /// Kích hoạt làm mới toàn bộ bảng từ Ribbon hoặc phím tắt ⇧⌘R (mở `RefreshProgressSheet`).
-    func startRefreshAll() {
+    func startRefreshAll(scope: RefreshScope = .schemaAndData) {
         guard refreshBlocker == nil else { return }
         let progress = RefreshProgressState()
         refreshProgress = progress
         Task { @MainActor in
-            _ = await performRefreshAll(progress: progress)
+            _ = await performRefreshAll(scope: scope, progress: progress)
         }
     }
 
@@ -30,15 +30,16 @@ extension DocumentState {
         }
     }
 
-    /// Thực thi làm mới tất cả bảng (dùng cho cả UI lẫn test tự động).
+    /// Thực thi làm mới tất cả bảng theo `scope` (dùng cho cả UI lẫn test tự động).
     @discardableResult
-    func performRefreshAll(progress: RefreshProgressState? = nil) async -> RefreshSummary {
+    func performRefreshAll(scope: RefreshScope = .schemaAndData, progress: RefreshProgressState? = nil) async -> RefreshSummary {
         guard let metadata = workspace.metadata else {
             return RefreshSummary(applyError: bi("File không có mô hình dữ liệu.", "File has no data model."))
         }
         let ws = self.workspace
         let (refreshed, initialSummary) = await RefreshCoordinator.evaluateAll(
             metadata: metadata,
+            scope: scope,
             existingTable: { name in
                 (try? ws.table(name)).flatMap { TableDataEncoding.tableData(from: $0) }
             },

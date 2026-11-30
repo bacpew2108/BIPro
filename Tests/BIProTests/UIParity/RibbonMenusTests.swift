@@ -46,11 +46,9 @@ struct RibbonMenusTests {
         #expect(RibbonMenus.pageViewEntries.map(\.title.en) == ["Fit to page", "Fit to width", "Actual size"])
         #expect(RibbonMenus.pageViewEntries.allSatisfy { $0.enabled })
 
-        // Refresh ▾
+        // Refresh ▾ (Phase L Đợt 4: cả 3 chế độ Schema and data / Schema / Data đều bật)
         #expect(RibbonMenus.refreshEntries.map(\.title.en) == ["Schema and data", "Schema", "Data"])
-        #expect(RibbonMenus.refreshEntries[0].enabled == true)
-        #expect(RibbonMenus.refreshEntries[1].enabled == false)
-        #expect(RibbonMenus.refreshEntries[2].enabled == false)
+        #expect(RibbonMenus.refreshEntries.allSatisfy { $0.enabled })
     }
 
     @Test func themesMenuHasBannerThisReportPowerBINineTilesAndGallery() {

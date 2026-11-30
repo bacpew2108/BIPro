@@ -57,6 +57,18 @@ public enum TMDLWriter {
         if table.isHidden { out += "\tisHidden\n" }
         if let tag = table.lineageTag { out += "\tlineageTag: \(tag)\n" }
 
+        if let calcGroup = model.calculationGroupDefinitions.first(where: { $0.tableName.caseInsensitiveCompare(table.name) == .orderedSame }) {
+            out += "\n\tcalculationGroup\n"
+            out += "\t\tprecedence: \(calcGroup.precedence)\n"
+            for item in calcGroup.items.sorted(by: { $0.ordinal < $1.ordinal }) {
+                out += "\n" + expressionHeader("calculationItem", item.name, item.expression, depth: 2)
+                out += "\t\t\tordinal: \(item.ordinal)\n"
+                if let fmt = item.formatStringExpression, !fmt.isEmpty {
+                    out += "\t\t\tformatStringDefinition = \(fmt)\n"
+                }
+            }
+        }
+
         for m in model.measures where m.tableName == table.name {
             out += "\n" + docComment(m.description, depth: 1) + expressionHeader("measure", m.name, m.expression, depth: 1)
             if let f = m.formatString { out += "\t\tformatString: \(f)\n" }

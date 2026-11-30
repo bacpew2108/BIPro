@@ -247,6 +247,8 @@ struct AnalyticsFormat: Hashable, Sendable {
     var forecastParameters: [String: Double] = [:]
     var constantLines: [ConstantReferenceLine] = []
     var dynamicLines: [DynamicReferenceLine] = []
+    /// Cấu hình Find Anomalies (`objects.anomalies`, Phase L5-07).
+    var anomalies: AnomalyDetectionConfig = AnomalyDetectionConfig()
 }
 
 struct ShapeMapFormat: Hashable, Sendable {
@@ -273,6 +275,8 @@ struct VisualFormat: Hashable, Sendable {
     var gradients: [GradientRule] = []
     var conditionalRules: [ConditionalColorRule] = []
     var dataBars: [DataBarRule] = []
+    var sparklines: [SparklineSpec] = []
+    var visualCalculations: [VisualCalculationSpec] = []
 
     init() {}
 
@@ -314,7 +318,8 @@ struct VisualFormat: Hashable, Sendable {
                                     forecastDisplayName: o.string("forecast", "displayName"),
                                     forecastParameters: Self.forecastParameters(o),
                                     constantLines: Self.constantLines(o),
-                                    dynamicLines: Self.dynamicLines(o))
+                                    dynamicLines: Self.dynamicLines(o),
+                                    anomalies: AnomalyDetectionConfig.load(from: o))
         shapeMap = ShapeMapFormat(
             mapResource: o.raw("shape", "map")?["geoJson"]?["name"]?["expr"].flatMap { ReportLiteral(expression: $0)?.string },
             projection: o.string("shape", "projectionEnum"), defaultColor: o.color("defaultColors", "defaultColor"),
@@ -325,6 +330,8 @@ struct VisualFormat: Hashable, Sendable {
         gradients = parsedCond.gradients
         conditionalRules = parsedCond.rules
         dataBars = Self.dataBarRules(o)
+        sparklines = SparklineSpec.loadAll(from: o)
+        visualCalculations = VisualCalculationSpec.loadAll(from: o)
     }
 
     // MARK: - Đọc chi tiết

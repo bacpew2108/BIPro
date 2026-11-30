@@ -29,6 +29,7 @@ enum VisualTypes {
         ("tableEx", .matrix), ("pivotTable", .matrix),
         ("shapeMap", .map), ("map", .map), ("filledMap", .map),
         ("textbox", .text), ("shape", .text), ("actionButton", .text), ("pageNavigator", .text), ("bookmarkNavigator", .text), ("image", .text),
+        ("decompositionTreeVisual", .xy), ("keyInfluencers", .xy), ("narrative", .text),
     ]
 
     /// Loại thêm được và đổi tới được (quan sát qua Nhom6, VM-D3/D15 và VM-V11A).

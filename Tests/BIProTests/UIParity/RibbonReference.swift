@@ -130,7 +130,7 @@ enum RibbonReference {
                 RefItem("moreVisuals", en: "More visuals", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Calculations", items: [
-                RefItem("newVisualCalculation", en: "New visual calculation", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("newVisualCalculation", en: "New visual calculation", kind: .large, avail: .contextual),
                 RefItem("newMeasure", en: "New measure", kind: .large, avail: .contextual),
                 RefItem("quickMeasure", en: "Quick measure", kind: .large, avail: .contextual),
             ]),
@@ -151,9 +151,9 @@ enum RibbonReference {
                 RefItem("moreVisuals", en: "More visuals", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "AI visuals", items: [
-                RefItem("keyInfluencers", en: "Key influencers", kind: .large, avail: .pending),
-                RefItem("decompositionTree", en: "Decomposition tree", kind: .large, avail: .pending),
-                RefItem("narrative", en: "Narrative", kind: .large, avail: .pending),
+                RefItem("keyInfluencers", en: "Key influencers", kind: .large, avail: .contextual),
+                RefItem("decompositionTree", en: "Decomposition tree", kind: .large, avail: .contextual),
+                RefItem("narrative", en: "Narrative", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Elements", items: [
                 RefItem("textBox", en: "Text box", kind: .large, avail: .contextual),
@@ -162,7 +162,7 @@ enum RibbonReference {
                 RefItem("image", en: "Image", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Sparklines", items: [
-                RefItem("addSparkline", en: "Add a sparkline", kind: .large, avail: .pending),
+                RefItem("addSparkline", en: "Add a sparkline", kind: .large, avail: .contextual),
             ]),
         ]
     )
@@ -177,7 +177,7 @@ enum RibbonReference {
                 RefItem("manageRelationships", en: "Manage relationships", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Calculations", items: [
-                RefItem("newVisualCalculation", en: "New visual calculation", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("newVisualCalculation", en: "New visual calculation", kind: .large, avail: .contextual),
                 RefItem("newMeasure", en: "New measure", kind: .large, avail: .contextual),
                 RefItem("quickMeasure", en: "Quick measure", kind: .large, avail: .contextual),
                 RefItem("newColumn", en: "New column", kind: .large, avail: .contextual),
@@ -187,7 +187,7 @@ enum RibbonReference {
                 RefItem("markAsDateTable", en: "Mark as date table", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Parameters", items: [
-                RefItem("newParameter", en: "New parameter", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("newParameter", en: "New parameter", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Security", items: [
                 RefItem("manageRoles", en: "Manage roles", kind: .large, avail: .contextual),
@@ -229,7 +229,7 @@ enum RibbonReference {
                 RefItem("pageView", en: "Page view", kind: .large, hasMenu: true, avail: .always),
             ]),
             RefGroup(en: "Mobile", items: [
-                RefItem("mobileLayout", en: "Mobile layout", kind: .large, avail: .unsupported),
+                RefItem("mobileLayout", en: "Mobile layout", kind: .toggle, avail: .contextual),
             ]),
             RefGroup(en: "Page options", items: [
                 RefItem("gridlines", en: "Gridlines", kind: .checkbox, avail: .always),
@@ -340,10 +340,10 @@ enum RibbonReference {
                 RefItem("drillThrough", en: "Drill through", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Data groups", items: [
-                RefItem("groups", en: "Groups", kind: .large, hasMenu: true, avail: .pending, observed: false),
+                RefItem("groups", en: "Groups", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "AI", items: [
-                RefItem("findAnomalies", en: "Find anomalies", kind: .large, avail: .unsupported),
+                RefItem("findAnomalies", en: "Find anomalies", kind: .large, avail: .contextual),
             ]),
         ]
     )
@@ -432,7 +432,7 @@ enum RibbonReference {
                 RefItem("sortByColumn", en: "Sort by column", kind: .large, hasMenu: true, avail: .contextual),
             ]),
             RefGroup(en: "Groups", items: [
-                RefItem("dataGroups", en: "Data groups", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("dataGroups", en: "Data groups", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Relationships", items: [
                 RefItem("manageRelationships", en: "Manage relationships", kind: .large, avail: .contextual),
@@ -467,10 +467,10 @@ enum RibbonReference {
                 RefItem("newMeasure", en: "New measure", kind: .large, avail: .contextual),
                 RefItem("newColumn", en: "New column", kind: .large, avail: .contextual),
                 RefItem("newTable", en: "New table", kind: .large, avail: .contextual),
-                RefItem("calculationGroup", en: "Calculation group", kind: .large, avail: .pending),
+                RefItem("calculationGroup", en: "Calculation group", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Parameters", items: [
-                RefItem("newParameter", en: "New parameter", kind: .large, hasMenu: true, avail: .pending),
+                RefItem("newParameter", en: "New parameter", kind: .large, avail: .contextual),
             ]),
             RefGroup(en: "Security", items: [
                 RefItem("manageRoles", en: "Manage roles", kind: .large, avail: .contextual),

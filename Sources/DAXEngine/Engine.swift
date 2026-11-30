@@ -42,6 +42,16 @@ public final class DAXEngine: Sendable {
         return try evaluator.scalar(.measure(found.id), in: base)
     }
 
+    /// Đánh giá chuỗi định dạng hiệu lực của measure (có xét `FormatStringExpression` của Calculation Group đang chọn).
+    public func evaluateFormatString(measure: String, table: String?, filters: [FilterItem]) async throws(DAXError) -> String? {
+        guard let found = catalog.measure(named: measure, table: table) else {
+            throw DAXError(.unknownName, lt("không tìm thấy measure \"\(measure)\"", "measure \"\(measure)\" not found"))
+        }
+        let base = EvalContext(filter: FilterContext(items: filters).bound(to: catalog.schema), row: nil)
+        let evaluator = Evaluator(store: store, catalog: catalog)
+        return try evaluator.calculationFormatString(for: found.id, in: base)
+    }
+
     /// Giá trị của cột tính toán `expression` trên bảng `table`, theo thứ tự dòng của bảng (Phase F, T081). Mỗi dòng đánh giá trong
     /// row context của chính dòng đó, bộ lọc rỗng (như Desktop tính cột khi làm mới), nên `RELATED`, `EARLIER`, `CALCULATE`
     /// (chuyển ngữ cảnh) dùng được.

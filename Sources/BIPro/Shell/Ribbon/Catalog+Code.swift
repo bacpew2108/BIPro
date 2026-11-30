@@ -23,10 +23,13 @@ extension RibbonCatalog {
                         symbol: "square.stack.3d.down.right",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ tạo Calculation group",
-                            en: "Calculation groups are not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditModel },
+                            disabledReason: Bilingual(
+                                vi: "File không có mô hình dữ liệu để tạo Calculation group",
+                                en: "File has no data model to create calculation groups"
+                            )
+                        )
                     ),
                 ]
             ),

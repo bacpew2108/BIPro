@@ -236,6 +236,13 @@ final class DocumentState {
     var showViewAsRoleSheet = false
     var showThemeGallerySheet = false
     var showCustomizeThemeSheet = false
+    var showDataGroupsSheet = false
+    var showNewParameterSheet = false
+    var showCalculationGroupSheet = false
+    var showAddSparklineSheet = false
+    var showVisualCalcSheet = false
+    /// Chế độ bố cục di động (`View ▸ Mobile layout`, Phase L Đợt 5).
+    var isMobileLayout = false
     var pendingDAXModelUpdates: [DAXDefinedMeasure]? = nil
     /// Trạng thái đồng bộ nút "Áp dụng thay đổi" trên TMDL Ribbon với `TMDLWorkspace`.
     var tmdlHasPendingChanges = false

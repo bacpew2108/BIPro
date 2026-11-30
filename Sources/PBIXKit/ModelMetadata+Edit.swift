@@ -9,6 +9,7 @@ extension ModelMetadata {
          calculatedTableExpressions: [String: String]? = nil, modelAnnotations: [String: String]? = nil,
          dateTableRelationships: [Relationship]? = nil, variations: [Variation]? = nil,
          roleDefinitions: [RoleDefinition]? = nil,
+         calculationGroupDefinitions: [CalculationGroupDefinition]? = nil,
          queryGroups: [QueryGroupDefinition]? = nil, queryGroupFolders: [String: String]? = nil,
          expressionDescriptions: [String: String]? = nil, excludedFromRefreshTables: Set<String>? = nil) {
         self.tables = tables ?? other.tables
@@ -26,7 +27,9 @@ extension ModelMetadata {
         cultures = other.cultures
         self.expressions = expressions ?? other.expressions
         self.expressionBodies = expressionBodies ?? other.expressionBodies
-        calculationGroups = other.calculationGroups
+        let effectiveCalcGroups = calculationGroupDefinitions ?? other.calculationGroupDefinitions
+        self.calculationGroupDefinitions = effectiveCalcGroups
+        calculationGroups = effectiveCalcGroups.map(\.tableName)
         functions = other.functions
         culture = other.culture
         self.modelAnnotations = modelAnnotations ?? other.modelAnnotations
@@ -317,6 +320,48 @@ extension ModelMetadata {
             }
             let updated = roleDefinitions.filter { $0.name.caseInsensitiveCompare(name) != .orderedSame }
             return ModelMetadata(copying: self, roleDefinitions: updated)
+
+        case .upsertCalculationGroup(let previousName, let group):
+            let trimmedTable = group.tableName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedCol = group.columnName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedTable.isEmpty, !trimmedCol.isEmpty else {
+                throw ModelEditError(lt("Tên bảng và cột của Calculation Group không được rỗng", "Calculation group table and column names can't be empty"))
+            }
+            let normalized = CalculationGroupDefinition(
+                tableName: trimmedTable,
+                columnName: trimmedCol,
+                precedence: group.precedence,
+                items: group.items.enumerated().map { idx, item in
+                    CalculationItemDefinition(
+                        name: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                        expression: item.expression.trimmingCharacters(in: .whitespacesAndNewlines),
+                        ordinal: item.ordinal >= 0 ? item.ordinal : idx,
+                        formatStringExpression: item.formatStringExpression.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+                    )
+                }.filter { !$0.name.isEmpty && !$0.expression.isEmpty }
+            )
+            var updated = calculationGroupDefinitions
+            let matchName = previousName ?? trimmedTable
+            if let existing = updated.firstIndex(where: { $0.tableName.caseInsensitiveCompare(matchName) == .orderedSame }) {
+                updated[existing] = normalized
+            } else {
+                updated.append(normalized)
+            }
+            var annotations = modelAnnotations
+            if let encoded = try? JSONEncoder().encode(updated), let json = String(data: encoded, encoding: .utf8) {
+                annotations[CalculationGroupDefinition.annotationKey] = json
+            }
+            return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: updated)
+
+        case .deleteCalculationGroup(let tableName):
+            let updated = calculationGroupDefinitions.filter { $0.tableName.caseInsensitiveCompare(tableName) != .orderedSame }
+            var annotations = modelAnnotations
+            if updated.isEmpty {
+                annotations.removeValue(forKey: CalculationGroupDefinition.annotationKey)
+            } else if let encoded = try? JSONEncoder().encode(updated), let json = String(data: encoded, encoding: .utf8) {
+                annotations[CalculationGroupDefinition.annotationKey] = json
+            }
+            return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: updated)
 
         case .syncQueryMetadata(let sync):
             var updatedTables = tables

@@ -78,10 +78,13 @@ extension RibbonCatalog {
                         symbol: "chart.line.flattrend.xyaxis",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ visual Key influencers",
-                            en: "Key influencers visual is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow },
+                            disabledReason: Bilingual(
+                                vi: "Bật chế độ Sửa (⌘E) để chèn visual Key influencers",
+                                en: "Turn on Edit mode (⌘E) to insert Key influencers"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .decompositionTree,
@@ -89,10 +92,13 @@ extension RibbonCatalog {
                         symbol: "flowchart",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ visual Decomposition tree",
-                            en: "Decomposition tree visual is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow },
+                            disabledReason: Bilingual(
+                                vi: "Bật chế độ Sửa (⌘E) để chèn visual Decomposition tree",
+                                en: "Turn on Edit mode (⌘E) to insert Decomposition tree"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .narrative,
@@ -100,10 +106,13 @@ extension RibbonCatalog {
                         symbol: "doc.plaintext",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ visual Narrative",
-                            en: "Narrative visual is not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow },
+                            disabledReason: Bilingual(
+                                vi: "Bật chế độ Sửa (⌘E) để chèn visual Narrative",
+                                en: "Turn on Edit mode (⌘E) to insert Narrative"
+                            )
+                        )
                     ),
                 ]
             ),
@@ -188,10 +197,13 @@ extension RibbonCatalog {
                         symbol: "waveform.path.ecg.rectangle",
                         tint: .info,
                         kind: .large,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ thêm sparkline cho bảng/ma trận",
-                            en: "Sparklines are not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow && $0.visualSelected },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một bảng hoặc ma trận ở chế độ Sửa để thêm sparkline",
+                                en: "Select a table or matrix in Edit mode to add a sparkline"
+                            )
+                        )
                     ),
                 ]
             ),

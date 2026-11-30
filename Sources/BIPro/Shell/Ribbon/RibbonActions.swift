@@ -32,16 +32,13 @@ enum RibbonActions {
              .visualTable, .dataPointTable, .applyDrillFiltersTo, .switchToNextLevel, .expandNextLevel, .drillUp, .drillDown, .drillThrough,
              .tableName, .columnName, .dataType, .format, .currencyFormat, .percentFormat, .thousandsFormat, .decimalFormat, .decimalPlaces,
              .summarization, .dataCategory, .sortByColumn,
-             .daxFormat, .tmdlFormat, .comment, .uncomment, .find, .replace, .commandPalette:
+             .daxFormat, .tmdlFormat, .comment, .uncomment, .find, .replace, .commandPalette,
+             .dataGroups, .groups, .newParameter, .calculationGroup,
+             .keyInfluencers, .decompositionTree, .narrative, .addSparkline,
+             .newVisualCalculation, .mobileLayout, .findAnomalies:
             return .active
 
-        case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow,
-             .keyInfluencers, .decompositionTree, .narrative,
-             .addSparkline,
-             .newVisualCalculation, .calculationGroup, .newParameter,
-             .mobileLayout,
-             .groups, .findAnomalies,
-             .dataGroups:
+        case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow:
             return .noop
         }
     }
@@ -381,14 +378,56 @@ enum RibbonActions {
             }.joined(separator: "\n")
             return .performed
 
-        // MARK: No-op (P / Stack containers)
-        case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow,
-             .keyInfluencers, .decompositionTree, .narrative,
-             .addSparkline,
-             .newVisualCalculation, .calculationGroup, .newParameter,
-             .mobileLayout,
-             .groups, .findAnomalies,
-             .dataGroups:
+        // MARK: Phase L Đợt 4 — Data Groups, New Parameter, Calculation Group
+        case .dataGroups, .groups:
+            guard state.modelEditingBlocker == nil else { return .noop }
+            state.showDataGroupsSheet = true
+            return .performed
+
+        case .newParameter:
+            guard state.modelEditingBlocker == nil else { return .noop }
+            state.showNewParameterSheet = true
+            return .performed
+
+        case .calculationGroup:
+            guard state.modelEditingBlocker == nil else { return .noop }
+            state.showCalculationGroupSheet = true
+            return .performed
+
+        // MARK: Phase L Đợt 5 — Sparkline, Visual Calc, 3 AI Visuals, Mobile Layout, Find Anomalies
+        case .keyInfluencers:
+            return state.insertVisual("keyInfluencers") != nil ? .performed : .noop
+
+        case .decompositionTree:
+            return state.insertVisual("decompositionTreeVisual") != nil ? .performed : .noop
+
+        case .narrative:
+            return state.insertVisual("narrative") != nil ? .performed : .noop
+
+        case .addSparkline:
+            guard state.canEditCanvas, state.editMode, state.visual != nil else { return .noop }
+            state.showAddSparklineSheet = true
+            return .performed
+
+        case .newVisualCalculation:
+            guard state.canEditCanvas, state.editMode, state.visual != nil else { return .noop }
+            state.showVisualCalcSheet = true
+            return .performed
+
+        case .mobileLayout:
+            guard state.canEditLayout else { return .noop }
+            state.isMobileLayout.toggle()
+            return .performed
+
+        case .findAnomalies:
+            guard state.canEditCanvas, state.editMode, let vis = state.visual else { return .noop }
+            let current = AnomalyDetectionConfig.load(from: vis.objects)
+            let next = AnomalyDetectionConfig(isEnabled: !current.isEnabled, sensitivity: current.sensitivity)
+            state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: vis.id)
+            return .performed
+
+        // MARK: No-op (Stack containers)
+        case .clipboardStack, .themeActionsStack, .drillActionsStackLeft, .drillActionsStackRight, .formattingQuickRow:
             return .noop
         }
     }

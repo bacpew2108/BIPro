@@ -291,14 +291,13 @@ extension RibbonCatalog {
                         symbol: "rectangle.3.group",
                         tint: .info,
                         kind: .large,
-                        hasMenu: true,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ nhóm giá trị dữ liệu (Data groups / Binning)",
-                            en: "Data groups / binning is not yet implemented in BI Pro"
-                        )),
-                        // [SUY ĐOÁN] Menu thả xuống Groups chưa quan sát trên VM.
-                        observed: false,
-                        note: "[SUY ĐOÁN] Menu Groups (Data groups) chưa quan sát trên VM; đặt vô hiệu có tooltip."
+                        availability: .when(
+                            { $0.canEditModel },
+                            disabledReason: Bilingual(
+                                vi: "File không có mô hình dữ liệu để tạo nhóm dữ liệu",
+                                en: "File has no data model to create data groups"
+                            )
+                        )
                     ),
                 ]
             ),
@@ -314,10 +313,13 @@ extension RibbonCatalog {
                         symbol: "waveform.path.ecg",
                         tint: .info,
                         kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ phát hiện bất thường bằng AI (Find anomalies)",
-                            en: "BI Pro doesn't support AI anomaly detection (Find anomalies)"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow && $0.visualSelected },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một biểu đồ đường ở chế độ Sửa để tìm bất thường",
+                                en: "Select a line chart in Edit mode to find anomalies"
+                            )
+                        )
                     ),
                 ]
             ),

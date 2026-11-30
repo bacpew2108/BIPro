@@ -35,14 +35,14 @@ extension RibbonCatalog {
                         title: Bilingual(vi: "Bố cục di động", en: "Mobile layout"),
                         symbol: "iphone",
                         tint: .neutral,
-                        kind: .large,
-                        availability: .unsupported(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ bố cục di động (Mobile layout)",
-                            en: "BI Pro doesn't support Mobile layout"
-                        )),
-                        // [SUY ĐOÁN] Giao diện Mobile layout chưa quan sát trên VM.
-                        observed: false,
-                        note: "[SUY ĐOÁN] Chế độ Mobile layout chưa quan sát; ngoài phạm vi Phase H nên đặt unsupported."
+                        kind: .toggle,
+                        availability: .when(
+                            { $0.canEditLayout },
+                            disabledReason: Bilingual(
+                                vi: "Chỉ hỗ trợ bố cục di động trên báo cáo PBIR",
+                                en: "Mobile layout requires a PBIR report"
+                            )
+                        )
                     ),
                 ]
             ),

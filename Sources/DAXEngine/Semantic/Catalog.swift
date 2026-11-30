@@ -55,10 +55,37 @@ public struct ModelMeasureInput: Sendable, Hashable {
     public static func formatStringMeasureName(_ name: String) -> String { "_\(name) FormatString" }
 }
 
+/// Một mục trong Calculation Group đã phân tích AST sẵn (Phase L4-03).
+public struct CatalogCalculationItem: Sendable {
+    public let name: String
+    public let ordinal: Int
+    public let expression: String
+    public let body: Expr?
+    public let parseError: DAXError?
+    public let formatStringExpression: String?
+    public let formatStringBody: Expr?
+}
+
+/// Một Calculation Group trong catalog, đã liên kết tới TableID/ColumnID của schema (Phase L4-03).
+public struct CatalogCalculationGroup: Sendable {
+    public let tableName: String
+    public let columnName: String
+    public let precedence: Int
+    public let tableID: TableID?
+    public let columnID: ColumnID?
+    public let items: [CatalogCalculationItem]
+
+    public func item(named name: String) -> CatalogCalculationItem? {
+        items.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+}
+
 public struct Catalog: Sendable {
     public let schema: ModelSchema
     /// Mọi measure và cột tính toán. ID của một measure là chỉ số trong mảng này.
     public private(set) var measures: [CatalogMeasure]
+    /// Các Calculation Group của mô hình, sắp giảm dần theo `precedence` (ưu tiên cao áp dụng ngoài cùng).
+    public private(set) var calculationGroups: [CatalogCalculationGroup]
     /// Biến DEFINE VAR: tên thường → slot trong frame của truy vấn.
     public private(set) var defineVariables: [String: Int]
     /// Bảng DEFINE TABLE: tên thường → slot trong frame của truy vấn.
@@ -71,13 +98,36 @@ public struct Catalog: Sendable {
 
     /// Catalog chỉ có lược đồ, không có measure.
     public init(schema: ModelSchema) {
-        self.init(schema: schema, measures: [])
+        self.init(schema: schema, measures: [], calculationGroups: [])
     }
 
     /// Catalog với lược đồ và danh sách measure của model.
-    public init(schema: ModelSchema, measures inputs: [ModelMeasureInput]) {
+    public init(schema: ModelSchema, measures inputs: [ModelMeasureInput],
+                calculationGroups cgInputs: [ModelMetadata.CalculationGroupDefinition] = []) {
         self.schema = schema
         self.measures = []
+        self.calculationGroups = cgInputs.map { def in
+            let table = schema.table(named: def.tableName)
+            let column = schema.column(table: def.tableName, name: def.columnName) ?? table?.columns.first
+            let items = def.items.sorted { $0.ordinal < $1.ordinal }.map { item in
+                let (body, err) = Catalog.parse(item.expression)
+                let fmtBody = item.formatStringExpression.flatMap { Catalog.parse($0).0 }
+                return CatalogCalculationItem(
+                    name: item.name, ordinal: item.ordinal, expression: item.expression,
+                    body: body, parseError: err,
+                    formatStringExpression: item.formatStringExpression,
+                    formatStringBody: fmtBody
+                )
+            }
+            return CatalogCalculationGroup(
+                tableName: def.tableName, columnName: def.columnName,
+                precedence: def.precedence, tableID: table?.id, columnID: column?.id,
+                items: items
+            )
+        }.sorted { lhs, rhs in
+            if lhs.precedence != rhs.precedence { return lhs.precedence > rhs.precedence }
+            return lhs.tableName.localizedCaseInsensitiveCompare(rhs.tableName) == .orderedAscending
+        }
         self.defineVariables = [:]
         self.defineTables = [:]
         self.measureByName = [:]
@@ -126,7 +176,8 @@ public struct Catalog: Sendable {
             ModelMeasureInput(table: $0.tableName, name: $0.name, expression: $0.expression,
                               formatString: $0.formatString, formatStringDefinition: $0.formatStringDefinition)
         }
-        self.init(schema: ModelSchema(metadata: metadata), measures: inputs)
+        self.init(schema: ModelSchema(metadata: metadata), measures: inputs,
+                  calculationGroups: metadata.calculationGroupDefinitions)
     }
 
     // MARK: - Lớp DEFINE

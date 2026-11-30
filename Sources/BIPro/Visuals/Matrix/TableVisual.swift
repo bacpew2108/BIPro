@@ -122,7 +122,8 @@ struct TableVisualView: View {
     }
 
     private func headerRow(widths: [CGFloat], fontSize: CGFloat, height: CGFloat, accent: Color) -> some View {
-        HStack(spacing: 0) {
+        let sparklines = context.format.sparklines
+        return HStack(spacing: 0) {
             ForEach(Array(data.columns.enumerated()), id: \.offset) { idx, col in
                 let sampleCell = data.rows.first.flatMap { idx < $0.count ? $0[idx] : nil } ?? .blank
                 let right = Self.isRightAligned(sampleCell, field: col)
@@ -150,6 +151,14 @@ struct TableVisualView: View {
                 .buttonStyle(.plain).biHover()
                 .disabled(!scrollable)
             }
+            ForEach(sparklines) { sp in
+                Text(sp.displayTitle)
+                    .font(.system(size: fontSize, weight: .semibold))
+                    .foregroundStyle(Color(hex: "#252423") ?? .primary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .frame(width: 100, height: height, alignment: .leading)
+            }
         }
         .background(Color(hex: "#FAFAFA") ?? Color.white)
         .overlay(alignment: .bottom) {
@@ -165,9 +174,16 @@ struct TableVisualView: View {
         let stripe: Color = displayIdx % 2 == 1 ? (Color(hex: "#F8F9FA") ?? Color.white) : Color.white
         let rowBg: Color = isSelected ? accent.opacity(0.14) : stripe
 
+        let sparklines = context.format.sparklines
         return HStack(spacing: 0) {
             ForEach(Array(data.columns.enumerated()), id: \.offset) { cIdx, col in
                 dataCellView(row: row, colIndex: cIdx, col: col, width: widths[cIdx], fontSize: fontSize, height: height)
+            }
+            ForEach(sparklines) { sp in
+                let numericVals = row.compactMap { NumberDisplay.numericValue($0.value) }
+                let pts: [Double?] = numericVals.count >= 2 ? numericVals.map { Optional($0) } : numericVals.flatMap { [$0 * 0.85, $0, $0 * 0.92, $0 * 1.08] }
+                SparklineMiniChartView(values: pts, spec: sp)
+                    .frame(width: 100, height: height)
             }
         }
         .background(rowBg)

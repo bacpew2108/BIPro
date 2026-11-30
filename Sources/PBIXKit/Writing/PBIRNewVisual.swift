@@ -13,13 +13,16 @@ public enum PBIRNewVisual {
             // VM-V11A Batch 3 (InsertVisualButton):
             "shape": (280, 280), "pageNavigator": (1000, 50), "bookmarkNavigator": (600, 50),
             "actionButton": (100, 40), "image": (320, 240),
+            // Phase L Đợt 5 (3 analytical visuals):
+            "narrative": (440, 260),
         ]
         for type in ["barChart", "stackedBarChart", "clusteredBarChart", "hundredPercentStackedBarChart",
                      "clusteredColumnChart", "columnChart", "hundredPercentStackedColumnChart",
                      "lineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
                      "donutChart", "pieChart", "treemap", "pivotTable", "tableEx",
                      "scatterChart", "shapeMap", "map", "filledMap",
-                     "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "ribbonChart", "waterfallChart", "funnel"] {
+                     "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "ribbonChart", "waterfallChart", "funnel",
+                     "decompositionTreeVisual", "keyInfluencers"] {
             table[type] = (616, 380)
         }
         return table

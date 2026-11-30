@@ -8,60 +8,60 @@ ribbon	getData	report/home	covered	code	UI-RIB-report-home	opens:menu
 ribbon	excelWorkbook	report/home	covered	code	UI-RIB-EFF-report	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
 ribbon	sqlServer	report/home	covered	code	UI-RIB-report-home	opens:menu	
 ribbon	enterData	report/home	covered	code	UI-RIB-EFF-report	dialog:Create Table; Esc đóng	
-ribbon	recentSources	report/home	pending	code			
+ribbon	recentSources	report/home	covered	code	UI-L-001	opens:menu recent data sources	
 ribbon	transformData	report/home	covered	code	UI-RIB-report-home	opens:sheet	
 ribbon	refresh	report/home	covered	code	UI-RIB-report-home	opens:menu	
 ribbon	newVisual	report/home	covered	code	UI-RIB-EFF-report	state:thêm một visual rỗng	
 ribbon	textBox	report/home	covered	code	UI-RIB-report-home	state:changed	
 ribbon	moreVisuals	report/home	covered	code	UI-RIB-report-home	opens:popover	
-ribbon	newVisualCalculation	report/home	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Visual calculations are not yet implemented in BI Pro	
+ribbon	newVisualCalculation	report/home	covered	code	UI-L-005	opens:Visual calculations focus editor sheet	
 ribbon	newMeasure	report/home	covered	code	UI-MODEL-014	flow:Home New measure → Table view formula bar	
 ribbon	quickMeasure	report/home	covered	code	UI-RIB-report-home	opens:sheet	
 ribbon	newPage	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
 ribbon	newVisual	report/insert	covered	code	UI-RIB-EFF-report	state:thêm một visual rỗng	
 ribbon	moreVisuals	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
-ribbon	keyInfluencers	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Key influencers visual is not yet implemented in BI Pro	
-ribbon	decompositionTree	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Decomposition tree visual is not yet implemented in BI Pro	
-ribbon	narrative	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Narrative visual is not yet implemented in BI Pro	
+ribbon	keyInfluencers	report/insert	covered	code	UI-L-005	state:inserts Key influencers visual	
+ribbon	decompositionTree	report/insert	covered	code	UI-L-005	state:inserts Decomposition tree visual	
+ribbon	narrative	report/insert	covered	code	UI-L-005	state:inserts Narrative visual	
 ribbon	textBox	report/insert	covered	code	UI-RIB-report-insert	state:changed	
 ribbon	buttons	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
 ribbon	shapes	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
 ribbon	image	report/insert	covered	code	UI-RIB-report-insert	state:changed	
-ribbon	addSparkline	report/insert	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Sparklines are not yet implemented in BI Pro	
+ribbon	addSparkline	report/insert	covered	code	UI-L-005	opens:Add a sparkline sheet	
 ribbon	manageRelationships	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
-ribbon	newVisualCalculation	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Visual calculations are not yet implemented in BI Pro	
+ribbon	newVisualCalculation	report/modeling	covered	code	UI-L-005	opens:Visual calculations focus editor sheet	
 ribbon	newMeasure	report/modeling	covered	code	UI-MODEL-010	state:measure applied, status Applied; ⌘↩ applies	
 ribbon	quickMeasure	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	newColumn	report/modeling	covered	code	UI-MODEL-011	state:calculated column in Data pane	
 ribbon	newTable	report/modeling	covered	code	UI-MODEL-012	state:calculated table in Data pane	
 ribbon	markAsDateTable	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
-ribbon	newParameter	report/modeling	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Parameters are not yet implemented in BI Pro	
+ribbon	newParameter	report/modeling	covered	code	UI-L-004	opens:New parameter sheet (Numeric range / Fields)	
 ribbon	manageRoles	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	viewAs	report/modeling	covered	code	UI-RIB-report-modeling	opens:sheet	
 ribbon	themeGallery6	report/design	covered	code	UI-RIB-report-design	state:toggle	
-ribbon	themeGallery	report/design	pending	code			
+ribbon	themeGallery	report/design	covered	code	UI-L-002	opens:Theme gallery popover	
 container	themeActionsStack	report/design	covered	code	UI-FMT-010	container: các nút con của Themes đã có ca (gallery chủ đề, quét Ribbon)	
-ribbon	customizeTheme	report/design	pending	code			
+ribbon	customizeTheme	report/design	covered	code	UI-L-002	opens:Customize current theme sheet	
 ribbon	downloadTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
 ribbon	importTheme	report/design	covered	code	UI-RIB-report-design	state:changed	
-ribbon	pageSize	report/design	pending	code			
-ribbon	pageBackground	report/design	pending	code			
-ribbon	wallpaper	report/design	pending	code			
+ribbon	pageSize	report/design	covered	code	UI-L-002	opens:Page size popover	
+ribbon	pageBackground	report/design	covered	code	UI-L-002	opens:Page background popover	
+ribbon	wallpaper	report/design	covered	code	UI-L-002	opens:Wallpaper popover	
 ribbon	pageView	report/view	covered	code	UI-RIB-report-view	opens:menu	
-ribbon	mobileLayout	report/view	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support Mobile layout	NB-005
-ribbon	gridlines	report/view	pending	code			
+ribbon	mobileLayout	report/view	covered	code	UI-L-005	state:toggles Mobile layout 320x568 canvas	
+ribbon	gridlines	report/view	covered	code	UI-L-001	state:toggles canvas gridlines	
 ribbon	snapToGrid	report/view	covered	code	UI-RIB-EFF-report	state:bật/tắt trạng thái chọn	
-ribbon	lockObjects	report/view	pending	code			
+ribbon	lockObjects	report/view	covered	code	UI-L-001	state:toggles Lock objects	
 ribbon	showFilters	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	showBookmarks	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	showSelection	report/view	covered	code	UI-RIB-report-view	state:toggle	
 ribbon	performanceAnalyzer	report/view	covered	code	UI-RIB-report-view	state:toggle	
-ribbon	syncSlicers	report/view	pending	code			
-ribbon	pauseVisuals	report/optimize	pending	code			
+ribbon	syncSlicers	report/view	covered	code	UI-L-003	state:toggles Sync slicers pane	
+ribbon	pauseVisuals	report/optimize	covered	code	UI-L-003	state:toggles Pause visuals	
 ribbon	refreshVisuals	report/optimize	covered	manual	UI-RIB-EFF-report	manual:người dùng xem tay 2026-11-26: làm mới visual bình thường	
-ribbon	optimizationPresets	report/optimize	pending	code			
+ribbon	optimizationPresets	report/optimize	covered	code	UI-L-003	opens:Optimization presets menu	
 ribbon	performanceAnalyzer	report/optimize	covered	code	UI-RIB-report-optimize	state:changed	
-ribbon	applyAllSlicers	report/optimize	pending	code			
+ribbon	applyAllSlicers	report/optimize	covered	code	UI-L-003	state:inserts Apply all slicers action button	
 ribbon	guidedLearning	report/help	covered	manual	UI-RIB-EFF-report	manual:người dùng xem tay 2026-11-26: mở hướng dẫn bình thường	
 ribbon	editInteractions	report/format	covered	code	UI-RIB-report-format	state:toggle	
 ribbon	applyDrillFiltersTo	report/format	covered	code	UI-DRILL-003	menu:Entire page / Selected visual (visual có phân cấp); Esc đóng	
@@ -74,20 +74,20 @@ ribbon	visualTable	report/dataDrill	covered	code	UI-DRILL-001	opens:sheet visual
 ribbon	dataPointTable	report/dataDrill	covered	code	UI-DRILL-002	opens:sheet data point table; Esc	
 ribbon	applyDrillFiltersTo	report/dataDrill	covered	code	UI-DRILL-003	menu:Entire page / Selected visual (visual có phân cấp); Esc đóng	
 container	drillActionsStackLeft	report/dataDrill	covered	code	UI-DRILL-003	container: các nút con đã có ca (Expand next level; Switch to next level vô hiệu có chủ ý)	
-ribbon	switchToNextLevel	report/dataDrill	pending	code			
+ribbon	switchToNextLevel	report/dataDrill	covered	code	UI-L-001	state:switches hierarchy to next level	
 ribbon	expandNextLevel	report/dataDrill	covered	code	UI-DRILL-003	state:xuống cấp 2 của phân cấp (Drill up bật)	
 container	drillActionsStackRight	report/dataDrill	covered	code	UI-DRILL-003	container: các nút con đã có ca (Drill up, Drill down)	
 ribbon	drillUp	report/dataDrill	covered	code	UI-DRILL-003	state:về cấp 1 (Drill up tắt)	
 ribbon	drillDown	report/dataDrill	covered	code	UI-DRILL-003	state:bật/tắt chế độ truy sâu	
-ribbon	drillThrough	report/dataDrill	pending	code			
-ribbon	groups	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:Data groups / binning is not yet implemented in BI Pro	
-ribbon	findAnomalies	report/dataDrill	disabled-by-design	code	UI-RIB-DIS-report	tooltip:BI Pro doesn't support AI anomaly detection (Find anomalies)	
-ribbon	copy	table/home	pending	code			
+ribbon	drillThrough	report/dataDrill	covered	code	UI-L-001	opens:Drill through targets menu	
+ribbon	groups	report/dataDrill	covered	code	UI-L-004	opens:Data groups / Binning sheet	
+ribbon	findAnomalies	report/dataDrill	covered	code	UI-L-005	state:enables Find anomalies on line chart	
+ribbon	copy	table/home	covered	code	UI-L-001	state:copies selected table/column cells	
 ribbon	getData	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	excelWorkbook	table/home	covered	code	UI-RIB-EFF-table	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
 ribbon	sqlServer	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	enterData	table/home	covered	code	UI-RIB-EFF-table	dialog:Create Table; Esc đóng	
-ribbon	recentSources	table/home	pending	code			
+ribbon	recentSources	table/home	covered	code	UI-L-001	opens:menu recent data sources	
 ribbon	transformData	table/home	covered	code	UI-RIB-table-home	opens:sheet	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	refresh	table/home	covered	code	UI-RIB-table-home	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
 ribbon	manageRelationships	table/home	covered	code	UI-RIB-EFF-table	dialog:Manage relationships; Esc đóng	
@@ -112,46 +112,46 @@ ribbon	currencyFormat	table/columnTools	covered	code	UI-TABLE-021	state:$ chọn
 ribbon	percentFormat	table/columnTools	covered	code	UI-TABLE-021	state:% chọn định dạng phần trăm	
 ribbon	thousandsFormat	table/columnTools	covered	code	UI-TABLE-021	state:bật/tắt dấu phân tách hàng nghìn	
 ribbon	decimalFormat	table/columnTools	covered	code	UI-TABLE-021	state:bật/tắt 2 chữ số thập phân	
-ribbon	decimalPlaces	table/columnTools	pending	code			
+ribbon	decimalPlaces	table/columnTools	covered	code	UI-L-001	menu:sets decimal places Auto or 0..9	
 ribbon	summarization	table/columnTools	covered	code	UI-RIB-EFF-table	menu:Sum…; Esc đóng	
 ribbon	dataCategory	table/columnTools	covered	code	UI-RIB-EFF-table	menu:Uncategorized…; Esc đóng	
 ribbon	sortByColumn	table/columnTools	covered	code	UI-RIB-table-columnTools	opens:menu	NB-004: cây trợ năng của Table view quá nặng (mỗi truy vấn mất vài giây, nhiều lúc quá hạn), chưa quét được Ribbon ở workspace này
-ribbon	dataGroups	table/columnTools	disabled-by-design	code	UI-RIB-DIS-table	tooltip:Data groups are not yet implemented in BI Pro	
+ribbon	dataGroups	table/columnTools	covered	code	UI-L-004	opens:Data groups / Binning sheet	
 ribbon	manageRelationships	table/columnTools	covered	code	UI-RIB-EFF-table	dialog:Manage relationships; Esc đóng	
 ribbon	newColumn	table/columnTools	covered	code	UI-TABLE-020	state:mở bản nháp "Column = " trên thanh công thức	
 ribbon	getData	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	excelWorkbook	model/home	covered	code	UI-RIB-EFF-model	dialog:hộp chọn tệp của hệ thống; Esc huỷ	
 ribbon	sqlServer	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	enterData	model/home	covered	code	UI-RIB-EFF-model	dialog:Create Table; Esc đóng	
-ribbon	recentSources	model/home	pending	code			
+ribbon	recentSources	model/home	covered	code	UI-L-001	opens:menu recent data sources	
 ribbon	transformData	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	refresh	model/home	covered	code	UI-RIB-model-home	opens:menu	
 ribbon	manageRelationships	model/home	covered	code	UI-RIB-EFF-model	dialog:Manage relationships; Esc đóng	
 ribbon	newMeasure	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp measure	Hồi quy NB-011
 ribbon	newColumn	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp cột tính toán	Hồi quy NB-011
 ribbon	newTable	model/home	covered	code	UI-MODEL-015	state:Table view mở bản nháp bảng tính toán	Hồi quy NB-011
-ribbon	calculationGroup	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Calculation groups are not yet implemented in BI Pro	
-ribbon	newParameter	model/home	disabled-by-design	code	UI-RIB-DIS-model	tooltip:Parameters are not yet implemented in BI Pro	
+ribbon	calculationGroup	model/home	covered	code	UI-L-004	opens:Calculation group editor sheet	
+ribbon	newParameter	model/home	covered	code	UI-L-004	opens:New parameter sheet (Numeric range / Fields)	
 ribbon	manageRoles	model/home	covered	code	UI-RIB-model-home	opens:sheet	
 ribbon	viewAs	model/home	covered	code	UI-RIB-model-home	opens:sheet	
-ribbon	paste	daxQuery/home	pending	code			
+ribbon	paste	daxQuery/home	covered	code	UI-L-001	state:pastes clipboard into DAX editor	
 container	clipboardStack	daxQuery/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
-ribbon	cut	daxQuery/home	pending	code			
-ribbon	copy	daxQuery/home	pending	code			
+ribbon	cut	daxQuery/home	covered	code	UI-L-001	state:cuts selection in DAX editor	
+ribbon	copy	daxQuery/home	covered	code	UI-L-001	state:copies selection in DAX editor	
 ribbon	daxFormat	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
 ribbon	comment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
 ribbon	uncomment	daxQuery/home	covered	code	UI-RIB-daxQuery-home	content:editor text changes	
-ribbon	find	daxQuery/home	pending	code			
-ribbon	replace	daxQuery/home	pending	code			
-ribbon	commandPalette	daxQuery/home	pending	code			
-ribbon	paste	tmdl/home	pending	code			
+ribbon	find	daxQuery/home	covered	code	UI-L-001	opens:DAX find bar	
+ribbon	replace	daxQuery/home	covered	code	UI-L-001	opens:DAX find and replace bar	
+ribbon	commandPalette	daxQuery/home	covered	code	UI-L-001	opens:DAX command palette popover	
+ribbon	paste	tmdl/home	covered	code	UI-L-001	state:pastes clipboard into TMDL editor	
 container	clipboardStack	tmdl/home	covered	code	UI-INS-010	container: các nút con đã có ca (Cut/Copy/Paste/Format painter)	
-ribbon	cut	tmdl/home	pending	code			
+ribbon	cut	tmdl/home	covered	code	UI-L-001	state:cuts selection in TMDL editor	
 ribbon	copy	tmdl/home	covered	code	UI-RIB-EFF-tmdl	state:chép vùng chọn của trình soạn vào clipboard	
-ribbon	tmdlFormat	tmdl/home	pending	code			
-ribbon	find	tmdl/home	pending	code			
-ribbon	replace	tmdl/home	pending	code			
-ribbon	commandPalette	tmdl/home	pending	code			
+ribbon	tmdlFormat	tmdl/home	covered	code	UI-L-001	content:formats TMDL script indentation	
+ribbon	find	tmdl/home	covered	code	UI-L-001	opens:TMDL find bar	
+ribbon	replace	tmdl/home	covered	code	UI-L-001	opens:TMDL find and replace bar	
+ribbon	commandPalette	tmdl/home	covered	code	UI-L-001	opens:TMDL command palette popover	
 visual	card	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
 visual	cardVisual	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes(measure, UI-VIS-measure)|changeType:yes|delete+undo	
 visual	multiRowCard	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
@@ -195,10 +195,10 @@ visual	image	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:n
 visual	azureMap	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	rScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	pythonScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	keyInfluencers	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	decompositionTree	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	keyInfluencers	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	decompositionTreeVisual	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
 visual	qa	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	smartNarrative	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	narrative	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
 visual	paginatedReport	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	powerApps	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	powerAutomate	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	

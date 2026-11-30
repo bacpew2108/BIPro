@@ -6,6 +6,16 @@ import MEngine
 import Observation
 import PBIXKit
 
+/// Phạm vi làm mới dữ liệu/lược đồ (`Refresh ▾` — Phase L4-04).
+public enum RefreshScope: String, Sendable, Equatable {
+    /// Cập nhật cả lược đồ cột lẫn toàn bộ dữ liệu hàng (mặc định).
+    case schemaAndData
+    /// Chỉ cập nhật lược đồ cột từ truy vấn nguồn M, giữ nguyên dữ liệu hiện có cho các cột không đổi.
+    case schemaOnly
+    /// Chỉ nạp lại dữ liệu hàng từ nguồn M, giữ nguyên cấu trúc lược đồ cột hiện tại của mô hình.
+    case dataOnly
+}
+
 enum TableRefreshStatus: Equatable, Sendable {
     case pending
     case running
@@ -64,10 +74,11 @@ enum RefreshCoordinator {
         source.contains("Table.FromRows(Json.Document(Binary.Decompress(")
     }
 
-    /// Đánh giá lại tất cả bảng M-backed của mô hình; trả về danh sách `LoadedTable` đã nạp thành công kèm tóm tắt trạng thái từng bảng.
+    /// Đánh giá lại tất cả bảng M-backed của mô hình theo `scope` (`schemaAndData`, `schemaOnly`, `dataOnly`).
     @MainActor
     static func evaluateAll(
         metadata: ModelMetadata,
+        scope: RefreshScope = .schemaAndData,
         existingTable: @escaping @Sendable (String) -> TableData?,
         progress: RefreshProgressState? = nil
     ) async -> (refreshed: [LoadedTable], summary: RefreshSummary) {
@@ -153,15 +164,16 @@ enum RefreshCoordinator {
             switch result {
             case .success(let fresh):
                 let currentData = await Task.detached(priority: .userInitiated) { existingTable(tableName) }.value
-                let unchanged = currentData.map { MTables.identical($0, fresh) } ?? false
-                let changed = !unchanged
+                let applied = applyScope(scope, fresh: fresh, current: currentData)
+                let changed = applied.changed
+                let finalTable = applied.table
                 if changed {
-                    refreshed.append(LoadedTable(name: tableName, queryName: tableName, data: fresh, status: .replaced, queryText: mSource))
+                    refreshed.append(LoadedTable(name: tableName, queryName: tableName, data: finalTable, status: .replaced, queryText: mSource))
                     summary.changedTables.append(tableName)
                 }
-                sharedBindings[tableName] = .table(fresh)
-                items[idx].status = .succeeded(rowCount: fresh.rowCount, changed: changed)
-                progress?.updateStatus(table: tableName, .succeeded(rowCount: fresh.rowCount, changed: changed))
+                sharedBindings[tableName] = .table(finalTable)
+                items[idx].status = .succeeded(rowCount: finalTable.rowCount, changed: changed)
+                progress?.updateStatus(table: tableName, .succeeded(rowCount: finalTable.rowCount, changed: changed))
                 summary.succeeded += 1
 
             case .failure(let error):
@@ -175,5 +187,57 @@ enum RefreshCoordinator {
         summary.items = items
         progress?.isRunning = false
         return (refreshed, summary)
+    }
+
+    /// Áp dụng phạm vi `RefreshScope` giữa bảng mới nạp (`fresh`) và bảng hiện có (`current`).
+    static func applyScope(_ scope: RefreshScope, fresh: TableData, current: TableData?) -> (table: TableData, changed: Bool) {
+        guard let current else {
+            return (fresh, true)
+        }
+        switch scope {
+        case .schemaAndData:
+            let changed = !MTables.identical(current, fresh)
+            return (fresh, changed)
+
+        case .schemaOnly:
+            let curSig = current.columns.map { ($0.name.lowercased(), $0.data.type) }
+            let freshSig = fresh.columns.map { ($0.name.lowercased(), $0.data.type) }
+            let schemaChanged = curSig.count != freshSig.count || zip(curSig, freshSig).contains { $0.0 != $1.0 || $0.1 != $1.1 }
+            guard schemaChanged else { return (current, false) }
+            let curByName = Dictionary(current.columns.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+            let rowCount = current.rowCount
+            let rebuiltCols: [TableColumn] = fresh.columns.map { freshCol in
+                if let existing = curByName[freshCol.name.lowercased()], existing.data.type == freshCol.data.type {
+                    return TableColumn(name: freshCol.name, data: existing.data, sourceType: freshCol.sourceType)
+                }
+                return TableColumn(name: freshCol.name, data: emptyColumnData(type: freshCol.data.type, count: rowCount), sourceType: freshCol.sourceType)
+            }
+            let rebuilt = (try? TableData(columns: rebuiltCols)) ?? fresh
+            return (rebuilt, true)
+
+        case .dataOnly:
+            let freshByName = Dictionary(fresh.columns.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+            let rowCount = fresh.rowCount
+            let projectedCols: [TableColumn] = current.columns.map { curCol in
+                if let incoming = freshByName[curCol.name.lowercased()], incoming.data.type == curCol.data.type {
+                    return TableColumn(name: curCol.name, data: incoming.data, sourceType: curCol.sourceType)
+                }
+                return TableColumn(name: curCol.name, data: emptyColumnData(type: curCol.data.type, count: rowCount), sourceType: curCol.sourceType)
+            }
+            let projected = (try? TableData(columns: projectedCols)) ?? current
+            let changed = !MTables.identical(current, projected)
+            return (projected, changed)
+        }
+    }
+
+    private static func emptyColumnData(type: DAXType, count: Int) -> ColumnData {
+        switch type {
+        case .integer: ColumnBuilder.integers(Array(repeating: nil, count: count))
+        case .double: ColumnBuilder.doubles(Array(repeating: nil, count: count))
+        case .currency: ColumnBuilder.currency(Array(repeating: nil, count: count))
+        case .dateTime: ColumnBuilder.dateTimes(Array(repeating: nil, count: count))
+        case .boolean: ColumnBuilder.booleans(Array(repeating: nil, count: count))
+        case .string: ColumnBuilder.strings(Array(repeating: nil, count: count))
+        }
     }
 }

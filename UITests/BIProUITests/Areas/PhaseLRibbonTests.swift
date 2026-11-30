@@ -1,7 +1,7 @@
 import XCTest
 
-/// Kiểm thử giao diện Phase L — Hoàn thiện Thanh Ribbon Chính (Đợt 1–3).
-/// Nhóm `--group phasel` (`UITests/groups.txt`). Mã ca: UI-L-001, UI-L-002, UI-L-003.
+/// Kiểm thử giao diện Phase L — Hoàn thiện Thanh Ribbon Chính (Đợt 1–6).
+/// Nhóm `--group phasel` (`UITests/groups.txt`). Mã ca: UI-L-001, UI-L-002, UI-L-003, UI-L-004, UI-L-005.
 final class PhaseLRibbonTests: BIProTestCase {
     private func ribbonButton(_ id: String) -> XCUIElement {
         element(IDs.ribbonPanel).descendants(matching: .any).matching(identifier: IDs.ribbonCommand(id)).firstMatch
@@ -171,5 +171,107 @@ final class PhaseLRibbonTests: BIProTestCase {
         XCTAssertTrue(syncBtn.waitUntil("isSelected == \(!wasSelected)", timeout: Timeouts.ui), "Sync slicers không đổi trạng thái chọn")
         syncBtn.click()
         XCTAssertTrue(syncBtn.waitUntil("isSelected == \(wasSelected)", timeout: Timeouts.ui), "Sync slicers không đóng lại")
+    }
+
+    // MARK: Đợt 4 — Modeling Nâng Cao & Refresh Tách Rời
+
+    /// UI-L-004: Modeling ▸ New parameter, Model Home ▸ Calculation group, Table ▸ Column tools ▸ Data groups đều bật và mở sheet; Refresh ▾ bật đủ 3 mục.
+    func testWave4ModelingSheetsAndRefreshMenu() throws {
+        try openNhom6()
+
+        // Refresh ▾ có đủ Schema and data, Schema, Data đều bật
+        openTab("home")
+        ribbonButton("refresh").click()
+        for label in ["Schema and data", "Schema", "Data"] {
+            let item = app.menuItems[label].firstMatch
+            XCTAssertTrue(item.waitUntilExists(Timeouts.dialog), "Refresh ▾ thiếu mục \(label)")
+            XCTAssertTrue(item.isEnabled, "Refresh ▾ mục \(label) bị vô hiệu")
+        }
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+
+        // Modeling ▸ New parameter mở sheet, Esc đóng
+        openTab("modeling")
+        let paramBtn = ribbonButton("newParameter")
+        XCTAssertTrue(paramBtn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Modeling ▸ New parameter không bật")
+        paramBtn.click()
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilExists(Timeouts.dialog), "New parameter không mở sheet")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilGone(Timeouts.dialog), "Esc không đóng sheet New parameter")
+
+        // Model Home ▸ Calculation group mở sheet, Esc đóng
+        require(IDs.rail("model")).click()
+        XCTAssertTrue(element(IDs.rail("model")).waitUntil("isSelected == true", timeout: Timeouts.ui))
+        let cgBtn = ribbonButton("calculationGroup")
+        XCTAssertTrue(cgBtn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Model Home ▸ Calculation group không bật")
+        cgBtn.click()
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilExists(Timeouts.dialog), "Calculation group không mở sheet")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilGone(Timeouts.dialog), "Esc không đóng sheet Calculation group")
+
+        // Table ▸ Column tools ▸ Data groups mở sheet, Esc đóng
+        require(IDs.rail("table")).click()
+        XCTAssertTrue(element(IDs.rail("table")).waitUntil("isSelected == true", timeout: Timeouts.ui))
+        require(IDs.dataPaneTable("Dim_Trans_Type")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        require(IDs.dataPaneField(table: "Dim_Trans_Type", column: "trans_type_key")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        openTab("columnTools")
+        let dgBtn = ribbonButton("dataGroups")
+        XCTAssertTrue(dgBtn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Column tools ▸ Data groups không bật")
+        dgBtn.click()
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilExists(Timeouts.dialog), "Data groups không mở sheet")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilGone(Timeouts.dialog), "Esc không đóng sheet Data groups")
+    }
+
+    // MARK: Đợt 5 — 8 mục cuối cùng (Sparkline, Visual Calc, 3 AI Visuals, Mobile Layout, Find Anomalies)
+
+    /// UI-L-005: Kiểm đủ 8 nút cuối cùng Đợt 5 (Insert AI visuals, Add a sparkline, New visual calculation, View ▸ Mobile layout, Data/Drill ▸ Find anomalies).
+    func testWave5FinalEightItems() throws {
+        try openNhom6()
+
+        // 1. Insert ▸ 3 AI visuals (Key influencers, Decomposition tree, Narrative) đều bật và chèn được
+        openTab("insert")
+        for id in ["keyInfluencers", "decompositionTree", "narrative"] {
+            let btn = ribbonButton(id)
+            XCTAssertTrue(btn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Insert ▸ \(id) phải bật")
+            let before = canvasVisualCount()
+            btn.click()
+            XCTAssertTrue(waitFor(Timeouts.ui) { self.canvasVisualCount() == before + 1 }, "Insert ▸ \(id) không chèn visual")
+        }
+
+        // 2. Home & Modeling ▸ New visual calculation đều bật khi đang chọn visual; mở Focus View rồi đóng
+        openTab("home")
+        let homeVC = ribbonButton("newVisualCalculation")
+        XCTAssertTrue(homeVC.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Home ▸ New visual calculation phải bật khi chọn visual")
+        homeVC.click()
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilExists(Timeouts.dialog), "New visual calculation không mở sheet")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilGone(Timeouts.dialog), "Esc không đóng sheet Visual calculation")
+
+        openTab("modeling")
+        XCTAssertTrue(ribbonButton("newVisualCalculation").waitUntil("isEnabled == true", timeout: Timeouts.ui), "Modeling ▸ New visual calculation phải bật")
+
+        // 3. Insert ▸ Add a sparkline bật khi chọn visual và mở sheet
+        openTab("insert")
+        let sparkBtn = ribbonButton("addSparkline")
+        XCTAssertTrue(sparkBtn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "Insert ▸ Add a sparkline phải bật")
+        sparkBtn.click()
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilExists(Timeouts.dialog), "Add a sparkline không mở sheet")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(app.sheets.firstMatch.waitUntilGone(Timeouts.dialog), "Esc không đóng sheet Add a sparkline")
+
+        // 4. Data/Drill ▸ Find anomalies tồn tại và bật trên visual đang chọn
+        openTab("dataDrill")
+        let anomBtn = ribbonButton("findAnomalies")
+        XCTAssertTrue(anomBtn.waitUntilExists(Timeouts.ui), "Thiếu nút Data/Drill ▸ Find anomalies")
+        XCTAssertTrue(anomBtn.isEnabled, "Data/Drill ▸ Find anomalies phải bật")
+
+        // 5. View ▸ Mobile layout bật/tắt khung điện thoại độc lập
+        openTab("view")
+        let mobileBtn = ribbonButton("mobileLayout")
+        XCTAssertTrue(mobileBtn.waitUntil("isEnabled == true", timeout: Timeouts.ui), "View ▸ Mobile layout phải bật")
+        mobileBtn.click()
+        XCTAssertTrue(mobileBtn.waitUntil("isSelected == true", timeout: Timeouts.ui), "Mobile layout không bật trạng thái chọn")
+        mobileBtn.click()
+        XCTAssertTrue(mobileBtn.waitUntil("isSelected == false", timeout: Timeouts.ui), "Mobile layout không tắt khi bấm lần 2")
     }
 }

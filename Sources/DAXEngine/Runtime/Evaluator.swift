@@ -70,9 +70,21 @@ public final class Evaluator: Evaluating, @unchecked Sendable {
     /// Bảng hàm, cùng thứ tự với `FunctionRegistry.all` (Binder ghi chỉ số vào FunctionID).
     public let functions: [FunctionSpec]
 
+    /// Khung ngữ cảnh measure đang được Calculation Group bao bọc (Phase L4-03).
+    struct SelectedMeasureFrame: Sendable {
+        let measureID: MeasureID
+        let name: String
+        let formatString: String?
+    }
+
     var rowStack: [RowFrame] = []
     var varStack: [VarBlock] = []
     public var currentGroupStack: [TableValue] = []
+    /// Ngăn xếp measure gốc khi đang đánh giá một Calculation Item (`SELECTEDMEASURE()`).
+    var selectedMeasureStack: [SelectedMeasureFrame] = []
+    /// Các Calculation Group (tên bảng chữ thường) đang áp dụng trong chuỗi gọi hiện tại.
+    var activeCalculationGroups: Set<String> = []
+    private var boundCalcItems: [String: BoundExpr] = [:]
     /// Tổng số dòng đã materialize thành TableValue trong phiên (dùng để kiểm tra "không materialize khi lặp").
     public private(set) var materializedRowCount = 0
     private var boundMeasures: [MeasureID: BoundExpr] = [:]
@@ -102,6 +114,8 @@ public final class Evaluator: Evaluating, @unchecked Sendable {
         let child = Evaluator(store: store, catalog: catalog, cache: cache, functions: functions)
         child.isWorker = true
         child.cancelFlag = cancelFlag
+        child.selectedMeasureStack = selectedMeasureStack
+        child.activeCalculationGroups = activeCalculationGroups
         return child
     }
 
@@ -473,23 +487,99 @@ public final class Evaluator: Evaluating, @unchecked Sendable {
 
     private func measureValue(_ id: MeasureID, _ ctx: EvalContext) throws(DAXError) -> Value {
         try checkCancelled()
-        let body = try boundBody(id)
         var filter = ctx.filter
         var digest = 0
         if ctx.row != nil {
             filter = try transitioned(ctx.filter)
             digest = virtualRowsDigest()
         }
+        // Phase L4-03: áp dụng Calculation Group có `Precedence` cao nhất đang được lọc về đúng 1 Calculation Item.
+        if !catalog.calculationGroups.isEmpty,
+           let measure = catalog.measure(id),
+           measure.origin != .defineColumn,
+           let match = try activeCalculationItem(in: filter) {
+            let groupKey = match.group.tableName.lowercased()
+            let boundItem = try boundCalculationItem(groupKey: groupKey, item: match.item)
+            selectedMeasureStack.append(SelectedMeasureFrame(measureID: id, name: measure.name, formatString: measure.formatString))
+            activeCalculationGroups.insert(groupKey)
+            defer {
+                selectedMeasureStack.removeLast()
+                activeCalculationGroups.remove(groupKey)
+            }
+            return try scalar(boundItem, in: EvalContext(filter: filter, row: nil))
+        }
+        let body = try boundBody(id)
+        let useCache = activeCalculationGroups.isEmpty && selectedMeasureStack.isEmpty
         let key = MeasureCacheKey(measure: id.raw, filterFingerprint: filter.fingerprint,
                                   virtualRowsDigest: digest)
-        if let hit = cache.measures.value(for: key) { return hit }
+        if useCache, let hit = cache.measures.value(for: key) { return hit }
         guard measuresInProgress.insert(id).inserted else {
             throw DAXError(.circularDependency, lt("measure \(id.raw) tham chiếu vòng tới chính nó", "measure \(id.raw) references itself circularly"))
         }
         defer { measuresInProgress.remove(id) }
         let value = try scalar(body, in: EvalContext(filter: filter, row: ctx.row))
-        cache.measures.store(value, for: key)
+        if useCache { cache.measures.store(value, for: key) }
         return value
+    }
+
+    /// Đánh giá `SELECTEDMEASURE()` trong thân Calculation Item (Phase L4-03).
+    func evaluateSelectedMeasure(in ctx: EvalContext) throws(DAXError) -> Value {
+        guard let frame = selectedMeasureStack.last else {
+            throw DAXError(.runtime, lt("SELECTEDMEASURE() chỉ dùng được trong Calculation Item", "SELECTEDMEASURE() can only be used inside a calculation item"))
+        }
+        return try measureValue(frame.measureID, ctx)
+    }
+
+    /// Tính chuỗi định dạng động (`FormatStringExpression`) cho measure nếu Calculation Item đang hiệu lực có khai báo.
+    public func calculationFormatString(for id: MeasureID, in ctx: EvalContext) throws(DAXError) -> String? {
+        guard !catalog.calculationGroups.isEmpty, let measure = catalog.measure(id) else { return nil }
+        let filter = ctx.row != nil ? try transitioned(ctx.filter) : ctx.filter
+        for group in catalog.calculationGroups {
+            guard let colID = group.columnID,
+                  filter.isFiltered(colID) || filter.isFiltered(table: colID.table) else { continue }
+            let values = try visibleValues(of: colID, in: EvalContext(filter: filter, row: nil))
+            guard values.count == 1, case .string(let itemName) = values[0],
+                  let item = group.item(named: itemName),
+                  let fmtAST = item.formatStringBody else { continue }
+            let bound = try Binder.bind(fmtAST, catalog: catalog)
+            let groupKey = group.tableName.lowercased()
+            selectedMeasureStack.append(SelectedMeasureFrame(measureID: id, name: measure.name, formatString: measure.formatString))
+            activeCalculationGroups.insert(groupKey)
+            defer {
+                selectedMeasureStack.removeLast()
+                activeCalculationGroups.remove(groupKey)
+            }
+            let result = try scalar(bound, in: EvalContext(filter: filter, row: nil))
+            if case .string(let s) = result, !s.isEmpty { return s }
+        }
+        return measure.formatString
+    }
+
+    /// Tìm Calculation Group ưu tiên cao nhất chưa chạy trong chuỗi hiện tại và đang bị lọc về đúng 1 mục.
+    private func activeCalculationItem(in filter: FilterContext) throws(DAXError) -> (group: CatalogCalculationGroup, item: CatalogCalculationItem)? {
+        for group in catalog.calculationGroups {
+            let groupKey = group.tableName.lowercased()
+            guard !activeCalculationGroups.contains(groupKey),
+                  let colID = group.columnID,
+                  filter.isFiltered(colID) || filter.isFiltered(table: colID.table) else { continue }
+            let values = try visibleValues(of: colID, in: EvalContext(filter: filter, row: nil))
+            guard values.count == 1, case .string(let itemName) = values[0],
+                  let item = group.item(named: itemName) else { continue }
+            return (group, item)
+        }
+        return nil
+    }
+
+    private func boundCalculationItem(groupKey: String, item: CatalogCalculationItem) throws(DAXError) -> BoundExpr {
+        let cacheKey = "\(groupKey)\u{0}\(item.name.lowercased())"
+        if let bound = boundCalcItems[cacheKey] { return bound }
+        if let err = item.parseError { throw err }
+        guard let body = item.body else {
+            throw DAXError(.syntax, lt("Calculation Item '\(item.name)' không có biểu thức", "Calculation item '\(item.name)' has no expression"))
+        }
+        let bound = try Binder.bind(body, catalog: catalog)
+        boundCalcItems[cacheKey] = bound
+        return bound
     }
 
     private func boundBody(_ id: MeasureID) throws(DAXError) -> BoundExpr {

@@ -380,6 +380,24 @@ struct VisualContentView: View {
             PageNavigatorVisual(workspace: workspace, pages: interaction?.visiblePages, currentPage: page.id, navigate: navigate)
         case "bookmarkNavigator":
             BookmarkNavigatorVisual(workspace: workspace, interaction: interaction, navigate: navigate)
+        case "decompositionTreeVisual":
+            if let interaction {
+                DecompositionTreeVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction)
+            } else {
+                ChartPlaceholder(visual: visual, theme: workspace.theme)
+            }
+        case "narrative":
+            if let interaction {
+                NarrativeVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction, onSaveSpec: nil)
+            } else {
+                TextboxVisual(visual: visual, theme: workspace.theme)
+            }
+        case "keyInfluencers":
+            if let interaction {
+                KeyInfluencersVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction)
+            } else {
+                ChartPlaceholder(visual: visual, theme: workspace.theme)
+            }
         case "card", "cardVisual", "multiRowCard", "kpi":
             CardPlaceholder(visual: visual, theme: workspace.theme)
         case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer":

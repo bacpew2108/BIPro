@@ -203,10 +203,13 @@ struct RibbonCatalogTests {
         let recent = try #require(byID[.recentSources])
         #expect(recent.availability.isEnabled(in: Self.allEnabledContext))
 
-        let pendingItem = try #require(byID[.newVisualCalculation])
-        #expect(!pendingItem.availability.isUnsupported)
-        #expect(!pendingItem.availability.isEnabled(in: Self.allEnabledContext))
-        #expect(pendingItem.availability.disabledReason(in: Self.allEnabledContext)?.isNonEmpty == true)
+        // Phase L Đợt 5: New visual calculation đã mở khoá (bật khi chọn visual ở chế độ Sửa, tắt kèm tooltip khi chưa chọn visual)
+        let visualCalcItem = try #require(byID[.newVisualCalculation])
+        #expect(!visualCalcItem.availability.isUnsupported)
+        #expect(visualCalcItem.availability.isEnabled(in: Self.allEnabledContext))
+        let noVisualContext = RibbonContext(mode: .report, hasModel: true, hasData: true, visualSelected: false, canEditLayout: true)
+        #expect(!visualCalcItem.availability.isEnabled(in: noVisualContext))
+        #expect(visualCalcItem.availability.disabledReason(in: noVisualContext)?.isNonEmpty == true)
     }
 
     @Test func reportInsertModelingDesignViewOptimizeHelpMatchReference() throws {

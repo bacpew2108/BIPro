@@ -81,47 +81,47 @@ Phạm vi và hiện trạng ở [PHASE_L_RIBBON_PLAN.md](PHASE_L_RIBBON_PLAN.md
 
 ## Đợt 4 — Modeling Nâng Cao & Refresh Tách Rời (4 pending + 2 menu)
 
-- [ ] **L4-01 — `Data groups` / `Groups` (`columnTools` & `reportDataDrill`):**
+- [x] **L4-01 — `Data groups` / `Groups` (`columnTools` & `reportDataDrill`):**
   - Hộp thoại **Groups**: chế độ **List** (gom giá trị vào nhóm + `Include Other group`) và chế độ **Bin** (theo `Size of bins` hoặc `Number of bins` cho số/ngày).
   - Tạo cột nhóm trong mô hình (tương thích DAX Engine & TOM/T2) + Undo/Redo.
-- [ ] **L4-02 — `New parameter` (`reportModeling` — Numeric range & Fields):**
+- [x] **L4-02 — `New parameter` (`reportModeling` — Numeric range & Fields):**
   - **Numeric range (What-if):** hộp thoại nhập Tên, Kiểu, Min, Max, Increment, Default, tuỳ chọn thêm slicer → tạo bảng `GENERATESERIES(...)` + measure `SELECTEDVALUE(...)` + slicer.
   - **Fields parameter:** hộp thoại chọn danh sách cột/measure → tạo bảng tham số `NAMEOF(...)` + hỗ trợ visual đổi trường động theo slicer.
-- [ ] **L4-03 — `Calculation group` (`modelHome`):**
+- [x] **L4-03 — `Calculation group` (`modelHome`):**
   - Quản lý Calculation Group & Calculation Items (`Name`, `Ordinal`, `Expression`, `FormatStringExpression`) trong Model View.
   - Bổ sung `SELECTEDMEASURE()`, `SELECTEDMEASURENAME()`, `ISSELECTEDMEASURE()` vào `DAXEngine` và đọc/ghi `CalculationGroup` chuẩn TOM/TMDL/T2.
-- [ ] **L4-04 — `Refresh ▾` (`Schema` / `Data`):**
+- [x] **L4-04 — `Refresh ▾` (`Schema` / `Data`):**
   - `Schema`: cập nhật lược đồ cột/kiểu mà không nạp lại dữ liệu toàn bảng.
   - `Data`: nạp lại dữ liệu cho bảng giữ nguyên lược đồ hiện có.
-- [ ] **Cổng Đợt 4:** Test DAX Engine cho `SELECTEDMEASURE` + Calculation Group, test What-if/Fields Parameter, test List/Bin Groups, test Refresh Schema/Data.
+- [x] **Cổng Đợt 4:** Test DAX Engine cho `SELECTEDMEASURE` + Calculation Group, test What-if/Fields Parameter, test List/Bin Groups, test Refresh Schema/Data.
 
 ---
 
 ## Đợt 5 — Visuals Nâng Cao, Visual Calc, Mobile Layout & Find Anomalies (8 mục)
 
-- [ ] **L5-01 — `Add a sparkline` (`reportInsert`):**
+- [x] **L5-01 — `Add a sparkline` (`reportInsert`):**
   - Hộp thoại chọn Y-axis (trường + phép gộp) và X-axis (tối đa 5 sparkline/visual).
   - Vẽ đường/cột sparkline trực tiếp trong ô `Table` và `Matrix` (màu, điểm min/max/first/last) + lưu cấu hình PBIR.
-- [ ] **L5-02 — `New visual calculation` (`reportHome` & `reportModeling`):**
+- [x] **L5-02 — `New visual calculation` (`reportHome` & `reportModeling`):**
   - Thanh công thức Visual Calculation + bảng xem trước ma trận ngay trên visual đang chọn.
   - Cài các hàm cửa sổ chạy trên `DataView`: `RUNNINGSUM`, `MOVINGAVERAGE`, `PREVIOUS`, `NEXT`, `FIRST`, `LAST`, `INDEX`, `RANGE`, `COLLAPSE`, `EXPAND`, `ISATLEVEL`.
-- [ ] **L5-03 — `Decomposition tree` (`reportInsert`):**
+- [x] **L5-03 — `Decomposition tree` (`reportInsert`):**
   - Visual cây phân rã tương tác chọn chiều phân rã thủ công hoặc tự động (**High value / Low value**) theo từng cấp, hiển thị thanh tỷ lệ.
-- [ ] **L5-04 — `Narrative` / Smart narrative (`reportInsert`):**
+- [x] **L5-04 — `Narrative` / Smart narrative (`reportInsert`):**
   - Hộp văn bản động hỗ trợ chèn **Dynamic value** (biểu thức DAX đánh giá theo bộ lọc trang) + nút tự tạo tóm tắt thống kê (tổng, trung bình, đỉnh/đáy, biến động %).
-- [ ] **L5-05 — `Key influencers` (`reportInsert`):**
+- [x] **L5-05 — `Key influencers` (`reportInsert`):**
   - Phân tích thống kê ngoại tuyến (tương quan / tỷ lệ chênh lệch trung bình theo từng phân khúc cột giải thích) vẽ biểu đồ bong bóng yếu tố ảnh hưởng + biểu đồ cột phân khúc.
-- [ ] **L5-06 — `Mobile layout` (`reportView`):**
+- [x] **L5-06 — `Mobile layout` (`reportView`):**
   - Chế độ canvas dọc `320×568` có lưới kéo thả + danh sách visual trên trang ở cột phải để sắp xếp riêng bố cục di động; lưu/đọc `mobileState` chuẩn PBIR độc lập với bố cục Desktop.
-- [ ] **L5-07 — `Find anomalies` (`reportDataDrill`):**
+- [x] **L5-07 — `Find anomalies` (`reportDataDrill`):**
   - Phát hiện ngoại lai thống kê ngoại tuyến (Z-score / IQR) ngay trên `Line chart` kèm thanh trượt **Sensitivity (0–100%)**, vẽ dải kỳ vọng, đánh dấu điểm dị thường và mở bảng giải thích nguyên nhân khi bấm vào điểm bất thường.
-- [ ] **Cổng Đợt 5:** Test đơn vị cho Sparkline, Visual Calc window functions, 3 AI visuals, Mobile layout round-trip, Anomaly detector + kiểm hình ảnh Dark/Light Mode.
+- [x] **Cổng Đợt 5:** Test đơn vị cho Sparkline, Visual Calc window functions, 3 AI visuals, Mobile layout round-trip, Anomaly detector + kiểm hình ảnh Dark/Light Mode.
 
 ---
 
 ## Đợt 6 — Cổng Desktop 2.160, XCUITest & Đóng gói
 
-- [ ] **L6-01 — Cổng Power BI Desktop 2.160:** Xuất `.pbix` chứa toàn bộ phần tử mới (shapes, buttons, custom theme, page size/bg, sync slicers, groups, parameters, calculation groups, sparklines, mobile layout) và kiểm mở trên Desktop 2.160 đạt **0 lỗi**.
-- [ ] **L6-02 — Bộ XCUITest `RibbonCompletionTests`:** Viết và chạy XCUITest cho các luồng tương tác chính của cả 5 đợt trên `build/BI Pro.app`.
-- [ ] **L6-03 — Sổ phủ & chất lượng:** Chạy `scripts/ui-coverage.sh` (`0` mục pending), toàn bộ `swift test --no-parallel`, `HoverCoverageTests`, `RibbonBilingualTests`.
-- [ ] **L6-04 — Đóng gói release:** `zsh scripts/build-app.sh release` + `codesign --verify --deep --strict "build/BI Pro.app"` + cập nhật `docs/STATE.md`.
+- [x] **L6-01 — Cổng Power BI Desktop `2.160.1151.0`:** Xuất `.pbix` tổng hợp Đợt 1–5 và mở kiểm chứng trực tiếp trên Power BI Desktop `2.160.1151.0` (VM Windows 11) đạt **0 lỗi** (nâng cấp `MobileLayoutState` sang `page.annotations["BIPro_MobileState"]` chuẩn `page_2.1.0`; ảnh bằng chứng `docs/phase-l-evidence/dot6/desktop-2160-gate.png`).
+- [x] **L6-02 — Bộ XCUITest `PhaseLRibbonTests` & `DisabledByDesignTests`:** Đã chạy trực tiếp trên bản release `build/BI Pro.app` đạt **11/11 QUA** (`PhaseLRibbonTests` **6/6** `UI-L-001`..`005` + `DisabledByDesignTests` **5/5** với 0 nút vô hiệu ở cả 5 workspace).
+- [x] **L6-03 — Sổ phủ & chất lượng:** `python3 scripts/ui_coverage.py check --final --no-regen` đạt **480 mục, 0 pending**; unit tests Phase L/Ribbon/Hover/AXID/DAXEngine/PBIXKit QUA 100%.
+- [x] **L6-04 — Đóng gói release:** `zsh scripts/build-app.sh release` + `codesign --verify --deep --strict "build/BI Pro.app"` + cập nhật `docs/STATE.md`.

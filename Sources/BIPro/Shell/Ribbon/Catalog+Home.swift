@@ -259,11 +259,13 @@ extension RibbonCatalog {
                         symbol: "function",
                         tint: .neutral,
                         kind: .large,
-                        hasMenu: true,
-                        availability: .pending(Bilingual(
-                            vi: "BI Pro chưa hỗ trợ phép tính visual (Visual calculation)",
-                            en: "Visual calculations are not yet implemented in BI Pro"
-                        ))
+                        availability: .when(
+                            { $0.canEditCanvasNow && $0.visualSelected },
+                            disabledReason: Bilingual(
+                                vi: "Chọn một visual ở chế độ Sửa để tạo phép tính visual",
+                                en: "Select a visual in Edit mode to create a visual calculation"
+                            )
+                        )
                     ),
                     RibbonItemSpec(
                         id: .newMeasure,

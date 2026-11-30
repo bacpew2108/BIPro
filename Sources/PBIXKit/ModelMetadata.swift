@@ -198,6 +198,38 @@ public struct ModelMetadata: Sendable {
         }
     }
 
+    /// Một mục trong Calculation Group (`CalculationItem`, Phase L4-03).
+    public struct CalculationItemDefinition: Sendable, Hashable, Codable {
+        public let name: String
+        public let expression: String
+        public let ordinal: Int
+        public let formatStringExpression: String?
+
+        public init(name: String, expression: String, ordinal: Int = 0, formatStringExpression: String? = nil) {
+            self.name = name
+            self.expression = expression
+            self.ordinal = ordinal
+            self.formatStringExpression = formatStringExpression
+        }
+    }
+
+    /// Định nghĩa Calculation Group của mô hình (`CalculationGroup`, Phase L4-03).
+    public struct CalculationGroupDefinition: Sendable, Hashable, Codable {
+        public static let annotationKey = "BIPro_CalculationGroups"
+
+        public let tableName: String
+        public let columnName: String
+        public let precedence: Int
+        public let items: [CalculationItemDefinition]
+
+        public init(tableName: String, columnName: String = "Name", precedence: Int = 0, items: [CalculationItemDefinition] = []) {
+            self.tableName = tableName
+            self.columnName = columnName
+            self.precedence = precedence
+            self.items = items
+        }
+    }
+
     public let tables: [Table]
     public let columns: [Column]
     public let measures: [Measure]
@@ -219,6 +251,8 @@ public struct ModelMetadata: Sendable {
     public let expressionBodies: [String: String]
     /// Tables that are calculation groups (`CalculationGroup` → `Table`).
     public let calculationGroups: [String]
+    /// Định nghĩa chi tiết Calculation Group (`CalculationGroup` + `CalculationItem` hoặc chú thích `BIPro_CalculationGroups`, Phase L4-03).
+    public let calculationGroupDefinitions: [CalculationGroupDefinition]
     /// User-defined DAX functions (`Function`); empty when the file predates them.
     public let functions: [String]
     /// `Model.Culture`, e.g. `en-US`. Nil when the metadata has no model row.
@@ -445,15 +479,46 @@ public struct ModelMetadata: Sendable {
             ((try? db.rows("SELECT Name, Expression FROM [Expression] ORDER BY ID")) ?? []).map { ($0.string(0) ?? "", $0.string(1) ?? "") },
             uniquingKeysWith: { first, _ in first })
         functions = names("Function")
-        calculationGroups = ((try? db.rows(
-            "SELECT t.Name FROM CalculationGroup c JOIN [Table] t ON t.ID = c.TableID ORDER BY c.ID")) ?? [])
-            .compactMap { $0.string(0) }
-        culture = (try? db.rows("SELECT Culture FROM Model ORDER BY ID LIMIT 1"))?.first?.nonEmpty(0)
-        discourageImplicitMeasures = db.hasColumn("Model", "DiscourageImplicitMeasures")
-            && ((try? db.rows("SELECT DiscourageImplicitMeasures FROM Model ORDER BY ID LIMIT 1"))?.first?.int(0) ?? 0) != 0
         modelAnnotations = Dictionary(
             ((try? db.rows("SELECT Name, Value FROM Annotation WHERE ObjectType = 1 ORDER BY ID")) ?? []).map { ($0.string(0) ?? "", $0.string(1) ?? "") },
             uniquingKeysWith: { first, _ in first })
+        // Đọc CalculationGroup gốc trong SQLite (Desktop TOM) rồi ghép với chú thích `BIPro_CalculationGroups` (Phase L4-03).
+        var parsedCalcGroups: [CalculationGroupDefinition] = []
+        let cgRows = (try? db.rows("SELECT c.ID, t.Name, c.Precedence FROM CalculationGroup c JOIN [Table] t ON t.ID = c.TableID ORDER BY c.ID")) ?? []
+        let fmtExprCol = db.hasColumn("CalculationItem", "FormatStringDefinitionID")
+            ? "(SELECT f.Expression FROM FormatStringDefinition f WHERE f.ID = ci.FormatStringDefinitionID)"
+            : "NULL"
+        for row in cgRows {
+            let cgID = row.int(0)
+            guard let tName = row.nonEmpty(1) else { continue }
+            let prec = row.int(2)
+            let colName = columns.first(where: { $0.tableName == tName && !$0.isHidden && $0.kind != .rowNumber })?.name ?? "Name"
+            let itemRows = (try? db.rows("""
+                SELECT ci.Name, ci.Expression, \(col("CalculationItem", "ci", "Ordinal")), \(fmtExprCol)
+                FROM CalculationItem ci WHERE ci.CalculationGroupID = \(cgID) ORDER BY COALESCE(\(col("CalculationItem", "ci", "Ordinal")), ci.ID)
+                """)) ?? []
+            let items = itemRows.enumerated().compactMap { offset, ir -> CalculationItemDefinition? in
+                guard let name = ir.nonEmpty(0), let expr = ir.nonEmpty(1) else { return nil }
+                return CalculationItemDefinition(name: name, expression: expr, ordinal: ir.optionalInt(2) ?? offset, formatStringExpression: ir.nonEmpty(3))
+            }
+            parsedCalcGroups.append(CalculationGroupDefinition(tableName: tName, columnName: colName, precedence: prec, items: items))
+        }
+        if let rawCG = modelAnnotations[CalculationGroupDefinition.annotationKey],
+           let data = rawCG.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([CalculationGroupDefinition].self, from: data) {
+            for cg in decoded {
+                if let idx = parsedCalcGroups.firstIndex(where: { $0.tableName.caseInsensitiveCompare(cg.tableName) == .orderedSame }) {
+                    parsedCalcGroups[idx] = cg
+                } else {
+                    parsedCalcGroups.append(cg)
+                }
+            }
+        }
+        calculationGroupDefinitions = parsedCalcGroups
+        calculationGroups = parsedCalcGroups.map(\.tableName)
+        culture = (try? db.rows("SELECT Culture FROM Model ORDER BY ID LIMIT 1"))?.first?.nonEmpty(0)
+        discourageImplicitMeasures = db.hasColumn("Model", "DiscourageImplicitMeasures")
+            && ((try? db.rows("SELECT DiscourageImplicitMeasures FROM Model ORDER BY ID LIMIT 1"))?.first?.int(0) ?? 0) != 0
 
         // Phase K1-02: nhóm thư mục truy vấn (`QueryGroup`), mô tả biểu thức và cờ `ExcludeFromModelRefresh`.
         let qgOrders = Dictionary(

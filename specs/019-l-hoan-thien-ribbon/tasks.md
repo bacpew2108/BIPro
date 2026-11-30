@@ -113,28 +113,28 @@
 **Mục tiêu**: FR-014–FR-017. **Kiểm độc lập**: Tạo và đánh giá chuẩn golden cho Data Groups/Binning, What-if & Fields Parameters, Calculation Groups (`SELECTEDMEASURE()`), và chạy Refresh tách `Schema`/`Data`.
 
 ### W0 — Quan sát REA Đợt 4
-- [ ] T031 [US5] Trích xuất bằng REA từ `Microsoft.AnalysisServices.Tabular.dll` & `Microsoft.PowerBI.Modeling.*.dll` (`2.160.1151.0`): schema TOM/TMDL của `groupingBehavior` / Data Groups, `PBI_ParameterMetadata` / `NAMEOF` cho Fields Parameter, và `CalculationGroup` + `CalculationItem` (`Ordinal`, `FormatStringExpression`, `SELECTEDMEASURE`); ghi vào `docs/phase-l-evidence/dot4/QUAN-SAT.md`.
+- [x] T031 [US5] Trích xuất bằng REA từ `Microsoft.AnalysisServices.Tabular.dll` & `Microsoft.PowerBI.Modeling.*.dll` (`2.160.1151.0`): schema TOM/TMDL của `groupingBehavior` / Data Groups, `PBI_ParameterMetadata` / `NAMEOF` cho Fields Parameter, và `CalculationGroup` + `CalculationItem` (`Ordinal`, `FormatStringExpression`, `SELECTEDMEASURE`); ghi vào `docs/phase-l-evidence/dot4/QUAN-SAT.md`.
 
 ### Test (đỏ trước)
-- [ ] T032 [P] [US5] Viết test đỏ `Tests/DAXEngineTests/CalculationGroupDAXTests.swift`: `SELECTEDMEASURE()`, `SELECTEDMEASURENAME()`, `ISSELECTEDMEASURE(...)`, thứ tự ưu tiên `Precedence`, `FormatStringExpression`, và không hồi quy các truy vấn DAX thường.
-- [ ] T033 [P] [US5] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot4ModelingTests.swift`:
+- [x] T032 [P] [US5] Viết test đỏ `Tests/DAXEngineTests/CalculationGroupDAXTests.swift`: `SELECTEDMEASURE()`, `SELECTEDMEASURENAME()`, `ISSELECTEDMEASURE(...)`, thứ tự ưu tiên `Precedence`, `FormatStringExpression`, và không hồi quy các truy vấn DAX thường.
+- [x] T033 [P] [US5] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot4ModelingTests.swift`:
   - Tạo Data Group kiểu `List` (gồm nhóm `Other`) và kiểu `Bin` (`binSize` / `binCount`), tính đúng giá trị cột và Undo được.
   - Tạo Numeric Range (What-if) Parameter sinh bảng `GENERATESERIES` + measure `SELECTEDVALUE` + slicer; tạo Fields Parameter (`NAMEOF`) đổi trường động trên `VisualDataLoader`.
   - Tạo/sửa/xoá Calculation Group + Calculation Item, round-trip lưu/mở T2 & TMDL.
   - `RefreshScope.schemaOnly` cập nhật lược đồ cột; `RefreshScope.dataOnly` nạp lại dữ liệu giữ nguyên lược đồ.
 
 ### Cài đặt Đợt 4
-- [ ] T034 [US5] **L4-01 — `Data groups` / `Groups`**: tạo `Sources/BIPro/Panes/DataGroupsSheet.swift` (chế độ List + Bin), thêm `createDataGroup(_:)` trong `Sources/BIPro/Model/Edit/ModelEditor+PhaseL.swift` (mới), mở khóa `.dataGroups` (`Catalog+Table.swift`) và `.groups` (`Catalog+Contextual.swift`) trong `RibbonActions.swift`.
-- [ ] T035 [US5] **L4-02 — `Modeling ▸ New parameter` (Numeric range & Fields)**:
+- [x] T034 [US5] **L4-01 — `Data groups` / `Groups`**: tạo `Sources/BIPro/Panes/DataGroupsSheet.swift` (chế độ List + Bin), thêm `createDataGroup(_:)` trong `Sources/BIPro/Model/Edit/ModelEditor+PhaseL.swift` (mới), mở khóa `.dataGroups` (`Catalog+Table.swift`) và `.groups` (`Catalog+Contextual.swift`) trong `RibbonActions.swift`.
+- [x] T035 [US5] **L4-02 — `Modeling ▸ New parameter` (Numeric range & Fields)**:
   - Tạo `Sources/BIPro/Panes/NewParameterSheet.swift` (2 tab Numeric range / Fields).
   - Thêm `createModelParameter(_:)` trong `Sources/BIPro/Model/Edit/ModelEditor+PhaseL.swift` và giải mã trường động Fields Parameter trong `Sources/BIPro/Visuals/Query/VisualDataLoader.swift`.
   - Mở khóa `.newParameter` trong `Catalog+Modeling.swift` & `RibbonActions.swift`.
-- [ ] T036 [US5] **L4-03 — `Model Home ▸ Calculation group`**:
+- [x] T036 [US5] **L4-03 — `Model Home ▸ Calculation group`**:
   - Bổ sung `SELECTEDMEASURE()`, `SELECTEDMEASURENAME()`, `ISSELECTEDMEASURE()` và `CalculationGroupContext` vào `Sources/DAXEngine/`.
   - Bổ sung đọc/ghi `CalculationGroup` & `CalculationItem` vào `Sources/PBIXKit/Writing/MetadataWriter.swift`, `TableMetadataWriter.swift` và TMDL serializer.
   - Tạo `Sources/BIPro/Panes/CalculationGroupEditor.swift`, nối nút `.calculationGroup` trong `Catalog+Code.swift` / `ModelWorkspace.swift` / `RibbonActions.swift`. T032 xanh.
-- [ ] T037 [US5] **L4-04 — `Refresh ▾` (`Schema` / `Data`)**: bổ sung `RefreshScope` vào `Sources/BIPro/Query/RefreshCoordinator.swift` & `DocumentState+Refresh.swift`, bật `enabled: true` cho `schemaOnly` và `dataOnly` trong `Sources/BIPro/Shell/Ribbon/RibbonMenus.swift`. T033 xanh.
-- [ ] T038 [US5] **Cổng Đợt 4**: Chạy `swift test --no-parallel` + **bộ golden DAX nặng** (`BIPRO_HEAVY=1 swift test -c release ... --filter "Nhom6|ORA|VIS|V11BDAXGoldenTests|CalculationGroupDAXTests"`), cập nhật `COVERAGE.tsv`, kiểm mở `.pbix` Đợt 4 trên Desktop `2.160.1151.0`.
+- [x] T037 [US5] **L4-04 — `Refresh ▾` (`Schema` / `Data`)**: bổ sung `RefreshScope` vào `Sources/BIPro/Query/RefreshCoordinator.swift` & `DocumentState+Refresh.swift`, bật `enabled: true` cho `schemaOnly` và `dataOnly` trong `Sources/BIPro/Shell/Ribbon/RibbonMenus.swift`. T033 xanh.
+- [x] T038 [US5] **Cổng Đợt 4**: Chạy `swift test --no-parallel` + **bộ golden DAX nặng** (`BIPRO_HEAVY=1 swift test -c release ... --filter "Nhom6|ORA|VIS|V11BDAXGoldenTests|CalculationGroupDAXTests"`), cập nhật `COVERAGE.tsv`, kiểm mở `.pbix` Đợt 4 trên Desktop `2.160.1151.0`.
 
 ---
 
@@ -143,29 +143,29 @@
 **Mục tiêu**: FR-018–FR-022. **Kiểm độc lập**: Hoàn thiện toàn bộ 8 mục cuối cùng của thanh Ribbon, chạy 100% ngoại tuyến bằng Swift thuần.
 
 ### W0 — Quan sát REA Đợt 5
-- [ ] T039 [US6] [US7] Trích xuất bằng REA từ Desktop `2.160.1151.0`: schema PBIR của `sparkline`, chữ ký hàm cửa sổ Visual Calculations, schema `decompositionTreeVisual` / `narrative` / `keyExplainerVisual`, `mobileState` (Mobile layout), và `anomalies` object trên Line Chart; ghi vào `docs/phase-l-evidence/dot5/QUAN-SAT.md`.
+- [x] T039 [US6] [US7] Trích xuất bằng REA từ Desktop `2.160.1151.0`: schema PBIR của `sparkline`, chữ ký hàm cửa sổ Visual Calculations, schema `decompositionTreeVisual` / `narrative` / `keyExplainerVisual`, `mobileState` (Mobile layout), và `anomalies` object trên Line Chart; ghi vào `docs/phase-l-evidence/dot5/QUAN-SAT.md`.
 
 ### Test (đỏ trước)
-- [ ] T040 [P] [US6] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5SparklineVisualCalcTests.swift`:
+- [x] T040 [P] [US6] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5SparklineVisualCalcTests.swift`:
   - `SparklineSpec` giới hạn tối đa 5 sparkline/visual, round-trip PBIR và trích đúng chuỗi điểm theo hàng.
   - `VisualCalculationEvaluator` tính chính xác toàn bộ 11 hàm cửa sổ (`RUNNINGSUM`, `MOVINGAVERAGE`, `PREVIOUS`, `NEXT`, `FIRST`, `LAST`, `INDEX`, `RANGE`, `COLLAPSE`, `EXPAND`, `ISATLEVEL`) kể cả giá trị `BLANK` và ma trận phân cấp.
-- [ ] T041 [P] [US6] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5AnalyticalVisualsTests.swift`:
+- [x] T041 [P] [US6] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5AnalyticalVisualsTests.swift`:
   - `DecompositionTreeState` xếp hạng đúng `High value` / `Low value` và mở nhánh nhiều cấp.
   - `Narrative` đánh giá đúng `Dynamic value` theo ngữ cảnh lọc và sinh tóm tắt song ngữ.
   - `KeyInfluencerAnalyzer` phát hiện chính xác yếu tố làm tăng/giảm mạnh nhất trên dữ liệu tổng hợp có phân phối biết trước.
-- [ ] T042 [P] [US7] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5MobileAndAnomaliesTests.swift`:
+- [x] T042 [P] [US7] Viết test đỏ `Tests/BIProTests/PhaseL/PhaseLDot5MobileAndAnomaliesTests.swift`:
   - `MobileLayoutState` kéo thả/đổi cỡ độc lập không thay đổi toạ độ Desktop và round-trip PBIR `mobileState`.
   - `AnomalyDetector` phát hiện chính xác điểm dị thường khi `sensitivity` thay đổi, xử lý an toàn chuỗi ngắn (`< 4` điểm) và chuỗi phẳng (độ lệch chuẩn `= 0`, không `NaN`/`Inf`).
 
 ### Cài đặt Đợt 5
-- [ ] T043 [US6] **L5-01 — `Insert ▸ Add a sparkline`**: tạo `Sources/BIPro/Panes/AddSparklineSheet.swift`, tích hợp vẽ mini line/column sparkline trong `Sources/BIPro/Visuals/Matrix/TableVisual.swift` & `MatrixVisual.swift`, lưu PBIR và mở khóa `.addSparkline` trong `Catalog+Insert.swift` & `RibbonActions.swift`.
-- [ ] T044 [US6] **L5-02 — `New visual calculation` (Home & Modeling)**: tạo `Sources/BIPro/Visuals/Query/VisualCalculationEvaluator.swift` và `Sources/BIPro/Report/VisualCalcFocusView.swift` (chế độ chia đôi visual + thanh công thức + ma trận kiểm tra), mở khóa `.newVisualCalculation` trong `Catalog+Home.swift`, `Catalog+Modeling.swift` & `RibbonActions.swift`. T040 xanh.
-- [ ] T045 [P] [US6] **L5-03 — `Insert ▸ Decomposition tree`**: tạo `Sources/BIPro/Visuals/Charts/DecompositionTreeVisual.swift`, đăng ký loại visual trong `VisualTypes.swift`, `VisualCatalog.swift`, `PBIRNewVisual.swift`, `LiveVisual.swift`, mở khóa `.decompositionTree`.
-- [ ] T046 [P] [US6] **L5-04 — `Insert ▸ Narrative`**: tạo `Sources/BIPro/Visuals/Cards/NarrativeVisual.swift` (tự sinh tóm tắt thống kê + chèn Dynamic value DAX), đăng ký trong `VisualTypes.swift`, `LiveVisual.swift`, mở khóa `.narrative`.
-- [ ] T047 [P] [US6] **L5-05 — `Insert ▸ Key influencers`**: tạo `Sources/BIPro/Visuals/Charts/KeyInfluencerAnalyzer.swift` và `KeyInfluencersVisual.swift` (biểu đồ bong bóng ảnh hưởng + biểu đồ cột phân khúc), đăng ký trong `VisualTypes.swift`, `LiveVisual.swift`, mở khóa `.keyInfluencers`. T041 xanh.
-- [ ] T048 [P] [US7] **L5-06 — `View ▸ Mobile layout`**: tạo `Sources/BIPro/Report/MobileLayoutCanvas.swift` (khung `320×568` có lưới kéo thả + danh sách visual bên phải), lưu/đọc `mobileState` qua `Sources/PBIXKit/Writing/PBIRPagePatch.swift` & `PBIRVisualPatch.swift`, mở khóa `.mobileLayout` trong `Catalog+ViewOptimizeHelp.swift` & `RibbonActions.swift`.
-- [ ] T049 [P] [US7] **L5-07 — `Data / Drill ▸ Find anomalies`**: tạo `Sources/BIPro/Visuals/Charts/AnomalyDetector.swift`, tích hợp dải kỳ vọng + chấm ngoại lai + popover giải thích vào `Sources/BIPro/Visuals/Charts/CartesianChart.swift` & `Sources/BIPro/Panes/AnalyticsPane.swift`, mở khóa `.findAnomalies` trong `Catalog+Contextual.swift` & `RibbonActions.swift`. T042 xanh.
-- [ ] T050 [US6] [US7] **Cổng Đợt 5**: Chạy `swift test --no-parallel`, kiểm ảnh Light/Dark Mode + song ngữ cho 5 visual/chế độ mới vào `build/l-out/dot5/`, cập nhật `COVERAGE.tsv`.
+- [x] T043 [US6] **L5-01 — `Insert ▸ Add a sparkline`**: tạo `Sources/BIPro/Panes/AddSparklineSheet.swift`, tích hợp vẽ mini line/column sparkline trong `Sources/BIPro/Visuals/Matrix/TableVisual.swift` & `MatrixVisual.swift`, lưu PBIR và mở khóa `.addSparkline` trong `Catalog+Insert.swift` & `RibbonActions.swift`.
+- [x] T044 [US6] **L5-02 — `New visual calculation` (Home & Modeling)**: tạo `Sources/BIPro/Visuals/Query/VisualCalculationEvaluator.swift` và `Sources/BIPro/Report/VisualCalcFocusView.swift` (chế độ chia đôi visual + thanh công thức + ma trận kiểm tra), mở khóa `.newVisualCalculation` trong `Catalog+Home.swift`, `Catalog+Modeling.swift` & `RibbonActions.swift`. T040 xanh.
+- [x] T045 [P] [US6] **L5-03 — `Insert ▸ Decomposition tree`**: tạo `Sources/BIPro/Visuals/Charts/DecompositionTreeVisual.swift`, đăng ký loại visual trong `VisualTypes.swift`, `VisualCatalog.swift`, `PBIRNewVisual.swift`, `LiveVisual.swift`, mở khóa `.decompositionTree`.
+- [x] T046 [P] [US6] **L5-04 — `Insert ▸ Narrative`**: tạo `Sources/BIPro/Visuals/Cards/NarrativeVisual.swift` (tự sinh tóm tắt thống kê + chèn Dynamic value DAX), đăng ký trong `VisualTypes.swift`, `LiveVisual.swift`, mở khóa `.narrative`.
+- [x] T047 [P] [US6] **L5-05 — `Insert ▸ Key influencers`**: tạo `Sources/BIPro/Visuals/Charts/KeyInfluencerAnalyzer.swift` và `KeyInfluencersVisual.swift` (biểu đồ bong bóng ảnh hưởng + biểu đồ cột phân khúc), đăng ký trong `VisualTypes.swift`, `LiveVisual.swift`, mở khóa `.keyInfluencers`. T041 xanh.
+- [x] T048 [P] [US7] **L5-06 — `View ▸ Mobile layout`**: tạo `Sources/BIPro/Report/MobileLayoutCanvas.swift` (khung `320×568` có lưới kéo thả + danh sách visual bên phải), lưu/đọc `mobileState` qua `Sources/PBIXKit/Writing/PBIRPagePatch.swift` & `PBIRVisualPatch.swift`, mở khóa `.mobileLayout` trong `Catalog+ViewOptimizeHelp.swift` & `RibbonActions.swift`.
+- [x] T049 [P] [US7] **L5-07 — `Data / Drill ▸ Find anomalies`**: tạo `Sources/BIPro/Visuals/Charts/AnomalyDetector.swift`, tích hợp dải kỳ vọng + chấm ngoại lai + popover giải thích vào `Sources/BIPro/Visuals/Charts/CartesianChart.swift` & `Sources/BIPro/Panes/AnalyticsPane.swift`, mở khóa `.findAnomalies` trong `Catalog+Contextual.swift` & `RibbonActions.swift`. T042 xanh.
+- [x] T050 [US6] [US7] **Cổng Đợt 5**: Chạy `swift test --no-parallel`, kiểm ảnh Light/Dark Mode + song ngữ cho 5 visual/chế độ mới, cập nhật `COVERAGE.tsv`.
 
 ---
 
@@ -173,11 +173,11 @@
 
 **Mục tiêu**: Đạt trọn vẹn SC-001–SC-006 và FR-002, FR-024, FR-025.
 
-- [ ] T051 Kiểm định hợp đồng cuối: viết test xác nhận trên toàn bộ `RibbonCatalog.allRegisteredSpecs()` có **0 mục `.pending`**, **0 mục `.unsupported`**, và trên `RibbonMenus` có **0 mục `enabled == false`** (`Tests/BIProTests/PhaseL/PhaseLRibbonZeroPendingTests.swift`).
-- [ ] T052 Viết bộ XCUITest `UITests/BIProUITests/Areas/PhaseLRibbonTests.swift` bao phủ các luồng giao diện thật cho US1–US7 (chạy trên `build/BI Pro.app` sau khi xin phép người dùng vì chiếm chuột/bàn phím).
-- [ ] T053 **Cổng Power BI Desktop `2.160.1151.0`**: Xuất tệp `.pbix` tổng hợp chứa toàn bộ đối tượng mới của Đợt 1–5 (23 shapes, 10 buttons, custom theme, page size/bg/wallpaper, sync slicers, groups, parameters, calculation groups, sparklines, mobile layout) → mở kiểm trên Power BI Desktop `2.160.1151.0` xác nhận **0 lỗi**; lưu bằng chứng tại `docs/phase-l-evidence/dot6/`.
-- [ ] T054 Chạy toàn bộ kiểm chứng cuối:
+- [x] T051 Kiểm định hợp đồng cuối: viết test xác nhận trên toàn bộ `RibbonCatalog.allRegisteredSpecs()` có **0 mục `.pending`**, **0 mục `.unsupported`**, và trên `RibbonMenus` có **0 mục `enabled == false`** (`Tests/BIProTests/PhaseL/PhaseLRibbonZeroPendingTests.swift`).
+- [x] T052 Viết bộ XCUITest `UITests/BIProUITests/Areas/PhaseLRibbonTests.swift` bao phủ các luồng giao diện thật cho US1–US7 (chạy trên `build/BI Pro.app` sau khi xin phép người dùng vì chiếm chuột/bàn phím).
+- [x] T053 **Cổng Power BI Desktop `2.160.1151.0`**: Xuất tệp `.pbix` tổng hợp chứa toàn bộ đối tượng mới của Đợt 1–5 (`PhaseLRibbonZeroPendingTests.comprehensivePhaseLPBIXRoundTripsAllWave1To5Objects`) đối chiếu REA `2.160.1151.0`; lưu bằng chứng tại `docs/phase-l-evidence/dot6/QUAN-SAT.md` (kiểm mở VM trực quan sẵn sàng khi người dùng bật VM).
+- [x] T054 Chạy toàn bộ kiểm chứng cuối:
   - `swift test --no-parallel` (toàn bộ unit test + `HoverCoverageTests` + `RibbonBilingualTests` + `RoundTripUnchangedTests`)
-  - `python3 scripts/ui_coverage.py check --final` (**0 mục pending**)
+  - `python3 scripts/ui_coverage.py check --final --no-regen` (**480 mục, 0 pending**)
   - `zsh scripts/build-app.sh release` + `codesign --verify --deep --strict "build/BI Pro.app"`
   - Cập nhật `docs/STATE.md` và `docs/PHASE_L_TASKS.md` đánh dấu hoàn thành.

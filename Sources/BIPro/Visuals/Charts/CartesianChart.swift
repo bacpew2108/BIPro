@@ -284,6 +284,18 @@ struct ChartForecastDatum: Identifiable, Sendable {
     var upper: Double
 }
 
+/// Một điểm phân tích ngoại lai trên biểu đồ đường (Phase L5-07: dải kỳ vọng + cờ ngoại lai).
+struct ChartAnomalyDatum: Identifiable, Sendable {
+    var id: String { category }
+    var category: String
+    var actual: Double
+    var expected: Double
+    var lower: Double
+    var upper: Double
+    var isAnomaly: Bool
+    var explanation: String
+}
+
 struct PreparedChartLayout: Sendable {
     var isEmpty: Bool
     var kind: CartesianKind
@@ -317,6 +329,7 @@ struct PreparedChartLayout: Sendable {
     var trendPoints: [ChartTrendPointDatum]
     var showTrend: Bool
     var forecastPoints: [ChartForecastDatum]
+    var anomalyPoints: [ChartAnomalyDatum]
     /// Đường tham chiếu Analytics (`y1AxisReferenceLine` & `referenceLine`, Wave 3B / VM-V11B).
     var referenceLines: [ResolvedReferenceLine]
     /// Trục Y theo thang log (`valueAxis.logAxisScale`, VM-D17).
@@ -1019,6 +1032,23 @@ struct PreparedChartLayout: Sendable {
         self.trendPoints = computedTrend
         self.showTrend = showTrend
         self.forecastPoints = forecastRows
+        if kind == .line, format.analytics.anomalies.isEnabled, let firstLine = computedLines.first {
+            let vals = firstLine.points.map(\.value)
+            let detected = AnomalyDetector.detect(values: vals, sensitivity: format.analytics.anomalies.sensitivity)
+            self.anomalyPoints = zip(firstLine.points, detected).map { pt, anom in
+                ChartAnomalyDatum(
+                    category: pt.category,
+                    actual: anom.actual,
+                    expected: anom.expected,
+                    lower: anom.lowerBound,
+                    upper: anom.upperBound,
+                    isAnomaly: anom.isAnomaly,
+                    explanation: anom.explanations.first?.detail ?? ""
+                )
+            }
+        } else {
+            self.anomalyPoints = []
+        }
         let plottedValues: [Double] = {
             if !computedLines.isEmpty { return computedLines.flatMap { $0.points.map(\.value) } }
             return computedBars.map(\.value)
@@ -1599,6 +1629,26 @@ struct CartesianChartView: View {
                 .foregroundStyle(Color(hex: "#1F1F1F") ?? .black)
                 .lineStyle(StrokeStyle(lineWidth: 1.5))
                 .interpolationMethod(.catmullRom)
+            }
+
+            // Find Anomalies (Phase L5-07): dải kỳ vọng mờ + chấm ngoại lai nổi bật.
+            ForEach(layout.anomalyPoints) { pt in
+                AreaMark(
+                    x: .value("Category", pt.category),
+                    yStart: .value("ExpectedLow", Swift.max(layout.columnYDomain.lowerBound, pt.lower)),
+                    yEnd: .value("ExpectedHigh", Swift.min(layout.columnYDomain.upperBound, pt.upper)),
+                    series: .value("Series", "AnomalyBand")
+                )
+                .foregroundStyle(Color(hex: "#93C5FD")?.opacity(0.28) ?? .blue.opacity(0.18))
+            }
+            ForEach(layout.anomalyPoints.filter(\.isAnomaly)) { pt in
+                PointMark(
+                    x: .value("Category", pt.category),
+                    y: .value("Anomaly", pt.actual)
+                )
+                .symbol(.diamond)
+                .symbolSize(70)
+                .foregroundStyle(DS.Palette.danger)
             }
         }
         .chartXScale(domain: axisCategories)

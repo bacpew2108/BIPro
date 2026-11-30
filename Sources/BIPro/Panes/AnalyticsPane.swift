@@ -54,6 +54,34 @@ struct AnalyticsPane: View {
                     ))
                     .font(.system(size: 12))
                     .disabled(blocker != nil)
+
+                    let anomCfg = format.analytics.anomalies
+                    Toggle(bi("Tìm điểm ngoại lai (Find anomalies)", "Find anomalies"), isOn: Binding(
+                        get: { anomCfg.isEnabled },
+                        set: { on in
+                            let next = AnomalyDetectionConfig(isEnabled: on, sensitivity: anomCfg.sensitivity)
+                            state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: visual.id)
+                        }
+                    ))
+                    .font(.system(size: 12))
+                    .disabled(blocker != nil)
+
+                    if anomCfg.isEnabled {
+                        HStack {
+                            Text(bi("Độ nhạy", "Sensitivity")).font(.system(size: 11)).foregroundStyle(DS.Palette.secondaryLabel)
+                            Spacer()
+                            Text("\(Int(anomCfg.sensitivity.rounded()))%").font(.system(size: 11, design: .monospaced))
+                        }
+                        Slider(value: Binding(
+                            get: { anomCfg.sensitivity },
+                            set: { val in
+                                let next = AnomalyDetectionConfig(isEnabled: true, sensitivity: val)
+                                state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: visual.id)
+                            }
+                        ), in: 0...100, step: 5)
+                        .disabled(blocker != nil)
+                        .accessibilityIdentifier("bipro.anomalies.sensitivity")
+                    }
                 }
             }
 

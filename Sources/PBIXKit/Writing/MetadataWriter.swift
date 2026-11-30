@@ -672,6 +672,45 @@ public struct MetadataWriter {
         }
     }
 
+    /// Ghi hoặc cập nhật định nghĩa Calculation Group vào chú thích mô hình `BIPro_CalculationGroups` (Phase L4-03).
+    private mutating func upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition) throws {
+        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
+        var list = (try? currentCalculationGroups()) ?? []
+        let match = previousName ?? group.tableName
+        if let idx = list.firstIndex(where: { $0.tableName.caseInsensitiveCompare(match) == .orderedSame }) {
+            list[idx] = group
+        } else {
+            list.append(group)
+        }
+        let data = try JSONEncoder().encode(list)
+        let json = String(data: data, encoding: .utf8) ?? "[]"
+        try setModelAnnotation(name: key, value: json)
+    }
+
+    /// Xoá định nghĩa Calculation Group khỏi chú thích mô hình `BIPro_CalculationGroups` (Phase L4-03).
+    private mutating func deleteCalculationGroup(tableName: String) throws {
+        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
+        var list = (try? currentCalculationGroups()) ?? []
+        list.removeAll { $0.tableName.caseInsensitiveCompare(tableName) == .orderedSame }
+        if list.isEmpty {
+            try transaction { db, now in
+                try db.run("DELETE FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ?", [.text(key)])
+                try Self.bumpProperties(db, now)
+            }
+        } else {
+            let data = try JSONEncoder().encode(list)
+            let json = String(data: data, encoding: .utf8) ?? "[]"
+            try setModelAnnotation(name: key, value: json)
+        }
+    }
+
+    private func currentCalculationGroups() throws -> [ModelMetadata.CalculationGroupDefinition] {
+        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
+        let values = try database.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ? LIMIT 1", [.text(key)])
+        guard let raw = values.first, let data = raw.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([ModelMetadata.CalculationGroupDefinition].self, from: data)) ?? []
+    }
+
     /// Sửa mảng JSON `PBI_QueryOrder` (chú thích của mô hình). Không có chú thích thì không tạo.
     private static func editQueryOrder(_ db: MetadataDatabase, now: Int64, _ change: (inout [String]) -> Void) throws {
         guard let current = try db.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = 'PBI_QueryOrder'").first,
@@ -974,6 +1013,10 @@ extension MetadataWriter {
             try transaction { db, now in try Self.deleteRole(db, name: name, now: now) }
         case .syncQueryMetadata(let sync):
             try syncQueryMetadata(sync)
+        case .upsertCalculationGroup(let previousName, let group):
+            try upsertCalculationGroup(previousName: previousName, group: group)
+        case .deleteCalculationGroup(let tableName):
+            try deleteCalculationGroup(tableName: tableName)
         case .deleteRelationship(let name):
             var removed: [String] = []
             try transaction { db, now in removed = try Self.deleteRelationship(db, name: name, now: now) }

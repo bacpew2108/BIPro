@@ -8,6 +8,7 @@
 // [SUY ĐOÁN] SELECTEDVALUE: khi chỉ có đúng một giá trị (kể cả BLANK) thì trả giá trị đó, không trả alt. Không thì trả
 //   alt, hoặc BLANK nếu không có alt.
 import ColumnStore
+import PBIXKit
 
 public enum InformationFunctions: FunctionFamily {
     public static let functions: [FunctionSpec] = [
@@ -21,6 +22,12 @@ public enum InformationFunctions: FunctionFamily {
         FunctionSpec(name: "ISNUMBER", params: [.scalar("value")], impl: .scalar(isNumberBody)),
         FunctionSpec(name: "ISTEXT", params: [.scalar("value")], impl: .scalar(isTextBody)),
         FunctionSpec(name: "ISLOGICAL", params: [.scalar("value")], impl: .scalar(isLogicalBody)),
+        // Phase L4-02 & L4-03: Calculation Groups & Fields Parameter
+        FunctionSpec(name: "SELECTEDMEASURE", params: [], impl: .scalar(selectedMeasureBody)),
+        FunctionSpec(name: "SELECTEDMEASURENAME", params: [], impl: .scalar(selectedMeasureNameBody)),
+        FunctionSpec(name: "SELECTEDMEASUREFORMATSTRING", params: [], impl: .scalar(selectedMeasureFormatStringBody)),
+        FunctionSpec(name: "ISSELECTEDMEASURE", params: [.lazy("measure", repeats: true)], impl: .scalar(isSelectedMeasureBody)),
+        FunctionSpec(name: "NAMEOF", params: [.lazy("value")], impl: .scalar(nameOfBody)),
     ]
 
     /// ISBLANK chỉ đúng với BLANK thật. ISBLANK(0) là FALSE, ISBLANK("") là FALSE (architecture.md §5.5).
@@ -103,5 +110,76 @@ public enum InformationFunctions: FunctionFamily {
     private static let isLogicalBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
         if case .boolean = try frame.scalar(0) { return .boolean(true) }
         return .boolean(false)
+    }
+
+    // MARK: - Calculation Groups & Fields Parameter (Phase L4)
+
+    /// SELECTEDMEASURE(): đánh giá measure đang được Calculation Group bao bọc dưới ngữ cảnh lọc hiện tại.
+    private static let selectedMeasureBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
+        let evaluator = try fkEvaluator(frame)
+        return try evaluator.evaluateSelectedMeasure(in: frame.ctx)
+    }
+
+    /// SELECTEDMEASURENAME(): tên của measure đang nằm trong ngữ cảnh Calculation Group.
+    private static let selectedMeasureNameBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
+        let evaluator = try fkEvaluator(frame)
+        guard let current = evaluator.selectedMeasureStack.last else { return .blank }
+        return .string(current.name)
+    }
+
+    /// SELECTEDMEASUREFORMATSTRING(): chuỗi định dạng gốc của measure đang nằm trong ngữ cảnh Calculation Group.
+    private static let selectedMeasureFormatStringBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
+        let evaluator = try fkEvaluator(frame)
+        guard let current = evaluator.selectedMeasureStack.last else { return .blank }
+        return current.formatString.map(Value.string) ?? .blank
+    }
+
+    /// ISSELECTEDMEASURE(M1, M2, ...): TRUE nếu measure hiện tại trùng tên (không phân biệt hoa thường) với bất kỳ tham số nào.
+    private static let isSelectedMeasureBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
+        let evaluator = try fkEvaluator(frame)
+        guard let current = evaluator.selectedMeasureStack.last else { return .boolean(false) }
+        for arg in frame.args {
+            guard let expr = arg else { continue }
+            switch expr {
+            case .measure(let id):
+                if let m = evaluator.catalog.measure(id),
+                   m.name.caseInsensitiveCompare(current.name) == .orderedSame {
+                    return .boolean(true)
+                }
+            case .literal(.string(let name)):
+                if name.caseInsensitiveCompare(current.name) == .orderedSame {
+                    return .boolean(true)
+                }
+            default:
+                continue
+            }
+        }
+        return .boolean(false)
+    }
+
+    /// NAMEOF('Table'[ColumnOrMeasure]): trả về chuỗi tên đầy đủ chuẩn DAX cho Fields Parameter.
+    private static let nameOfBody: FunctionSpec.ScalarBody = { (frame: CallFrame) throws(DAXError) -> Value in
+        let evaluator = try fkEvaluator(frame)
+        guard let arg = frame.args.first ?? nil else {
+            throw DAXError(.arity, lt("NAMEOF cần 1 tham chiếu cột hoặc measure", "NAMEOF requires 1 column or measure reference"))
+        }
+        func quotedTable(_ name: String) -> String {
+            "'" + name.replacingOccurrences(of: "'", with: "''") + "'"
+        }
+        switch arg {
+        case .column(let colID):
+            guard let table = evaluator.catalog.schema.table(colID.table),
+                  let col = evaluator.catalog.schema.column(colID) else {
+                throw DAXError(.unknownName, lt("Không tìm thấy cột cho NAMEOF", "Column not found for NAMEOF"))
+            }
+            return .string("\(quotedTable(table.name))[\(col.name)]")
+        case .measure(let measureID):
+            guard let m = evaluator.catalog.measure(measureID) else {
+                throw DAXError(.unknownName, lt("Không tìm thấy measure cho NAMEOF", "Measure not found for NAMEOF"))
+            }
+            return .string("\(quotedTable(m.table))[\(m.name)]")
+        default:
+            throw DAXError(.expectedColumnRef, lt("NAMEOF chỉ nhận tham chiếu cột hoặc measure", "NAMEOF requires a column or measure reference"))
+        }
     }
 }

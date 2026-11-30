@@ -285,6 +285,10 @@ public enum ModelEdit: Sendable, Hashable {
     case deleteRole(name: String)
     /// Đồng bộ nhóm thư mục truy vấn (`QueryGroup`), mô tả truy vấn/bảng, `ExcludeFromModelRefresh` và `PBI_QueryOrder` (Phase K1-02).
     case syncQueryMetadata(QueryMetadataSync)
+    /// Thêm mới hoặc cập nhật Calculation Group (Phase L4-03).
+    case upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition)
+    /// Xoá Calculation Group theo tên bảng (Phase L4-03).
+    case deleteCalculationGroup(tableName: String)
 
     /// Gói đồng bộ metadata Power Query vào `metadata.sqlitedb`.
     public struct QueryMetadataSync: Sendable, Hashable {

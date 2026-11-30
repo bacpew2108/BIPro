@@ -74,6 +74,12 @@ struct ReportWorkspace: View {
                 }
                 if NeedDataBanner.isShown(for: state) { NeedDataBanner(state: state) }
                 if let page = state.page {
+                    if state.isMobileLayout {
+                        MobileLayoutCanvas(state: state, page: page) {
+                            state.isMobileLayout = false
+                        }
+                        .id("mobile-\(page.id)")
+                    } else {
                     ReportPageView(workspace: state.workspace, page: page, interaction: state.interaction, selectedVisual: $state.visualID,
                                    zoom: state.zoom, fitsWidth: state.fitsWidth, onScale: { currentScale = $0; state.renderedScale = $0 }, onViewport: { state.visibleRect = $0 },
                                    navigate: { target in
@@ -95,6 +101,7 @@ struct ReportWorkspace: View {
                                 .opacity(0)
                                 .allowsHitTesting(false)
                         }
+                    }
                 } else {
                     ContentUnavailableView(biN("Báo cáo không có trang", "The report has no pages"), systemImage: "doc.richtext")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

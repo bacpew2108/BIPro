@@ -149,22 +149,8 @@ enum RibbonMenus {
 
     static let refreshEntries: [Entry] = [
         Entry(id: "schemaAndData", vi: "Lược đồ và dữ liệu", en: "Schema and data", symbol: "arrow.clockwise", enabled: true),
-        Entry(
-            id: "schemaOnly",
-            vi: "Lược đồ",
-            en: "Schema",
-            symbol: "tablecells",
-            enabled: false,
-            disabledReason: Bilingual(vi: "BI Pro hiện chỉ hỗ trợ làm mới đồng thời lược đồ và dữ liệu", en: "BI Pro currently refreshes schema and data together")
-        ),
-        Entry(
-            id: "dataOnly",
-            vi: "Dữ liệu",
-            en: "Data",
-            symbol: "cylinder",
-            enabled: false,
-            disabledReason: Bilingual(vi: "BI Pro hiện chỉ hỗ trợ làm mới đồng thời lược đồ và dữ liệu", en: "BI Pro currently refreshes schema and data together")
-        ),
+        Entry(id: "schemaOnly", vi: "Lược đồ", en: "Schema", symbol: "tablecells", enabled: true),
+        Entry(id: "dataOnly", vi: "Dữ liệu", en: "Data", symbol: "cylinder", enabled: true),
     ]
 
     // MARK: - Themes ▾ (dd_themes.png)

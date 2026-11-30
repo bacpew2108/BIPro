@@ -122,6 +122,7 @@ struct RibbonItemView: View {
         case .lockObjects: return state.layout.isObjectsLocked
         case .syncSlicers: return state.showSyncSlicers
         case .pauseVisuals: return state.interaction.isVisualsPaused
+        case .mobileLayout: return state.isMobileLayout
         default: return false
         }
     }
@@ -145,8 +146,14 @@ struct RibbonItemView: View {
         } else if item.id == .refresh && enabled {
             RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
                 ForEach(RibbonMenus.refreshEntries) { entry in
-                    Button(entry.title.localized) {
-                        if entry.id == "schemaAndData" { state.startRefreshAll() }
+                    Button {
+                        switch entry.id {
+                        case "schemaOnly": state.startRefreshAll(scope: .schemaOnly)
+                        case "dataOnly": state.startRefreshAll(scope: .dataOnly)
+                        default: state.startRefreshAll(scope: .schemaAndData)
+                        }
+                    } label: {
+                        Label(entry.title.localized, systemImage: entry.symbol)
                     }
                     .disabled(!entry.enabled)
                 }

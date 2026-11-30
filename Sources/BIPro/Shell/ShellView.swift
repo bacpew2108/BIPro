@@ -230,6 +230,32 @@ private struct Wave4SheetsModifier: ViewModifier {
                 CustomizeThemeSheet(state: state) { state.showCustomizeThemeSheet = false }
                     .preferredColorScheme(colorScheme)
             }
+            .sheet(isPresented: $state.showDataGroupsSheet) {
+                DataGroupsSheet(state: state, initialTable: state.table, initialColumn: state.column) {
+                    state.showDataGroupsSheet = false
+                }
+                .preferredColorScheme(colorScheme)
+            }
+            .sheet(isPresented: $state.showNewParameterSheet) {
+                NewParameterSheet(state: state) { state.showNewParameterSheet = false }
+                    .preferredColorScheme(colorScheme)
+            }
+            .sheet(isPresented: $state.showCalculationGroupSheet) {
+                CalculationGroupEditor(state: state) { state.showCalculationGroupSheet = false }
+                    .preferredColorScheme(colorScheme)
+            }
+            .sheet(isPresented: $state.showAddSparklineSheet) {
+                if let vis = state.visual {
+                    AddSparklineSheet(state: state, visual: vis) { state.showAddSparklineSheet = false }
+                        .preferredColorScheme(colorScheme)
+                }
+            }
+            .sheet(isPresented: $state.showVisualCalcSheet) {
+                if let vis = state.visual {
+                    VisualCalcFocusView(state: state, visual: vis) { state.showVisualCalcSheet = false }
+                        .preferredColorScheme(colorScheme)
+                }
+            }
             .sheet(isPresented: Binding(get: { state.pendingDAXModelUpdates != nil }, set: { if !$0 { state.pendingDAXModelUpdates = nil } })) {
                 if let items = state.pendingDAXModelUpdates {
                     DAXUpdateModelSheet(state: state, items: items) { state.pendingDAXModelUpdates = nil }
