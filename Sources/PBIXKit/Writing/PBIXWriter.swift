@@ -229,10 +229,10 @@ public enum PBIXWriter {
         guard let metadataFile = abf.file(named: metadataPath) else {
             throw WriteError.invalid("the data model has no \(metadataPath)")
         }
-        var metadata = try MetadataWriter(sqlite: try abf.contents(of: metadataFile))
+        var metadata = try MetadataWriter(sqlite: abf.contents(of: metadataFile))
         metadata.calculatedValues = calculated
         // Chỉ mục quan hệ mới đọc từ dữ liệu cột của ABF gốc (lược đồ lưu trữ cột không đổi giữa các thao tác).
-        let sourceModel = try ModelMetadata(sqlite: try abf.contents(of: metadataFile))
+        let sourceModel = try ModelMetadata(sqlite: abf.contents(of: metadataFile))
         // Bảng thêm trong cùng đợt chưa nằm trong ABF: cột của chúng lấy từ dữ liệu mã hoá trong thao tác.
         let collapsed = edits.collapsingTableEdits()
         var inMemory: [String: NewTable] = [:]
@@ -589,7 +589,7 @@ public enum PBIXWriter {
             let metadataFilePath = abf.file(named: metadataPath)?.path
             for file in oldABF.files where file.path != metadataFilePath && !removedPaths.contains(file.path) && !isTouchedTableFile(file.path) {
                 guard let other = newFiles[file.path],
-                      try oldABF.contents(of: file) == abf.contents(of: other) else {
+                      oldABF.contents(of: file) == abf.contents(of: other) else {
                     throw WriteError.verificationFailed("\(file.path) changed although it was not meant to")
                 }
             }

@@ -53,8 +53,17 @@ struct PageEdit: Equatable {
     var wallpaper: PageBackgroundEdit? = nil
     /// Sửa `visual.syncGroup` cho slicer trên trang (visualID → VisualSyncGroup? — nil = xoá syncGroup, Phase L Đợt 3).
     var syncGroups: [String: VisualSyncGroup?] = [:]
-    /// Sửa bố cục di động độc lập với toạ độ Desktop (`objects.mobileState`, Phase L Đợt 5).
+    /// Sửa `annotations` top-level trên `visual.json` chuẩn `visualContainer_2.15.0` (visualID → name → (value?, dropLegacyObjectKey?)).
+    var visualAnnotations: [String: [String: VisualAnnotationEdit]] = [:]
+    /// Sửa bố cục di động độc lập với toạ độ Desktop (`page.annotations["BIPro_MobileState"]`, Phase L Đợt 5).
     var mobileLayout: MobileLayoutState? = nil
+    /// Sửa loại trang (`page.json` `"type"`, ví dụ `"Tooltip"`, `nil` bên trong = trang thường; `nil` bên ngoài = chưa sửa — Phase N).
+    var pageType: String?? = nil
+}
+
+struct VisualAnnotationEdit: Equatable, Sendable {
+    var value: String?
+    var dropLegacyObjectKey: String?
 }
 
 struct CustomThemeEdit: Equatable {
@@ -383,6 +392,9 @@ final class LayoutEditor {
                     page.annotations[MobileLayoutState.annotationName] = raw
                 }
             }
+            if let pageType = edit.pageType {
+                page.pageType = pageType
+            }
         }
         return page
     }
@@ -421,6 +433,23 @@ final class LayoutEditor {
         pushUndoStep(for: pageID)
         var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
         edit.pageSize = next
+        edited[pageID] = edit
+    }
+
+    /// Đặt loại trang PBIR (`"Tooltip"` hoặc `nil` cho trang thường — Phase N, có hoàn tác ⌘Z và lưu `page.json`).
+    func setPageType(_ type: String?, adjustSizeForTooltip: Bool = false, on pageID: String) {
+        guard !isLegacy, let base = page(pageID) else { return }
+        let normalized: String? = {
+            guard let t = type?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+            return t
+        }()
+        if base.pageType == normalized && !adjustSizeForTooltip { return }
+        pushUndoStep(for: pageID)
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        edit.pageType = .some(normalized)
+        if adjustSizeForTooltip && normalized?.lowercased() == "tooltip" {
+            edit.pageSize = PageSizeEdit(width: 320, height: 240, displayOption: "ActualSize")
+        }
         edited[pageID] = edit
     }
 
@@ -485,6 +514,47 @@ final class LayoutEditor {
         edit.visuals[idx] = vis
         if let addedData = edit.added[visualID],
            let patched = try? PBIRVisualPatch.settingSyncGroup(group, in: addedData) {
+            edit.added[visualID] = patched
+        }
+        edited[pageID] = edit
+    }
+
+    /// Đặt hoặc xoá một annotation chuẩn `visualContainer_2.15.0` trên visual (Sparklines, Visual Calculations, Anomalies),
+    /// có hoàn tác ⌘Z và bảo đảm tương thích tuyệt đối với Power BI Desktop `2.160.1151.0`.
+    func setVisualAnnotation(name: String, value: String?, dropLegacyObjectKey: String? = nil, visual visualID: String) {
+        guard !isLegacy else { return }
+        let resolvedPageID: String? = {
+            if let cur = currentPageID, let p = page(cur), p.visuals.contains(where: { $0.id == visualID }) {
+                return cur
+            }
+            return pages.first(where: { $0.visuals.contains(where: { $0.id == visualID }) })?.id
+        }()
+        guard let pageID = resolvedPageID,
+              let base = page(pageID),
+              let idx = base.visuals.firstIndex(where: { $0.id == visualID }) else { return }
+        let normalized = (value?.isEmpty == true) ? nil : value
+        if base.visuals[idx].annotations[name] == normalized && dropLegacyObjectKey == nil { return }
+        pushUndoStep(for: pageID)
+        var edit = edited[pageID] ?? PageEdit(visuals: base.visuals, groups: base.groups)
+        var map = edit.visualAnnotations[visualID] ?? [:]
+        map[name] = VisualAnnotationEdit(value: normalized, dropLegacyObjectKey: dropLegacyObjectKey)
+        edit.visualAnnotations[visualID] = map
+
+        var vis = edit.visuals[idx]
+        if let normalized {
+            vis.annotations[name] = normalized
+        } else {
+            vis.annotations.removeValue(forKey: name)
+        }
+        if let legacyKey = dropLegacyObjectKey {
+            var objs = vis.objects.json.object
+            if objs.removeValue(forKey: legacyKey) != nil {
+                vis.objects = ObjectProperties(.object(objs))
+            }
+        }
+        edit.visuals[idx] = vis
+        if let addedData = edit.added[visualID],
+           let patched = try? PBIRVisualPatch.settingAnnotation(name: name, value: normalized, dropLegacyObjectKey: dropLegacyObjectKey, in: addedData) {
             edit.added[visualID] = patched
         }
         edited[pageID] = edit
@@ -1957,6 +2027,16 @@ final class LayoutEditor {
                     if let syncEntry = edit.syncGroups[visual.id] {
                         json = try PBIRVisualPatch.settingSyncGroup(syncEntry, in: json)
                     }
+                    if let annMap = edit.visualAnnotations[visual.id] {
+                        for (annName, annEdit) in annMap.sorted(by: { $0.key < $1.key }) {
+                            json = try PBIRVisualPatch.settingAnnotation(
+                                name: annName,
+                                value: annEdit.value,
+                                dropLegacyObjectKey: annEdit.dropLegacyObjectKey,
+                                in: json
+                            )
+                        }
+                    }
                     if let patched = try Self.patch(json, to: visual, group: group) { json = patched }
                     if json != onDisk { changes.reportParts[path] = json }
                 } else if let data = edit.added[visual.id] {
@@ -2007,6 +2087,9 @@ final class LayoutEditor {
             }
             if let mobile = edit.mobileLayout {
                 data = try PBIRPagePatch.setPageMobileState(mobile.isEmpty ? nil : mobile, in: data)
+            }
+            if let pageType = edit.pageType {
+                data = try PBIRPagePatch.setPageType(pageType, in: data)
             }
             return data
         }

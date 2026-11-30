@@ -96,13 +96,17 @@ public struct ReportPage: Sendable, Identifiable, Hashable {
     public var visualInteractions: [PageVisualInteraction]
     /// Chú thích mở rộng chuẩn `page_2.1.0` (`annotations: [{name, value}]`), dùng cho `BIPro_MobileState`.
     public var annotations: [String: String]
+    /// Loại trang PBIR (`page.json` `"type"` — ví dụ `"Tooltip"` cho Report Page Tooltip, `nil` cho trang thường).
+    public var pageType: String?
+
+    public var isTooltipPage: Bool { pageType?.lowercased() == "tooltip" }
 
     public init(id: String, displayName: String, width: Double, height: Double, isHidden: Bool = false,
                 objects: ObjectProperties = ObjectProperties(nil), visuals: [ReportVisual] = [], groups: [ReportVisual] = [],
-                visualInteractions: [PageVisualInteraction] = [], annotations: [String: String] = [:]) {
+                visualInteractions: [PageVisualInteraction] = [], annotations: [String: String] = [:], pageType: String? = nil) {
         self.id = id; self.displayName = displayName; self.width = width; self.height = height
         self.isHidden = isHidden; self.objects = objects; self.visuals = visuals; self.groups = groups
-        self.visualInteractions = visualInteractions; self.annotations = annotations
+        self.visualInteractions = visualInteractions; self.annotations = annotations; self.pageType = pageType
     }
 }
 
@@ -121,14 +125,16 @@ public struct ReportVisual: Sendable, Identifiable, Hashable {
     /// Mã nhóm chứa visual này (PBIR `parentGroupName`, D7). Khi có, `x`, `y` là toạ độ **tuyệt đối** trên trang
     /// (file ghi tương đối so với nhóm); `raw` vẫn là JSON nguyên văn của file.
     public var parentGroup: String?
+    /// Chú thích mở rộng chuẩn `visualContainer_2.15.0` (`annotations: [{name, value}]`) cho metadata BI Pro (Sparklines, Visual Calculations, Anomalies).
+    public var annotations: [String: String] = [:]
 
     public init(id: String, type: String, x: Double = 0, y: Double = 0, z: Double = 0, width: Double = 0, height: Double = 0,
                 isHidden: Bool = false, objects: ObjectProperties = ObjectProperties(nil),
                 containerObjects: ObjectProperties = ObjectProperties(nil), fields: [ReportField] = [], raw: JSONValue = .null,
-                parentGroup: String? = nil) {
+                parentGroup: String? = nil, annotations: [String: String] = [:]) {
         self.id = id; self.type = type; self.x = x; self.y = y; self.z = z; self.width = width; self.height = height
         self.isHidden = isHidden; self.objects = objects; self.containerObjects = containerObjects; self.fields = fields; self.raw = raw
-        self.parentGroup = parentGroup
+        self.parentGroup = parentGroup; self.annotations = annotations
     }
 
     public static let groupType = "visualGroup"
@@ -280,6 +286,12 @@ extension PBIXFile {
                 let position = v["position"] ?? .null
                 let parent = v["parentGroupName"]?.string
                 let shift = parent.flatMap { origin[$0] } ?? (x: 0, y: 0)
+                var visAnnotations: [String: String] = [:]
+                for item in v["annotations"]?.array ?? [] {
+                    if let k = item["name"]?.string, let val = item["value"]?.string {
+                        visAnnotations[k] = val
+                    }
+                }
                 visuals.append(ReportVisual(
                     id: v["name"]?.string ?? path,
                     type: visual["visualType"]?.string ?? "unknown",
@@ -289,7 +301,7 @@ extension PBIXFile {
                     isHidden: v["isHidden"]?.bool ?? false,
                     objects: ObjectProperties(visual["objects"]),
                     containerObjects: ObjectProperties(visual["visualContainerObjects"]),
-                    fields: Self.pbirFields(visual["query"]?["queryState"]), raw: v, parentGroup: parent))
+                    fields: Self.pbirFields(visual["query"]?["queryState"]), raw: v, parentGroup: parent, annotations: visAnnotations))
             }
             let interactions: [PageVisualInteraction] = (page["visualInteractions"]?.array ?? []).compactMap { row in
                 guard let src = row["source"]?.string, let tgt = row["target"]?.string,
@@ -308,7 +320,8 @@ extension PBIXFile {
                 isHidden: page["visibility"]?.string == "HiddenInViewMode",
                 objects: ObjectProperties(page["objects"]),
                 visuals: visuals.sorted { $0.z < $1.z }, groups: groups.sorted { $0.z < $1.z },
-                visualInteractions: interactions, annotations: pageAnnotations))
+                visualInteractions: interactions, annotations: pageAnnotations,
+                pageType: page["type"]?.string))
         }
 
         let themes = report["themeCollection"]

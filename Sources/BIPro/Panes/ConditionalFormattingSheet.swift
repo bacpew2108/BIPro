@@ -1,12 +1,18 @@
 import PBIXKit
 import SwiftUI
 
-/// Ngăn cấu hình Định dạng có điều kiện (Conditional Formatting — Wave 3B / T015) cho `tableEx` và `pivotTable`.
-/// Ghi thẳng chuẩn PBIR đã quan sát tại `VM-V11B`: `objects.values` (`FillRule` / `Conditional` / `Measure`) và `objects.columnFormatting` (`dataBars`).
+/// Ngăn cấu hình Định dạng có điều kiện (Conditional Formatting — Wave 3B / Phase N) cho `tableEx`, `pivotTable`,
+/// biểu đồ cột/thanh, Card và KPI.
+/// - Bảng/Ma trận: ghi chuẩn PBIR `objects.values` và `objects.columnFormatting`.
+/// - Biểu đồ/Card/KPI: ghi `visual.annotations["BIPro_ChartCF"]` chuẩn `visualContainer_2.15.0`.
 struct ConditionalFormattingSheet: View {
     @Bindable var state: DocumentState
     let visual: ReportVisual
     @Binding var isPresented: Bool
+
+    private var isTableOrMatrix: Bool {
+        visual.type == "tableEx" || visual.type == "pivotTable"
+    }
 
     enum StyleMode: String, CaseIterable, Identifiable {
         case none, gradient, rules, fieldValue
@@ -17,7 +23,7 @@ struct ConditionalFormattingSheet: View {
             case .none: bi("Không áp dụng", "None")
             case .gradient: bi("Thang màu (Gradient)", "Gradient")
             case .rules: bi("Quy tắc (Rules)", "Rules")
-            case .fieldValue: bi("Theo measure màu", "Field value")
+            case .fieldValue: bi("Theo màu / measure", "Field value")
             }
         }
     }
@@ -30,13 +36,14 @@ struct ConditionalFormattingSheet: View {
     @State private var midHex: String = "#FC9272"
     @State private var maxHex: String = "#CB181D"
     @State private var useMidColor: Bool = true
-    // Rules (tối đa 3 quy tắc nhanh)
+    // Rules (quy tắc ngưỡng)
     @State private var ruleOp: RuleComparisonOp = .lessThan
     @State private var ruleThreshold: String = "500"
     @State private var ruleColorHex: String = "#FCE4D6"
-    // Field value measure
+    // Field value measure / hex
     @State private var colorMeasureRef: String = ""
-    // Data bars
+    @State private var fieldColorHex: String = "#118DFF"
+    // Data bars (chỉ Bảng/Ma trận)
     @State private var enableDataBars: Bool = false
     @State private var barPositiveHex: String = "#118DFF"
     @State private var barNegativeHex: String = "#D64554"
@@ -60,24 +67,32 @@ struct ConditionalFormattingSheet: View {
                     .buttonStyle(.plain).biHover().foregroundStyle(DS.Palette.secondaryLabel)
             }
 
-            if valueFields.isEmpty {
+            if isTableOrMatrix && valueFields.isEmpty {
                 Text(bi("Visual chưa có trường giá trị (measure) để định dạng có điều kiện.",
                         "This visual has no measure/value fields for conditional formatting."))
                     .font(DS.Typeface.body).foregroundStyle(DS.Palette.secondaryLabel)
             } else {
-                Picker(bi("Áp dụng cho trường", "Apply to field"), selection: $selectedQueryRef) {
-                    ForEach(valueFields, id: \.queryRef) { f in
-                        Text(f.label).tag(f.queryRef)
+                if !valueFields.isEmpty {
+                    Picker(bi("Áp dụng cho trường", "Apply to field"), selection: $selectedQueryRef) {
+                        ForEach(valueFields, id: \.queryRef) { f in
+                            Text(f.label).tag(f.queryRef)
+                        }
                     }
+                } else {
+                    Text(bi("Áp dụng định dạng màu có điều kiện cho cột/thanh hoặc giá trị nổi bật của visual.",
+                            "Applies conditional color formatting to chart bars/columns or card/KPI callout values."))
+                        .font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
                 }
 
                 Divider()
 
-                Picker(bi("Thuộc tính màu", "Color target"), selection: $targetProperty) {
-                    Text(bi("Màu nền (Background color)", "Background color")).tag("backColor")
-                    Text(bi("Màu chữ (Font color)", "Font color")).tag("fontColor")
+                if isTableOrMatrix {
+                    Picker(bi("Thuộc tính màu", "Color target"), selection: $targetProperty) {
+                        Text(bi("Màu nền (Background color)", "Background color")).tag("backColor")
+                        Text(bi("Màu chữ (Font color)", "Font color")).tag("fontColor")
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
 
                 Picker(bi("Kiểu định dạng", "Format style"), selection: $styleMode) {
                     ForEach(StyleMode.allCases) { m in Text(m.title).tag(m) }
@@ -85,7 +100,7 @@ struct ConditionalFormattingSheet: View {
 
                 switch styleMode {
                 case .none:
-                    Text(bi("Xoá định dạng màu có điều kiện của trường này.", "Removes conditional color formatting for this field."))
+                    Text(bi("Xoá định dạng màu có điều kiện của visual này.", "Removes conditional color formatting for this visual."))
                         .font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
                 case .gradient:
                     HStack {
@@ -113,18 +128,23 @@ struct ConditionalFormattingSheet: View {
                             Text("\(m.name) (\(m.table))").tag("\(m.table).\(m.name)")
                         }
                     }
+                    if !isTableOrMatrix {
+                        colorField(bi("Màu cố định (dự phòng)", "Fallback hex color"), hex: $fieldColorHex)
+                    }
                 }
 
-                Divider()
+                if isTableOrMatrix {
+                    Divider()
 
-                Toggle(bi("Hiển thị Thanh dữ liệu (Data bars)", "Show Data bars"), isOn: $enableDataBars)
-                    .font(.system(size: 12, weight: .semibold))
-                if enableDataBars {
-                    HStack(spacing: 12) {
-                        colorField(bi("Thanh dương", "Positive bar"), hex: $barPositiveHex)
-                        colorField(bi("Thanh âm", "Negative bar"), hex: $barNegativeHex)
-                        Toggle(bi("Chỉ hiện thanh", "Show bar only"), isOn: $barHideText)
-                            .font(.system(size: 12))
+                    Toggle(bi("Hiển thị Thanh dữ liệu (Data bars)", "Show Data bars"), isOn: $enableDataBars)
+                        .font(.system(size: 12, weight: .semibold))
+                    if enableDataBars {
+                        HStack(spacing: 12) {
+                            colorField(bi("Thanh dương", "Positive bar"), hex: $barPositiveHex)
+                            colorField(bi("Thanh âm", "Negative bar"), hex: $barNegativeHex)
+                            Toggle(bi("Chỉ hiện thanh", "Show bar only"), isOn: $barHideText)
+                                .font(.system(size: 12))
+                        }
                     }
                 }
 
@@ -165,14 +185,38 @@ struct ConditionalFormattingSheet: View {
 
     private func loadInitial() {
         selectedQueryRef = valueFields.first?.queryRef ?? ""
-        let fmt = VisualFormat(objects: visual.objects)
-        if let bar = fmt.dataBars.first(where: { $0.target == selectedQueryRef }) {
-            enableDataBars = true
-            barHideText = bar.hideText
+        if isTableOrMatrix {
+            let fmt = VisualFormat(objects: visual.objects)
+            if let bar = fmt.dataBars.first(where: { $0.target == selectedQueryRef }) {
+                enableDataBars = true
+                barHideText = bar.hideText
+            }
+        } else if let existing = ChartCFSpec.load(from: visual) {
+            switch existing.mode {
+            case .gradient: styleMode = .gradient
+            case .rules: styleMode = .rules
+            case .fieldValue: styleMode = .fieldValue
+            }
+            if let ref = existing.targetFieldQueryRef, !ref.isEmpty { selectedQueryRef = ref }
+            minHex = existing.minHex
+            if let mid = existing.midHex { midHex = mid }
+            maxHex = existing.maxHex
+            useMidColor = existing.useMidColor
+            if let firstRule = existing.rules.first {
+                ruleOp = firstRule.op.ruleComparisonOp
+                ruleThreshold = String(firstRule.threshold)
+                ruleColorHex = firstRule.colorHex
+            }
+            colorMeasureRef = existing.fieldMeasureRef ?? ""
+            if let fh = existing.fieldColorHex { fieldColorHex = fh }
         }
     }
 
     private func applyChanges() {
+        if !isTableOrMatrix {
+            applyChartCF()
+            return
+        }
         guard let field = selectedField else { return }
         // 1. Ghi `objects.values` cho backColor / fontColor
         let valuesJSON: String?
@@ -198,5 +242,38 @@ struct ConditionalFormattingSheet: View {
             ? #"[{"properties":{"dataBars":{"positiveColor":{"solid":{"color":{"expr":{"Literal":{"Value":"'\#(barPositiveHex)'"}}}}},"negativeColor":{"solid":{"color":{"expr":{"Literal":{"Value":"'\#(barNegativeHex)'"}}}}},"axisColor":{"solid":{"color":{"expr":{"Literal":{"Value":"'foreground'"}}}}},"reverseDirection":{"expr":{"Literal":{"Value":"false"}}},"hideText":{"expr":{"Literal":{"Value":"\#(barHideText ? "true" : "false")"}}},"totalMatchingOption":{"expr":{"Literal":{"Value":"1L"}}}}},"selector":{"metadata":"\#(field.queryRef)"}}]"#
             : nil
         state.layout.setRawObjectArray(object: "columnFormatting", arrayJSON: barsJSON, visual: visual.id)
+    }
+
+    private func applyChartCF() {
+        switch styleMode {
+        case .none:
+            state.layout.setVisualAnnotation(name: ChartCFSpec.annotationName, value: nil, visual: visual.id)
+        case .gradient:
+            let spec = ChartCFSpec(
+                mode: .gradient,
+                targetFieldQueryRef: selectedField?.queryRef,
+                minHex: minHex,
+                midHex: useMidColor ? midHex : nil,
+                maxHex: maxHex,
+                useMidColor: useMidColor
+            )
+            state.layout.setVisualAnnotation(name: ChartCFSpec.annotationName, value: spec.encodedJSON(), visual: visual.id)
+        case .rules:
+            let threshold = Double(ruleThreshold) ?? 0
+            let spec = ChartCFSpec(
+                mode: .rules,
+                targetFieldQueryRef: selectedField?.queryRef,
+                rules: [ChartCFRule(op: ChartCFRuleOp(ruleComparisonOp: ruleOp), threshold: threshold, colorHex: ruleColorHex)]
+            )
+            state.layout.setVisualAnnotation(name: ChartCFSpec.annotationName, value: spec.encodedJSON(), visual: visual.id)
+        case .fieldValue:
+            let spec = ChartCFSpec(
+                mode: .fieldValue,
+                targetFieldQueryRef: selectedField?.queryRef,
+                fieldMeasureRef: colorMeasureRef.isEmpty ? nil : colorMeasureRef,
+                fieldColorHex: fieldColorHex
+            )
+            state.layout.setVisualAnnotation(name: ChartCFSpec.annotationName, value: spec.encodedJSON(), visual: visual.id)
+        }
     }
 }

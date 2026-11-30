@@ -351,6 +351,50 @@ enum FormatCatalog {
                     prop("weight", "Độ dày (px)", .number(min: 0, max: 20, step: 1, tail: .d), nhom6, addable: false),
                 ]),
             ]
+        case "decompositionTreeVisual":
+            return [
+                card(.objects, "tree", "Cây phân rã", [
+                    prop("density", "Mật độ hiển thị", .choice([
+                        FormatChoice(title: "Gọn", literal: "'Compact'"),
+                        FormatChoice(title: "Mặc định", literal: "'Default'"),
+                        FormatChoice(title: "Rộng", literal: "'Sparse'"),
+                    ]), "Phase N"),
+                    prop("connectorColor", "Màu nhánh kết nối", .color, "Phase N"),
+                ]),
+                card(.objects, "bars", "Thanh dữ liệu", [
+                    prop("positiveBarColor", "Màu thanh dương", .color, "Phase N"),
+                    prop("negativeBarColor", "Màu thanh âm", .color, "Phase N"),
+                ]),
+                card(.objects, "analysis", "Phân tích AI", [
+                    prop("enableAISplits", "Bật tách AI", .bool, "Phase N", defaultOn: true),
+                    prop("analysisType", "Kiểu phân tích", .choice([
+                        FormatChoice(title: "Tuyệt đối", literal: "'Absolute'"),
+                        FormatChoice(title: "Tương đối", literal: "'Relative'"),
+                    ]), "Phase N"),
+                ]),
+            ]
+        case "keyInfluencers":
+            return [
+                card(.objects, "analysis", "Phân tích", [
+                    prop("analysisType", "Kiểu phân tích", .choice([
+                        FormatChoice(title: "Phân loại", literal: "'Categorical'"),
+                        FormatChoice(title: "Liên tục", literal: "'Continuous'"),
+                    ]), "Phase N"),
+                    prop("showCounts", "Hiện số lượng", .bool, "Phase N", defaultOn: true),
+                ]),
+                card(.objects, "bubbles", "Bong bóng yếu tố", [
+                    prop("bubbleColor", "Màu bong bóng", .color, "Phase N"),
+                    prop("selectedBubbleColor", "Màu khi chọn", .color, "Phase N"),
+                ]),
+            ]
+        case "narrative":
+            return [
+                card(.objects, "narrative", "Nội dung tường thuật", [
+                    prop("fontSize", "Cỡ chữ", fontSize, "Phase N"),
+                    prop("fontColor", "Màu chữ", .color, "Phase N"),
+                    prop("bold", "Đậm", .bool, "Phase N", defaultOn: false),
+                ]),
+            ]
         default:
             return []
         }

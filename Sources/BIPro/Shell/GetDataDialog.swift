@@ -31,7 +31,7 @@ enum GetDataFilePicker {
             case .folder:
                 panel.canChooseFiles = false
                 panel.canChooseDirectories = true
-            case .postgres:
+            case .postgres, .mysql, .sqlServer, .web:
                 break
             }
             let response = panel.runModal()
@@ -204,6 +204,7 @@ struct GetDataDialogView: View {
         case .all: return bi("Tất cả", "All")
         case .file: return bi("Tệp", "File")
         case .database: return bi("Cơ sở dữ liệu", "Database")
+        case .web: return bi("Web / API", "Web / API")
         }
     }
 
@@ -213,6 +214,7 @@ struct GetDataDialogView: View {
         case .all: Image(systemName: "square.grid.2x2")
         case .file: Image(systemName: "folder")
         case .database: Image(systemName: "cylinder.split.1x2")
+        case .web: Image(systemName: "globe")
         }
     }
 
@@ -353,6 +355,9 @@ struct GetDataDialogView: View {
         case .parquet: return DS.Palette.indigo.opacity(0.15)
         case .sqlite: return DS.Palette.danger.opacity(0.12)
         case .postgres: return DS.Palette.accent.opacity(0.15)
+        case .mysql: return Color.teal.opacity(0.15)
+        case .sqlServer: return Color.red.opacity(0.14)
+        case .web: return Color.purple.opacity(0.15)
         case .folder: return Color.blue.opacity(0.14)
         }
     }
@@ -365,6 +370,9 @@ struct GetDataDialogView: View {
         case .parquet: return DS.Palette.indigo
         case .sqlite: return DS.Palette.danger
         case .postgres: return DS.Palette.accent
+        case .mysql: return Color.teal
+        case .sqlServer: return Color.red
+        case .web: return Color.purple
         case .folder: return Color.blue
         }
     }
@@ -378,6 +386,9 @@ struct GetDataDialogView: View {
         case .parquet: Image(systemName: "square.stack.3d.down.right.fill")
         case .sqlite: Image(systemName: "cylinder.split.1x2.fill")
         case .postgres: Image(systemName: "server.rack")
+        case .mysql: Image(systemName: "cylinder.fill")
+        case .sqlServer: Image(systemName: "externaldrive.connected.to.line.below.fill")
+        case .web: Image(systemName: "globe")
         case .folder: Image(systemName: "folder.fill")
         }
     }
@@ -416,8 +427,12 @@ struct GetDataDialogView: View {
     private func connect() {
         guard let entry = ConnectorCatalog.entries.first(where: { $0.kind == selectedKind }),
               entry.isAvailable else { return }
-        if selectedKind == .postgres {
-            state.beginDatabase(.postgres)   // hộp kết nối máy chủ thay cho hộp chọn tệp
+        if selectedKind == .postgres || selectedKind == .mysql || selectedKind == .sqlServer {
+            state.beginDatabase(selectedKind)   // hộp kết nối máy chủ thay cho hộp chọn tệp
+            return
+        }
+        if selectedKind == .web {
+            state.beginWeb()
             return
         }
         guard let path = pickFile(selectedKind) else { return }
@@ -468,6 +483,8 @@ struct GetDataFlowView: View {
                         onTransform(tables)
                     }
                 }
+            } else if state.webForm != nil && (state.phase == .choosingSource || state.phase == .listingItems) {
+                WebConnectView(state: state, onClose: onClose)
             } else if state.databaseForm != nil && (state.phase == .choosingSource || state.phase == .listingItems) {
                 DatabaseConnectView(state: state, onClose: onClose)
             } else if state.phase == .choosingSource {

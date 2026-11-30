@@ -29,11 +29,20 @@ struct KPIVisualView: View {
 
     var body: some View {
         let l = layout
-        let statusColor: Color = switch l.status {
+        let defaultStatusColor: Color = switch l.status {
         case .good: Color(hex: "#107C10") ?? .green
         case .bad: Color(hex: "#D13438") ?? .red
         case .neutral: context.theme.dataColor(0)
         }
+        let cfColor: Color? = {
+            guard let cf = context.format.chartCF,
+                  let num = NumberDisplay.numericValue(data.latestValue.value) else { return nil }
+            let trendVals = data.trendPoints.map(\.value)
+            let lo = trendVals.min() ?? num
+            let hi = trendVals.max() ?? num
+            return ChartConditionalColorResolver.color(for: num, min: min(lo, num), max: max(hi, num), spec: cf)
+        }()
+        let statusColor = cfColor ?? defaultStatusColor
         let valueStr = data.latestValue.value == .blank
             ? biN("(Trống)", "(Blank)")
             : NumberDisplay.text(data.latestValue, units: context.format.dataLabels.displayUnits, precision: context.format.dataLabels.precision)
@@ -75,7 +84,7 @@ struct KPIVisualView: View {
                 VStack(spacing: 4) {
                     Text(valueStr)
                         .font(.system(size: min(40, max(18, geo.size.height * 0.24)), weight: .bold))
-                        .foregroundStyle(l.status == .neutral ? (Color(hex: "#252423") ?? .primary) : statusColor)
+                        .foregroundStyle(cfColor ?? (l.status == .neutral ? (Color(hex: "#252423") ?? .primary) : statusColor))
                         .lineLimit(1)
                         .minimumScaleFactor(0.35)
 

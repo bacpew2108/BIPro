@@ -325,6 +325,11 @@ struct PageTabs: View {
         let fill: Color = selected ? DS.Palette.canvas : (targeted ? DS.Palette.selectionSoft : .clear)
         let weight: Font.Weight = selected ? .semibold : .regular
         return HStack(spacing: 5) {
+            if page.isTooltipPage {
+                Image(systemName: "text.bubble")
+                    .font(.system(size: 10))
+                    .foregroundStyle(DS.Palette.accentBrand)
+            }
             if page.isHidden {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 10))
@@ -391,6 +396,16 @@ struct PageTabs: View {
             .contextMenu {
                 Button(bi("Đổi tên…", "Rename…")) { startRename(page) }.disabled(blocker != nil)
                 Button(bi("Nhân bản", "Duplicate")) { state.duplicatePage(page.id) }.disabled(blocker != nil)
+                Divider()
+                if page.isTooltipPage {
+                    Button(bi("Đặt làm trang thường", "Set as normal page")) {
+                        state.layout.setPageType(nil, on: page.id)
+                    }.disabled(blocker != nil)
+                } else {
+                    Button(bi("Dùng làm trang Tooltip (320×240)", "Use as Tooltip page (320×240)")) {
+                        state.layout.setPageType("Tooltip", adjustSizeForTooltip: true, on: page.id)
+                    }.disabled(blocker != nil)
+                }
                 Divider()
                 Button(bi("Sang trái", "Move left")) { state.movePage(page.id, to: index - 1) }.disabled(blocker != nil || index == 0)
                 Button(bi("Sang phải", "Move right")) { state.movePage(page.id, to: index + 1) }.disabled(blocker != nil || index == count - 1)

@@ -504,7 +504,6 @@ struct DonutChartView: View {
         }
     }
 
-    @ViewBuilder
     /// Toạ độ y của nhãn từng lát: mỗi nửa (trái, phải) xếp từ trên xuống, cách nhau ít nhất một dòng chữ, dồn ngược lên nếu
     /// tràn đáy. Nhãn của lát nhỏ kề nhau nhờ vậy không chồng lên nhau, đường dẫn gấp khúc nối về lát (như Power BI).
     static func labelYs(slices: [DonutSlice], center: CGPoint, radius: CGFloat, height: CGFloat, fontSize: CGFloat) -> [Int: CGFloat] {

@@ -958,7 +958,7 @@ extension QueryEditorState {
         switch origin.kind {
         case .folder:
             return .folder(path: origin.location)
-        case .postgres:
+        case .postgres, .mysql, .sqlServer:
             let parsed = PostgresLocation(origin.location)
             return .database(server: parsed.address.server, database: parsed.address.database)
         default:

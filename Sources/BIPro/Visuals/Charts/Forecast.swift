@@ -17,30 +17,29 @@ enum Forecast {
         let n = values.count
         // [SUY ĐOÁN] Cần ít nhất hai mùa: ngắn hơn thì dải tin cậy loe vô nghĩa (D1 lọc một năm), nên không dự báo.
         guard length > 0, n >= 2 * season else { return nil }
-        let seasonal = true
         let m = season
 
         var best: (sse: Double, alpha: Double, beta: Double, gamma: Double, state: State)?
         let alphas = [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
         let betas = [0.005, 0.01, 0.03, 0.06, 0.1, 0.25]
-        let gammas = seasonal ? [0.02, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8] : [0.0]
+        let gammas = [0.02, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8]
         for a in alphas { for b in betas { for g in gammas {
-            let run = fit(values, m: m, seasonal: seasonal, alpha: a, beta: b, gamma: g)
+            let run = fit(values, m: m, seasonal: true, alpha: a, beta: b, gamma: g)
             if best == nil || run.sse < best!.sse { best = (run.sse, a, b, g, run.state) }
         } } }
         guard let best else { return nil }
 
-        let dof = Double(max(1, n - (seasonal ? m : 2)))
+        let dof = Double(max(1, n - m))
         let sigma = (best.sse / dof).squareRoot()
         let z = zScore(confidence)
         var out: [Point] = []
         for h in 1...length {
-            let yHat = best.state.level + Double(h) * best.state.trend + (seasonal ? best.state.seasonals[(h - 1) % m] : 0)
+            let yHat = best.state.level + Double(h) * best.state.trend + best.state.seasonals[(h - 1) % m]
             var variance = 1.0
             if h > 1 {
                 for j in 1..<h {
                     var c = best.alpha * (1 + Double(j) * best.beta)
-                    if seasonal, j % m == 0 { c += best.gamma * (1 - best.alpha) }
+                    if j % m == 0 { c += best.gamma * (1 - best.alpha) }
                     variance += c * c
                 }
             }

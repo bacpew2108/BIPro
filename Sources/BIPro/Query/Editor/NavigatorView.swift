@@ -17,9 +17,12 @@ struct NavigatorView: View {
 
     private var fileName: String {
         // Cơ sở dữ liệu: "máy:cổng: csdl" như gốc cây Navigator của Desktop (VM-F7b).
-        if state.sourceKind == .postgres {
+        if state.sourceKind == .postgres || state.sourceKind == .mysql || state.sourceKind == .sqlServer {
             let address = PostgresLocation(state.location).address
             return "\(address.server): \(address.database)"
+        }
+        if state.sourceKind == .web {
+            return URL(string: state.location)?.host ?? state.location
         }
         let name = URL(fileURLWithPath: state.location).lastPathComponent
         return name.isEmpty ? bi("Nguồn dữ liệu", "Data Source") : name
@@ -34,6 +37,9 @@ struct NavigatorView: View {
         case .parquet: return "Apache Parquet"
         case .sqlite: return bi("Cơ sở dữ liệu SQLite", "SQLite Database")
         case .postgres: return bi("Cơ sở dữ liệu PostgreSQL", "PostgreSQL Database")
+        case .mysql: return bi("Cơ sở dữ liệu MySQL", "MySQL Database")
+        case .sqlServer: return bi("Cơ sở dữ liệu SQL Server", "SQL Server Database")
+        case .web: return "Web / REST API"
         case .folder: return bi("Thư mục", "Folder")
         }
     }

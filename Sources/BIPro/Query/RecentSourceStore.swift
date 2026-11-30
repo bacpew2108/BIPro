@@ -26,7 +26,7 @@ struct RecentSourceRecord: Codable, Identifiable, Hashable, Sendable {
     /// Loại bỏ mật khẩu khỏi chuỗi kết nối trước khi lưu ra đĩa / UserDefaults.
     static func sanitize(location: String, kind: SourceKind) -> String {
         let trimmed = location.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard kind == .postgres else { return trimmed }
+        guard kind == .postgres || kind == .mysql || kind == .sqlServer || kind == .web else { return trimmed }
         if var components = URLComponents(string: trimmed), components.password != nil {
             components.password = nil
             if let cleaned = components.string { return cleaned }
@@ -40,12 +40,19 @@ struct RecentSourceRecord: Codable, Identifiable, Hashable, Sendable {
     }
 
     private static func makeDisplayName(kind: SourceKind, location: String) -> String {
-        if kind == .postgres {
+        if kind == .postgres || kind == .mysql || kind == .sqlServer {
+            let prefix = kind == .postgres ? "PostgreSQL" : (kind == .mysql ? "MySQL" : "SQL Server")
             if let components = URLComponents(string: location), let host = components.host {
                 let db = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                return db.isEmpty ? "PostgreSQL: \(host)" : "PostgreSQL: \(host)/\(db)"
+                return db.isEmpty ? "\(prefix): \(host)" : "\(prefix): \(host)/\(db)"
             }
-            return location.isEmpty ? "PostgreSQL" : location
+            return location.isEmpty ? prefix : "\(prefix): \(location)"
+        }
+        if kind == .web {
+            if let url = URL(string: location), let host = url.host {
+                return "Web: \(host)\(url.path)"
+            }
+            return location.isEmpty ? "Web" : location
         }
         let url = URL(fileURLWithPath: location)
         let name = url.lastPathComponent

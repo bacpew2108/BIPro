@@ -15,6 +15,8 @@ struct FormatPane: View {
         if let visual = state.visual, let format = state.formatState {
             let blocker = state.formatEditingBlocker
             let isTableOrMatrix = visual.type == "tableEx" || visual.type == "pivotTable"
+            let supportsCF = isTableOrMatrix || ChartConditionalColorResolver.supportsChartCF(visualType: visual.type)
+            let hasSmallMultiples = CartesianKind(visualType: visual.type) != nil && visual.fields.contains { $0.role == "Rows" }
             VStack(spacing: 8) {
                 formatSearchField
                 formatTabBar
@@ -23,7 +25,7 @@ struct FormatPane: View {
                     Text(blocker).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if tab == .objects && isTableOrMatrix {
+                if tab == .objects && supportsCF {
                     Button { showCF = true } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "slider.horizontal.below.square.filled.and.square")
@@ -31,6 +33,9 @@ struct FormatPane: View {
                             Text(bi("Định dạng có điều kiện…", "Conditional formatting…"))
                                 .font(.system(size: 12, weight: .medium))
                             Spacer()
+                            if !isTableOrMatrix, ChartCFSpec.load(from: visual) != nil {
+                                Circle().fill(DS.Palette.accentBrand).frame(width: 6, height: 6)
+                            }
                             Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(DS.Palette.tertiaryLabel)
                         }
                         .padding(.horizontal, 10).frame(height: 32)
@@ -42,6 +47,12 @@ struct FormatPane: View {
                     .sheet(isPresented: $showCF) {
                         ConditionalFormattingSheet(state: state, visual: visual, isPresented: $showCF)
                     }
+                }
+                if tab == .objects && hasSmallMultiples {
+                    SmallMultiplesFormatCard(state: state, visual: visual, blocker: blocker)
+                }
+                if tab == .container {
+                    ReportPageTooltipFormatCard(state: state, visual: visual, blocker: blocker)
                 }
                 let scope: FormatScope = tab == .container ? .container : .objects
                 let allCards = (scope == .objects ? format.objects : format.container)
@@ -497,5 +508,194 @@ private struct ReadOnlySection: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: DS.Radius.tile).fill(DS.Palette.chrome))
+    }
+}
+
+/// Thẻ cấu hình lưới Small Multiples trên tab Visual (Phase N).
+private struct SmallMultiplesFormatCard: View {
+    @Bindable var state: DocumentState
+    let visual: ReportVisual
+    let blocker: String?
+    @State private var open = false
+
+    private var config: SmallMultiplesConfig { SmallMultiplesConfig.load(from: visual) }
+
+    private func update(_ transform: (inout SmallMultiplesConfig) -> Void) {
+        var next = config
+        transform(&next)
+        state.layout.setVisualAnnotation(
+            name: SmallMultiplesConfig.annotationName,
+            value: next.isDefault ? nil : next.encodedJSON(),
+            visual: visual.id
+        )
+    }
+
+    var body: some View {
+        let cfg = config
+        VStack(alignment: .leading, spacing: 0) {
+            Button { open.toggle() } label: {
+                HStack {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                        .frame(width: 10)
+                    Text(bi("Biểu đồ chia nhỏ (Small multiples)", "Small multiples"))
+                        .font(DS.Typeface.headlineSmall)
+                        .foregroundStyle(DS.Palette.label)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).biHover()
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+
+            if open {
+                VStack(spacing: 8) {
+                    HStack {
+                        Text(bi("Số hàng / lưới", "Rows per grid")).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
+                        Spacer()
+                        Stepper("\(cfg.rowsPerGrid)", value: Binding(
+                            get: { cfg.rowsPerGrid },
+                            set: { v in update { $0.rowsPerGrid = max(1, min(4, v)) } }
+                        ), in: 1...4)
+                        .font(DS.Typeface.bodySmall)
+                        .disabled(blocker != nil)
+                    }
+                    HStack {
+                        Text(bi("Số cột / lưới", "Columns per grid")).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
+                        Spacer()
+                        Stepper("\(cfg.columnsPerGrid)", value: Binding(
+                            get: { cfg.columnsPerGrid },
+                            set: { v in update { $0.columnsPerGrid = max(1, min(4, v)) } }
+                        ), in: 1...4)
+                        .font(DS.Typeface.bodySmall)
+                        .disabled(blocker != nil)
+                    }
+                    Toggle(bi("Dùng chung trục Y", "Shared Y-axis"), isOn: Binding(
+                        get: { cfg.sharedYAxis },
+                        set: { v in update { $0.sharedYAxis = v } }
+                    ))
+                    .toggleStyle(.switch).controlSize(.mini).font(DS.Typeface.bodySmall)
+                    .disabled(blocker != nil)
+
+                    Toggle(bi("Hiện đường kẻ lưới", "Show gridlines"), isOn: Binding(
+                        get: { cfg.showGridlines },
+                        set: { v in update { $0.showGridlines = v } }
+                    ))
+                    .toggleStyle(.switch).controlSize(.mini).font(DS.Typeface.bodySmall)
+                    .disabled(blocker != nil)
+
+                    Toggle(bi("Hiện tiêu đề từng ô", "Show panel titles"), isOn: Binding(
+                        get: { cfg.showTitle },
+                        set: { v in update { $0.showTitle = v } }
+                    ))
+                    .toggleStyle(.switch).controlSize(.mini).font(DS.Typeface.bodySmall)
+                    .disabled(blocker != nil)
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: DS.Radius.tile).fill(DS.Palette.canvas))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.tile).strokeBorder(DS.Palette.separator))
+    }
+}
+
+/// Thẻ cấu hình Chú thích công cụ (Report Page Tooltip) trên tab Chung / General (Phase N).
+private struct ReportPageTooltipFormatCard: View {
+    @Bindable var state: DocumentState
+    let visual: ReportVisual
+    let blocker: String?
+    @State private var open = false
+
+    private var config: ReportPageTooltipConfig { ReportPageTooltipConfig.load(from: visual) }
+
+    private func update(_ transform: (inout ReportPageTooltipConfig) -> Void) {
+        var next = config
+        transform(&next)
+        state.layout.setVisualAnnotation(
+            name: ReportPageTooltipConfig.annotationName,
+            value: next.isDefault ? nil : next.encodedJSON(),
+            visual: visual.id
+        )
+    }
+
+    var body: some View {
+        let cfg = config
+        let tooltipPages = state.pages.filter(\.isTooltipPage)
+        let candidatePages = tooltipPages.isEmpty ? state.pages : tooltipPages
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button { open.toggle() } label: {
+                    HStack {
+                        Image(systemName: open ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(DS.Palette.tertiaryLabel)
+                            .frame(width: 10)
+                        Text(bi("Chú thích công cụ (Tooltips)", "Tooltips"))
+                            .font(DS.Typeface.headlineSmall)
+                            .foregroundStyle(DS.Palette.label)
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).biHover()
+                Toggle("", isOn: Binding(
+                    get: { cfg.isEnabled },
+                    set: { v in update { $0.isEnabled = v } }
+                ))
+                .toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                .disabled(blocker != nil)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(bi("Kiểu", "Type")).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
+                        Spacer()
+                        Picker("", selection: Binding(
+                            get: { cfg.mode },
+                            set: { m in update { $0.mode = m } }
+                        )) {
+                            Text(bi("Mặc định", "Default")).tag(ReportPageTooltipMode.default)
+                            Text(bi("Trang báo cáo", "Report page")).tag(ReportPageTooltipMode.reportPage)
+                        }
+                        .labelsHidden().frame(maxWidth: 150)
+                        .disabled(blocker != nil || !cfg.isEnabled)
+                    }
+                    if cfg.mode == .reportPage {
+                        HStack {
+                            Text(bi("Trang", "Page")).font(DS.Typeface.bodySmall).foregroundStyle(DS.Palette.secondaryLabel)
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { cfg.pageID ?? "" },
+                                set: { id in update { $0.pageID = id.isEmpty ? nil : id } }
+                            )) {
+                                Text(bi("Tự động", "Auto")).tag("")
+                                ForEach(candidatePages) { pg in
+                                    Text(pg.isTooltipPage ? "💬 \(pg.displayName)" : pg.displayName).tag(pg.id)
+                                }
+                            }
+                            .labelsHidden().frame(maxWidth: 150)
+                            .disabled(blocker != nil || !cfg.isEnabled)
+                        }
+                        if tooltipPages.isEmpty {
+                            Text(bi("Mẹo: nhấp chuột phải vào tab trang → \"Dùng làm trang Tooltip (320×240)\" để đánh dấu trang chuyên dụng.",
+                                    "Tip: right-click a page tab → \"Use as Tooltip page (320×240)\" to mark a dedicated tooltip page."))
+                                .font(DS.Typeface.labelSmall)
+                                .foregroundStyle(DS.Palette.tertiaryLabel)
+                        }
+                    }
+                }
+                .opacity(cfg.isEnabled ? 1 : 0.5)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: DS.Radius.tile).fill(DS.Palette.canvas))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.tile).strokeBorder(DS.Palette.separator))
     }
 }

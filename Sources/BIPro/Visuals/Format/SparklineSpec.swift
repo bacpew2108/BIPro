@@ -19,6 +19,7 @@ public enum SparklineMarker: String, Codable, CaseIterable, Hashable, Sendable {
 public struct SparklineSpec: Identifiable, Codable, Hashable, Sendable {
     public static let maxPerVisual = 5
     public static let pbirObjectName = "sparkline"
+    public static let annotationName = "BIPro_Sparklines"
 
     public var id: String
     public var yTable: String
@@ -63,7 +64,26 @@ public struct SparklineSpec: Identifiable, Codable, Hashable, Sendable {
         "\(yField) by \(xField)"
     }
 
-    /// Đọc danh sách sparkline đã lưu trong `visual.objects.sparkline`.
+    /// Đọc danh sách sparkline từ `visual.annotations["BIPro_Sparklines"]` (chuẩn `visualContainer_2.15.0`), fallback `visual.objects.sparkline`.
+    public static func loadAll(from visual: ReportVisual) -> [SparklineSpec] {
+        if let raw = visual.annotations[annotationName],
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([SparklineSpec].self, from: data) {
+            return Array(decoded.prefix(maxPerVisual))
+        }
+        return loadAll(from: visual.objects)
+    }
+
+    /// Mã hoá danh sách sparkline sang JSON chuẩn cho `visual.annotations["BIPro_Sparklines"]`.
+    public static func encodeAnnotationJSON(_ specs: [SparklineSpec]) -> String? {
+        let clamped = Array(specs.prefix(maxPerVisual))
+        guard !clamped.isEmpty,
+              let data = try? JSONEncoder().encode(clamped),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return text
+    }
+
+    /// Đọc danh sách sparkline đã lưu trong `visual.objects.sparkline` (tương thích ngược).
     public static func loadAll(from objects: ObjectProperties) -> [SparklineSpec] {
         guard case .array(let entries)? = objects.json[pbirObjectName] else { return [] }
         var out: [SparklineSpec] = []

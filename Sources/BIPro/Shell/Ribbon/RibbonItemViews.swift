@@ -138,7 +138,10 @@ struct RibbonItemView: View {
 
         if item.id == .sqlServer && enabled {
             RibbonMenuButton(disabled: false, help: tip, accessibilityLabel: item.title.localized) {
+                Button("SQL Server…") { state.showGetData(kind: .sqlServer) }
                 Button("PostgreSQL…") { state.showGetData(kind: .postgres) }
+                Button("MySQL…") { state.showGetData(kind: .mysql) }
+                Divider()
                 Button("SQLite…") { state.showGetData(kind: .sqlite) }
             } label: {
                 largeLabel(item: item, isOn: false, enabled: true)
@@ -358,7 +361,10 @@ struct RibbonItemView: View {
                 Button(bi("Lấy dữ liệu…", "Get data…")) { state.showGetData() }
                 Divider()
                 Button(bi("Sổ làm việc Excel", "Excel workbook")) { state.showGetData(kind: .excel) }
+                Button("SQL Server…") { state.showGetData(kind: .sqlServer) }
                 Button("PostgreSQL…") { state.showGetData(kind: .postgres) }
+                Button("MySQL…") { state.showGetData(kind: .mysql) }
+                Button("Web / REST API…") { state.showGetData(kind: .web) }
                 Button("SQLite…") { state.showGetData(kind: .sqlite) }
             } label: {
                 largeLabel(item: item, isOn: false, enabled: true)

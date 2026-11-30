@@ -20,10 +20,136 @@ enum SourceFunctions {
     /// Như `bindings`, với kho thông tin đăng nhập riêng cho nguồn cơ sở dữ liệu (test dùng kho tạm).
     static func bindings(credentials: CredentialVault) -> [String: MValue] {
         let postgres = postgresDatabase(credentials)
+        let mysql = mysqlDatabase(credentials === CredentialVault.shared ? .mysql : credentials)
+        let sqlServer = sqlDatabase(credentials === CredentialVault.shared ? .sqlServer : credentials)
+        let web = webContents(credentials === CredentialVault.shared ? .web : credentials)
         return [fileContents.name: .function(fileContents), folderFiles.name: .function(folderFiles),
                 csvDocument.name: .function(csvDocument), excelWorkbook.name: .function(excelWorkbook),
                 jsonDocument.name: .function(jsonDocument), parquetDocument.name: .function(parquetDocument),
-                postgres.name: .function(postgres), nativeQuery.name: .function(nativeQuery), odbcDataSource.name: .function(odbcDataSource)]
+                postgres.name: .function(postgres), mysql.name: .function(mysql),
+                sqlServer.name: .function(sqlServer), web.name: .function(web),
+                nativeQuery.name: .function(nativeQuery), odbcDataSource.name: .function(odbcDataSource)]
+    }
+
+    // MARK: Web.Contents, MySQL.Database, Sql.Database (Phase M)
+
+    /// `Web.Contents(url, [Headers=[...], Query=[...]])` -> trả `.binary(Data)` để kết hợp trực tiếp với `Json.Document`, `Csv.Document`, `Xml.Tables`.
+    static func webContents(_ credentials: CredentialVault) -> MFunction {
+        MFunction(
+            name: "Web.Contents",
+            parameters: [MParameter(name: "url"), MParameter(name: "options", isOptional: true)],
+            observed: true
+        ) { args in
+            guard case .text(let rawURL) = args[0], var comps = URLComponents(string: rawURL) else {
+                throw MError.expression(biN("Web.Contents: địa chỉ URL không hợp lệ", "Web.Contents: invalid URL"))
+            }
+            var headers: [String: String] = [:]
+            if case .record(let opts) = args[1] {
+                if case .record(let hdrFields)? = opts.first(where: { $0.name == "Headers" })?.value {
+                    for f in hdrFields {
+                        if case .text(let v) = f.value { headers[f.name] = v }
+                    }
+                }
+                if case .record(let qFields)? = opts.first(where: { $0.name == "Query" })?.value {
+                    var items = comps.queryItems ?? []
+                    for f in qFields {
+                        if case .text(let v) = f.value { items.append(URLQueryItem(name: f.name, value: v)) }
+                    }
+                    comps.queryItems = items
+                }
+            }
+            guard let url = comps.url else {
+                throw MError.expression(biN("Web.Contents: không dựng được URL", "Web.Contents: couldn't build URL"))
+            }
+            let key = WebSource.credentialKey(for: url)
+            let auth = credentials.credential(for: key).map(WebAuthConfig.fromVaultCredential) ?? WebAuthConfig()
+            let requestHeaders = headers
+            let response = try blocking { try await WebSource(url: url, headers: requestHeaders, auth: auth).fetchRaw() }
+            return .binary(response.data)
+        }
+    }
+
+    /// `MySQL.Database("máy:cổng", "csdl", [Query=...])`: bảng điều hướng `Name, Data, Schema, Item, Kind` với `MDeferred`.
+    static func mysqlDatabase(_ credentials: CredentialVault) -> MFunction {
+        MFunction(
+            name: "MySQL.Database",
+            parameters: [MParameter(name: "server"), MParameter(name: "database"), MParameter(name: "options", isOptional: true)],
+            observed: true
+        ) { args in
+            guard case .text(let server) = args[0], case .text(let database) = args[1] else {
+                throw MError.expression(biN("MySQL.Database: máy chủ và cơ sở dữ liệu phải là text", "MySQL.Database: server and database must be text"))
+            }
+            let address = MySQLAddress(server: server, database: database)
+            guard let credential = credentials.credential(for: address.server) else {
+                throw MError(reason: "DataSource.Error",
+                             message: biN("Cần thông tin đăng nhập để kết nối tới MySQL \(address.server). Hãy mở Get Data ▸ MySQL.", "Credentials are required for MySQL \(address.server). Open Get Data ▸ MySQL."))
+            }
+            if case .record(let fields) = args[2], case .text(let sql)? = fields.first(where: { $0.name == "Query" })?.value {
+                let items = try blocking { try await MySQLSource(address: address, credential: credential, query: sql).items() }
+                guard let first = items.first else { throw MError(reason: "DataSource.Error", message: biN("Truy vấn MySQL không trả về dữ liệu.", "The MySQL query returned no data.")) }
+                return .table(try blocking { try await first.load(progress: nil) })
+            }
+            let items = try blocking { try await MySQLSource(address: address, credential: credential).items() }
+            let tables = items.compactMap { $0 as? MySQLItem }
+            var names: [String] = [], kinds: [String] = []
+            var cells: [Int: any Sendable] = [:]
+            for (row, item) in tables.enumerated() {
+                guard case .table(let name, let isView) = item.target else { continue }
+                names.append(name)
+                kinds.append(isView ? "View" : "Table")
+                cells[row] = MDeferred(tag: nil) { .table(try blocking { try await item.load(progress: nil) }) }
+            }
+            let columns = [
+                TableColumn(name: "Name", data: ColumnBuilder.strings(names)),
+                TableColumn(name: "Data", data: ColumnBuilder.strings(Array(repeating: "Table", count: names.count))),
+                TableColumn(name: "Schema", data: ColumnBuilder.strings(Array(repeating: address.database, count: names.count))),
+                TableColumn(name: "Item", data: ColumnBuilder.strings(names)),
+                TableColumn(name: "Kind", data: ColumnBuilder.strings(kinds)),
+            ]
+            return .table(try TableData(columns: columns, structured: [1: cells]))
+        }
+    }
+
+    /// `Sql.Database("máy:cổng", "csdl", [Query=...])`: bảng điều hướng `Name, Data, Schema, Item, Kind` cho SQL Server (TDS 7.4).
+    static func sqlDatabase(_ credentials: CredentialVault) -> MFunction {
+        MFunction(
+            name: "Sql.Database",
+            parameters: [MParameter(name: "server"), MParameter(name: "database"), MParameter(name: "options", isOptional: true)],
+            observed: true
+        ) { args in
+            guard case .text(let server) = args[0], case .text(let database) = args[1] else {
+                throw MError.expression(biN("Sql.Database: máy chủ và cơ sở dữ liệu phải là text", "Sql.Database: server and database must be text"))
+            }
+            let address = SQLServerAddress(server: server, database: database)
+            guard let credential = credentials.credential(for: address.server) else {
+                throw MError(reason: "DataSource.Error",
+                             message: biN("Cần thông tin đăng nhập để kết nối tới SQL Server \(address.server). Hãy mở Get Data ▸ SQL Server.", "Credentials are required for SQL Server \(address.server). Open Get Data ▸ SQL Server."))
+            }
+            if case .record(let fields) = args[2], case .text(let sql)? = fields.first(where: { $0.name == "Query" })?.value {
+                let items = try blocking { try await SQLServerSource(address: address, credential: credential, query: sql).items() }
+                guard let first = items.first else { throw MError(reason: "DataSource.Error", message: biN("Truy vấn SQL Server không trả về dữ liệu.", "The SQL Server query returned no data.")) }
+                return .table(try blocking { try await first.load(progress: nil) })
+            }
+            let items = try blocking { try await SQLServerSource(address: address, credential: credential).items() }
+            let tables = items.compactMap { $0 as? SQLServerItem }
+            var schemas: [String] = [], names: [String] = [], kinds: [String] = []
+            var cells: [Int: any Sendable] = [:]
+            for (row, item) in tables.enumerated() {
+                guard case .table(let schema, let name, let isView) = item.target else { continue }
+                schemas.append(schema)
+                names.append(name)
+                kinds.append(isView ? "View" : "Table")
+                cells[row] = MDeferred(tag: nil) { .table(try blocking { try await item.load(progress: nil) }) }
+            }
+            let columns = [
+                TableColumn(name: "Name", data: ColumnBuilder.strings(names)),
+                TableColumn(name: "Data", data: ColumnBuilder.strings(Array(repeating: "Table", count: names.count))),
+                TableColumn(name: "Schema", data: ColumnBuilder.strings(schemas)),
+                TableColumn(name: "Item", data: ColumnBuilder.strings(names)),
+                TableColumn(name: "Kind", data: ColumnBuilder.strings(kinds)),
+            ]
+            return .table(try TableData(columns: columns, structured: [1: cells]))
+        }
     }
 
     // MARK: Odbc.DataSource (SQLite)

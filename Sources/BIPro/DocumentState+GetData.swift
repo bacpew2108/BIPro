@@ -22,8 +22,11 @@ extension DocumentState {
                      credentials: CredentialVault = .shared) {
         guard getDataBlocker == nil, getDataState == nil else { return }
         let navigator = NavigatorState(credentials: credentials)
-        if kind == .postgres {
-            navigator.beginDatabase(.postgres)   // hộp kết nối máy chủ, không chọn tệp
+        if kind == .postgres || kind == .mysql || kind == .sqlServer {
+            navigator.beginDatabase(kind!)   // hộp kết nối máy chủ, không chọn tệp
+            getDataState = navigator
+        } else if kind == .web {
+            navigator.beginWeb()
             getDataState = navigator
         } else if let kind {
             guard let location = pickFile(kind) else { return }
@@ -38,8 +41,12 @@ extension DocumentState {
     func openRecentSource(_ record: RecentSourceRecord, credentials: CredentialVault = .shared) {
         guard getDataBlocker == nil, getDataState == nil else { return }
         let navigator = NavigatorState(credentials: credentials)
-        if record.kind == .postgres {
-            navigator.beginDatabase(.postgres)
+        if record.kind == .postgres || record.kind == .mysql || record.kind == .sqlServer {
+            navigator.beginDatabase(record.kind)
+            getDataState = navigator
+        } else if record.kind == .web {
+            navigator.beginWeb()
+            navigator.webForm?.url = record.location
             getDataState = navigator
         } else {
             getDataState = navigator

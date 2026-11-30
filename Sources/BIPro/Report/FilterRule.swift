@@ -193,7 +193,7 @@ extension FilterRule {
             return (FilterCondition(kind: flipped, operand: parsed.condition.operand), parsed.numeric, parsed.isDate)
         }
         if let comparison = json["Comparison"] {
-            guard let kind = comparison["ComparisonKind"]?.number.map { Int($0) }, let right = literal(comparison["Right"]) else { return nil }
+            guard let kind = comparison["ComparisonKind"]?.number.map({ Int($0) }), let right = literal(comparison["Right"]) else { return nil }
             let mapped: ComparisonKind
             switch kind {
             case 0: mapped = right.isNull ? .isBlank : .isEqual

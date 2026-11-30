@@ -12,7 +12,7 @@ struct AnalyticsPane: View {
     @State private var newConstValue: String = "100"
     @State private var newConstName: String = ""
 
-    private var format: VisualFormat { VisualFormat(objects: visual.objects) }
+    private var format: VisualFormat { VisualFormat(visual: visual) }
     private var primaryMeasureRef: String? {
         visual.fields.first { $0.kind == .measure || $0.kind == .aggregation }?.queryRef
     }
@@ -60,7 +60,12 @@ struct AnalyticsPane: View {
                         get: { anomCfg.isEnabled },
                         set: { on in
                             let next = AnomalyDetectionConfig(isEnabled: on, sensitivity: anomCfg.sensitivity)
-                            state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: visual.id)
+                            state.layout.setVisualAnnotation(
+                                name: AnomalyDetectionConfig.annotationName,
+                                value: AnomalyDetectionConfig.encodeAnnotationJSON(next),
+                                dropLegacyObjectKey: AnomalyDetectionConfig.pbirObjectName,
+                                visual: visual.id
+                            )
                         }
                     ))
                     .font(.system(size: 12))
@@ -76,7 +81,12 @@ struct AnalyticsPane: View {
                             get: { anomCfg.sensitivity },
                             set: { val in
                                 let next = AnomalyDetectionConfig(isEnabled: true, sensitivity: val)
-                                state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: visual.id)
+                                state.layout.setVisualAnnotation(
+                                    name: AnomalyDetectionConfig.annotationName,
+                                    value: AnomalyDetectionConfig.encodeAnnotationJSON(next),
+                                    dropLegacyObjectKey: AnomalyDetectionConfig.pbirObjectName,
+                                    visual: visual.id
+                                )
                             }
                         ), in: 0...100, step: 5)
                         .disabled(blocker != nil)

@@ -11,9 +11,12 @@ struct NavigatorTreeView: View {
 
     private var fileName: String {
         // Cơ sở dữ liệu: "máy:cổng: csdl" như gốc cây Navigator của Desktop (VM-F7b).
-        if state.sourceKind == .postgres {
+        if state.sourceKind == .postgres || state.sourceKind == .mysql || state.sourceKind == .sqlServer {
             let address = PostgresLocation(state.location).address
             return "\(address.server): \(address.database)"
+        }
+        if state.sourceKind == .web {
+            return URL(string: state.location)?.host ?? state.location
         }
         let name = URL(fileURLWithPath: state.location).lastPathComponent
         return name.isEmpty ? bi("Nguồn dữ liệu", "Data Source") : name
@@ -27,8 +30,10 @@ struct NavigatorTreeView: View {
         }
     }
 
-    /// Nguồn cơ sở dữ liệu (PostgreSQL, SQLite): danh sách phẳng giữ thứ tự máy chủ trả (khung nhìn trước, rồi bảng; Desktop VM-F7b), không chia nhóm.
-    private var isDatabase: Bool { state.sourceKind == .postgres || state.sourceKind == .sqlite }
+    /// Nguồn cơ sở dữ liệu (PostgreSQL, MySQL, SQL Server, SQLite): danh sách phẳng giữ thứ tự máy chủ trả.
+    private var isDatabase: Bool {
+        state.sourceKind == .postgres || state.sourceKind == .mysql || state.sourceKind == .sqlServer || state.sourceKind == .sqlite
+    }
 
     private var standardItems: [NavigatorItem] {
         if isDatabase { return filteredItems }

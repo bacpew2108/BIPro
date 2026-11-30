@@ -6,6 +6,7 @@ import PBIXKit
 /// Định nghĩa một Visual Calculation lưu trực tiếp trên visual (không sửa mô hình dữ liệu).
 public struct VisualCalculationSpec: Identifiable, Codable, Hashable, Sendable {
     public static let pbirObjectName = "visualCalculations"
+    public static let annotationName = "BIPro_VisualCalculations"
 
     public var id: String
     public var name: String
@@ -17,6 +18,24 @@ public struct VisualCalculationSpec: Identifiable, Codable, Hashable, Sendable {
         self.name = name
         self.expression = expression
         self.isHidden = isHidden
+    }
+
+    /// Đọc danh sách Visual Calculation từ `visual.annotations["BIPro_VisualCalculations"]` (chuẩn `visualContainer_2.15.0`), fallback `visual.objects`.
+    public static func loadAll(from visual: ReportVisual) -> [VisualCalculationSpec] {
+        if let raw = visual.annotations[annotationName],
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([VisualCalculationSpec].self, from: data) {
+            return decoded
+        }
+        return loadAll(from: visual.objects)
+    }
+
+    /// Mã hoá danh sách Visual Calculation sang JSON chuẩn cho `visual.annotations["BIPro_VisualCalculations"]`.
+    public static func encodeAnnotationJSON(_ specs: [VisualCalculationSpec]) -> String? {
+        guard !specs.isEmpty,
+              let data = try? JSONEncoder().encode(specs),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return text
     }
 
     public static func loadAll(from objects: ObjectProperties) -> [VisualCalculationSpec] {

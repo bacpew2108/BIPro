@@ -120,9 +120,18 @@ enum QuerySourceInspector {
             }
         }
 
-        // 4. PostgreSQL.Database("server", "database")
+        // 4. PostgreSQL.Database / MySQL.Database / Sql.Database / Web.Contents
         for (server, db) in captureTwoStringArgs(in: fullSource, functionName: "PostgreSQL.Database") {
             add(.postgres, .database(server: server, database: db))
+        }
+        for (server, db) in captureTwoStringArgs(in: fullSource, functionName: "MySQL.Database") {
+            add(.mysql, .database(server: server, database: db))
+        }
+        for (server, db) in captureTwoStringArgs(in: fullSource, functionName: "Sql.Database") {
+            add(.sqlServer, .database(server: server, database: db))
+        }
+        for url in captureFirstStringArg(in: fullSource, functionName: "Web.Contents") {
+            add(.web, .file(path: url))
         }
 
         return found
@@ -162,6 +171,8 @@ enum QuerySourceInspector {
             return replaceSQLiteDatabasePath(in: expression, oldPath: oldPath, newPath: newPath)
         case (.postgres, .database(let oldServer, let oldDB), .database(let newServer, let newDB)):
             return replacePostgresArgs(in: expression, oldServer: oldServer, oldDB: oldDB, newServer: newServer, newDB: newDB)
+        case (.web, .file(let oldURL), .file(let newURL)):
+            return replaceStringArg(in: expression, functionName: "Web.Contents", oldValue: oldURL, newValue: newURL)
         case (_, .file(let oldPath), .file(let newPath)):
             return replaceStringArg(in: expression, functionName: "File.Contents", oldValue: oldPath, newValue: newPath)
         default:

@@ -153,6 +153,20 @@ enum SourceQuery {
                               kind: StepKind.source)]
         case .postgres:
             return postgresSteps(origin)
+        case .mysql:
+            return mysqlSteps(origin)
+        case .sqlServer:
+            return sqlServerSteps(origin)
+        case .web:
+            let lower = origin.location.lowercased()
+            if lower.hasSuffix(".csv") || lower.hasSuffix(".tsv") {
+                add("Source", "Csv.Document(Web.Contents(\(path)),[Delimiter=\",\", Columns=\(data.columns.count), Encoding=65001, QuoteStyle=QuoteStyle.None])", StepKind.source)
+                promote()
+            } else if lower.hasSuffix(".xml") {
+                add("Source", "Xml.Tables(Web.Contents(\(path)))", StepKind.source)
+            } else {
+                add("Source", "Json.Document(Web.Contents(\(path)))", StepKind.source)
+            }
         case .folder:
             return [QueryStep(name: "Source", expression: "Folder.Files(\(path))", kind: StepKind.source)]
         }
@@ -173,6 +187,31 @@ enum SourceQuery {
             return [QueryStep(name: "Source", expression: "Value.NativeQuery(\(database), \(StepFactory.quote(sql)), null, [EnableFolding=true])",
                               kind: StepKind.source)]
         }
+        let dot = origin.itemName.firstIndex(of: ".") ?? origin.itemName.startIndex
+        let schema = String(origin.itemName[..<dot])
+        let table = String(origin.itemName[origin.itemName.index(dot, offsetBy: dot == origin.itemName.endIndex ? 0 : 1)...])
+        return [QueryStep(name: "Source", expression: database, kind: StepKind.source),
+                QueryStep(name: "\(schema)_\(table)".replacingOccurrences(of: " ", with: "_"),
+                          expression: "Source{[Schema=\(StepFactory.quote(schema)),Item=\(StepFactory.quote(table))]}[Data]", kind: StepKind.navigation)]
+    }
+
+    static func mysqlSteps(_ origin: LoadedOrigin) -> [QueryStep] {
+        let address = MySQLAddress(location: origin.location) ?? MySQLAddress(server: origin.location, database: "")
+        if let sql = origin.nativeQuery {
+            return [QueryStep(name: "Source", expression: "MySQL.Database(\(StepFactory.quote(address.server)), \(StepFactory.quote(address.database)), [Query=\(StepFactory.quote(sql))])", kind: StepKind.source)]
+        }
+        let database = "MySQL.Database(\(StepFactory.quote(address.server)), \(StepFactory.quote(address.database)))"
+        return [QueryStep(name: "Source", expression: database, kind: StepKind.source),
+                QueryStep(name: "\(address.database)_\(origin.itemName)".replacingOccurrences(of: " ", with: "_"),
+                          expression: "Source{[Schema=\(StepFactory.quote(address.database)),Item=\(StepFactory.quote(origin.itemName))]}[Data]", kind: StepKind.navigation)]
+    }
+
+    static func sqlServerSteps(_ origin: LoadedOrigin) -> [QueryStep] {
+        let address = SQLServerAddress(location: origin.location) ?? SQLServerAddress(server: origin.location, database: "")
+        if let sql = origin.nativeQuery {
+            return [QueryStep(name: "Source", expression: "Sql.Database(\(StepFactory.quote(address.server)), \(StepFactory.quote(address.database)), [Query=\(StepFactory.quote(sql))])", kind: StepKind.source)]
+        }
+        let database = "Sql.Database(\(StepFactory.quote(address.server)), \(StepFactory.quote(address.database)))"
         let dot = origin.itemName.firstIndex(of: ".") ?? origin.itemName.startIndex
         let schema = String(origin.itemName[..<dot])
         let table = String(origin.itemName[origin.itemName.index(dot, offsetBy: dot == origin.itemName.endIndex ? 0 : 1)...])

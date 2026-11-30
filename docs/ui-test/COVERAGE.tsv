@@ -215,6 +215,9 @@ connector	json	getdata	covered	code	UI-GETDATA-003	state:Power Query mở và Cl
 connector	sqlite	getdata	covered	code	UI-GETDATA-004	state:SQLite Sales 1,000 rows (tick table)	
 connector	parquet	getdata	covered	code	UI-GETDATA-005	state:Parquet 10,000 rows	
 connector	postgres	getdata	exempt	code			Runner UI mặc định không dựng máy chủ. Đã kiểm với PostgreSQL 16 cục bộ qua PostgresSourceTests. Kiểm giao diện bằng Get data ▸ PostgreSQL, nhập máy chủ/CSDL/tài khoản và xem danh sách bảng
+connector	mysql	getdata	exempt	code			Runner UI mặc định không dựng máy chủ MySQL. Đã kiểm giao thức MySQL v10 (Handshake/Auth/COM_QUERY) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ MySQL, nhập máy chủ/CSDL/tài khoản
+connector	sqlServer	getdata	exempt	code			Runner UI mặc định không dựng máy chủ SQL Server. Đã kiểm giao thức TDS 7.4 (PRELOGIN/LOGIN7/SQL_BATCH) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ SQL Server, nhập máy chủ/CSDL/tài khoản
+connector	web	getdata	exempt	code			Runner UI mặc định không truy cập mạng ngoài. Đã kiểm offline (JSON/CSV/XML, Bearer/API Key/Basic) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ Web, nhập URL/xác thực và xem trước bảng
 connector	folder	getdata	covered	code	UI-K4-002	state:Folder source liệt kê tệp qua Folder.Files và hỗ trợ Combine Files	
 shortcut	escape	Model/ModelWorkspace.swift	covered	code	UI-MODEL-050	key:Esc cancels layout rename; Enter commits	
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	

@@ -97,7 +97,7 @@ import Testing
 
     @Test func oCuaCacLoaiMoiDungVoiDesktop() {
         func roles(_ type: String) -> [String] { VisualCatalog.wells(for: WellRulesTests.visual(type)).map(\.role) }
-        #expect(roles("areaChart") == ["Category", "Y", "Y2", "Series", "Tooltips"])
+        #expect(roles("areaChart") == ["Category", "Y", "Y2", "Series", "Rows", "Tooltips"])
         #expect(roles("ribbonChart") == ["Category", "Y", "Series", "Tooltips"])
         #expect(roles("waterfallChart") == ["Category", "Breakdown", "Y", "Tooltips"])
         #expect(roles("funnel") == ["Category", "Y", "Tooltips"])

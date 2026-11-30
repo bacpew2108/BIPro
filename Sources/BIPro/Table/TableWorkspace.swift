@@ -402,14 +402,14 @@ struct DataGrid: NSViewRepresentable {
         private func refresh() {
             generation += 1
             let ticket = generation, columns = columns, sort = sort, filter = filter
-            Task.detached(priority: .userInitiated) { [weak self] in
-                let result = GridRows.compute(columns: columns, sort: sort, filter: filter)
-                await MainActor.run {
-                    guard let self, ticket == self.generation else { return }
-                    self.rows = result
-                    self.tableView?.reloadData()
-                    self.onRowsChanged(result?.count)
-                }
+            Task { @MainActor [weak self] in
+                let result = await Task.detached(priority: .userInitiated) {
+                    GridRows.compute(columns: columns, sort: sort, filter: filter)
+                }.value
+                guard let self, ticket == self.generation else { return }
+                self.rows = result
+                self.tableView?.reloadData()
+                self.onRowsChanged(result?.count)
             }
         }
 

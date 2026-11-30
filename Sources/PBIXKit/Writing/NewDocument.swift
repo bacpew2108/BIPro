@@ -41,7 +41,7 @@ public enum NewDocument {
         guard let metadataFile = abf.file(named: PBIXWriter.metadataPath) else {
             throw WriteError.invalid(lt("mẫu tài liệu trống không có \(PBIXWriter.metadataPath)", "the blank document template has no \(PBIXWriter.metadataPath)"))
         }
-        var metadata = try MetadataWriter(sqlite: try abf.contents(of: metadataFile))
+        var metadata = try MetadataWriter(sqlite: abf.contents(of: metadataFile))
         try metadata.setModelAnnotation(name: "__PBI_TimeIntelligenceEnabled", value: "1")
         try metadata.setModelAnnotation(name: "PBI_QueryOrder", value: "[]")
         let rebuilt = try ABFWriter.rebuild(abf, replacing: [ABFPayload(path: metadataFile.path, data: try metadata.serialize())])

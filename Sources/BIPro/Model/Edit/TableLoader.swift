@@ -79,12 +79,36 @@ public enum SourceFactory {
         case .sqlite: return SQLiteSource(url: url)
         case .parquet: return ParquetSource(url: url)
         case .folder: return FolderSource(url: url)
+        case .web:
+            guard let webURL = URL(string: location.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  let scheme = webURL.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                throw SourceError.unreadable(biN("Địa chỉ Web không hợp lệ: \(location)", "Invalid Web URL: \(location)"))
+            }
+            let key = WebSource.credentialKey(for: webURL)
+            let auth = CredentialVault.web.credential(for: key).map(WebAuthConfig.fromVaultCredential) ?? WebAuthConfig()
+            return WebSource(url: webURL, auth: auth)
         case .postgres:
             let parsed = PostgresLocation(location)
             guard let credential = credentials.credential(for: parsed.address.server) else {
                 throw SourceError.authentication(biN("Cần thông tin đăng nhập để kết nối tới máy chủ PostgreSQL \(parsed.address.server).", "Credentials are required to connect to the PostgreSQL server \(parsed.address.server)."))
             }
             return PostgresSource(address: parsed.address, credential: credential, query: parsed.sql)
+        case .mysql:
+            let parsed = PostgresLocation(location)
+            let addr = MySQLAddress(server: parsed.address.server, database: parsed.address.database)
+            let vault = credentials === CredentialVault.shared ? CredentialVault.mysql : credentials
+            guard let credential = vault.credential(for: addr.server) else {
+                throw SourceError.authentication(biN("Cần thông tin đăng nhập để kết nối tới máy chủ MySQL \(addr.server).", "Credentials are required to connect to the MySQL server \(addr.server)."))
+            }
+            return MySQLSource(address: addr, credential: credential, query: parsed.sql)
+        case .sqlServer:
+            let parsed = PostgresLocation(location)
+            let addr = SQLServerAddress(server: parsed.address.server, database: parsed.address.database)
+            let vault = credentials === CredentialVault.shared ? CredentialVault.sqlServer : credentials
+            guard let credential = vault.credential(for: addr.server) else {
+                throw SourceError.authentication(biN("Cần thông tin đăng nhập để kết nối tới máy chủ SQL Server \(addr.server).", "Credentials are required to connect to the SQL Server \(addr.server)."))
+            }
+            return SQLServerSource(address: addr, credential: credential, query: parsed.sql)
         }
     }
 }
@@ -149,9 +173,9 @@ public enum TableLoader {
             let name = TableNaming.uniqueName(item.loadName, taken: taken)
             taken.insert(name)
             let origin = source.map { source -> LoadedOrigin in
-                if source.kind == .postgres {
+                if source.kind == .postgres || source.kind == .mysql || source.kind == .sqlServer {
                     let parsed = PostgresLocation(source.location)
-                    return LoadedOrigin(kind: .postgres, location: parsed.address.location, itemName: item.name, itemKind: item.kind, nativeQuery: parsed.sql)
+                    return LoadedOrigin(kind: source.kind, location: parsed.address.location, itemName: item.name, itemKind: item.kind, nativeQuery: parsed.sql)
                 }
                 return LoadedOrigin(kind: source.kind, location: source.location, itemName: item.name, itemKind: item.kind,
                                     odbcDriver: source.kind == .sqlite ? odbcDriver : nil)

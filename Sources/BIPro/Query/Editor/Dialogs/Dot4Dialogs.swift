@@ -503,6 +503,9 @@ struct DataSourceSettingsDialog: View {
         case .parquet: "square.stack.3d.down.right.fill"
         case .sqlite: "cylinder.split.1x2.fill"
         case .postgres: "server.rack"
+        case .mysql: "cylinder.fill"
+        case .sqlServer: "externaldrive.connected.to.line.below.fill"
+        case .web: "globe"
         case .folder: "folder.fill"
         }
     }

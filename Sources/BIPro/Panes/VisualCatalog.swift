@@ -82,16 +82,21 @@ enum VisualCatalog {
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y (cột)"),
                      Well(role: "Y2", label: "Trục Y (đường)"), Well(role: "Series", label: "Chú giải cột")]
         case _ where t.hasSuffix("BarChart") || t == "barChart":
-            wells = [Well(role: "Category", label: "Trục Y"), Well(role: "Y", label: "Trục X"), Well(role: "Series", label: "Chú giải")]
+            wells = [Well(role: "Category", label: "Trục Y"), Well(role: "Y", label: "Trục X"), Well(role: "Series", label: "Chú giải"),
+                     Well(role: "Rows", label: biN("Biểu đồ chia nhỏ", "Small multiples"))]
         case "waterfallChart":
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Breakdown", label: "Chia nhỏ"), Well(role: "Y", label: "Trục Y")]
         case "funnel":
             wells = [Well(role: "Category", label: "Danh mục"), Well(role: "Y", label: "Giá trị")]
-        case _ where t.hasSuffix("ColumnChart") || t == "columnChart" || t == "ribbonChart":
+        case "ribbonChart":
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y"), Well(role: "Series", label: "Chú giải")]
+        case _ where t.hasSuffix("ColumnChart") || t == "columnChart":
+            wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y"), Well(role: "Series", label: "Chú giải"),
+                     Well(role: "Rows", label: biN("Biểu đồ chia nhỏ", "Small multiples"))]
         case "lineChart", "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart":
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y"),
-                     Well(role: "Y2", label: "Trục Y phụ"), Well(role: "Series", label: "Chú giải")]
+                     Well(role: "Y2", label: "Trục Y phụ"), Well(role: "Series", label: "Chú giải"),
+                     Well(role: "Rows", label: biN("Biểu đồ chia nhỏ", "Small multiples"))]
         case "donutChart", "pieChart":
             wells = [Well(role: "Category", label: "Chú giải"), Well(role: "Y", label: "Giá trị"), Well(role: "Series", label: "Chi tiết")]
         case "treemap":

@@ -104,18 +104,26 @@ struct LiveVisualView: View {
             renderedBody(data.view, context: context)
             if !isExporting && data.spec.drillLevels.count > 1 { drillControls(data.spec) }
             if !isExporting && menu == nil, let hover, let point = hover.point, case .categorical(let categorical) = data.view {
+                let tooltipConfig = ReportPageTooltipConfig.load(from: visual)
                 let rows = VisualTooltip.rows(for: point, in: categorical)
-                if !rows.isEmpty {
+                if tooltipConfig.isEnabled && !rows.isEmpty {
+                    let tooltipPage = ReportPageTooltipResolver.resolvePage(for: visual, in: workspace.report.pages)
                     // Gần mép phải hoặc dưới thì tooltip lật sang trái hoặc lên trên để không bị cắt, như Power BI.
                     GeometryReader { geo in
                         let left = hover.location.x > geo.size.width * 0.6
                         let up = hover.location.y > geo.size.height * 0.7
-                        VisualTooltipView(rows: rows, pointerOnRight: left)
-                            .fixedSize()
-                            .alignmentGuide(.leading) { d in left ? d.width : 0 }
-                            .alignmentGuide(.top) { d in up ? d.height : 0 }
-                            .offset(x: hover.location.x + (left ? -12 : 12), y: hover.location.y + (up ? -12 : 12))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        Group {
+                            if let tooltipPage {
+                                ReportPageTooltipView(tooltipPage: tooltipPage, rows: rows, theme: workspace.theme, pointerOnRight: left)
+                            } else {
+                                VisualTooltipView(rows: rows, pointerOnRight: left)
+                            }
+                        }
+                        .fixedSize()
+                        .alignmentGuide(.leading) { d in left ? d.width : 0 }
+                        .alignmentGuide(.top) { d in up ? d.height : 0 }
+                        .offset(x: hover.location.x + (left ? -12 : 12), y: hover.location.y + (up ? -12 : 12))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
                     .allowsHitTesting(false)
                 }
@@ -197,7 +205,22 @@ struct LiveVisualView: View {
             GeoMapView(data: data, isFilled: true, topoMap: interaction.shapeMap(), context: context, interactive: interactive)
         default:
             if let kind = CartesianKind(visualType: visual.type) {
-                CartesianChartView(data: data, kind: kind, context: context, interactive: interactive)
+                if data.categoryLevels.first?.role == "Rows", data.categoryLevels.count >= 2 {
+                    let facets = SmallMultiplesPartitioner.splitByLeadingCategoryLevel(data: data)
+                    if !facets.isEmpty {
+                        SmallMultiplesGridView(
+                            facets: facets,
+                            kind: kind,
+                            config: SmallMultiplesConfig.load(from: visual),
+                            context: context,
+                            interactive: interactive
+                        )
+                    } else {
+                        CartesianChartView(data: data, kind: kind, context: context, interactive: interactive)
+                    }
+                } else {
+                    CartesianChartView(data: data, kind: kind, context: context, interactive: interactive)
+                }
             } else {
                 placeholder
             }
@@ -247,7 +270,7 @@ struct LiveVisualView: View {
         }
         return VisualRenderContext(
             theme: workspace.theme,
-            format: VisualFormat(objects: visual.objects),
+            format: VisualFormat(visual: visual),
             selection: isExporting ? [] : state.selection.points(forVisual: visual.id),
             slicerSelection: state.slicers[visual.id]?.selection ?? SlicerSelection(),
             actions: isExporting ? .none : actions,

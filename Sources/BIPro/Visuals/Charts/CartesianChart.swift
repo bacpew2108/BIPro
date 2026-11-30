@@ -201,8 +201,20 @@ enum ChartColorResolver {
         measure: FieldInfo? = nil,
         measureIndex: Int = 0,
         format: VisualFormat,
-        theme: ReportTheme
+        theme: ReportTheme,
+        valueRange: ClosedRange<Double>? = nil
     ) -> Color {
+        if let fill = cell.fillColor, let col = Color(hex: fill) {
+            return col
+        }
+        if let cf = format.chartCF,
+           let num = NumberDisplay.numericValue(cell.value) {
+            let lo = valueRange?.lowerBound ?? num
+            let hi = valueRange?.upperBound ?? num
+            if let cfCol = ChartConditionalColorResolver.color(for: num, min: lo, max: hi, spec: cf) {
+                return cfCol
+            }
+        }
         if let lit = resolveLiteral(
             cell: cell,
             categoryKey: categoryKey,
@@ -495,6 +507,26 @@ struct PreparedChartLayout: Sendable {
         var maxValY1 = 0.0
         var minValY2 = 0.0
         var maxValY2 = 0.0
+
+        // Tính khoảng min/max một lần cho Chart Conditional Formatting (Phase N) khi có `format.chartCF`.
+        let cfValueRange: ClosedRange<Double>? = {
+            guard format.chartCF != nil else { return nil }
+            let targetMeasures = roleYIndices.isEmpty ? Array(data.measures.indices.prefix(1)) : roleYIndices
+            var lo = Double.infinity
+            var hi = -Double.infinity
+            for m in targetMeasures where m < data.values.count {
+                for row in data.values[m] {
+                    for c in row {
+                        if let v = NumberDisplay.numericValue(c.value) {
+                            lo = Swift.min(lo, v)
+                            hi = Swift.max(hi, v)
+                        }
+                    }
+                }
+            }
+            guard lo.isFinite, hi.isFinite else { return nil }
+            return lo...hi
+        }()
         
         // MARK: 1. Clustered Bar
         if kind == .clusteredBar {
@@ -520,7 +552,8 @@ struct PreparedChartLayout: Sendable {
                             measure: mField,
                             measureIndex: mOrder,
                             format: format,
-                            theme: theme
+                            theme: theme,
+                            valueRange: cfValueRange
                         )
                         var hlVal: Double? = nil
                         if let hlCells = data.highlights, mIdx < hlCells.count, sIdx < hlCells[mIdx].count, cIdx < hlCells[mIdx][sIdx].count {
@@ -581,7 +614,8 @@ struct PreparedChartLayout: Sendable {
                             measure: mField,
                             measureIndex: mOrder,
                             format: format,
-                            theme: theme
+                            theme: theme,
+                            valueRange: cfValueRange
                         )
                         var hlVal: Double? = nil
                         if let hlCells = data.highlights, mIdx < hlCells.count, sIdx < hlCells[mIdx].count, cIdx < hlCells[mIdx][sIdx].count {
@@ -653,7 +687,8 @@ struct PreparedChartLayout: Sendable {
                         measure: mField,
                         measureIndex: sIdx,
                         format: format,
-                        theme: theme
+                        theme: theme,
+                        valueRange: cfValueRange
                     )
                     
                     var hlVal: Double? = nil

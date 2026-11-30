@@ -41,8 +41,29 @@ public struct DatabaseForm: Equatable, Sendable {
 
     public init() {}
 
-    var address: PostgresAddress { PostgresAddress(server: server, database: database) }
+    public var address: PostgresAddress { PostgresAddress(server: server, database: database) }
     var canSubmitAddress: Bool { !address.host.isEmpty && !address.database.isEmpty }
+}
+
+/// Biểu mẫu kết nối Web / REST API (`SourceKind.web`, Phase M).
+public struct WebForm: Equatable, Sendable {
+    public var url = ""
+    public var format: WebResponseFormat = .auto
+    public var authMode: WebAuthMode = .anonymous
+    public var keyOrUser = ""
+    public var secret = ""
+    public var saveSecret = true
+    public var warning: String?
+    public var isConnecting = false
+
+    public init() {}
+
+    var trimmedURL: URL? {
+        let s = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let u = URL(string: s), let sch = u.scheme?.lowercased(), sch == "http" || sch == "https", !(u.host?.isEmpty ?? true) else { return nil }
+        return u
+    }
+    var canConnect: Bool { trimmedURL != nil }
 }
 
 @MainActor
@@ -80,6 +101,8 @@ public final class NavigatorState {
 
     /// Hộp kết nối cơ sở dữ liệu đang mở; `nil` với nguồn tệp.
     public var databaseForm: DatabaseForm?
+    /// Hộp kết nối Web / REST API đang mở; `nil` nếu không phải nguồn Web.
+    public var webForm: WebForm?
 
     /// Driver ODBC ghi vào M của nguồn SQLite (T044): driver có trên máy Desktop sẽ Refresh; đổi là nhớ cho lần sau.
     public var odbcDriver: String {
@@ -98,9 +121,10 @@ public final class NavigatorState {
 
     // MARK: Nguồn cơ sở dữ liệu
 
-    /// Mở hộp kết nối của nguồn cơ sở dữ liệu (thay cho hộp chọn tệp).
+    /// Mở hộp kết nối của nguồn cơ sở dữ liệu (PostgreSQL / MySQL / SQL Server).
     public func beginDatabase(_ kind: SourceKind) {
         sourceKind = kind
+        webForm = nil
         databaseForm = DatabaseForm()
         phase = .choosingSource
     }
@@ -110,10 +134,54 @@ public final class NavigatorState {
         phase = .choosingSource
     }
 
+    /// Mở hộp kết nối Web / REST API.
+    public func beginWeb() {
+        sourceKind = .web
+        databaseForm = nil
+        webForm = WebForm()
+        phase = .choosingSource
+    }
+
+    public func cancelWeb() {
+        webForm = nil
+        phase = .choosingSource
+    }
+
+    public func submitWeb() async {
+        guard var form = webForm, let url = form.trimmedURL else { return }
+        form.isConnecting = true
+        form.warning = nil
+        webForm = form
+        let key = WebSource.credentialKey(for: url)
+        let auth = WebAuthConfig(mode: form.authMode, keyOrUser: form.keyOrUser, secret: form.secret)
+        if form.authMode != .anonymous && !form.secret.isEmpty {
+            try? CredentialVault.web.set(auth.toVaultCredential(), for: key, persist: form.saveSecret)
+        }
+        form.secret = ""
+        webForm = form
+        await openSource(kind: .web, location: url.absoluteString)
+        form.isConnecting = false
+        if case .failed(let message) = phase {
+            form.warning = message
+            phase = .choosingSource
+        } else {
+            webForm = nil
+            return
+        }
+        webForm = form
+    }
+
+    private func activeVault() -> CredentialVault {
+        guard let kind = sourceKind else { return credentials }
+        if credentials !== CredentialVault.shared { return credentials }
+        return CredentialVault.vault(for: kind)
+    }
+
     /// Bước địa chỉ xong: có thông tin đăng nhập của máy chủ thì kết nối luôn, chưa có thì sang bước đăng nhập.
     public func submitDatabaseAddress() async {
         guard var form = databaseForm, form.canSubmitAddress else { return }
-        if let saved = credentials.credential(for: form.address.server) {
+        let vault = activeVault()
+        if let saved = vault.credential(for: form.address.server) {
             form.user = saved.user
             databaseForm = form
             await connectDatabase()
@@ -127,11 +195,12 @@ public final class NavigatorState {
     /// Ghi tên và mật khẩu vào kho (Keychain nếu `savePassword`) rồi kết nối. Giữ lựa chọn kết nối không mã hoá đã có của máy chủ.
     public func submitDatabaseCredentials() async {
         guard var form = databaseForm else { return }
+        let vault = activeVault()
         let server = form.address.server
-        let allow = credentials.credential(for: server)?.allowUnencrypted ?? false
+        let allow = vault.credential(for: server)?.allowUnencrypted ?? false
         do {
-            try credentials.set(PostgresCredential(user: form.user, password: form.password, allowUnencrypted: allow), for: server,
-                                persist: form.savePassword)
+            try vault.set(PostgresCredential(user: form.user, password: form.password, allowUnencrypted: allow), for: server,
+                          persist: form.savePassword)
         } catch {
             form.warning = SourceMessage.text(for: error)
             databaseForm = form
@@ -144,9 +213,10 @@ public final class NavigatorState {
 
     /// Người dùng đồng ý kết nối không mã hoá (hộp "Hỗ trợ mã hoá"): ghi nhớ cho máy chủ rồi kết nối lại.
     public func acceptUnencrypted() async {
-        guard let form = databaseForm, var credential = credentials.credential(for: form.address.server) else { return }
+        let vault = activeVault()
+        guard let form = databaseForm, var credential = vault.credential(for: form.address.server) else { return }
         credential.allowUnencrypted = true
-        try? credentials.set(credential, for: form.address.server, persist: credentials.isPersisted(form.address.server))
+        try? vault.set(credential, for: form.address.server, persist: vault.isPersisted(form.address.server))
         await connectDatabase()
     }
 

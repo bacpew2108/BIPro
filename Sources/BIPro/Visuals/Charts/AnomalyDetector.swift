@@ -4,6 +4,7 @@ import PBIXKit
 
 public struct AnomalyDetectionConfig: Codable, Hashable, Sendable {
     public static let pbirObjectName = "anomalies"
+    public static let annotationName = "BIPro_Anomalies"
 
     public var isEnabled: Bool
     /// Độ nhạy `0...100` (mặc định `70`). Càng cao dải kỳ vọng càng hẹp, bắt nhiều điểm ngoại lai hơn.
@@ -14,6 +15,24 @@ public struct AnomalyDetectionConfig: Codable, Hashable, Sendable {
         self.isEnabled = isEnabled
         self.sensitivity = min(100, max(0, sensitivity))
         self.explainBy = explainBy
+    }
+
+    /// Đọc cấu hình Find anomalies từ `visual.annotations["BIPro_Anomalies"]` (chuẩn `visualContainer_2.15.0`), fallback `visual.objects.anomalies`.
+    public static func load(from visual: ReportVisual) -> AnomalyDetectionConfig {
+        if let raw = visual.annotations[annotationName],
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(AnomalyDetectionConfig.self, from: data) {
+            return decoded
+        }
+        return load(from: visual.objects)
+    }
+
+    /// Mã hoá cấu hình Find anomalies sang JSON chuẩn cho `visual.annotations["BIPro_Anomalies"]`.
+    public static func encodeAnnotationJSON(_ config: AnomalyDetectionConfig) -> String? {
+        guard config.isEnabled,
+              let data = try? JSONEncoder().encode(config),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return text
     }
 
     public static func load(from objects: ObjectProperties) -> AnomalyDetectionConfig {

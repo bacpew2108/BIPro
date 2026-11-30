@@ -14,7 +14,7 @@ struct VisualCalcFocusView: View {
     @State private var errorMessage: String?
 
     private var existingCalcs: [VisualCalculationSpec] {
-        VisualCalculationSpec.loadAll(from: visual.objects)
+        VisualCalculationSpec.loadAll(from: visual)
     }
 
     private var availableFields: [String] {
@@ -245,12 +245,22 @@ struct VisualCalcFocusView: View {
         } else {
             list.append(spec)
         }
-        state.layout.setRawObjectArray(object: VisualCalculationSpec.pbirObjectName, arrayJSON: VisualCalculationSpec.encodePBIRArrayJSON(list), visual: visual.id)
+        state.layout.setVisualAnnotation(
+            name: VisualCalculationSpec.annotationName,
+            value: VisualCalculationSpec.encodeAnnotationJSON(list),
+            dropLegacyObjectKey: VisualCalculationSpec.pbirObjectName,
+            visual: visual.id
+        )
         evaluatePreview()
     }
 
     private func removeCalculation(id: String) {
         let updated = existingCalcs.filter { $0.id != id }
-        state.layout.setRawObjectArray(object: VisualCalculationSpec.pbirObjectName, arrayJSON: VisualCalculationSpec.encodePBIRArrayJSON(updated), visual: visual.id)
+        state.layout.setVisualAnnotation(
+            name: VisualCalculationSpec.annotationName,
+            value: VisualCalculationSpec.encodeAnnotationJSON(updated),
+            dropLegacyObjectKey: VisualCalculationSpec.pbirObjectName,
+            visual: visual.id
+        )
     }
 }

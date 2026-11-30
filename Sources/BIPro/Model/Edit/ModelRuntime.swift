@@ -227,7 +227,7 @@ final class ModelRuntime: @unchecked Sendable {
                     let values = try engine.calculatedColumn(table: tableName, expression: expression)
                     source.setColumn(column.id, try CalculatedData.columnData(values, type: column.type))
                 } catch {
-                    errors["\(tableName)[\(column.name)]"] = (error as? DAXError)?.message ?? "\(error)"
+                    errors["\(tableName)[\(column.name)]"] = error.message
                     source.setColumn(column.id, Self.blankColumn(type: column.type, count: count))
                 }
             }

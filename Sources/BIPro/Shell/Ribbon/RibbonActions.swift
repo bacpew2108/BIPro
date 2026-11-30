@@ -421,9 +421,14 @@ enum RibbonActions {
 
         case .findAnomalies:
             guard state.canEditCanvas, state.editMode, let vis = state.visual else { return .noop }
-            let current = AnomalyDetectionConfig.load(from: vis.objects)
+            let current = AnomalyDetectionConfig.load(from: vis)
             let next = AnomalyDetectionConfig(isEnabled: !current.isEnabled, sensitivity: current.sensitivity)
-            state.layout.setRawObjectArray(object: AnomalyDetectionConfig.pbirObjectName, arrayJSON: AnomalyDetectionConfig.encodePBIRArrayJSON(next), visual: vis.id)
+            state.layout.setVisualAnnotation(
+                name: AnomalyDetectionConfig.annotationName,
+                value: AnomalyDetectionConfig.encodeAnnotationJSON(next),
+                dropLegacyObjectKey: AnomalyDetectionConfig.pbirObjectName,
+                visual: vis.id
+            )
             return .performed
 
         // MARK: No-op (Stack containers)

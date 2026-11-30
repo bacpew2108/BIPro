@@ -296,6 +296,39 @@ public enum PBIRVisualPatch {
         return encoded
     }
 
+    /// Đặt hoặc xoá một mục trong `annotations: [{name, value}]` top-level của `visual.json` chuẩn `visualContainer_2.15.0`.
+    /// Tương thích tuyệt đối với Power BI Desktop `2.160.1151.0`; nếu có `dropLegacyObjectKey` thì dọn khoá cũ trong `visual.objects`.
+    public static func settingAnnotation(
+        name: String,
+        value: String?,
+        dropLegacyObjectKey: String? = nil,
+        in visualJSON: Data
+    ) throws -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: visualJSON, options: []) as? [String: Any] else {
+            throw WriteError.invalid("visual.json is not a JSON object")
+        }
+        if let legacyKey = dropLegacyObjectKey,
+           var visual = root["visual"] as? [String: Any],
+           var objects = visual["objects"] as? [String: Any],
+           objects.removeValue(forKey: legacyKey) != nil {
+            if objects.isEmpty { visual.removeValue(forKey: "objects") } else { visual["objects"] = objects }
+            root["visual"] = visual
+        }
+        var annotations = (root["annotations"] as? [[String: Any]]) ?? []
+        annotations.removeAll { ($0["name"] as? String) == name }
+        if let value, !value.isEmpty {
+            annotations.append(["name": name, "value": value])
+        }
+        if annotations.isEmpty {
+            root.removeValue(forKey: "annotations")
+        } else {
+            root["annotations"] = annotations
+        }
+        let encoded = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        try verify(encoded, equals: root, what: "visual.json annotation \(name)")
+        return encoded
+    }
+
     private static func verify(_ data: Data, equals expected: [String: Any], what: String) throws {
         guard let actual = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
               (expected as NSDictionary).isEqual(to: actual) else {

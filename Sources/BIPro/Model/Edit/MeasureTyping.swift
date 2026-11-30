@@ -51,10 +51,8 @@ enum MeasureTyping {
             }
             let info = info(for: value)
             return .ok(MeasureTypeInfo(dataType: info.dataType, formatString: info.formatString, value: value))
-        } catch let error as DAXError {
-            return .failed(problem(from: error, expression: expression, trimmed: trimmed))
         } catch {
-            return .failed(MeasureProblem(message: "\(error)"))
+            return .failed(problem(from: error, expression: expression, trimmed: trimmed))
         }
     }
 

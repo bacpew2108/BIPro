@@ -27,7 +27,7 @@ struct AddSparklineSheet: View {
     }
 
     private var existing: [SparklineSpec] {
-        SparklineSpec.loadAll(from: visual.objects)
+        SparklineSpec.loadAll(from: visual)
     }
 
     private var yOptions: [FieldOption] {
@@ -221,12 +221,22 @@ struct AddSparklineSheet: View {
             highlightPoints: markers
         )
         list.append(spec)
-        state.layout.setRawObjectArray(object: SparklineSpec.pbirObjectName, arrayJSON: SparklineSpec.encodePBIRArrayJSON(list), visual: visual.id)
+        state.layout.setVisualAnnotation(
+            name: SparklineSpec.annotationName,
+            value: SparklineSpec.encodeAnnotationJSON(list),
+            dropLegacyObjectKey: SparklineSpec.pbirObjectName,
+            visual: visual.id
+        )
         onDismiss()
     }
 
     private func removeSparkline(id: String) {
         let updated = existing.filter { $0.id != id }
-        state.layout.setRawObjectArray(object: SparklineSpec.pbirObjectName, arrayJSON: SparklineSpec.encodePBIRArrayJSON(updated), visual: visual.id)
+        state.layout.setVisualAnnotation(
+            name: SparklineSpec.annotationName,
+            value: SparklineSpec.encodeAnnotationJSON(updated),
+            dropLegacyObjectKey: SparklineSpec.pbirObjectName,
+            visual: visual.id
+        )
     }
 }

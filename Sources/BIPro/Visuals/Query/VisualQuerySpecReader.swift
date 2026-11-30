@@ -30,7 +30,7 @@ struct VisualQuerySpecReader {
         let body = visual.raw["visual"] ?? visual.raw
         guard let queryState = body["query"]?["queryState"] else { throw ReadError.notDataBound }
         let type = visual.type
-        let format = VisualFormat(objects: visual.objects)
+        let format = VisualFormat(visual: visual)
         let shape = Self.shape(of: type)
 
         var spec = VisualQuerySpec(visualID: visual.id, visualType: type)
@@ -71,7 +71,13 @@ struct VisualQuerySpecReader {
             spec.primary = groupFields(queryState["Category"], role: "Category", activeOnly: true)
             spec.secondary = groupFields(queryState["Series"], role: "Series", activeOnly: true)
         default:
-            spec.primary = groupFields(queryState["Category"], role: "Category", activeOnly: true)
+            let categories = groupFields(queryState["Category"], role: "Category", activeOnly: true)
+            let smallMultiples = groupFields(queryState["Rows"], role: "Rows", activeOnly: false)
+            if !smallMultiples.isEmpty {
+                spec.primary = Array(smallMultiples.prefix(1)) + categories
+            } else {
+                spec.primary = categories
+            }
             // Thác nước dùng ô Breakdown thay cho Series (VM-D16: Category, Breakdown, Y).
             let legendRole = type == "waterfallChart" ? "Breakdown" : "Series"
             spec.secondary = groupFields(queryState[legendRole], role: legendRole, activeOnly: true)

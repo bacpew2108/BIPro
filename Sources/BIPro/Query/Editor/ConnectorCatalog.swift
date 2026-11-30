@@ -2,7 +2,7 @@ import Foundation
 import Connectors
 
 enum ConnectorCategory: CaseIterable {
-    case all, file, database
+    case all, file, database, web
 }
 
 struct ConnectorEntry: Identifiable {
@@ -25,6 +25,9 @@ struct ConnectorEntry: Identifiable {
         case .parquet: bi(title, "Apache Parquet")
         case .sqlite: bi(title, "SQLite Database")
         case .postgres: bi(title, "PostgreSQL Database")
+        case .mysql: bi(title, "MySQL Database")
+        case .sqlServer: bi(title, "SQL Server Database")
+        case .web: bi(title, "Web / REST API")
         case .folder: bi(title, "Folder")
         }
     }
@@ -37,13 +40,16 @@ struct ConnectorEntry: Identifiable {
         case .parquet: bi(detail, "Columnar binary storage format (.parquet)")
         case .sqlite: bi(detail, "Local embedded relational database (.sqlite, .db)")
         case .postgres: bi(detail, "Open-source relational database server")
+        case .mysql: bi(detail, "MySQL / MariaDB relational database server (native wire protocol)")
+        case .sqlServer: bi(detail, "Microsoft SQL Server database (native TDS 7.4)")
+        case .web: bi(detail, "Load JSON, CSV, or XML from HTTP/HTTPS REST endpoints")
         case .folder: bi(detail, "List and combine files from a local folder")
         }
     }
 }
 
 enum ConnectorCatalog {
-    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres, .folder]
+    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres, .mysql, .sqlServer, .web, .folder]
 
     static let entries: [ConnectorEntry] = [
         ConnectorEntry(
@@ -93,6 +99,27 @@ enum ConnectorCatalog {
             title: "Cơ sở dữ liệu PostgreSQL",
             detail: "Hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở",
             category: .database,
+            isDefault: false
+        ),
+        ConnectorEntry(
+            kind: .mysql,
+            title: "Cơ sở dữ liệu MySQL",
+            detail: "Máy chủ MySQL / MariaDB (giao thức gốc v10)",
+            category: .database,
+            isDefault: false
+        ),
+        ConnectorEntry(
+            kind: .sqlServer,
+            title: "Cơ sở dữ liệu SQL Server",
+            detail: "Microsoft SQL Server (giao thức gốc TDS 7.4)",
+            category: .database,
+            isDefault: false
+        ),
+        ConnectorEntry(
+            kind: .web,
+            title: "Web / REST API",
+            detail: "Nạp JSON, CSV hoặc XML từ địa chỉ HTTP/HTTPS kèm xác thực Keychain",
+            category: .web,
             isDefault: false
         )
     ]

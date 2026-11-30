@@ -15,12 +15,24 @@ extension PostgresCredential: CustomStringConvertible, CustomDebugStringConverti
 
 public final class CredentialVault: Sendable {
     public static let shared = CredentialVault()
+    public static let mysql = CredentialVault(service: "BI Pro – MySQL")
+    public static let sqlServer = CredentialVault(service: "BI Pro – SQL Server")
+    public static let web = CredentialVault(service: "BI Pro – Web")
 
     private let service: String
     private let session = Mutex<[String: PostgresCredential]>([:])
 
     public init(service: String = "BI Pro – PostgreSQL") {
         self.service = service
+    }
+
+    public static func vault(for kind: SourceKind) -> CredentialVault {
+        switch kind {
+        case .mysql: return .mysql
+        case .sqlServer: return .sqlServer
+        case .web: return .web
+        default: return .shared
+        }
     }
 
     /// Thông tin của máy chủ: trong phiên trước, rồi Keychain.

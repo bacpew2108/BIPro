@@ -277,6 +277,7 @@ struct VisualFormat: Hashable, Sendable {
     var dataBars: [DataBarRule] = []
     var sparklines: [SparklineSpec] = []
     var visualCalculations: [VisualCalculationSpec] = []
+    var chartCF: ChartCFSpec? = nil
 
     init() {}
 
@@ -332,6 +333,15 @@ struct VisualFormat: Hashable, Sendable {
         dataBars = Self.dataBarRules(o)
         sparklines = SparklineSpec.loadAll(from: o)
         visualCalculations = VisualCalculationSpec.loadAll(from: o)
+    }
+
+    /// Đọc đầy đủ từ `visual.objects` và `visual.annotations` chuẩn `visualContainer_2.15.0` (Sparklines, Visual Calculations, Anomalies, Chart CF).
+    init(visual: ReportVisual) {
+        self.init(objects: visual.objects)
+        analytics.anomalies = AnomalyDetectionConfig.load(from: visual)
+        sparklines = SparklineSpec.loadAll(from: visual)
+        visualCalculations = VisualCalculationSpec.loadAll(from: visual)
+        chartCF = ChartCFSpec.load(from: visual)
     }
 
     // MARK: - Đọc chi tiết

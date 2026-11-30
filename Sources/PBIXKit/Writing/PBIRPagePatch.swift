@@ -92,6 +92,34 @@ public enum PBIRPagePatch {
         return Data(bytes)
     }
 
+    /// Đặt hoặc gỡ khoá `"type"` trong `page.json` theo chuẩn `page_2.1.0` (ví dụ `"Tooltip"` cho Report Page Tooltip, `nil` để về trang thường).
+    public static func setPageType(_ type: String?, in pageJSON: Data) throws -> Data {
+        var root = try parseObject(pageJSON)
+        var bytes = [UInt8](pageJSON)
+        let trimmed = type?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let value = trimmed, !value.isEmpty {
+            if let range = JSONCursor.locate([.key("type")][...], in: bytes) {
+                bytes.replaceSubrange(range, with: PBIRPatch.jsonStringToken(value))
+            } else {
+                guard let close = bytes.lastIndex(of: UInt8(ascii: "}")) else {
+                    throw WriteError.invalid("page.json is not an object")
+                }
+                let kids = JSONCursor.children(at: [], in: bytes) ?? []
+                let prefix = kids.isEmpty ? "" : ","
+                bytes.insert(contentsOf: Array("\(prefix)\"type\":".utf8) + PBIRPatch.jsonStringToken(value), at: close)
+            }
+            root["type"] = value
+        } else {
+            if let kids = JSONCursor.children(at: [], in: bytes),
+               let index = kids.firstIndex(where: { $0.key.flatMap { JSONCursor.string(in: bytes, $0) } == "type" }) {
+                bytes = JSONCursor.removing([index], from: kids, in: bytes)
+            }
+            root.removeValue(forKey: "type")
+        }
+        try verify(Data(bytes), equals: root, what: "page.json type")
+        return Data(bytes)
+    }
+
     /// Đặt mảng `visualInteractions` trong `page.json` theo đúng định dạng PBIR (VM-V11B `b2-d1.page.json`).
     /// Mảng rỗng thì gỡ khoá `visualInteractions`; giữ nguyên từng byte các khoá khác.
     public static func settingVisualInteractions(_ interactions: [PageVisualInteraction], in pageJSON: Data) throws -> Data {

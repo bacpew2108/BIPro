@@ -31,6 +31,11 @@ enum CardVisual {
         if let fontHex = data.cell.fontColor, let c = Color(hex: fontHex) {
             return c
         }
+        if let cf = format.chartCF,
+           let num = NumberDisplay.numericValue(data.cell.value),
+           let cfColor = ChartConditionalColorResolver.color(for: num, min: num, max: num, spec: cf) {
+            return cfColor
+        }
         if let labelColor = theme.color(format.dataLabels.color) {
             return labelColor
         }
