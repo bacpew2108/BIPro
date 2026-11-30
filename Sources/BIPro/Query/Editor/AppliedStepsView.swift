@@ -37,9 +37,16 @@ struct AppliedStepsView: View {
     /// Lưới Enter Data đang sửa qua bánh răng bước Source (T028); nil khi hộp đóng.
     @State private var editingEnterData: EnterDataTable?
     /// Phase K1-03: hộp Step Properties, Extract Previous, xác nhận xoá bước có bước sau phụ thuộc.
+    private enum PendingDeleteReason: Equatable {
+        case dependentSteps
+        case savedSourceStep
+    }
+
     @State private var stepPropertiesIndex: Int? = nil
     @State private var extractPreviousIndex: Int? = nil
     @State private var pendingDeleteStepIndex: Int? = nil
+    @State private var pendingDeleteReason: PendingDeleteReason = .dependentSteps
+    @State private var hoveredStepID: UUID? = nil
 
     private var currentQuery: QueryModel? {
         state.selectedQuery
@@ -120,7 +127,9 @@ struct AppliedStepsView: View {
             }
         }
         .confirmationDialog(
-            bi("Xoá bước đang được tham chiếu?", "Delete step referenced by subsequent steps?"),
+            pendingDeleteReason == .savedSourceStep
+                ? bi("Xoá bước đã lưu trong tệp?", "Delete step saved in the file?")
+                : bi("Xoá bước đang được tham chiếu?", "Delete step referenced by subsequent steps?"),
             isPresented: Binding(get: { pendingDeleteStepIndex != nil }, set: { if !$0 { pendingDeleteStepIndex = nil } }),
             titleVisibility: .visible
         ) {
@@ -134,7 +143,12 @@ struct AppliedStepsView: View {
                 pendingDeleteStepIndex = nil
             }
         } message: {
-            Text(bi("Các bước phía sau có thể bị ảnh hưởng khi xoá bước này.", "Deleting this step may affect subsequent steps in this query."))
+            if pendingDeleteReason == .savedSourceStep {
+                Text(bi("BI Pro đang dùng bảng đã lưu trong tệp. Xoá bước này buộc đọc lại nguồn dữ liệu gốc (nếu không tìm thấy tệp nguồn, bạn có thể bấm Hoàn tác để quay lại).",
+                        "BI Pro is showing the table saved in the file. Deleting this step requires re-reading the original data source (if the source file isn't available, click Undo to go back)."))
+            } else {
+                Text(bi("Các bước phía sau có thể bị ảnh hưởng khi xoá bước này.", "Deleting this step may affect subsequent steps in this query."))
+            }
         }
         .onAppear {
             syncQueryName()
@@ -262,8 +276,8 @@ struct AppliedStepsView: View {
 
                 if let query = currentQuery {
                     VStack(spacing: 2) {
-                        ForEach(query.steps.indices, id: \.self) { idx in
-                            stepRow(step: query.steps[idx], index: idx, editability: state.stepEditability(at: idx))
+                        ForEach(Array(query.steps.enumerated()), id: \.element.id) { idx, step in
+                            stepRow(step: step, index: idx, stepCount: query.steps.count, editability: state.stepEditability(at: idx))
                         }
                     }
                 }
@@ -272,14 +286,16 @@ struct AppliedStepsView: View {
         .padding(12)
     }
 
-    private func stepRow(step: QueryStep, index: Int, editability: StepEditability) -> some View {
+    private func stepRow(step: QueryStep, index: Int, stepCount: Int, editability: StepEditability) -> some View {
         let isSelected = index == state.selectedStepIndex
         let lockReason = StepEditabilityDisplay.lockReason(editability)
         let isLocked = lockReason != nil
+        let canDelete = index > 0 && stepCount > 1 && !isLocked
+        let showDeleteButton = canDelete && (isSelected || hoveredStepID == step.id)
         let error = state.stepErrors[step.name]
 
-        return HStack(spacing: 8) {
-            // Icon
+        return HStack(spacing: 6) {
+            // Icon (bánh răng / khoá) — nằm độc lập, không nằm trong vùng onTapGesture của tên bước
             if let lockReason {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 11))
@@ -322,52 +338,63 @@ struct AppliedStepsView: View {
                 .help(bi("Sửa công thức M của bước ở thanh công thức", "Edit step M formula in the formula bar"))
             }
 
-            // Name
-            if renamingStepIndex == index && scrollable {
-                TextField("", text: $stepRenameText, onCommit: {
-                    commitStepRename(index: index)
-                })
-                .textFieldStyle(.plain)
-                .font(DS.Typeface.body)
-            } else {
-                Text(AppliedStepsDisplay.stepTitle(for: step))
-                    .font(isSelected ? DS.Typeface.headlineSmall : DS.Typeface.body)
-                    .foregroundStyle(isSelected ? .white : DS.Palette.label)
-                    .lineLimit(1)
+            // Vùng tên bước + biểu tượng phụ: chỉ vùng này chọn bước để không tranh chấp cử chỉ với nút Xoá (X).
+            HStack(spacing: 6) {
+                if renamingStepIndex == index && scrollable {
+                    TextField("", text: $stepRenameText, onCommit: {
+                        commitStepRename(index: index)
+                    })
+                    .textFieldStyle(.plain)
+                    .font(DS.Typeface.body)
+                } else {
+                    Text(AppliedStepsDisplay.stepTitle(for: step))
+                        .font(isSelected ? DS.Typeface.headlineSmall : DS.Typeface.body)
+                        .foregroundStyle(isSelected ? .white : DS.Palette.label)
+                        .lineLimit(1)
+                        .accessibilityIdentifier(AXID.pqStep(index))
+                }
+
+                Spacer(minLength: 4)
+
+                // Description info icon (Phase K1-03)
+                if !step.stepDescription.isEmpty {
+                    let descText = MStep(name: step.name, expression: step.expression, comment: step.stepDescription).descriptionText
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.85) : DS.Palette.tertiaryLabel)
+                        .help(descText.isEmpty ? step.stepDescription : descText)
+                }
+
+                // Warning icon if step has error
+                if let error {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(isSelected ? .white : DS.Palette.danger)
+                        .help(error)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {   // biHover-exempt: hàng bước bên ngoài đã có .biHover(.row)
+                onInteract()
+                state.selectStep(index)
             }
 
-            Spacer()
-
-            // Description info icon (Phase K1-03)
-            if !step.stepDescription.isEmpty {
-                let descText = MStep(name: step.name, expression: step.expression, comment: step.stepDescription).descriptionText
-                Image(systemName: "info.circle")
-                    .font(.system(size: 11))
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.85) : DS.Palette.tertiaryLabel)
-                    .help(descText.isEmpty ? step.stepDescription : descText)
-            }
-
-            // Warning icon if step has error
-            if let error {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(isSelected ? .white : DS.Palette.danger)
-                    .help(error)
-            }
-
-            // Delete button on selected unlocked step
-            if isSelected && !isLocked {
+            // Nút Xoá (X) khớp Power BI Desktop (taskstream.js): không bao giờ hiện trên bước 0 (Source).
+            if showDeleteButton {
                 Button {
                     onInteract()
                     requestDeleteStep(at: index)
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: 16, height: 16)
+                        .foregroundStyle(isSelected ? Color.white : DS.Palette.secondaryLabel)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).biHover()
+                .buttonStyle(.plain).biHover(.fill(radius: 3))
                 .help(bi("Xoá bước này", "Delete this step"))
+                .accessibilityLabel(bi("Xoá bước \(AppliedStepsDisplay.stepTitle(for: step))", "Delete step \(AppliedStepsDisplay.stepTitle(for: step))"))
+                .accessibilityIdentifier("bipro.pq.step.delete.\(index)")
             }
         }
         .padding(.horizontal, 8)
@@ -378,11 +405,14 @@ struct AppliedStepsView: View {
             .strokeBorder(isSelected ? Color.clear : DS.Palette.separator))
         .contentShape(Rectangle())
         .biHover(.row)
-        .help(lockReason ?? "")
-        .onTapGesture {
-            onInteract()
-            state.selectStep(index)
+        .onHover { hovering in
+            if hovering {
+                hoveredStepID = step.id
+            } else if hoveredStepID == step.id {
+                hoveredStepID = nil
+            }
         }
+        .help(lockReason ?? "")
         .contextMenu {
             if !isLocked {
                 if let recognized = state.command(ofStep: index) {
@@ -401,9 +431,11 @@ struct AppliedStepsView: View {
                     noticeMessage = nil
                 }
 
-                Button(bi("Xoá", "Delete")) {
-                    onInteract()
-                    requestDeleteStep(at: index)
+                if canDelete {
+                    Button(bi("Xoá", "Delete")) {
+                        onInteract()
+                        requestDeleteStep(at: index)
+                    }
                 }
 
                 if index > 0 {
@@ -455,7 +487,11 @@ struct AppliedStepsView: View {
     }
 
     private func requestDeleteStep(at index: Int) {
-        if state.hasDependentSteps(after: index) {
+        if state.deletingRereadsSource(at: index) {
+            pendingDeleteReason = .savedSourceStep
+            pendingDeleteStepIndex = index
+        } else if state.hasDependentSteps(after: index) {
+            pendingDeleteReason = .dependentSteps
             pendingDeleteStepIndex = index
         } else {
             noticeMessage = state.deleteStep(at: index)

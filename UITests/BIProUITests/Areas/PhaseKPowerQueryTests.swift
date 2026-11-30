@@ -762,4 +762,43 @@ final class PhaseKPowerQueryTests: BIProTestCase {
         }
         XCTAssertFalse(element(IDs.pqTab("help")).exists, "Tab Help phải được gỡ bỏ khỏi Power Query Ribbon")
     }
+
+    /// UI-K4-006: Bấm trực tiếp ô dữ liệu mở khung xem giá trị, bấm mũi tên xuống cạnh tên cột mở hộp lọc,
+    /// và bấm dấu X ở Applied Steps xoá bước & quay lại bước trước không lỗi.
+    func testCellPreviewFilterArrowAndAppliedStepsDelete() throws {
+        try openEditor()
+
+        // 1. Bấm vào ô dữ liệu đầu tiên → hiện khung xem giá trị ô ở đáy lưới
+        let firstCell = element("bipro.pq.cell.0.0")
+        XCTAssertTrue(firstCell.waitUntilExists(Timeouts.load), "Không thấy ô dữ liệu đầu tiên (0, 0)")
+        firstCell.click()
+        let cellPane = element("bipro.pq.cellpane")
+        XCTAssertTrue(cellPane.waitUntilExists(Timeouts.ui), "Bấm vào ô giá trị không mở khung xem trước ở đáy lưới")
+        XCTAssertTrue(element("bipro.pq.cellpane.value").exists, "Khung xem giá trị ô thiếu nội dung")
+        element("bipro.pq.cellpane.close").click()
+        XCTAssertTrue(cellPane.waitUntilGone(Timeouts.ui), "Nút đóng không ẩn khung xem giá trị ô")
+
+        // 2. Bấm trực tiếp mũi tên xuống bên cạnh tên cột (không chuột phải) → mở hộp lọc cột
+        let filterArrow = require(IDs.pqColumnFilterButton("Region"))
+        filterArrow.click()
+        let filterOK = element(IDs.pqColumnFilter("ok"))
+        XCTAssertTrue(filterOK.waitUntilExists(Timeouts.dialog), "Bấm mũi tên xuống cạnh tên cột không mở hộp lọc cột")
+        require(IDs.pqColumnFilter("cancel")).click()
+        XCTAssertTrue(filterOK.waitUntilGone(Timeouts.dialog), "Huỷ hộp lọc cột không đóng hộp thoại")
+
+        // 3. Thêm 1 bước (Reverse Rows), bấm nút X trên Applied Steps → xoá bước và quay về bước trước sạch lỗi
+        selectPQTab("transform")
+        require(IDs.pqCommand("transform.reverseRows")).click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilExists(Timeouts.load), "Reverse Rows không thêm bước mới")
+
+        // Bước đầu tiên (Source) không bao giờ có nút X (khớp Desktop role-first)
+        XCTAssertFalse(element("bipro.pq.step.delete.0").exists, "Bước Source không được hiện nút X")
+
+        let deleteLast = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.pq.step.delete.'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(deleteLast, "Không thấy nút X trên bước đang chọn ở Applied Steps")
+        deleteLast?.click()
+        XCTAssertTrue(stepLabel("Reversed Rows").waitUntilGone(Timeouts.load), "Bấm dấu X ở Applied Steps không xoá bước")
+        XCTAssertFalse(element("bipro.pq.error.undo").exists, "Sau khi xoá bước vừa thêm không được hiện màn hình lỗi")
+        XCTAssertTrue(columnHeader("Region").waitUntilExists(Timeouts.load), "Sau khi bấm X không quay lại bảng xem trước của bước trước")
+    }
 }

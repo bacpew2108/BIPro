@@ -1448,6 +1448,15 @@ public struct QueryEditorWindow: View {
     }
 
     private func openFilterPopover(for columnName: String) {
+        if state.isPreviewPending {
+            let query = state.selectedQueryID, step = state.selectedStepIndex
+            Task { @MainActor in
+                await state.previewSettled()
+                guard state.selectedQueryID == query, state.selectedStepIndex == step, !hasModalOverlay else { return }
+                openFilterPopover(for: columnName)
+            }
+            return
+        }
         guard let table = state.preview, let colIdx = table.columns.firstIndex(where: { $0.name == columnName }),
               table.structured[colIdx] == nil, table.nested[colIdx] == nil else { return }
         columnSelection.selectSingle(columnName, availableColumns: table.columns.map(\.name))

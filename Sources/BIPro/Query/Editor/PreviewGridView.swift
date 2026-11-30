@@ -28,7 +28,8 @@ struct PreviewGridView: View {
 
     @State private var renamingColumn: String? = nil
     @State private var renameText: String = ""
-    @State private var selectedError: String? = nil
+    @State private var selectedCell: CellValuePreview.Coordinates? = nil
+    @State private var copiedCellToast: Bool = false
     @State private var columnLayout = ColumnLayoutModel()
     @State private var resizeStartWidths: [String: CGFloat] = [:]
     @State private var dropTargetColumn: String? = nil
@@ -41,22 +42,34 @@ struct PreviewGridView: View {
         columnSelection.selectedColumns
     }
 
+    private var activeCellPreview: CellValuePreview? {
+        guard let selectedCell, let table = previewTable else { return nil }
+        return CellValuePreview.make(from: table, row: selectedCell.row, column: selectedCell.column)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             gridContainer
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if let selectedError {
-                errorDetailBar(error: selectedError)
+            if let cellPreview = activeCellPreview {
+                cellValueDetailsPane(cellPreview)
                     .hairline(.top)
             }
         }
         .background(
             DS.Palette.canvas
-                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, bỏ tiêu điểm cột
+                .onTapGesture {   // biHover-exempt: vùng nền lưới xem trước, bỏ tiêu điểm cột và ô
+                    selectedCell = nil
                     onCellInteract?()
                 }
         )
+        .onChange(of: state.selectedQueryID) { _, _ in
+            selectedCell = nil
+        }
+        .onChange(of: state.selectedStepIndex) { _, _ in
+            selectedCell = nil
+        }
         .onChange(of: renameColumnRequest) { _, req in
             guard let col = req?.column else { return }
             renameText = col
@@ -73,12 +86,6 @@ struct PreviewGridView: View {
     }
 
     /// Chữ của ô có cấu trúc (cột giữ chỗ ghi "Record"/"List"/"Table"); ô null trả `nil`.
-    /// Nhãn thay giá trị ô: ô lồng ("Bảng", "Bản ghi"…) hoặc cột có kiểu Power Query riêng (Time, Duration, Binary; VM-F15).
-    private func cellLabel(_ table: TableData, row: Int, column: Int) -> String? {
-        if let nested = nestedLabel(table, row: row, column: column) { return nested }
-        return NavigatorFormat.sourceCell(table.value(row: row, column: column), table.columns[column].sourceType)
-    }
-
     private func nestedLabel(_ table: TableData, row: Int, column: Int) -> String? {
         if table.nested[column] != nil { return bi("Bảng", "Table") }
         guard table.structured[column] != nil else { return nil }
@@ -112,6 +119,26 @@ struct PreviewGridView: View {
                         "Select an earlier step in Applied Steps or edit the formula"))
                     .font(DS.Typeface.bodySmall)
                     .foregroundStyle(DS.Palette.secondaryLabel)
+
+                if scrollable && (state.canUndo || (state.selectedStepIndex ?? 0) > 0) {
+                    HStack(spacing: 8) {
+                        if state.canUndo {
+                            Button(bi("Hoàn tác", "Undo")) {
+                                state.undo()
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("bipro.pq.error.undo")
+                        }
+                        if let idx = state.selectedStepIndex, idx > 0 {
+                            Button(bi("Quay lại bước trước", "Go to previous step")) {
+                                state.selectStep(idx - 1)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .accessibilityIdentifier("bipro.pq.error.prevStep")
+                        }
+                    }
+                    .padding(.top, 4)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
@@ -211,17 +238,17 @@ struct PreviewGridView: View {
                         .hairline(.trailing)
                         .contentShape(Rectangle())
                         .biHover(.fill(radius: 0))
-                        // Chừa biểu tượng kiểu ở trái và nút mở rộng, mũi tên lọc ở phải: chúng có hành động riêng.
+                        // Chừa biểu tượng kiểu ở trái và nút mở rộng/mũi tên lọc ở phải: chúng là nút độc lập như Desktop.
                         .background {
                             if scrollable {   // ảnh chụp tĩnh không vẽ được view AppKit
                                 ColumnHeaderPress(column: col.name, isEnabled: acceptsHeaderPress && renamingColumn != col.name) { modifiers in
                                     handleColumnTap(col.name, modifiers: modifiers)
                                 }
                                 .padding(.leading, 26)
-                                .padding(.trailing, isNestedColumn(col.name) ? 38 : 22)
+                                .padding(.trailing, 30)
                             }
                         }
-                        .modifier(ColumnHeaderDragModifier(
+                        .modifier(ColumnHeaderDropModifier(
                             enabled: scrollable,
                             columnName: col.name,
                             onDropColumn: { dragged in
@@ -270,36 +297,51 @@ struct PreviewGridView: View {
                         let val = table.value(row: rowIdx, column: colIdx)
                         let error = table.error(row: rowIdx, column: colIdx)
                         let isSelected = selectedSet.contains(col.name)
+                        let isCellSelected = selectedCell == CellValuePreview.Coordinates(row: rowIdx, column: colIdx)
                         let isNumeric = isNumericType(col.data.type)
-                        let label = cellLabel(table, row: rowIdx, column: colIdx)
+                        let nestedText = error == nil ? nestedLabel(table, row: rowIdx, column: colIdx) : nil
+                        let label = nestedText ?? (error == nil ? NavigatorFormat.sourceCell(val, col.sourceType) : nil)
 
-                        dataCell(value: val, error: error, isNumeric: isNumeric, isSelected: isSelected, isOdd: isOdd, nestedText: label)
-                            .frame(width: colWidths[colIdx], height: 26)
-                            .hairline(.trailing)
-                            .contentShape(Rectangle())
-                            .onTapGesture {   // biHover-exempt: ô dữ liệu: bấm để bỏ tiêu điểm cột, ô lỗi mở chi tiết lỗi
+                        dataCell(
+                            value: val,
+                            error: error,
+                            isNumeric: isNumeric,
+                            isColumnSelected: isSelected,
+                            isCellSelected: isCellSelected,
+                            isOdd: isOdd,
+                            nestedText: label,
+                            isStructuredLink: nestedText != nil,
+                            rowIndex: rowIdx,
+                            columnIndex: colIdx,
+                            onSelectCell: {
                                 onCellInteract?()
-                                if let error {
-                                    selectedError = error
+                                selectedCell = CellValuePreview.Coordinates(row: rowIdx, column: colIdx)
+                            },
+                            onDrillDownLink: {
+                                onCellInteract?()
+                                selectedCell = nil
+                                dispatchGridMenuAction(.step(.drillDown(column: col.name, row: rowIdx)))
+                            }
+                        )
+                        .frame(width: colWidths[colIdx], height: 26)
+                        .hairline(.trailing)
+                        .contextMenu {
+                            GridMenuContentView(
+                                items: GridContextMenuCatalog.cellMenu(
+                                    column: col.name,
+                                    row: rowIdx,
+                                    value: val,
+                                    hasError: error != nil,
+                                    daxType: col.data.type,
+                                    sourceType: col.sourceType
+                                ),
+                                onSelect: { action in
+                                    onCellInteract?()
+                                    columnSelection.selectSingle(col.name, availableColumns: table.columns.map(\.name))
+                                    dispatchGridMenuAction(action)
                                 }
-                            }
-                            .contextMenu {
-                                GridMenuContentView(
-                                    items: GridContextMenuCatalog.cellMenu(
-                                        column: col.name,
-                                        row: rowIdx,
-                                        value: val,
-                                        hasError: error != nil,
-                                        daxType: col.data.type,
-                                        sourceType: col.sourceType
-                                    ),
-                                    onSelect: { action in
-                                        onCellInteract?()
-                                        columnSelection.selectSingle(col.name, availableColumns: table.columns.map(\.name))
-                                        dispatchGridMenuAction(action)
-                                    }
-                                )
-                            }
+                            )
+                        }
                     }
                 }
                 .hairline(.bottom)
@@ -321,52 +363,66 @@ struct PreviewGridView: View {
 
     private func columnHeader(name: String, type: DAXType, source: MSourceType?, profile: ColumnProfile?, isSelected: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            // Top: Type badge, Name, Arrow
+            // Top: Type badge, Name (draggable), Filter / Expand button (khớp TableResultColumnDropMenuHandler Desktop)
             HStack(spacing: 4) {
                 columnTypeMenuButton(name: name, type: type, source: source, isSelected: isSelected)
 
-                if renamingColumn == name {
-                    TextField("", text: $renameText, onCommit: {
-                        commitRename(oldName: name)
-                    })
-                    .textFieldStyle(.plain)
-                    .font(DS.Typeface.label)
-                    .frame(maxWidth: .infinity)
-                } else {
-                    Text(name)
+                Group {
+                    if renamingColumn == name {
+                        TextField("", text: $renameText, onCommit: {
+                            commitRename(oldName: name)
+                        })
+                        .textFieldStyle(.plain)
                         .font(DS.Typeface.label)
-                        .bold()
-                        .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.label)
-                        .lineLimit(1)
-                        // Chọn cột qua trợ năng. Hành động có tên giữ vai trò chữ; hành động mặc định biến chữ thành nút.
-                        .accessibilityAction(named: Text(bi("Chọn cột", "Select column"))) { handleColumnTap(name, modifiers: []) }
-                        .onTapGesture(count: 2) {   // biHover-exempt: bấm đúp tên cột nằm trong tiêu đề đã có hover
-                            renamingColumn = name
-                            renameText = name
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        HStack(spacing: 0) {
+                            Text(name)
+                                .font(DS.Typeface.label)
+                                .bold()
+                                .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.label)
+                                .lineLimit(1)
+                                // Chọn cột qua trợ năng. Hành động có tên giữ vai trò chữ; hành động mặc định biến chữ thành nút.
+                                .accessibilityAction(named: Text(bi("Chọn cột", "Select column"))) { handleColumnTap(name, modifiers: []) }
+                                .onTapGesture(count: 2) {   // biHover-exempt: bấm đúp tên cột nằm trong tiêu đề đã có hover
+                                    renamingColumn = name
+                                    renameText = name
+                                }
+                            Spacer(minLength: 0)
                         }
+                        .contentShape(Rectangle())
+                        .modifier(ColumnTitleDragModifier(enabled: scrollable, columnName: name))
+                    }
                 }
-
-                Spacer(minLength: 0)
 
                 if isNestedColumn(name) {
-                    Image(systemName: "arrow.left.and.right.square")
-                        .font(.system(size: 11))
-                        .foregroundStyle(DS.Palette.accent)
-                        .biHover(.fill(radius: 3))
-                        .onTapGesture {
-                            onExpandColumn?(name)
-                        }
-                        .help(bi("Mở rộng cột", "Expand column"))
-                }
-
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9))
-                    .foregroundStyle(DS.Palette.tertiaryLabel)
-                    .biHover(.fill(radius: 3))
-                    .onTapGesture {
-                        onFilterColumn?(name)
+                    Button {
+                        onExpandColumn?(name)
+                    } label: {
+                        Image(systemName: "arrow.left.and.right.square")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DS.Palette.accent)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain).biHover(.fill(radius: 3))
+                    .help(bi("Mở rộng cột", "Expand column"))
+                    .accessibilityLabel(bi("Mở rộng cột \(name)", "Expand column \(name)"))
+                } else {
+                    Button {
+                        onFilterColumn?(name)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).biHover(.fill(radius: 3))
+                    .help(bi("Sắp xếp và lọc cột", "Sort and filter column"))
+                    .accessibilityLabel(bi("Lọc cột \(name)", "Filter column \(name)"))
                     .axID(AXID.pqColumnFilterButton(name))
+                }
             }
 
             // Quality bar
@@ -398,7 +454,8 @@ struct PreviewGridView: View {
                 }
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.leading, 5)
+        .padding(.trailing, 8)
         .padding(.vertical, 3)
     }
 
@@ -558,11 +615,26 @@ struct PreviewGridView: View {
     // MARK: - Data Cell
 
     @ViewBuilder
-    private func dataCell(value: StoredValue, error: String?, isNumeric: Bool, isSelected: Bool, isOdd: Bool, nestedText: String? = nil) -> some View {
+    private func dataCell(
+        value: StoredValue,
+        error: String?,
+        isNumeric: Bool,
+        isColumnSelected: Bool,
+        isCellSelected: Bool,
+        isOdd: Bool,
+        nestedText: String? = nil,
+        isStructuredLink: Bool = false,
+        rowIndex: Int,
+        columnIndex: Int,
+        onSelectCell: @escaping () -> Void,
+        onDrillDownLink: @escaping () -> Void
+    ) -> some View {
         let bg: Color = {
             if error != nil {
-                return DS.Palette.danger.opacity(0.12)
-            } else if isSelected {
+                return DS.Palette.danger.opacity(isCellSelected ? 0.2 : 0.12)
+            } else if isCellSelected {
+                return DS.Palette.selectionSoft.opacity(0.65)
+            } else if isColumnSelected {
                 return DS.Palette.selectionSoft.opacity(0.4)
             } else if isOdd {
                 return DS.Palette.chrome.opacity(0.3)
@@ -571,7 +643,7 @@ struct PreviewGridView: View {
             }
         }()
 
-        HStack {
+        let cellBody = HStack(spacing: 0) {
             if error != nil {
                 Text(bi("Lỗi", "Error"))
                     .font(DS.Typeface.labelSmall)
@@ -579,19 +651,41 @@ struct PreviewGridView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .background(Capsule().fill(DS.Palette.danger))
-                Spacer()
+                Spacer(minLength: 0)
+            } else if isStructuredLink, let nestedText {
+                // Khớp Power BI Desktop (GridResultEventHandler): bấm chữ liên kết để Drill Down, bấm khoảng trống ô để xem trước ở khung đáy.
+                Button(action: onDrillDownLink) {
+                    Text(nestedText)
+                        .font(DS.Typeface.bodySmall)
+                        .italic()
+                        .underline()
+                        .foregroundStyle(DS.Palette.accent)
+                        .padding(.horizontal, 2)
+                }
+                .buttonStyle(.plain).biHover(.fill(radius: 2))
+                .help(bi("Bấm để đi sâu (Drill Down); bấm vùng trống ô để xem trước",
+                         "Click to Drill Down; click cell whitespace to preview"))
+                .accessibilityIdentifier("bipro.pq.cell.link.\(rowIndex).\(columnIndex)")
+
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture {   // biHover-exempt: khoảng trống ô cấu trúc, bấm để xem trước nội dung ô
+                        onSelectCell()
+                    }
+                    .accessibilityIdentifier("bipro.pq.cell.\(rowIndex).\(columnIndex)")
             } else if let nestedText {
                 Text(nestedText)
                     .font(DS.Typeface.bodySmall)
                     .italic()
                     .foregroundStyle(DS.Palette.accent)
-                Spacer()
+                Spacer(minLength: 0)
             } else if case .blank = value {
                 Text("null")
                     .font(DS.Typeface.bodySmall)
                     .italic()
                     .foregroundStyle(DS.Palette.tertiaryLabel)
-                Spacer()
+                Spacer(minLength: 0)
             } else {
                 let text = displayed(NavigatorFormat.cell(value))
                 if isNumeric {
@@ -610,44 +704,266 @@ struct PreviewGridView: View {
             }
         }
         .padding(.horizontal, 6)
-        // Phase J: nền (dòng lẻ, cột đang chọn, lỗi) phủ cả ô, không chỉ cao bằng chữ.
+        // Phase J: nền (dòng lẻ, cột đang chọn, ô đang chọn, lỗi) phủ cả ô, không chỉ cao bằng chữ.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg)
+        .overlay {
+            if isCellSelected {
+                Rectangle()
+                    .strokeBorder(error != nil ? DS.Palette.danger : DS.Palette.accent, lineWidth: 1.5)
+            }
+        }
+
+        if isStructuredLink {
+            cellBody
+        } else {
+            cellBody
+                .contentShape(Rectangle())
+                .onTapGesture {   // biHover-exempt: ô dữ liệu, bấm để chọn và xem giá trị đầy đủ ở khung đáy
+                    onSelectCell()
+                }
+                .accessibilityIdentifier("bipro.pq.cell.\(rowIndex).\(columnIndex)")
+        }
     }
 
-    // MARK: - Error Detail Bar
+    // MARK: - Cell Value Details Pane (QueryResultDetailsPaneControl)
 
-    private func errorDetailBar(error: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(DS.Palette.danger)
+    private func cellValueDetailsPane(_ item: CellValuePreview) -> some View {
+        let isError: Bool = {
+            if case .error = item.content { return true }
+            return false
+        }()
 
-            Text(error)
+        return VStack(alignment: .leading, spacing: 0) {
+            // Header bar
+            HStack(spacing: 8) {
+                if isError {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.Palette.danger)
+                }
+
+                Text(bi("Dòng \(item.coordinates.row + 1) · \(item.columnName)",
+                        "Row \(item.coordinates.row + 1) · \(item.columnName)"))
+                    .font(DS.Typeface.labelSmall)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(isError ? DS.Palette.danger : DS.Palette.label)
+                    .lineLimit(1)
+
+                Text(item.typeLabel)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(isError ? DS.Palette.danger : DS.Palette.secondaryLabel)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(isError ? DS.Palette.danger.opacity(0.14) : DS.Palette.separator.opacity(0.35)))
+
+                Spacer()
+
+                if item.canDrillDown {
+                    Button {
+                        let col = item.columnName
+                        let row = item.coordinates.row
+                        selectedCell = nil
+                        dispatchGridMenuAction(.step(.drillDown(column: col, row: row)))
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.down.right.square")
+                                .font(.system(size: 10))
+                            Text(bi("Đi sâu", "Drill Down"))
+                                .font(DS.Typeface.labelSmall)
+                        }
+                        .foregroundStyle(DS.Palette.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                    }
+                    .buttonStyle(.plain).biHover(.fill(radius: 3))
+                    .accessibilityIdentifier("bipro.pq.cellpane.drilldown")
+                }
+
+                Button {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(item.copyText, forType: .string)
+                    copiedCellToast = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        copiedCellToast = false
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: copiedCellToast ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 10))
+                        Text(copiedCellToast ? bi("Đã chép", "Copied") : bi("Chép", "Copy"))
+                            .font(DS.Typeface.labelSmall)
+                    }
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain).biHover(.fill(radius: 3))
+                .accessibilityIdentifier("bipro.pq.cellpane.copy")
+
+                Button {
+                    selectedCell = nil
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DS.Palette.secondaryLabel)
+                        .frame(width: 18, height: 18)
+                }
+                .buttonStyle(.plain).biHover(.fill(radius: 3))
+                .help(bi("Đóng khung xem giá trị ô", "Close cell value preview"))
+                .accessibilityIdentifier("bipro.pq.cellpane.close")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(isError ? DS.Palette.danger.opacity(0.1) : DS.Palette.chrome)
+            .hairline(.bottom)
+
+            // Scrollable value body
+            ScrollView([.vertical, .horizontal]) {
+                cellValueBody(item.content)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 48, maxHeight: 136)
+            .background(isError ? DS.Palette.danger.opacity(0.05) : DS.Palette.canvas)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bipro.pq.cellpane")
+    }
+
+    @ViewBuilder
+    private func cellValueBody(_ content: CellValuePreview.Content) -> some View {
+        switch content {
+        case .scalar(let text, let isNull):
+            Text(text)
+                .font(monospaced ? DS.Typeface.mono : DS.Typeface.bodySmall)
+                .italic(isNull)
+                .foregroundStyle(isNull ? DS.Palette.tertiaryLabel : DS.Palette.label)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("bipro.pq.cellpane.value")
+
+        case .error(let message):
+            Text(message)
                 .font(DS.Typeface.mono)
                 .foregroundStyle(DS.Palette.danger)
-                .lineLimit(2)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("bipro.pq.cellpane.value")
 
-            Spacer()
-
-            Button {
-                selectedError = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(DS.Palette.secondaryLabel)
+        case .record(let fields, let totalCount):
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(field.name)
+                            .font(DS.Typeface.labelSmall)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                            .frame(minWidth: 110, alignment: .leading)
+                        Text(field.value)
+                            .font(DS.Typeface.bodySmall)
+                            .foregroundStyle(DS.Palette.label)
+                            .textSelection(.enabled)
+                    }
+                    .padding(.vertical, 1)
+                }
+                if totalCount > fields.count {
+                    Text(bi("… và \(totalCount - fields.count) trường khác", "… and \(totalCount - fields.count) more fields"))
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                }
             }
-            .buttonStyle(.plain).biHover()
+            .accessibilityIdentifier("bipro.pq.cellpane.value")
+
+        case .list(let items, let totalCount):
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(items.enumerated()), id: \.offset) { idx, entry in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text("\(idx + 1)")
+                            .font(DS.Typeface.mono)
+                            .foregroundStyle(DS.Palette.tertiaryLabel)
+                            .frame(minWidth: 24, alignment: .trailing)
+                        Text(entry)
+                            .font(DS.Typeface.bodySmall)
+                            .foregroundStyle(DS.Palette.label)
+                            .textSelection(.enabled)
+                    }
+                }
+                if totalCount > items.count {
+                    Text(bi("… và \(totalCount - items.count) mục khác", "… and \(totalCount - items.count) more items"))
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                }
+            }
+            .accessibilityIdentifier("bipro.pq.cellpane.value")
+
+        case .table(let columns, let rows, let totalRowCount):
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(Array(columns.enumerated()), id: \.offset) { _, name in
+                        Text(name)
+                            .font(DS.Typeface.labelSmall)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                            .lineLimit(1)
+                            .frame(width: 110, alignment: .leading)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(DS.Palette.chrome)
+                            .hairline(.trailing)
+                    }
+                }
+                .hairline(.bottom)
+
+                ForEach(Array(rows.enumerated()), id: \.offset) { rIdx, row in
+                    HStack(spacing: 0) {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                            Text(cell)
+                                .font(DS.Typeface.bodySmall)
+                                .foregroundStyle(DS.Palette.label)
+                                .lineLimit(1)
+                                .frame(width: 110, alignment: .leading)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(rIdx % 2 == 1 ? DS.Palette.chrome.opacity(0.3) : DS.Palette.canvas)
+                                .hairline(.trailing)
+                        }
+                    }
+                    .hairline(.bottom)
+                }
+
+                if totalRowCount > rows.count {
+                    Text(bi("Hiển thị \(rows.count) / \(totalRowCount) dòng", "Showing \(rows.count) of \(totalRowCount) rows"))
+                        .font(DS.Typeface.labelSmall)
+                        .foregroundStyle(DS.Palette.tertiaryLabel)
+                        .padding(.top, 4)
+                }
+            }
+            .accessibilityIdentifier("bipro.pq.cellpane.value")
+
+        case .binary(let byteCount, let preview):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(bi("Dữ liệu nhị phân (\(byteCount) byte)", "Binary data (\(byteCount) bytes)"))
+                    .font(DS.Typeface.labelSmall)
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+                if !preview.isEmpty {
+                    Text(preview)
+                        .font(DS.Typeface.mono)
+                        .foregroundStyle(DS.Palette.label)
+                        .textSelection(.enabled)
+                        .lineLimit(4)
+                }
+            }
+            .accessibilityIdentifier("bipro.pq.cellpane.value")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(DS.Palette.danger.opacity(0.08))
     }
 
     // MARK: - Actions
 
     private func handleColumnTap(_ columnName: String, modifiers: NSEvent.ModifierFlags) {
+        selectedCell = nil
         let available = previewTable?.columns.map(\.name) ?? []
         if modifiers.contains(.shift) {
             columnSelection.selectRange(to: columnName, availableColumns: available)
@@ -672,7 +988,8 @@ struct PreviewGridView: View {
     private func columnResizeHandle(column: String, table: TableData) -> some View {
         Rectangle()
             .fill(Color.clear)
-            .frame(width: 6)
+            .frame(width: 5)
+            .offset(x: 2)
             .contentShape(Rectangle())
             .onHover { hovering in
                 if hovering {
@@ -707,7 +1024,21 @@ struct PreviewGridView: View {
     }
 }
 
-private struct ColumnHeaderDragModifier: ViewModifier {
+private struct ColumnTitleDragModifier: ViewModifier {
+    let enabled: Bool
+    let columnName: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.draggable(columnName)
+        } else {
+            content
+        }
+    }
+}
+
+private struct ColumnHeaderDropModifier: ViewModifier {
     let enabled: Bool
     let columnName: String
     let onDropColumn: (String) -> Void
@@ -717,7 +1048,6 @@ private struct ColumnHeaderDragModifier: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .draggable(columnName)
                 .dropDestination(for: String.self) { items, _ in
                     guard let dragged = items.first, dragged != columnName else { return false }
                     onDropColumn(dragged)

@@ -502,19 +502,31 @@ public final class QueryEditorState {
         return .applied
     }
 
+    /// Xoá bước trong phần nguồn đã lưu buộc đọc lại tệp nguồn gốc (khớp cảnh báo của `savedFilterNeedsSource`).
+    func deletingRereadsSource(at index: Int) -> Bool {
+        guard let query = selectedQuery, query.steps.indices.contains(index) else { return false }
+        return index < query.lockedStepCount && bases[query.id] != nil
+    }
+
     // MARK: Sửa bước
 
-    /// Xoá bước. Từ chối với bước khoá. Bước đứng sau trỏ vào bước bị xoá được nối về bước đứng trước ([SUY ĐOÁN], xem `MQuery.removeStep`).
+    /// Xoá bước. Từ chối với bước khoá và bước đầu tiên (`Source`, khớp Desktop `role-first`).
+    /// Bước đứng sau trỏ vào bước bị xoá được nối về bước đứng trước (`MQuery.removeStep`),
+    /// và lựa chọn quay về bước liền trước (`index - 1`) như Power BI Desktop.
     @discardableResult
     public func deleteStep(at index: Int) -> String? {
         guard let queryIndex = selectedQueryIndex, queries[queryIndex].steps.indices.contains(index) else { return biN("Không có bước này.", "There is no such step.") }
         var query = queries[queryIndex]
         if let reason = lockedReason(query, index) { return reason }
         if query.steps.count == 1 { return biN("Truy vấn phải có ít nhất một bước.", "A query must have at least one step.") }
+        if index == 0 { return biN("Không thể xoá bước đầu tiên (Source).", "Can't delete the first step (Source).") }
+        let removedName = query.steps[index].name
         if index < query.lockedStepCount { query.lockedStepCount = 0 }
         var mquery = query.mquery
         mquery.removeStep(at: index)
-        commit(reshaped(query, from: mquery), at: queryIndex, select: min(index, mquery.steps.count - 1))
+        stepErrors.removeValue(forKey: removedName)
+        let previousIndex = min(max(index - 1, 0), max(mquery.steps.count - 1, 0))
+        commit(reshaped(query, from: mquery), at: queryIndex, select: previousIndex)
         return nil
     }
 
