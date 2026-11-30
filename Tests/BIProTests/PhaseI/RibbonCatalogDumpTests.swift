@@ -81,7 +81,7 @@ struct RibbonCatalogDumpTests {
         [WorkspaceMode.report, .table, .model, .daxQuery, .tmdl].flatMap { rows(workspace: $0) }
     }
 
-    @Test("Số lượng: 96 mã = 91 nút + 5 container (Phase L); 43 loại visual (thêm 3 AI visuals Đợt 5); 5 workspace")
+    @Test("Số lượng: 96 mã = 91 nút + 5 container (Phase L); 58 loại visual (đầy đủ REA Desktop 2.160); 5 workspace")
     func countsAreLocked() {
         let ids = Set(Self.allRows.map(\.id))
         let containers = Set(Self.containerIDs.map(\.rawValue))
@@ -89,7 +89,7 @@ struct RibbonCatalogDumpTests {
         #expect(ids.count == 96, "Mã lệnh có mặt trên Ribbon: \(ids.count)")
         #expect(ids.subtracting(containers).count == 91)
         #expect(containers.isSubset(of: ids))
-        #expect(VisualTypes.supported.count == 43)
+        #expect(VisualTypes.supported.count == 58)
         #expect(WorkspaceMode.allCases.count == 5)
     }
 

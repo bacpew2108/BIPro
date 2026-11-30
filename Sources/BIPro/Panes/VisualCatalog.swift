@@ -23,23 +23,39 @@ enum VisualCatalog {
         Entry(type: "waterfallChart", name: "Biểu đồ thác nước", symbol: "chart.bar.xaxis.ascending.badge.clock"),
         Entry(type: "funnel", name: "Biểu đồ phễu", symbol: "line.3.horizontal.decrease"),
         Entry(type: "scatterChart", name: "Biểu đồ phân tán", symbol: "chart.dots.scatter"),
+        Entry(type: "ganttChart", name: "Biểu đồ Gantt", symbol: "chart.bar.xaxis"),
+        Entry(type: "heatMap", name: "Bản đồ nhiệt", symbol: "square.grid.3x3.topleft.filled"),
         Entry(type: "pieChart", name: "Biểu đồ tròn", symbol: "chart.pie.fill"),
         Entry(type: "donutChart", name: "Biểu đồ vành khuyên", symbol: "chart.pie"),
         Entry(type: "treemap", name: "Treemap", symbol: "square.grid.3x3.square"),
+        Entry(type: "azureMap", name: "Bản đồ Azure", symbol: "mappin.and.ellipse"),
         Entry(type: "map", name: "Bản đồ", symbol: "map"),
         Entry(type: "filledMap", name: "Bản đồ tô màu", symbol: "map.fill"),
         Entry(type: "shapeMap", name: "Bản đồ hình", symbol: "globe.americas"),
+        Entry(type: "esriVisual", name: "Bản đồ ArcGIS", symbol: "globe"),
         Entry(type: "gauge", name: "Đồng hồ đo", symbol: "gauge.with.dots.needle.33percent"),
         Entry(type: "cardVisual", name: "Thẻ", symbol: "rectangle.on.rectangle"),
         Entry(type: "card", name: "Thẻ (cũ)", symbol: "123.rectangle"),
+        Entry(type: "animatedNumber", name: "Số động", symbol: "number.square"),
         Entry(type: "multiRowCard", name: "Thẻ nhiều hàng", symbol: "list.bullet.rectangle"),
         Entry(type: "kpi", name: "KPI", symbol: "arrow.up.right.square"),
+        Entry(type: "scorecard", name: "Thẻ điểm (Scorecard)", symbol: "checklist.checked"),
         Entry(type: "slicer", name: "Slicer", symbol: "slider.horizontal.below.rectangle"),
         Entry(type: "advancedSlicerVisual", name: "Slicer nút", symbol: "square.grid.2x2"),
         Entry(type: "listSlicer", name: "Slicer danh sách", symbol: "checklist"),
         Entry(type: "textSlicer", name: "Slicer văn bản", symbol: "text.magnifyingglass"),
+        Entry(type: "filterSlicer", name: "Slicer bộ lọc", symbol: "line.3.horizontal.decrease.circle"),
         Entry(type: "tableEx", name: "Bảng", symbol: "tablecells"),
+        Entry(type: "accessibleTable", name: "Bảng trợ năng", symbol: "tablecells.badge.ellipsis"),
         Entry(type: "pivotTable", name: "Ma trận", symbol: "square.grid.4x3.fill"),
+        Entry(type: "keyDriversVisual", name: "Nhân tố chính", symbol: "sparkles"),
+        Entry(type: "decompositionTreeVisual", name: "Cây phân rã", symbol: "point.3.connected.trianglepath.dotted"),
+        Entry(type: "qnaVisual", name: "Hỏi đáp Q&A", symbol: "bubble.left.and.text.bubble.right"),
+        Entry(type: "aiNarratives", name: "Tường thuật thông minh", symbol: "text.alignleft"),
+        Entry(type: "pythonVisual", name: "Visual Python", symbol: "p.square"),
+        Entry(type: "scriptVisual", name: "Visual R", symbol: "r.square"),
+        Entry(type: "realTimeLineChart", name: "Biểu đồ đường trực tiếp", symbol: "waveform.path.ecg"),
+        Entry(type: "rdlVisual", name: "Báo cáo phân trang", symbol: "doc.plaintext"),
         Entry(type: "textbox", name: "Hộp văn bản", symbol: "textformat"),
         Entry(type: "image", name: "Ảnh", symbol: "photo"),
         Entry(type: "actionButton", name: "Nút", symbol: "rectangle.and.hand.point.up.left"),
@@ -49,16 +65,29 @@ enum VisualCatalog {
         Entry(type: "basicShape", name: "Hình", symbol: "square.on.circle"),
     ]
 
-    static func entry(_ type: String) -> Entry? { gallery.first { $0.type == type } }
+    static func entry(_ type: String) -> Entry? {
+        if let direct = gallery.first(where: { $0.type == type }) { return direct }
+        switch type {
+        case "keyInfluencers": return gallery.first { $0.type == "keyDriversVisual" }
+        case "narrative": return gallery.first { $0.type == "aiNarratives" }
+        case "stackedBarChart": return gallery.first { $0.type == "barChart" }
+        case "stackedColumnChart": return gallery.first { $0.type == "columnChart" }
+        case "table": return gallery.first { $0.type == "tableEx" }
+        case "matrix": return gallery.first { $0.type == "pivotTable" }
+        default: return nil
+        }
+    }
     @MainActor static func name(_ type: String) -> String { ui(entry(type)?.name ?? type) }
     static func symbol(_ type: String) -> String { entry(type)?.symbol ?? "square.dashed" }
 
-    /// `shape`/`basicShape`, `barChart`/`stackedBarChart`, and `columnChart`/`stackedColumnChart` share gallery slots.
+    /// `shape`/`basicShape`, `barChart`/`stackedBarChart`, `columnChart`/`stackedColumnChart`, `keyDriversVisual`/`keyInfluencers`, `aiNarratives`/`narrative` share gallery slots.
     static func matches(_ visualType: String, _ galleryType: String) -> Bool {
         visualType == galleryType
             || (visualType == "basicShape" && galleryType == "shape")
             || (visualType == "stackedBarChart" && galleryType == "barChart")
             || (visualType == "stackedColumnChart" && galleryType == "columnChart")
+            || ((visualType == "keyInfluencers" || visualType == "keyDriversVisual") && (galleryType == "keyInfluencers" || galleryType == "keyDriversVisual"))
+            || ((visualType == "narrative" || visualType == "aiNarratives") && (galleryType == "narrative" || galleryType == "aiNarratives"))
     }
 
     @MainActor static func displayTitle(_ visual: ReportVisual) -> String {
@@ -74,10 +103,53 @@ enum VisualCatalog {
         let t = visual.type
         var wells: [Well]
         switch t {
-        case "decompositionTreeVisual", "keyInfluencers":
+        case "decompositionTreeVisual":
             wells = [Well(role: "Analyze", label: biN("Phân tích", "Analyze")), Well(role: "ExplainBy", label: biN("Giải thích theo", "Explain by"))]
-        case "narrative":
+        case "keyDriversVisual", "keyInfluencers":
+            wells = [Well(role: "Target", label: biN("Phân tích", "Analyze")),
+                     Well(role: "ExplainBy", label: biN("Giải thích theo", "Explain by")),
+                     Well(role: "Details", label: biN("Mở rộng theo", "Expand by"))]
+        case "aiNarratives", "narrative":
+            wells = [Well(role: "Values", label: biN("Giá trị", "Values"))]
+        case "ganttChart":
+            wells = [Well(role: "Task", label: biN("Tác vụ", "Task")),
+                     Well(role: "StartDate", label: biN("Ngày bắt đầu", "Start date")),
+                     Well(role: "EndDate", label: biN("Ngày kết thúc", "End date")),
+                     Well(role: "Progress", label: biN("Tiến độ", "Progress")),
+                     Well(role: "Category", label: biN("Danh mục", "Category")),
+                     Well(role: "Columns", label: biN("Cột phụ", "Columns"))]
+        case "heatMap":
+            wells = [Well(role: "Category", label: biN("Hàng (Danh mục)", "Rows")),
+                     Well(role: "Series", label: biN("Cột (Chuỗi)", "Columns")),
+                     Well(role: "Y", label: biN("Giá trị màu", "Values"))]
+        case "azureMap":
+            wells = [Well(role: "Category", label: biN("Vị trí", "Location")),
+                     Well(role: "Y", label: biN("Vĩ độ", "Latitude")),
+                     Well(role: "X", label: biN("Kinh độ", "Longitude")),
+                     Well(role: "Series", label: biN("Chú giải", "Legend")),
+                     Well(role: "Size", label: biN("Kích thước", "Size")),
+                     Well(role: "PathID", label: biN("Mã tuyến", "Path ID")),
+                     Well(role: "PointOrder", label: biN("Thứ tự điểm", "Point order"))]
+        case "esriVisual":
+            wells = [Well(role: "Category", label: biN("Vị trí", "Location")),
+                     Well(role: "Y", label: biN("Vĩ độ", "Latitude")),
+                     Well(role: "X", label: biN("Kinh độ", "Longitude")),
+                     Well(role: "Size", label: biN("Kích thước", "Size")),
+                     Well(role: "Series", label: biN("Màu", "Color"))]
+        case "qnaVisual", "scorecard":
             wells = []
+        case "pythonVisual", "scriptVisual":
+            wells = [Well(role: "Values", label: biN("Giá trị (dataset)", "Values"))]
+        case "rdlVisual":
+            wells = [Well(role: "parameterValues", label: biN("Tham số báo cáo", "Parameters"))]
+        case "realTimeLineChart":
+            wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y"), Well(role: "Series", label: "Chú giải")]
+        case "animatedNumber":
+            wells = [Well(role: "Values", label: "Field")]
+        case "accessibleTable":
+            wells = [Well(role: "Values", label: "Cột")]
+        case "filterSlicer":
+            wells = [Well(role: "Values", label: "Field")]
         case _ where t.contains("Combo"):
             wells = [Well(role: "Category", label: "Trục X"), Well(role: "Y", label: "Trục Y (cột)"),
                      Well(role: "Y2", label: "Trục Y (đường)"), Well(role: "Series", label: "Chú giải cột")]
@@ -116,7 +188,7 @@ enum VisualCatalog {
                      Well(role: "Value", label: "Độ bão hoà màu"), Well(role: "Tooltips", label: "Chú thích công cụ")]
         case "map":
             wells = [Well(role: "Category", label: "Vị trí"), Well(role: "Series", label: "Chú giải"), Well(role: "Size", label: "Kích thước bong bóng")]
-        case "filledMap", "azureMap":
+        case "filledMap":
             wells = [Well(role: "Category", label: "Vị trí"), Well(role: "Series", label: "Chú giải"), Well(role: "Y", label: "Độ bão hoà màu")]
         case "scatterChart":
             wells = [Well(role: "Category", label: "Giá trị"), Well(role: "Series", label: "Chú giải"),

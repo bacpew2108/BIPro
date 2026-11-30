@@ -58,3 +58,5 @@ phasek	PhaseKPowerQueryTests
 phasek	PhaseJPowerQueryTests
 # phasel = Phase L (Hoàn thiện Thanh Ribbon Chính)
 phasel	PhaseLRibbonTests
+# visualsrea = Toàn bộ Visual REA Desktop 2.160 + Phase M/N
+visualsrea	AllVisualsREAUITests

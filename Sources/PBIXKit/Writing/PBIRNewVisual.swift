@@ -7,22 +7,27 @@ public enum PBIRNewVisual {
     private static let sizes: [String: (width: Int, height: Int)] = {
         var table: [String: (Int, Int)] = [
             "card": (302, 108), "cardVisual": (302, 108), "multiRowCard": (320, 220),
+            "animatedNumber": (302, 108),
             "slicer": (364, 64), "advancedSlicerVisual": (300, 220), "listSlicer": (240, 260), "textSlicer": (280, 120),
+            "filterSlicer": (300, 220),
             "textbox": (400, 100),
             "gauge": (360, 240), "kpi": (320, 220),
             // VM-V11A Batch 3 (InsertVisualButton):
             "shape": (280, 280), "pageNavigator": (1000, 50), "bookmarkNavigator": (600, 50),
             "actionButton": (100, 40), "image": (320, 240),
-            // Phase L Đợt 5 (3 analytical visuals):
-            "narrative": (440, 260),
+            // Phase L Đợt 5 + REA Desktop 2.160.1151.0 visual types:
+            "aiNarratives": (440, 260), "narrative": (440, 260),
+            "ganttChart": (680, 400),
+            "qnaVisual": (560, 360), "scorecard": (560, 360), "heatMap": (560, 360),
+            "pythonVisual": (520, 360), "scriptVisual": (520, 360),
         ]
         for type in ["barChart", "stackedBarChart", "clusteredBarChart", "hundredPercentStackedBarChart",
                      "clusteredColumnChart", "columnChart", "hundredPercentStackedColumnChart",
-                     "lineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
-                     "donutChart", "pieChart", "treemap", "pivotTable", "tableEx",
-                     "scatterChart", "shapeMap", "map", "filledMap",
+                     "lineChart", "realTimeLineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
+                     "donutChart", "pieChart", "treemap", "pivotTable", "tableEx", "accessibleTable",
+                     "scatterChart", "shapeMap", "map", "filledMap", "azureMap", "esriVisual",
                      "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "ribbonChart", "waterfallChart", "funnel",
-                     "decompositionTreeVisual", "keyInfluencers"] {
+                     "decompositionTreeVisual", "keyDriversVisual", "keyInfluencers", "rdlVisual"] {
             table[type] = (616, 380)
         }
         return table

@@ -89,6 +89,8 @@ enum DataView: Hashable, Sendable {
 struct SingleValueData: Hashable, Sendable {
     var measure: FieldInfo
     var cell: DataCell
+    /// Các thẻ phụ khi `cardVisual` (New Card Visual v2) chứa nhiều measure ở ô `Data`.
+    var extraCards: [SingleValueData] = []
 }
 
 // MARK: - Categorical

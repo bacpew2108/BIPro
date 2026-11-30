@@ -394,15 +394,15 @@ enum RibbonActions {
             state.showCalculationGroupSheet = true
             return .performed
 
-        // MARK: Phase L Đợt 5 — Sparkline, Visual Calc, 3 AI Visuals, Mobile Layout, Find Anomalies
+        // MARK: Phase L Đợt 5 + REA Desktop 2.160 — Sparkline, Visual Calc, 3 AI Visuals, Mobile Layout, Find Anomalies
         case .keyInfluencers:
-            return state.insertVisual("keyInfluencers") != nil ? .performed : .noop
+            return state.insertVisual("keyDriversVisual") != nil ? .performed : .noop
 
         case .decompositionTree:
             return state.insertVisual("decompositionTreeVisual") != nil ? .performed : .noop
 
         case .narrative:
-            return state.insertVisual("narrative") != nil ? .performed : .noop
+            return state.insertVisual("aiNarratives") != nil ? .performed : .noop
 
         case .addSparkline:
             guard state.canEditCanvas, state.editMode, state.visual != nil else { return .noop }

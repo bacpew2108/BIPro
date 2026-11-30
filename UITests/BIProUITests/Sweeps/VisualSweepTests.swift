@@ -23,9 +23,8 @@ final class VisualSweepTests: BIProTestCase {
     /// Không có ô ở Visualizations pane: chèn qua popover More visuals.
     static let moreVisuals = ["card", "advancedSlicerVisual", "listSlicer", "textSlicer", "hundredPercentStackedAreaChart",
                               "shapeMap", "textbox", "shape", "actionButton", "pageNavigator", "bookmarkNavigator", "image"]
-    /// Ô có trong pane nhưng BI Pro chưa hỗ trợ: phải vô hiệu kèm tooltip.
-    static let unsupported = ["azureMap", "rScript", "pythonScript", "keyInfluencers", "decompositionTree", "qa", "smartNarrative",
-                              "paginatedReport", "powerApps", "powerAutomate", "arcGIS", "moreVisuals"]
+    /// Ô có trong pane nhưng BI Pro chưa hỗ trợ (dịch vụ Cloud Power Platform / AppSource): phải vô hiệu kèm tooltip.
+    static let unsupported = ["powerApps", "powerAutomate", "moreVisuals"]
 
     // MARK: Hỗ trợ
 

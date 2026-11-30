@@ -353,6 +353,9 @@ struct VisualContentView: View {
         "clusteredColumnChart", "stackedColumnChart", "columnChart", "hundredPercentStackedColumnChart",
         "lineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
         "scatterChart", "donutChart", "pieChart", "treemap", "shapeMap", "map", "filledMap",
+        "azureMap", "esriVisual", "ganttChart", "heatMap",
+        "accessibleTable", "animatedNumber", "realTimeLineChart", "filterSlicer",
+        "pythonVisual", "scriptVisual",
         "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "ribbonChart", "waterfallChart", "funnel",
     ]
 
@@ -386,23 +389,35 @@ struct VisualContentView: View {
             } else {
                 ChartPlaceholder(visual: visual, theme: workspace.theme)
             }
-        case "narrative":
+        case "aiNarratives", "narrative":
             if let interaction {
                 NarrativeVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction, onSaveSpec: nil)
             } else {
                 TextboxVisual(visual: visual, theme: workspace.theme)
             }
-        case "keyInfluencers":
+        case "keyDriversVisual", "keyInfluencers":
             if let interaction {
                 KeyInfluencersVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction)
             } else {
                 ChartPlaceholder(visual: visual, theme: workspace.theme)
             }
-        case "card", "cardVisual", "multiRowCard", "kpi":
+        case "qnaVisual":
+            if let interaction {
+                QnAVisualView(workspace: workspace, visual: visual, interaction: interaction)
+            } else {
+                ChartPlaceholder(visual: visual, theme: workspace.theme)
+            }
+        case "scorecard":
+            ScorecardVisualView(visual: visual, theme: workspace.theme)
+        case "rdlVisual":
+            RdlCompatibilityView(visual: visual, theme: workspace.theme)
+        case "pythonVisual", "scriptVisual":
+            ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting)
+        case "card", "cardVisual", "multiRowCard", "kpi", "animatedNumber":
             CardPlaceholder(visual: visual, theme: workspace.theme)
-        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer":
+        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer":
             SlicerPlaceholder(visual: visual, theme: workspace.theme)
-        case "tableEx", "pivotTable", "matrix", "table":
+        case "tableEx", "pivotTable", "matrix", "table", "accessibleTable", "ganttChart":
             TablePlaceholder(visual: visual, theme: workspace.theme)
         default:
             ChartPlaceholder(visual: visual, theme: workspace.theme)

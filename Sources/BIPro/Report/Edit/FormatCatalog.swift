@@ -358,43 +358,123 @@ enum FormatCatalog {
                         FormatChoice(title: "Gọn", literal: "'Compact'"),
                         FormatChoice(title: "Mặc định", literal: "'Default'"),
                         FormatChoice(title: "Rộng", literal: "'Sparse'"),
-                    ]), "Phase N"),
-                    prop("connectorColor", "Màu nhánh kết nối", .color, "Phase N"),
+                    ]), "REA Desktop 2.160"),
+                    prop("connectorColor", "Màu nhánh kết nối", .color, "REA Desktop 2.160"),
                 ]),
                 card(.objects, "bars", "Thanh dữ liệu", [
-                    prop("positiveBarColor", "Màu thanh dương", .color, "Phase N"),
-                    prop("negativeBarColor", "Màu thanh âm", .color, "Phase N"),
+                    prop("positiveBarColor", "Màu thanh dương", .color, "REA Desktop 2.160"),
+                    prop("negativeBarColor", "Màu thanh âm", .color, "REA Desktop 2.160"),
                 ]),
                 card(.objects, "analysis", "Phân tích AI", [
-                    prop("enableAISplits", "Bật tách AI", .bool, "Phase N", defaultOn: true),
+                    prop("enableAISplits", "Bật tách AI", .bool, "REA Desktop 2.160", defaultOn: true),
                     prop("analysisType", "Kiểu phân tích", .choice([
                         FormatChoice(title: "Tuyệt đối", literal: "'Absolute'"),
                         FormatChoice(title: "Tương đối", literal: "'Relative'"),
-                    ]), "Phase N"),
+                    ]), "REA Desktop 2.160"),
                 ]),
             ]
-        case "keyInfluencers":
+        case "keyDriversVisual", "keyInfluencers":
             return [
                 card(.objects, "analysis", "Phân tích", [
                     prop("analysisType", "Kiểu phân tích", .choice([
                         FormatChoice(title: "Phân loại", literal: "'Categorical'"),
                         FormatChoice(title: "Liên tục", literal: "'Continuous'"),
-                    ]), "Phase N"),
-                    prop("showCounts", "Hiện số lượng", .bool, "Phase N", defaultOn: true),
+                    ]), "REA Desktop 2.160"),
+                    prop("showCounts", "Hiện số lượng", .bool, "REA Desktop 2.160", defaultOn: true),
                 ]),
                 card(.objects, "bubbles", "Bong bóng yếu tố", [
-                    prop("bubbleColor", "Màu bong bóng", .color, "Phase N"),
-                    prop("selectedBubbleColor", "Màu khi chọn", .color, "Phase N"),
+                    prop("bubbleColor", "Màu bong bóng", .color, "REA Desktop 2.160"),
+                    prop("selectedBubbleColor", "Màu khi chọn", .color, "REA Desktop 2.160"),
                 ]),
             ]
-        case "narrative":
+        case "aiNarratives", "narrative":
             return [
                 card(.objects, "narrative", "Nội dung tường thuật", [
-                    prop("fontSize", "Cỡ chữ", fontSize, "Phase N"),
-                    prop("fontColor", "Màu chữ", .color, "Phase N"),
-                    prop("bold", "Đậm", .bool, "Phase N", defaultOn: false),
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                    prop("fontColor", "Màu chữ", .color, "REA Desktop 2.160"),
+                    prop("bold", "Đậm", .bool, "REA Desktop 2.160", defaultOn: false),
                 ]),
             ]
+        case "ganttChart":
+            return [
+                card(.objects, "bar", "Thanh tác vụ", [
+                    prop("barColor", "Màu thanh", .color, "REA Desktop 2.160"),
+                    prop("progressColor", "Màu tiến độ", .color, "REA Desktop 2.160"),
+                    prop("barHeight", "Chiều cao thanh (px)", .number(min: 8, max: 40, step: 1, tail: .d), "REA Desktop 2.160"),
+                    prop("showTodayLine", "Đường ngày hôm nay", .bool, "REA Desktop 2.160", defaultOn: true),
+                ]),
+                card(.objects, "columnHeaders", "Tiêu đề cột", [
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                ]),
+                card(.objects, "axis", "Trục thời gian", [
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                ]),
+            ]
+        case "azureMap", "esriVisual":
+            return [
+                card(.objects, "bubbleLayer", "Tầng bong bóng", [
+                    prop("show", "Hiện tầng bong bóng", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: true),
+                    prop("bubbleColor", "Màu bong bóng", .color, "REA Desktop 2.160"),
+                ]),
+                card(.objects, "filledMap", "Tầng tô vùng", [
+                    prop("show", "Hiện tầng tô vùng", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: false),
+                ]),
+                card(.objects, "heatMapLayer", "Tầng bản đồ nhiệt", [
+                    prop("show", "Hiện bản đồ nhiệt", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: false),
+                ]),
+                card(.objects, "barChart", "Tầng cột 3D", [
+                    prop("show", "Hiện cột trên bản đồ", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: false),
+                ]),
+                card(.objects, "legend", "Chú giải", [
+                    prop("show", "Hiện chú giải", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: true),
+                ]),
+            ]
+        case "qnaVisual":
+            return [
+                card(.objects, "inputBox", "Ô câu hỏi Q&A", [
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                    prop("fontColor", "Màu chữ", .color, "REA Desktop 2.160"),
+                ]),
+            ]
+        case "scorecard":
+            return [
+                card(.objects, "goals", "Mục tiêu KPI", [
+                    prop("showProgress", "Hiện thanh tiến độ", .bool, "REA Desktop 2.160", defaultOn: true),
+                    prop("showStatus", "Hiện huy hiệu trạng thái", .bool, "REA Desktop 2.160", defaultOn: true),
+                    prop("showDueDate", "Hiện hạn chót", .bool, "REA Desktop 2.160", defaultOn: true),
+                ]),
+                card(.objects, "header", "Tiêu đề thẻ điểm", [
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                ]),
+            ]
+        case "heatMap":
+            return [
+                card(.objects, "dataPoint", "Thang màu nhiệt", [
+                    prop("minColor", "Màu thấp nhất", .color, "REA Desktop 2.160"),
+                    prop("maxColor", "Màu cao nhất", .color, "REA Desktop 2.160"),
+                ]),
+                card(.objects, "labels", "Nhãn giá trị", [
+                    prop("show", "Hiện nhãn giá trị", .bool, "REA Desktop 2.160", cardSwitch: true, defaultOn: true),
+                    prop("fontSize", "Cỡ chữ", fontSize, "REA Desktop 2.160"),
+                ]),
+            ]
+        case "pythonVisual", "scriptVisual":
+            return [
+                card(.objects, "script", "Kịch bản (Script)", [
+                    prop("provider", "Ngôn ngữ", .choice([
+                        FormatChoice(title: "Python", literal: "'Python'"),
+                        FormatChoice(title: "R", literal: "'R'"),
+                    ]), "REA Desktop 2.160"),
+                ]),
+            ]
+        case "accessibleTable":
+            return cards(for: "tableEx", scope: .objects)
+        case "animatedNumber":
+            return cards(for: "card", scope: .objects)
+        case "realTimeLineChart":
+            return cards(for: "lineChart", scope: .objects)
+        case "filterSlicer":
+            return cards(for: "slicer", scope: .objects)
         default:
             return []
         }

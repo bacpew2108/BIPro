@@ -71,7 +71,9 @@ struct LiveVisualView: View {
 
     @ViewBuilder
     private var placeholder: some View {
-        if needsFields {
+        if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
+            ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting)
+        } else if needsFields {
             ZStack {
                 Rectangle().fill(Color.white)
                 Text(bi("Thêm trường để vẽ", "Add fields to draw")).font(.system(size: 12)).foregroundStyle(DS.Palette.paperTertiaryLabel)
@@ -84,11 +86,11 @@ struct LiveVisualView: View {
     @ViewBuilder
     private var typedPlaceholder: some View {
         switch visual.type {
-        case "card", "cardVisual", "multiRowCard", "kpi":
+        case "card", "cardVisual", "multiRowCard", "kpi", "animatedNumber":
             CardPlaceholder(visual: visual, theme: workspace.theme)
-        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer":
+        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer":
             SlicerPlaceholder(visual: visual, theme: workspace.theme)
-        case "tableEx", "pivotTable", "matrix", "table":
+        case "tableEx", "pivotTable", "matrix", "table", "accessibleTable", "ganttChart":
             TablePlaceholder(visual: visual, theme: workspace.theme)
         default:
             ChartPlaceholder(visual: visual, theme: workspace.theme)
@@ -140,7 +142,7 @@ struct LiveVisualView: View {
                 Text(reason).font(.system(size: 10)).foregroundStyle(.secondary).padding(4)
             }
         case .single(let single):
-            CardVisualView(data: single, context: context)
+            CardVisualView(data: single, context: context, animated: visual.type == "animatedNumber")
         case .slicer(let slicer):
             slicerView(slicer, context: context)
         case .matrix(let matrix):
@@ -148,7 +150,13 @@ struct LiveVisualView: View {
         case .categorical(let categorical):
             categoricalView(categorical, context: context)
         case .table(let table):
-            TableVisualView(data: table, context: context, scrollable: !isExporting)
+            if visual.type == "ganttChart" {
+                GanttChartVisualView(data: table, context: context, interactive: !isExporting)
+            } else if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
+                ScriptVisualView(visual: visual, tableData: table, theme: workspace.theme, interactive: !isExporting)
+            } else {
+                TableVisualView(data: table, context: context, scrollable: !isExporting)
+            }
         case .scatter(let scatter):
             ScatterChartView(data: scatter, context: context, interactive: !isExporting)
         case .gauge(let gauge):
@@ -203,6 +211,23 @@ struct LiveVisualView: View {
             GeoMapView(data: data, isFilled: false, topoMap: interaction.shapeMap(), context: context, interactive: interactive)
         case "filledMap":
             GeoMapView(data: data, isFilled: true, topoMap: interaction.shapeMap(), context: context, interactive: interactive)
+        case "azureMap":
+            AzureMapVisualView(visual: visual, data: data, topoMap: interaction.shapeMap(), context: context, interactive: interactive, isEsriFallback: false)
+        case "esriVisual":
+            AzureMapVisualView(visual: visual, data: data, topoMap: interaction.shapeMap(), context: context, interactive: interactive, isEsriFallback: true)
+        case "heatMap":
+            HeatMapVisualView(data: data, context: context, interactive: interactive)
+        case "realTimeLineChart":
+            ZStack(alignment: .topTrailing) {
+                CartesianChartView(data: data, kind: .line, context: context, interactive: interactive)
+                Text("LIVE")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.red.opacity(0.85)))
+                    .padding(6)
+            }
         default:
             if let kind = CartesianKind(visualType: visual.type) {
                 if data.categoryLevels.first?.role == "Rows", data.categoryLevels.count >= 2 {

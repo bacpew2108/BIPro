@@ -2,7 +2,22 @@
 
 **Bản hiện tại: 0.3 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.3.0`, build `131`.
 
-**Hậu Phase L — Tương thích PBIR Annotations, Phase M (Enterprise Connectors) & Phase N (Visual Depth & Format Pane) (2026-11-30, working tree chưa commit trên `1e1e7dc`):**
+**Bổ sung Toàn bộ Visual theo REA Power BI Desktop `2.160.1151.0` — 5 Đợt HOÀN THÀNH 100% (2026-11-30, working tree chưa commit trên `06c784d`):**
+- **Bằng chứng REA (`ev_2c9c676a...`):** Dùng `rea-agents@6.8.0` (`analyze_javascript_application`) kết hợp trích xuất `desktop.min.js`, `desktop.reportThemeSchema.json.min.js` và `Strings.vi.resjson` từ Power BI Desktop `2.160.1151.0` (`59` enum `VisualType` / `49` visual trong `reportThemeSchema` / `54` khối `dataViewMappings`).
+- **Đợt 1 (Chuẩn hoá AI Visual PBIR & Gallery):** Chuẩn hoá 2 visual AI bị lệch tên PBIR so với Desktop `2.160` (`keyInfluencers` → `keyDriversVisual` với roles `Target`/`ExplainBy`/`Details`, `narrative` → `aiNarratives` với role `Values`, bổ sung `Tooltips` cho `decompositionTreeVisual`, giữ tương thích ngược 100% tệp cũ); mở khoá lưới 42 ô `VisualizationsPane.desktopGallery` và cập nhật `FormatCatalog` / `WellRules` / `VisualTypes` (**58 loại visual** hỗ trợ tạo/đổi).
+- **Đợt 2 (`ganttChart`, `azureMap`, `cardVisual` v2):**
+  - `GanttChartVisual` (`Task`, `StartDate`, `EndDate`, `Progress`, `Category`, `Columns`, `Tooltips`): bảng tác vụ + timeline trục ngày + cột mốc kim cương + thanh tiến độ `%` + đường kẻ "Hôm nay" + lọc chéo.
+  - `AzureMapVisual` (`Category`, `Y` Lat, `X` Lon, `Series`, `Size`, `PathID`, `PointOrder`): 100% ngoại tuyến với 4 tầng chuyển đổi trực tiếp (`Bubbles`, `Filled`, `Heat map`, `3D Columns`) + vẽ tuyến theo `PathID`/`PointOrder`.
+  - Nâng cấp `CardVisualView` (`cardVisual` v2): hỗ trợ nhiều measure trong ô `Data` dạng lưới đa thẻ có thanh nhấn màu (`Accent Bar`), đồng thời hỗ trợ `.contentTransition(.numericText())` cho `animatedNumber`.
+- **Đợt 3 (`qnaVisual`, `scorecard`, `heatMap`):**
+  - `QnAVisual` + `QnAQueryParser`: bộ hỏi đáp ngôn ngữ tự nhiên cục bộ (song ngữ EN/VI, nhận diện `Top/Bottom N`, measure, cột nhóm, kiểu biểu đồ) chạy `DAXEngine` tức thì kèm gợi ý câu hỏi tự động từ model.
+  - `ScorecardVisual` + `ScorecardSpec` (`BIPro_Scorecard`): thẻ điểm KPI ngoại tuyến có thanh tiến độ, huy hiệu trạng thái (`On track` / `At risk` / `Behind` / `Completed` / `Not started`), hạn chót và thêm mục tiêu trực tiếp.
+  - `HeatMapVisual` (`heatMap`): ma trận nhiệt 2 chiều tự động chọn chữ tương phản theo độ sáng sRGB, lọc chéo & tooltip.
+- **Đợt 4 (Tương thích đầy đủ 59/59 `VisualType`):** `accessibleTable` (Table + VoiceOver), `animatedNumber`, `realTimeLineChart` (Line + huy hiệu `LIVE`), `filterSlicer`, `esriVisual` (bản đồ ngoại tuyến + giữ nguyên byte PBIR), và `RdlCompatibilityView` (`rdlVisual` chỉ đọc an toàn, bảo toàn nguyên byte PBIR).
+- **Đợt 5 (Local Script Visuals `pythonVisual` & `scriptVisual`):** `ScriptVisualView` + `ScriptVisualRunner` xuất CSV tạm RFC-4180, chạy `python3`/`Rscript` cục bộ trong thư mục cô lập với timeout 15s, **bắt buộc xác nhận tin cậy opt-in** trước khi chạy và khung soạn thảo code thu gọn.
+- **Kiểm chứng:** **123/123** unit test (`AllVisualsREATests` + `PaneParityTests` + `PhaseNVisualDepthTests` + `PhaseL` + `HoverCoverageTests` + `WellRulesTests` + `VisualTypesTests` + `FormatCatalog` + `PBIRNewVisualTests` + `InsertVisualTests` + `RibbonCatalogDumpTests`) QUA 100%; `ui_coverage.py check --final --no-regen` đạt **492 mục, 0 pending**; **XCUITest 12/12 QUA trên `build/BI Pro.app`** (`AllVisualsREAUITests` **4/4** gồm bấm chèn đủ 12 visual REA mới + Build/Format + Chart CF & Report Page Tooltip + Get Data Web/MySQL/SQL Server, `VisualSweepTests/testSmokeOnePerFamily` **1/1**, `VisualSweepTests/testUnsupportedSlotsAreDisabledWithTooltip` **1/1**, `PhaseLRibbonTests` **6/6**); **Cổng Power BI Desktop `2.160.1151.0` VM QUA 0 lỗi** (`docs/phase-visuals-evidence/desktop-2160-all-visuals-gate.png`); `build-app.sh release` + `codesign --verify --deep --strict` đạt.
+
+**Hậu Phase L — Tương thích PBIR Annotations, Phase M (Enterprise Connectors) & Phase N (Visual Depth & Format Pane) (2026-11-30, đã commit `06c784d`):**
 - **Mục 1 — Di trú `visual.annotations` & Dọn cảnh báo Swift 6:**
   - Mở rộng `ReportVisual.annotations` + `PBIRVisualPatch.settingAnnotation(name:value:dropLegacyObjectKey:in:)` + `LayoutEditor.setVisualAnnotation(...)` (Undo/Redo + projection trực tiếp + ghi `visual.json` chuẩn `visualContainer_2.15.0`).
   - Di trú lưu trữ `SparklineSpec` (`BIPro_Sparklines`), `VisualCalculationSpec` (`BIPro_VisualCalculations`) và `AnomalyDetectionConfig` (`BIPro_Anomalies`) từ `visual.objects` sang `visual.annotations` kèm đọc tương thích ngược tệp cũ.

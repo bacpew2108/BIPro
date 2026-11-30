@@ -86,11 +86,15 @@ enum DataViewMapper {
     private static func card(_ body: ResultTable, spec: VisualQuerySpec) -> DataView {
         let index = Index(body)
         guard let row = body.rows.first else { return .empty(reason: biN("Không có dữ liệu", "No data")) }
-        // Giá trị của card là measure ở Values; measure màu/icon chỉ để định dạng.
-        guard let m = spec.measures.first(where: { if case .value = $0.purpose { true } else { false } }) else {
+        // Giá trị của card là measure ở Values/Data; measure màu/icon chỉ để định dạng.
+        let valueMeasures = spec.measures.filter { if case .value = $0.purpose { true } else { false } }
+        guard let first = valueMeasures.first else {
             return .empty(reason: biN("Card không có giá trị", "The card has no value"))
         }
-        return .single(SingleValueData(measure: m.field, cell: cell(m, row: row, index: index, spec: spec)))
+        let extras = valueMeasures.dropFirst().map {
+            SingleValueData(measure: $0.field, cell: cell($0, row: row, index: index, spec: spec))
+        }
+        return .single(SingleValueData(measure: first.field, cell: cell(first, row: row, index: index, spec: spec), extraCards: extras))
     }
 
     // MARK: - Slicer

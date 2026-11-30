@@ -38,10 +38,12 @@ enum WellRules {
     /// Bảng đã quan sát: (loại visual, ô) → (tập loại trường nhận, ô một trường). Nguồn: Nhom6, VM-D3/D15 và VM-V11A.
     private static let observed: [String: [String: (accepts: Set<WellKind>, single: Bool)]] = [
         "card": ["Values": ([.measure], true)],
+        "animatedNumber": ["Values": ([.measure], true)],
         // VM-D3 mục A, B: "Card" trong thư viện của Desktop ghi `cardVisual`, ô `Data`.
-        "cardVisual": ["Data": ([.measure], false)],
+        "cardVisual": ["Data": ([.measure], false), "Tooltips": ([.measure], false)],
         "multiRowCard": ["Values": ([.column, .measure], false)],
         "slicer": ["Values": ([.column], true)],
+        "filterSlicer": ["Values": ([.column], true)],
         // VM-V11A: Tile, List, Text slicer đều nhận 1 cột ở `Values`.
         "advancedSlicerVisual": ["Values": ([.column], true)],
         "listSlicer": ["Values": ([.column], true)],
@@ -69,6 +71,7 @@ enum WellRules {
         "funnel": ["Category": ([.column], false), "Y": ([.measure], false), "Tooltips": ([.measure], false)],
         // VM-V11A Batch 2: tableEx, scatterChart, gauge, kpi, map, filledMap.
         "tableEx": ["Values": ([.column, .measure], false)],
+        "accessibleTable": ["Values": ([.column, .measure], false)],
         "scatterChart": ["Category": ([.column], true), "Series": ([.column], true), "X": ([.measure], true), "Y": ([.measure], true),
                          "Size": ([.measure], true), "Tooltips": ([.measure], false)],
         "gauge": ["Y": ([.measure], true), "MinValue": ([.measure], true), "MaxValue": ([.measure], true),
@@ -78,9 +81,26 @@ enum WellRules {
         "shapeMap": ["Category": ([.column], true), "Series": ([.column], true), "Value": ([.measure], true), "Tooltips": ([.measure], false)],
         "map": ["Category": ([.column], true), "Series": ([.column], true), "Size": ([.measure], true), "Tooltips": ([.measure], false)],
         "filledMap": ["Category": ([.column], true), "Series": ([.column], true), "Y": ([.measure], true), "Tooltips": ([.measure], false)],
+        // REA Power BI Desktop 2.160.1151.0 (`desktop.min.js` dataRoles):
+        "azureMap": ["Category": ([.column], true), "Y": ([.column, .measure], true), "X": ([.column, .measure], true),
+                     "Series": ([.column], true), "Size": ([.measure], true), "PathID": ([.column], true),
+                     "PointOrder": ([.column, .measure], true), "Tooltips": ([.measure], false)],
+        "esriVisual": ["Category": ([.column], true), "Y": ([.column, .measure], true), "X": ([.column, .measure], true),
+                       "Size": ([.measure], true), "Series": ([.column], true), "Tooltips": ([.measure], false)],
+        "ganttChart": ["Task": ([.column], false), "StartDate": ([.column, .measure], true), "EndDate": ([.column, .measure], true),
+                       "Progress": ([.measure, .column], true), "Category": ([.column], true),
+                       "Columns": ([.column, .measure], false), "Tooltips": ([.measure], false)],
+        "heatMap": ["Category": ([.column], true), "Series": ([.column], true), "Y": ([.measure], true), "Tooltips": ([.measure], false)],
+        "realTimeLineChart": ["Category": ([.column], true), "Series": ([.column], true), "Y": ([.measure], false), "Tooltips": ([.measure], false)],
         "treemap": ["Group": ([.column], false), "Tooltips": ([.measure], false), "Values": ([.measure], true)],
-        "decompositionTreeVisual": ["Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false)],
-        "keyInfluencers": ["Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false)],
+        "decompositionTreeVisual": ["Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false), "Tooltips": ([.measure], false)],
+        "keyDriversVisual": ["Target": ([.measure, .column], true), "ExplainBy": ([.column], false), "Details": ([.column], false)],
+        "keyInfluencers": ["Target": ([.measure, .column], true), "Analyze": ([.measure, .column], true), "ExplainBy": ([.column], false), "Details": ([.column], false)],
+        "aiNarratives": ["Values": ([.column, .measure], false)],
+        "narrative": ["Values": ([.column, .measure], false)],
+        "pythonVisual": ["Values": ([.column, .measure], false)],
+        "scriptVisual": ["Values": ([.column, .measure], false)],
+        "rdlVisual": ["parameterValues": ([.column, .measure], false)],
     ]
 
     /// Các ô của visual, theo thứ tự hiện trong Build pane, mỗi ô kèm luật.

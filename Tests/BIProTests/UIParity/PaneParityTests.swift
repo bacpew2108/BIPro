@@ -40,10 +40,10 @@ struct PaneParityTests {
         // 3 tab biểu tượng: Build, Format, Analytics
         #expect(DocumentState.VisualizationsTab.allCases == [.build, .format, .analytics])
 
-        // Lưới 6 cột theo `contracts/visual-gallery.md` (39 ô, 7 hàng)
+        // Lưới 6 cột theo Power BI Desktop 2.160 (42 ô, 7 hàng, bật đầy đủ các visual REA)
         let slots = VisualizationsPane.desktopGallery
         #expect(VisualizationsPane.galleryColumnCount == 6)
-        #expect(slots.count == 39)
+        #expect(slots.count == 42)
 
         let expectedOrder: [(type: String?, en: String)] = [
             // Hàng 1
@@ -70,7 +70,7 @@ struct PaneParityTests {
             // Hàng 4
             ("map", "Map"),
             ("filledMap", "Filled map"),
-            (nil, "Azure map"),
+            ("azureMap", "Azure map"),
             ("gauge", "Gauge"),
             ("cardVisual", "Card"),
             ("multiRowCard", "Multi-row card"),
@@ -79,18 +79,21 @@ struct PaneParityTests {
             ("slicer", "Slicer"),
             ("tableEx", "Table"),
             ("pivotTable", "Matrix"),
-            (nil, "R script visual"),
-            (nil, "Python script visual"),
+            ("scriptVisual", "R script visual"),
+            ("pythonVisual", "Python script visual"),
             // Hàng 6
-            (nil, "Key influencers"),
-            (nil, "Decomposition tree"),
-            (nil, "Q&A"),
-            (nil, "Smart narrative"),
-            (nil, "Paginated report"),
+            ("keyDriversVisual", "Key influencers"),
+            ("decompositionTreeVisual", "Decomposition tree"),
+            ("qnaVisual", "Q&A"),
+            ("aiNarratives", "Smart narrative"),
+            ("rdlVisual", "Paginated report"),
             (nil, "Power Apps for Power BI"),
             // Hàng 7
             (nil, "Power Automate for Power BI"),
-            (nil, "ArcGIS Maps for Power BI"),
+            ("esriVisual", "ArcGIS Maps for Power BI"),
+            ("ganttChart", "Gantt chart"),
+            ("scorecard", "Scorecard"),
+            ("heatMap", "Heat map"),
             (nil, "Get more visuals"),
         ]
 
@@ -117,10 +120,10 @@ struct PaneParityTests {
         #expect(state.page?.visuals.count == initialCount + 1)
         #expect(state.visual?.type == "clusteredColumnChart")
 
-        // Bấm ô unsupported không thêm visual mới
+        // Bấm ô unsupported (Power Apps, nil) không thêm visual mới
         let beforeUnsupported = state.page?.visuals.count ?? 0
         state.visualID = nil
-        VisualizationsPane.handleGalleryTap(slots[20], state: state) // Azure map (nil)
+        VisualizationsPane.handleGalleryTap(slots[35], state: state) // Power Apps (nil)
         #expect(state.page?.visuals.count == beforeUnsupported)
     }
 

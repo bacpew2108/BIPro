@@ -61,7 +61,12 @@ struct VisualQuerySpecReader {
         case .donut:
             spec.primary = Array(groupFields(queryState["Category"], role: "Category", activeOnly: false).prefix(1))
         case .table, .multiRowCard:
-            spec.primary = groupFields(queryState["Values"], role: "Values", activeOnly: false)
+            if type == "ganttChart" {
+                let ganttColRoles = ["Task", "StartDate", "EndDate", "Category", "Columns"]
+                spec.primary = ganttColRoles.flatMap { groupFields(queryState[$0], role: $0, activeOnly: false) }
+            } else {
+                spec.primary = groupFields(queryState["Values"], role: "Values", activeOnly: false)
+            }
         case .kpi:
             spec.primary = groupFields(queryState["TrendLine"], role: "TrendLine", activeOnly: false)
         case .gauge:
@@ -71,23 +76,34 @@ struct VisualQuerySpecReader {
             spec.primary = groupFields(queryState["Category"], role: "Category", activeOnly: true)
             spec.secondary = groupFields(queryState["Series"], role: "Series", activeOnly: true)
         default:
-            let categories = groupFields(queryState["Category"], role: "Category", activeOnly: true)
-            let smallMultiples = groupFields(queryState["Rows"], role: "Rows", activeOnly: false)
-            if !smallMultiples.isEmpty {
-                spec.primary = Array(smallMultiples.prefix(1)) + categories
+            if type == "azureMap" || type == "esriVisual" {
+                let loc = groupFields(queryState["Category"], role: "Category", activeOnly: true)
+                let latCols = groupFields(queryState["Y"], role: "Y", activeOnly: false)
+                let lonCols = groupFields(queryState["X"], role: "X", activeOnly: false)
+                let pathCols = groupFields(queryState["PathID"], role: "PathID", activeOnly: false)
+                let orderCols = groupFields(queryState["PointOrder"], role: "PointOrder", activeOnly: false)
+                spec.primary = loc + latCols + lonCols + pathCols + orderCols
+                spec.secondary = groupFields(queryState["Series"], role: "Series", activeOnly: true)
             } else {
-                spec.primary = categories
+                let categories = groupFields(queryState["Category"], role: "Category", activeOnly: true)
+                let smallMultiples = groupFields(queryState["Rows"], role: "Rows", activeOnly: false)
+                if !smallMultiples.isEmpty {
+                    spec.primary = Array(smallMultiples.prefix(1)) + categories
+                } else {
+                    spec.primary = categories
+                }
+                // Thác nước dùng ô Breakdown thay cho Series (VM-D16: Category, Breakdown, Y).
+                let legendRole = type == "waterfallChart" ? "Breakdown" : "Series"
+                spec.secondary = groupFields(queryState[legendRole], role: legendRole, activeOnly: true)
             }
-            // Thác nước dùng ô Breakdown thay cho Series (VM-D16: Category, Breakdown, Y).
-            let legendRole = type == "waterfallChart" ? "Breakdown" : "Series"
-            spec.secondary = groupFields(queryState[legendRole], role: legendRole, activeOnly: true)
         }
 
         // Measure theo thứ tự vai trò. Card, gauge và shape map: mọi measure IGNORE; Tooltips luôn IGNORE.
         var used = Set<String>()
         var values: [QueryMeasure] = []
         var scoped: [QueryMeasure] = []
-        let roleOrder = ["Y", "Y2", "X", "Size", "MinValue", "MaxValue", "TargetValue", "Indicator", "Goal", "Values", "Data", "Value", "Tooltips"]
+        let roleOrder = ["Y", "Y2", "X", "Size", "PointOrder", "StartDate", "EndDate", "Progress", "Columns",
+                         "MinValue", "MaxValue", "TargetValue", "Indicator", "Goal", "Values", "Data", "Value", "Tooltips"]
         let allIgnored = shape == .card || shape == .shapeMap || shape == .gauge
         let splitScope = shape == .chart && !spec.secondary.isEmpty && queryState["Y2"] != nil
         for role in roleOrder where !(shape.isSlicer) {
@@ -95,7 +111,7 @@ struct VisualQuerySpecReader {
                 if let aggregated = implicitAggregation(projection, role: role, ignore: allIgnored || role == "Tooltips",
                                                         used: &used) {
                     if splitScope && role == "Y2" { scoped.append(aggregated) } else { values.append(aggregated) }
-                    if (shape == .table || shape == .multiRowCard) && role == "Values" {
+                    if (shape == .table || shape == .multiRowCard) && (role == "Values" || type == "ganttChart") {
                         spec.orderedFields.append(aggregated.field)
                     }
                     continue
@@ -108,16 +124,32 @@ struct VisualQuerySpecReader {
                     let group = measureWithFormat(table: table, name: name, field: field, ignore: ignore,
                                                   purpose: role == "Tooltips" ? .tooltip : .value, used: &used)
                     if splitScope && role == "Y2" { scoped += group } else { values += group }
-                    if (shape == .table || shape == .multiRowCard) && role == "Values" {
+                    if (shape == .table || shape == .multiRowCard) && (role == "Values" || type == "ganttChart") {
                         spec.orderedFields.append(field)
                     }
-                } else if (shape == .table || shape == .multiRowCard) && role == "Values",
+                } else if (shape == .table || shape == .multiRowCard) && (role == "Values" || type == "ganttChart"),
                           let col = column(of: projection["field"]) {
                     let meta = metadataColumn(col.table, col.column)
                     let field = FieldInfo(queryRef: projection["queryRef"]?.string ?? "\(col.table).\(col.column)",
                                           displayName: projection["displayName"]?.string ?? col.column, role: role,
                                           formatString: meta?.formatString, isMeasure: false)
                     spec.orderedFields.append(field)
+                }
+            }
+        }
+        // Với ganttChart, bổ sung thêm các cột từ Task / Category vào orderedFields nếu chưa có.
+        if type == "ganttChart" {
+            for role in ["Task", "Category"] {
+                for projection in queryState[role]?["projections"]?.array ?? [] {
+                    if let col = column(of: projection["field"]) {
+                        let meta = metadataColumn(col.table, col.column)
+                        let field = FieldInfo(queryRef: projection["queryRef"]?.string ?? "\(col.table).\(col.column)",
+                                              displayName: projection["displayName"]?.string ?? col.column, role: role,
+                                              formatString: meta?.formatString, isMeasure: false)
+                        if !spec.orderedFields.contains(where: { $0.queryRef == field.queryRef && $0.role == role }) {
+                            spec.orderedFields.insert(field, at: role == "Task" ? 0 : spec.orderedFields.count)
+                        }
+                    }
                 }
             }
         }
@@ -176,13 +208,13 @@ struct VisualQuerySpecReader {
 
     private static func shape(of type: String) -> QueryShape {
         switch type {
-        case "card", "cardVisual": .card
-        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer": .slicer(top: 101)
+        case "card", "cardVisual", "animatedNumber": .card
+        case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer": .slicer(top: 101)
         case "donutChart", "pieChart": .donut
         case "treemap": .treemap
         case "shapeMap", "filledMap": .shapeMap
         case "pivotTable", "matrix": .matrix
-        case "tableEx", "table": .table
+        case "tableEx", "table", "accessibleTable", "ganttChart", "pythonVisual", "scriptVisual": .table
         case "scatterChart": .scatter
         case "gauge": .gauge
         case "kpi": .kpi

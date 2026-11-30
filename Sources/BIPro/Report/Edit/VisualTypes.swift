@@ -18,18 +18,23 @@ struct VisualTypeInfo: Equatable {
 enum VisualTypes {
     private static let families: [(type: String, family: VisualTypeInfo.Family)] = [
         ("card", .value), ("cardVisual", .value), ("multiRowCard", .value), ("gauge", .value), ("kpi", .value),
-        ("slicer", .slicer), ("advancedSlicerVisual", .slicer), ("listSlicer", .slicer), ("textSlicer", .slicer),
+        ("animatedNumber", .value), ("scorecard", .value),
+        ("slicer", .slicer), ("advancedSlicerVisual", .slicer), ("listSlicer", .slicer), ("textSlicer", .slicer), ("filterSlicer", .slicer),
         // VM-V11A: Stacked bar ghi `barChart`, 100% bar ghi `hundredPercentStackedBarChart`, Pie ghi `pieChart`.
         ("barChart", .xy), ("stackedBarChart", .xy), ("clusteredBarChart", .xy), ("hundredPercentStackedBarChart", .xy),
-        ("clusteredColumnChart", .xy), ("columnChart", .xy), ("hundredPercentStackedColumnChart", .xy), ("lineChart", .xy),
+        ("clusteredColumnChart", .xy), ("columnChart", .xy), ("hundredPercentStackedColumnChart", .xy),
+        ("lineChart", .xy), ("realTimeLineChart", .xy),
         ("lineClusteredColumnComboChart", .xy), ("lineStackedColumnComboChart", .xy),
         ("areaChart", .xy), ("stackedAreaChart", .xy), ("hundredPercentStackedAreaChart", .xy),
         ("ribbonChart", .xy), ("waterfallChart", .xy), ("funnel", .circular), ("scatterChart", .xy),
+        ("ganttChart", .xy), ("heatMap", .xy),
         ("pieChart", .circular), ("donutChart", .circular), ("treemap", .circular),
-        ("tableEx", .matrix), ("pivotTable", .matrix),
-        ("shapeMap", .map), ("map", .map), ("filledMap", .map),
+        ("tableEx", .matrix), ("pivotTable", .matrix), ("accessibleTable", .matrix),
+        ("shapeMap", .map), ("map", .map), ("filledMap", .map), ("azureMap", .map), ("esriVisual", .map),
         ("textbox", .text), ("shape", .text), ("actionButton", .text), ("pageNavigator", .text), ("bookmarkNavigator", .text), ("image", .text),
-        ("decompositionTreeVisual", .xy), ("keyInfluencers", .xy), ("narrative", .text),
+        ("decompositionTreeVisual", .xy), ("keyDriversVisual", .xy), ("keyInfluencers", .xy),
+        ("aiNarratives", .text), ("narrative", .text), ("qnaVisual", .xy),
+        ("pythonVisual", .xy), ("scriptVisual", .xy), ("rdlVisual", .text),
     ]
 
     /// Loại thêm được và đổi tới được (quan sát qua Nhom6, VM-D3/D15 và VM-V11A).

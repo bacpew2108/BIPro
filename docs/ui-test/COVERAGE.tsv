@@ -192,17 +192,26 @@ visual	actionButton	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|chang
 visual	pageNavigator	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
 visual	bookmarkNavigator	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
 visual	image	gallery	covered	code	UI-VIS-more	inserts:more|draws:na|changeType:na|delete+undo	
-visual	azureMap	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	rScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	pythonScript	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	keyInfluencers	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	azureMap	gallery	covered	code	UI-VIS-data	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	esriVisual	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	scriptVisual	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:opt-in|changeType:yes|delete+undo	
+visual	pythonVisual	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:opt-in|changeType:yes|delete+undo	
+visual	keyDriversVisual	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	keyInfluencers	gallery	covered	code	UI-L-005	alias:keyDriversVisual (tương thích ngược tệp cũ)	
 visual	decompositionTreeVisual	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
-visual	qa	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	narrative	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
-visual	paginatedReport	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
+visual	qnaVisual	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	aiNarratives	gallery	covered	code	UI-L-005	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	narrative	gallery	covered	code	UI-L-005	alias:aiNarratives (tương thích ngược tệp cũ)	
+visual	rdlVisual	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:readonly-pbir|changeType:yes|delete+undo	
+visual	ganttChart	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	scorecard	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	heatMap	gallery	covered	code	UI-VIS-more	inserts:gallery|draws:yes|changeType:yes|delete+undo	
+visual	animatedNumber	gallery	covered	code	UI-VIS-more	inserts:more|draws:yes|changeType:yes|delete+undo	
+visual	accessibleTable	gallery	covered	code	UI-VIS-more	inserts:more|draws:yes|changeType:yes|delete+undo	
+visual	realTimeLineChart	gallery	covered	code	UI-VIS-more	inserts:more|draws:yes|changeType:yes|delete+undo	
+visual	filterSlicer	gallery	covered	code	UI-VIS-more	inserts:more|draws:yes|changeType:yes|delete+undo	
 visual	powerApps	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	powerAutomate	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
-visual	arcGIS	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 visual	moreVisuals	gallery	disabled-by-design	code	UI-VIS-unsupported	tooltip:BI Pro doesn't support this visual yet	
 workspace	report	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	
 workspace	table	app	covered	code	UI-SHELL-004	state:Rail chọn workspace	

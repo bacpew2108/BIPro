@@ -5,21 +5,23 @@ import Testing
 @Suite struct VisualTypesTests {
     @Test func supportedTypesAreTheObservedOnesPlusTheTextbox() {
         #expect(Set(VisualTypes.supported) == [
-            "card", "cardVisual", "multiRowCard", "kpi", "gauge",
-            "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer",
+            "card", "cardVisual", "multiRowCard", "kpi", "gauge", "animatedNumber", "scorecard",
+            "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer",
             "clusteredBarChart", "barChart", "stackedBarChart", "hundredPercentStackedBarChart",
             "clusteredColumnChart", "columnChart", "hundredPercentStackedColumnChart",
-            "lineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
+            "lineChart", "realTimeLineChart", "lineClusteredColumnComboChart", "lineStackedColumnComboChart",
             "areaChart", "stackedAreaChart", "hundredPercentStackedAreaChart", "ribbonChart", "waterfallChart", "funnel",
-            "scatterChart", "donutChart", "pieChart", "treemap",
-            "pivotTable", "tableEx", "shapeMap", "map", "filledMap",
+            "scatterChart", "ganttChart", "heatMap", "donutChart", "pieChart", "treemap",
+            "pivotTable", "tableEx", "accessibleTable", "shapeMap", "map", "filledMap", "azureMap", "esriVisual",
             "textbox", "shape", "actionButton", "pageNavigator", "bookmarkNavigator", "image",
+            "decompositionTreeVisual", "keyDriversVisual", "keyInfluencers", "aiNarratives", "narrative",
+            "qnaVisual", "pythonVisual", "scriptVisual", "rdlVisual",
         ])
-        #expect(VisualTypes.supported.count == 40)
+        #expect(VisualTypes.supported.count == 58)
     }
 
     @Test func everySupportedTypeHasAnObservedWellAndAMatchingDefaultSize() throws {
-        let nonDataElements: Set<String> = ["textbox", "shape", "actionButton", "pageNavigator", "bookmarkNavigator", "image"]
+        let nonDataElements: Set<String> = ["textbox", "shape", "actionButton", "pageNavigator", "bookmarkNavigator", "image", "qnaVisual", "scorecard"]
         for type in VisualTypes.supported {
             let info = try #require(VisualTypes.info(for: type), Comment(rawValue: type))
             let size = try #require(PBIRNewVisual.defaultSize(for: type), Comment(rawValue: type))

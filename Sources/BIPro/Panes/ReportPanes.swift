@@ -279,7 +279,7 @@ struct VisualizationsPane: View {
         // Hàng 4
         VisualGallerySlot(id: "map", type: "map", title: Bilingual(vi: "Bản đồ", en: "Map"), symbol: "globe.americas"),
         VisualGallerySlot(id: "filledMap", type: "filledMap", title: Bilingual(vi: "Bản đồ tô vùng", en: "Filled map"), symbol: "map.fill"),
-        VisualGallerySlot(id: "azureMap", type: nil, title: Bilingual(vi: "Bản đồ Azure", en: "Azure map"), symbol: "mappin.and.ellipse"),
+        VisualGallerySlot(id: "azureMap", type: "azureMap", title: Bilingual(vi: "Bản đồ Azure", en: "Azure map"), symbol: "mappin.and.ellipse"),
         VisualGallerySlot(id: "gauge", type: "gauge", title: Bilingual(vi: "Đồng hồ đo", en: "Gauge"), symbol: "gauge.with.needle"),
         VisualGallerySlot(id: "cardVisual", type: "cardVisual", title: Bilingual(vi: "Thẻ số", en: "Card"), symbol: "123.rectangle"),
         VisualGallerySlot(id: "multiRowCard", type: "multiRowCard", title: Bilingual(vi: "Thẻ nhiều dòng", en: "Multi-row card"), symbol: "rectangle.grid.1x2"),
@@ -288,18 +288,21 @@ struct VisualizationsPane: View {
         VisualGallerySlot(id: "slicer", type: "slicer", title: Bilingual(vi: "Bộ cắt", en: "Slicer"), symbol: "slider.horizontal.3"),
         VisualGallerySlot(id: "tableEx", type: "tableEx", title: Bilingual(vi: "Bảng", en: "Table"), symbol: "tablecells"),
         VisualGallerySlot(id: "pivotTable", type: "pivotTable", title: Bilingual(vi: "Ma trận", en: "Matrix"), symbol: "tablecells.fill"),
-        VisualGallerySlot(id: "rScript", type: nil, title: Bilingual(vi: "Visual kịch bản R", en: "R script visual"), symbol: "r.square"),
-        VisualGallerySlot(id: "pythonScript", type: nil, title: Bilingual(vi: "Visual kịch bản Python", en: "Python script visual"), symbol: "p.square"),
+        VisualGallerySlot(id: "rScript", type: "scriptVisual", title: Bilingual(vi: "Visual kịch bản R", en: "R script visual"), symbol: "r.square"),
+        VisualGallerySlot(id: "pythonScript", type: "pythonVisual", title: Bilingual(vi: "Visual kịch bản Python", en: "Python script visual"), symbol: "p.square"),
         // Hàng 6
-        VisualGallerySlot(id: "keyInfluencers", type: "keyInfluencers", title: Bilingual(vi: "Nhân tố chính", en: "Key influencers"), symbol: "sparkles"),
+        VisualGallerySlot(id: "keyInfluencers", type: "keyDriversVisual", title: Bilingual(vi: "Nhân tố chính", en: "Key influencers"), symbol: "sparkles"),
         VisualGallerySlot(id: "decompositionTree", type: "decompositionTreeVisual", title: Bilingual(vi: "Cây phân rã", en: "Decomposition tree"), symbol: "point.3.connected.trianglepath.dotted"),
-        VisualGallerySlot(id: "qa", type: nil, title: Bilingual(vi: "Hỏi đáp Q&A", en: "Q&A"), symbol: "bubble.left.and.text.bubble.right"),
-        VisualGallerySlot(id: "smartNarrative", type: "narrative", title: Bilingual(vi: "Tường thuật thông minh", en: "Smart narrative"), symbol: "text.alignleft"),
-        VisualGallerySlot(id: "paginatedReport", type: nil, title: Bilingual(vi: "Báo cáo phân trang", en: "Paginated report"), symbol: "doc.plaintext"),
+        VisualGallerySlot(id: "qa", type: "qnaVisual", title: Bilingual(vi: "Hỏi đáp Q&A", en: "Q&A"), symbol: "bubble.left.and.text.bubble.right"),
+        VisualGallerySlot(id: "smartNarrative", type: "aiNarratives", title: Bilingual(vi: "Tường thuật thông minh", en: "Smart narrative"), symbol: "text.alignleft"),
+        VisualGallerySlot(id: "paginatedReport", type: "rdlVisual", title: Bilingual(vi: "Báo cáo phân trang", en: "Paginated report"), symbol: "doc.plaintext"),
         VisualGallerySlot(id: "powerApps", type: nil, title: Bilingual(vi: "Power Apps", en: "Power Apps for Power BI"), symbol: "app.badge"),
         // Hàng 7
         VisualGallerySlot(id: "powerAutomate", type: nil, title: Bilingual(vi: "Power Automate", en: "Power Automate for Power BI"), symbol: "bolt.horizontal"),
-        VisualGallerySlot(id: "arcGIS", type: nil, title: Bilingual(vi: "Bản đồ ArcGIS", en: "ArcGIS Maps for Power BI"), symbol: "globe"),
+        VisualGallerySlot(id: "arcGIS", type: "esriVisual", title: Bilingual(vi: "Bản đồ ArcGIS", en: "ArcGIS Maps for Power BI"), symbol: "globe"),
+        VisualGallerySlot(id: "ganttChart", type: "ganttChart", title: Bilingual(vi: "Biểu đồ Gantt", en: "Gantt chart"), symbol: "chart.bar.xaxis"),
+        VisualGallerySlot(id: "scorecard", type: "scorecard", title: Bilingual(vi: "Thẻ điểm", en: "Scorecard"), symbol: "checklist.checked"),
+        VisualGallerySlot(id: "heatMap", type: "heatMap", title: Bilingual(vi: "Bản đồ nhiệt", en: "Heat map"), symbol: "square.grid.3x3.topleft.filled"),
         VisualGallerySlot(id: "moreVisuals", type: nil, title: Bilingual(vi: "Thêm visual", en: "Get more visuals"), symbol: "ellipsis"),
     ]
 

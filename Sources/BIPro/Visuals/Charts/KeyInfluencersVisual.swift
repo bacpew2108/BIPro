@@ -16,7 +16,9 @@ struct KeyInfluencersVisualView: View {
     @State private var isLoading = false
 
     private var analyzeField: ReportField? {
-        visual.fields.first(where: { $0.role == "Analyze" }) ?? visual.fields.first(where: { $0.kind == .measure }) ?? visual.fields.first
+        visual.fields.first(where: { $0.role == "Target" || $0.role == "Analyze" })
+            ?? visual.fields.first(where: { $0.kind == .measure })
+            ?? visual.fields.first
     }
 
     private var explainFields: [ReportField] {
