@@ -30,6 +30,7 @@ enum PQAction: String, CaseIterable, Sendable {
     case newSource, newFolderSource, recentSources, enterData, dataSourceSettings
     case manageParameters, newParameter, exportResults, combineFiles
     case diagnoseStep, startDiagnostics, stopDiagnostics, diagnosticOptions
+    case runRScript, runPythonScript
 }
 
 enum PQTarget: Equatable, Sendable {
@@ -462,8 +463,8 @@ enum PQRibbonCatalog {
             numberGroup("transform", "Cột số", "Number Column", adding: false),
             dateTimeGroup("transform", "Cột ngày & giờ", "Date & Time Column", adding: false),
             group("transform.scripts", "Tập lệnh", "Scripts", [
-                off("transform.runRScript", "Chạy mã R", "Run R script", "r.square", size: .large, noScripts),
-                off("transform.runPythonScript", "Chạy mã Python", "Run Python script", "p.square", size: .large, noScripts),
+                item("transform.runRScript", "Chạy mã R", "Run R script", "r.square", size: .large, .button(.action(.runRScript))),
+                item("transform.runPythonScript", "Chạy mã Python", "Run Python script", "p.square", size: .large, .button(.action(.runPythonScript))),
             ]),
         ]
     }

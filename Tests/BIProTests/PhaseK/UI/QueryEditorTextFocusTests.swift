@@ -167,7 +167,7 @@ private final class OffscreenKeyWindow: NSWindow {
     /// Ô chữ gọi `onCommit` cả khi không đổi gì: bước bị khoá không được báo lỗi.
     @Test func leavingAnUnchangedFormulaOnALockedStepReportsNothing() async throws {
         let state = QueryEditorState()
-        state.addQuery(QueryModel(name: "Q", steps: [QueryStep(name: "Source", expression: #"Sql.Database("server", "db")"#)],
+        state.addQuery(QueryModel(name: "Q", steps: [QueryStep(name: "Source", expression: #"AnalysisServices.Database("server", "cube")"#)],
                                   lockedStepCount: 1), base: nil)
         await state.refresh()
         try #require(state.stepEditability(at: 0) != .editable)

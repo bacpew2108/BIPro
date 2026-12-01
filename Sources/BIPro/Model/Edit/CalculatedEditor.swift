@@ -120,14 +120,13 @@ extension DocumentState {
         }
     }
 
-    /// Sửa công thức bảng tính toán `name` (T116). Đổi tên bảng ở thanh công thức chưa hỗ trợ. Trả lý do bị từ chối hoặc nil.
+    /// Sửa công thức bảng tính toán `name` (T116 + Phase O O2-04: hỗ trợ đổi tên bảng ngay trên thanh công thức qua Cascade Rename). Trả lý do bị từ chối hoặc nil.
     func updateCalculatedTable(name: String, formula: String) async -> String? {
         if let blocker = modelEditingBlocker { return blocker }
         guard let (newName, expression) = CalculatedEditor.split(formula) else { return biN("Công thức cần dạng Tên = biểu thức DAX", "The formula must be in the form Name = DAX expression") }
         guard workspace.userTables.contains(where: { $0.name == name && $0.isCalculatedUserTable }) else {
             return biN("Không có bảng tính toán \(name)", "There is no calculated table \(name)")
         }
-        guard newName == name else { return biN("Chưa đổi tên được bảng tính toán ở thanh công thức; giữ tên \(name)", "A calculated table can't be renamed from the formula bar yet; keeping the name \(name)") }
         if DAXEngine.tableNames(in: expression)?.contains(name.lowercased()) == true
             || DAXEngine.references(in: expression).contains(where: { $0.table?.caseInsensitiveCompare(name) == .orderedSame }) {
             return biN("Bảng \(name) không thể tham chiếu chính nó (phụ thuộc vòng)", "Table \(name) can't reference itself (circular dependency)")
@@ -138,7 +137,19 @@ extension DocumentState {
         }.value
         switch built {
         case .success(.addCalculatedTable(_, let body, let columns)):
-            return modelEditor.apply(.updateCalculatedTable(name: name, expression: body, columns: columns))
+            if let reason = modelEditor.apply(.updateCalculatedTable(name: name, expression: body, columns: columns)) {
+                return reason
+            }
+            if newName != name {
+                guard let model = self.workspace.metadata else {
+                    return biN("Không đọc được metadata mô hình để đổi tên bảng.", "Couldn't read model metadata to rename table.")
+                }
+                let plan = CascadeRenamePlanner.buildPlan(target: .table(old: name, new: newName), model: model, layout: layout, workspace: self.workspace)
+                if let err = plan.validationError { return err }
+                if let err = executeCascadeRename(plan) { return err }
+                if self.table == name { self.table = newName }
+            }
+            return nil
         case .success: return biN("Không dựng được thao tác sửa bảng", "Couldn't build the table edit")
         case .failure(let error): return (error as? ModelEditError)?.reason ?? (error as? DAXError)?.message ?? "\(error)"
         }

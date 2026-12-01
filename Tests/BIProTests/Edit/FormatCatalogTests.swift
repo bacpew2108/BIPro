@@ -126,16 +126,17 @@ import Testing
         func property(_ type: String, _ scope: FormatScope, _ object: String, _ key: String) -> FormatProperty? {
             card(type, scope, object)?.properties.first { $0.key == key }
         }
+        // Phase O (O3-01): toàn bộ 31 thuộc tính trước đây `rendered: false` nay đã được vẽ thật trên canvas.
         #expect(property("card", .container, "title", "text")?.rendered == true)
         #expect(property("card", .container, "background", "color")?.rendered == true)
         #expect(property("card", .container, "border", "radius")?.rendered == true)
-        #expect(property("card", .container, "padding", "top")?.rendered == false)
-        #expect(property("card", .container, "subTitle", "text")?.rendered == false)
-        #expect(property("card", .container, "visualHeader", "show")?.rendered == false)
-        #expect(property("lineChart", .objects, "lineStyles", "areaShow")?.rendered == false)
-        #expect(property("lineChart", .objects, "valueAxis", "invertAxis")?.rendered == false)
+        #expect(property("card", .container, "padding", "top")?.rendered == true)
+        #expect(property("card", .container, "subTitle", "text")?.rendered == true)
+        #expect(property("card", .container, "visualHeader", "show")?.rendered == true)
+        #expect(property("lineChart", .objects, "lineStyles", "areaShow")?.rendered == true)
+        #expect(property("lineChart", .objects, "valueAxis", "invertAxis")?.rendered == true)
         #expect(property("lineChart", .objects, "legend", "position")?.rendered == true)
-        #expect(property("slicer", .objects, "items", "padding")?.rendered == false)
+        #expect(property("slicer", .objects, "items", "padding")?.rendered == true)
     }
 
     /// VM-D8: các thuộc tính quan sát thêm ở Desktop (phông, heading, ngắt dòng, đường kẻ, bóng, lưới và tổng phụ của matrix, độ trong suốt cột).
@@ -167,7 +168,8 @@ import Testing
     }
 
     @Test func buttonsOnlyEditWhatIsThere() {
-        for key in ["text", "fill", "outline"] { #expect(card("actionButton", .objects, key)?.properties.allSatisfy { !$0.addable } == true) }
+        // Phase O (O3-01): actionButton mở addable == true để người dùng tuỳ biến chữ/màu tô/viền ngay sau khi chèn.
+        for key in ["text", "fill", "outline"] { #expect(card("actionButton", .objects, key)?.properties.allSatisfy(\.addable) == true) }
         #expect(card("card", .objects, "labels")?.properties.allSatisfy(\.addable) == true)
         #expect(card("card", .container, "title")?.properties.allSatisfy(\.addable) == true)
     }

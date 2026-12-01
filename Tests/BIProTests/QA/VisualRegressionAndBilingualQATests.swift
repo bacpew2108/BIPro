@@ -223,7 +223,6 @@ struct VisualRegressionAndBilingualQATests {
             ("BuildWells", CGSize(width: 280, height: 320), AnyView(BuildWells(state: state, visual: visual).background(DS.Palette.chrome))),
             ("ColumnPropertiesEditor", CGSize(width: 280, height: 360), AnyView(ColumnPropertiesEditor(state: state, column: column).padding(10).background(DS.Palette.chrome))),
             ("MeasurePropertiesPanel", CGSize(width: 280, height: 340), AnyView(MeasurePropertiesPanel(state: state, measure: measure))),
-            ("QueryToolbar", CGSize(width: 680, height: 44), AnyView(QueryToolbar(state: state).background(DS.Palette.chrome))),
             ("QueryTabBar", CGSize(width: 680, height: 34), AnyView(QueryTabBar(state: state))),
             ("QueryResultsView", CGSize(width: 680, height: 260), AnyView(QueryResultsView(state: state))),
         ]

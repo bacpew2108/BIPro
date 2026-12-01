@@ -91,7 +91,7 @@ struct RibbonBilingualTests {
         #expect(DAXQueryChrome.emptyResultsText.isNonEmpty)
         #expect(TMDLViewChrome.introTitle.isNonEmpty)
         #expect(TMDLViewChrome.outputTabTitle.isNonEmpty)
-        #expect(BIProApp.displayVersion == "0.3 Beta")
+        #expect(BIProApp.displayVersion == "0.4 Beta")
     }
 }
 }

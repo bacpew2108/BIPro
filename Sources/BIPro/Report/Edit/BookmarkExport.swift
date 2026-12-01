@@ -47,8 +47,17 @@ enum BookmarkExport {
             }
             spec.slicers[visual.id] = BookmarkSpec.SlicerSelection(entity: state.columns[0].table, property: state.columns[0].column, values: literals)
         }
+        // Phase O (O2-03): Xuất thêm bộ lọc cấp trang và toàn báo cáo vào explorationState.filters.byExpr
+        for (key, filter) in bookmark.userFilters.sorted(by: { $0.key.filterID < $1.key.filterID }) where filter.isActive {
+            guard case .writable(let card) = FilterExport.card(for: filter, key: key) else { continue }
+            if key.level == .report {
+                spec.reportFilters.append(card)
+            } else if key.level == .page && key.scope == page {
+                spec.pageFilters.append(card)
+            }
+        }
         return .writable(spec)
     }
 
-    static let slicerTypes: Set<String> = ["slicer", "advancedSlicerVisual", "listSlicer", "textSlicer"]
+    static let slicerTypes: Set<String> = ["slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer"]
 }

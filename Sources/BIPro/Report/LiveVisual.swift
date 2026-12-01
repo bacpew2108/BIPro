@@ -18,6 +18,8 @@ struct LiveVisualView: View {
     var isExporting: Bool = false
     /// Gọi khi người dùng chọn "Xuất dữ liệu ra CSV…" trong menu chuột phải của visual.
     var onExportCSV: ((DataView) -> Void)? = nil
+    /// Phase O (O1-03): Lưu annotation JSON cho các visual có cấu hình cục bộ (`ScriptVisual`, v.v.).
+    var onSaveAnnotation: ((String, String?) -> Void)? = nil
 
     private enum Phase {
         case loading
@@ -72,7 +74,8 @@ struct LiveVisualView: View {
     @ViewBuilder
     private var placeholder: some View {
         if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
-            ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting)
+            ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting,
+                             onSaveSpec: onSaveAnnotation.map { save in { spec in save(ScriptVisualSpec.annotationName, spec.encodedJSON()) } })
         } else if needsFields {
             ZStack {
                 Rectangle().fill(Color.white)
@@ -153,7 +156,8 @@ struct LiveVisualView: View {
             if visual.type == "ganttChart" {
                 GanttChartVisualView(data: table, context: context, interactive: !isExporting)
             } else if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
-                ScriptVisualView(visual: visual, tableData: table, theme: workspace.theme, interactive: !isExporting)
+                ScriptVisualView(visual: visual, tableData: table, theme: workspace.theme, interactive: !isExporting,
+                                 onSaveSpec: onSaveAnnotation.map { save in { spec in save(ScriptVisualSpec.annotationName, spec.encodedJSON()) } })
             } else {
                 TableVisualView(data: table, context: context, scrollable: !isExporting)
             }

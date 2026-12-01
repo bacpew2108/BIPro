@@ -207,7 +207,7 @@ struct QueryEditorShortcutsAndEditabilityTests {
     func stepEditabilityDisplaySurfacesLockReason() {
         let state = QueryEditorState()
         state.addQuery(QueryModel(name: "Q", steps: [
-            QueryStep(name: "Source", expression: #"Sql.Database("server", "db")"#),
+            QueryStep(name: "Source", expression: #"AnalysisServices.Database("server", "cube")"#),
             QueryStep(name: "Next", expression: "Source"),
         ], lockedStepCount: 1), base: nil)
 
@@ -215,7 +215,7 @@ struct QueryEditorShortcutsAndEditabilityTests {
         #expect(StepEditabilityDisplay.isLocked(locked))
         let reason = StepEditabilityDisplay.lockReason(locked) ?? ""
         #expect(!reason.isEmpty)
-        #expect(reason.contains("Sql.Database"))
+        #expect(reason.contains("AnalysisServices.Database"))
 
         let editable = state.stepEditability(at: 1)
         #expect(!StepEditabilityDisplay.isLocked(editable))

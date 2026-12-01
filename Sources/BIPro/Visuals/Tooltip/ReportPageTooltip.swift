@@ -61,12 +61,87 @@ enum ReportPageTooltipResolver {
     }
 }
 
-/// Khung xem trước Report Page Tooltip khi di chuột qua điểm dữ liệu (Phase N).
+/// Một mục dữ liệu DAX sống của một visual trên trang Tooltip (Phase O — O3-02).
+struct LiveTooltipVisualMetric: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let valueText: String
+    let visualType: String
+}
+
+struct LiveTooltipSnapshot: Hashable, Sendable {
+    let metrics: [LiveTooltipVisualMetric]
+}
+
+/// Bộ nạp bất đồng bộ Report Page Tooltip có debounce 120ms, huỷ tác vụ cũ và bộ đệm LRU 32 mục (Phase O — O3-02).
+@MainActor
+final class LiveTooltipLoader {
+    private let capacity: Int
+    private let debounceNanoseconds: UInt64
+    private var cache: [String: LiveTooltipSnapshot] = [:]
+    private var order: [String] = []
+    private var activeTask: Task<LiveTooltipSnapshot?, Never>?
+
+    init(capacity: Int = 32, debounceMilliseconds: UInt64 = 120) {
+        self.capacity = max(4, capacity)
+        self.debounceNanoseconds = debounceMilliseconds * 1_000_000
+    }
+
+    func cached(for key: String) -> LiveTooltipSnapshot? {
+        guard let hit = cache[key] else { return nil }
+        touch(key)
+        return hit
+    }
+
+    func cancelPending() {
+        activeTask?.cancel()
+        activeTask = nil
+    }
+
+    func load(
+        key: String,
+        evaluator: @escaping @Sendable () async -> LiveTooltipSnapshot
+    ) async -> LiveTooltipSnapshot? {
+        if let hit = cached(for: key) { return hit }
+        activeTask?.cancel()
+        let delay = debounceNanoseconds
+        let task = Task<LiveTooltipSnapshot?, Never> {
+            if delay > 0 {
+                try? await Task.sleep(nanoseconds: delay)
+            }
+            if Task.isCancelled { return nil }
+            let snap = await evaluator()
+            if Task.isCancelled { return nil }
+            return snap
+        }
+        activeTask = task
+        guard let snap = await task.value else { return nil }
+        store(snap, for: key)
+        return snap
+    }
+
+    private func touch(_ key: String) {
+        order.removeAll { $0 == key }
+        order.append(key)
+    }
+
+    private func store(_ snap: LiveTooltipSnapshot, for key: String) {
+        cache[key] = snap
+        touch(key)
+        while order.count > capacity {
+            let evicted = order.removeFirst()
+            cache.removeValue(forKey: evicted)
+        }
+    }
+}
+
+/// Khung xem trước Report Page Tooltip khi di chuột qua điểm dữ liệu (Phase N + Phase O O3-02 Live DAX).
 struct ReportPageTooltipView: View {
     let tooltipPage: ReportPage
     let rows: [TooltipRow]
     let theme: ReportTheme
     var pointerOnRight: Bool = false
+    var liveMetrics: [LiveTooltipVisualMetric] = []
 
     private var frameSize: CGSize {
         let w = min(max(tooltipPage.width, 200), 320)
@@ -123,8 +198,32 @@ struct ReportPageTooltipView: View {
                 }
             }
 
-            // Sơ đồ thu nhỏ các visual thiết kế trên trang Tooltip
-            if !tooltipPage.visuals.isEmpty {
+            // Dữ liệu DAX sống hoặc sơ đồ thu nhỏ các visual thiết kế trên trang Tooltip
+            if !liveMetrics.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(Array(liveMetrics.prefix(4))) { metric in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 3) {
+                                Image(systemName: VisualCatalog.symbol(metric.visualType))
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(accent)
+                                Text(metric.title)
+                                    .font(.system(size: 9, weight: .medium))
+                                    .foregroundStyle(Color(hex: "#605E5C") ?? .secondary)
+                                    .lineLimit(1)
+                            }
+                            Text(metric.valueText)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(Color(hex: "#252423") ?? .primary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(accent.opacity(0.08)))
+                    }
+                }
+            } else if !tooltipPage.visuals.isEmpty {
                 let previewVisuals = Array(tooltipPage.visuals.prefix(4))
                 HStack(spacing: 6) {
                     ForEach(previewVisuals) { vis in

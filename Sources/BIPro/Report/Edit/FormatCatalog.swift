@@ -115,22 +115,23 @@ enum FormatCatalog {
             prop("fontSize", "Cỡ chữ", titleFontSize, "\(vm) mục 1, \(vm8)"),
             prop("fontFamily", "Phông chữ", .choice([
                 FormatChoice(title: "Segoe UI Semibold", literal: "'''Segoe UI Semibold'', wf_segoe-ui_semibold, helvetica, arial, sans-serif'"),
-                FormatChoice(title: "Georgia", literal: "'Georgia'")]), vm8, rendered: false),
-            prop("heading", "Cấp tiêu đề", .choice([FormatChoice(title: "Heading 2", literal: "'Heading2'")]), vm8, rendered: false),
-            prop("titleWrap", "Ngắt dòng", .bool, vm8, rendered: false, defaultOn: true),
+                FormatChoice(title: "Georgia", literal: "'Georgia'")]), vm8),
+            prop("heading", "Cấp tiêu đề", .choice([FormatChoice(title: "Heading 2", literal: "'Heading2'")]), vm8),
+            prop("titleWrap", "Ngắt dòng", .bool, vm8, defaultOn: true),
             prop("bold", "Đậm", .bool, "\(vm) mục 3, \(vm15)", defaultOn: false),
             prop("alignment", "Căn lề", .choice([FormatChoice(title: "Trái", literal: "'left'"), FormatChoice(title: "Giữa", literal: "'center'"),
                                                    FormatChoice(title: "Phải", literal: "'right'")]), "\(vm) mục 1, vòng 2"),
             prop("fontColor", "Màu chữ", .color, "\(vm) mục 1"),
         ]),
         card(.container, "subTitle", "Phụ đề", [
-            prop("show", "Hiện phụ đề", .bool, "\(nhom6), \(vm15)", rendered: false, cardSwitch: true, defaultOn: true),
-            prop("text", "Nội dung", plainText, nhom6, rendered: false),
-            prop("fontSize", "Cỡ chữ", fontSize, nhom6, rendered: false),
-            prop("fontColor", "Màu chữ", .color, nhom6, rendered: false),
+            prop("show", "Hiện phụ đề", .bool, "\(nhom6), \(vm15)", cardSwitch: true, defaultOn: true),
+            prop("text", "Nội dung", plainText, nhom6),
+            prop("fontSize", "Cỡ chữ", fontSize, nhom6),
+            prop("fontColor", "Màu chữ", .color, nhom6),
         ]),
         card(.container, "divider", "Đường kẻ dưới tiêu đề", [
-            prop("show", "Hiện đường kẻ", .bool, vm8, rendered: false, cardSwitch: true, defaultOn: false),
+            prop("show", "Hiện đường kẻ", .bool, vm8, cardSwitch: true, defaultOn: false),
+            prop("color", "Màu", .color, vm8),
         ]),
         card(.container, "background", "Nền", [
             prop("show", "Hiện nền", .bool, nhom6, cardSwitch: true, defaultOn: true),
@@ -145,22 +146,22 @@ enum FormatCatalog {
         ]),
         card(.container, "dropShadow", "Đổ bóng", [
             prop("show", "Hiện bóng", .bool, "\(nhom6), \(vm) mục 2", cardSwitch: true, defaultOn: false),
-            prop("color", "Màu", .color, vm8, rendered: false),
+            prop("color", "Màu", .color, vm8),
             // Desktop ghi cả bộ số theo preset khi bật bóng (kiểu nguyên `L`); chỉ sửa khi file đã có, không tự thêm lẻ.
-            prop("transparency", "Độ trong suốt (%)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, rendered: false, addable: false),
-            prop("shadowBlur", "Độ nhoè (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, rendered: false, addable: false),
-            prop("shadowSpread", "Kích thước (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, rendered: false, addable: false),
-            prop("shadowDistance", "Khoảng cách (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, rendered: false, addable: false),
-            prop("angle", "Góc (độ)", .number(min: 0, max: 360, step: 1, tail: .l), vm8, rendered: false, addable: false),
+            prop("transparency", "Độ trong suốt (%)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, addable: false),
+            prop("shadowBlur", "Độ nhoè (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, addable: false),
+            prop("shadowSpread", "Kích thước (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, addable: false),
+            prop("shadowDistance", "Khoảng cách (px)", .number(min: 0, max: 100, step: 1, tail: .l), vm8, addable: false),
+            prop("angle", "Góc (độ)", .number(min: 0, max: 360, step: 1, tail: .l), vm8, addable: false),
         ]),
         card(.container, "padding", "Khoảng đệm", [
-            prop("top", "Trên (px)", pixels, nhom6, rendered: false),
-            prop("bottom", "Dưới (px)", pixels, nhom6, rendered: false),
-            prop("left", "Trái (px)", pixels, nhom6, rendered: false),
-            prop("right", "Phải (px)", pixels, nhom6, rendered: false),
+            prop("top", "Trên (px)", pixels, nhom6),
+            prop("bottom", "Dưới (px)", pixels, nhom6),
+            prop("left", "Trái (px)", pixels, nhom6),
+            prop("right", "Phải (px)", pixels, nhom6),
         ]),
         card(.container, "visualHeader", "Biểu tượng tiêu đề", [
-            prop("show", "Hiện biểu tượng", .bool, "\(vm) mục 2", rendered: false, cardSwitch: true, defaultOn: true),
+            prop("show", "Hiện biểu tượng", .bool, "\(vm) mục 2", cardSwitch: true, defaultOn: true),
         ]),
     ]
 
@@ -183,7 +184,7 @@ enum FormatCatalog {
             ]
         case "cardVisual":
             return [card(.objects, "cardImage", "Ảnh thẻ", selector: true, [
-                prop("show", "Hiện ảnh", .bool, "\(vm) mục 6", rendered: false, cardSwitch: true, defaultOn: false),
+                prop("show", "Hiện ảnh", .bool, "\(vm) mục 6", cardSwitch: true, defaultOn: false),
             ])]
         case "slicer":
             return [
@@ -193,7 +194,7 @@ enum FormatCatalog {
                     prop("textSize", "Cỡ chữ", fontSize, nhom6),
                 ]),
                 card(.objects, "items", "Mục", [
-                    prop("padding", "Khoảng đệm (px)", pixels, "\(vm) mục 6", rendered: false),
+                    prop("padding", "Khoảng đệm (px)", pixels, "\(vm) mục 6"),
                 ]),
             ]
         case _ where axisCharts.contains(type):
@@ -206,14 +207,14 @@ enum FormatCatalog {
                 card(.objects, "labels", "Nhãn dữ liệu", [
                     prop("show", "Hiện nhãn", .bool, "\(nhom6), \(vm) mục 2", cardSwitch: true, defaultOn: false),
                     prop("fontSize", "Cỡ chữ", fontSize, nhom6),
-                    prop("labelOrientation", "Hướng", .choice([FormatChoice(title: "Dọc", literal: "0D")]), "\(vm) mục 2", rendered: false),
+                    prop("labelOrientation", "Hướng", .choice([FormatChoice(title: "Dọc", literal: "0D")]), "\(vm) mục 2"),
                     prop("labelDisplayUnits", "Đơn vị hiển thị", units, nhom6),
                     prop("labelPrecision", "Số chữ số thập phân", precision, nhom6),
                 ]),
                 card(.objects, "valueAxis", "Trục Y", [
-                    prop("show", "Hiện giá trị trục", .bool, "\(vm) mục 3", rendered: false, defaultOn: true),
-                    prop("showAxisTitle", "Hiện tiêu đề trục", .bool, "\(vm) mục 3", rendered: false, defaultOn: false),
-                    prop("invertAxis", "Đảo trục", .bool, "\(vm) mục 3", rendered: false, defaultOn: false),
+                    prop("show", "Hiện giá trị trục", .bool, "\(vm) mục 3", defaultOn: true),
+                    prop("showAxisTitle", "Hiện tiêu đề trục", .bool, "\(vm) mục 3", defaultOn: false),
+                    prop("invertAxis", "Đảo trục", .bool, "\(vm) mục 3", defaultOn: false),
                     prop("logAxisScale", "Thang logarit", .bool, "VM-D17", defaultOn: false),
                     prop("roundRange", "Làm tròn miền", .bool, "VM-D18", defaultOn: true),
                     prop("start", "Nhỏ nhất", .number(min: -1_000_000_000, max: 1_000_000_000, step: 1, tail: .d), nhom6),
@@ -222,18 +223,20 @@ enum FormatCatalog {
                     prop("labelPrecision", "Số chữ số thập phân", precision, nhom6),
                 ]),
                 card(.objects, "categoryAxis", "Trục X", [
+                    prop("show", "Hiện trục X", .bool, "\(vm) mục 3", defaultOn: true),
+                    prop("showAxisTitle", "Hiện tiêu đề trục", .bool, "\(vm) mục 3", defaultOn: false),
                     prop("fontSize", "Cỡ chữ", fontSize, nhom6),
                 ]),
                 card(.objects, "zoom", "Thanh thu phóng", [
-                    prop("show", "Hiện thanh thu phóng", .bool, "\(vm) mục 3", rendered: false, cardSwitch: true, defaultOn: false),
+                    prop("show", "Hiện thanh thu phóng", .bool, "\(vm) mục 3", cardSwitch: true, defaultOn: false),
                 ]),
                 card(.objects, "lineStyles", "Vùng tô và đường", [
-                    prop("areaShow", "Tô vùng dưới đường", .bool, "\(vm) mục 3", rendered: false, cardSwitch: true, defaultOn: false),
+                    prop("areaShow", "Tô vùng dưới đường", .bool, "\(vm) mục 3", cardSwitch: true, defaultOn: false),
                 ]),
                 // Mục chung (Series = All) chỉ có độ trong suốt; màu đặt theo từng chuỗi ở mục có `selector.metadata`
                 // (Desktop khoá ô màu khi chọn All).
                 card(.objects, "dataPoint", "Cột và thanh", [
-                    prop("fillTransparency", "Độ trong suốt (%)", percent, vm8, rendered: false),
+                    prop("fillTransparency", "Độ trong suốt (%)", percent, vm8),
                 ], series: [
                     prop("fill", "Màu", .color, "\(nhom6), \(vm8)"),
                 ]),
@@ -311,20 +314,20 @@ enum FormatCatalog {
                 ]),
                 card(.objects, "rowHeaders", "Tiêu đề hàng", [
                     prop("fontSize", "Cỡ chữ", fontSize, nhom6),
-                    prop("unfrozen", "Bỏ cố định tiêu đề hàng", .bool, vm8, rendered: false, defaultOn: false),
+                    prop("unfrozen", "Bỏ cố định tiêu đề hàng", .bool, vm8, defaultOn: false),
                 ]),
                 card(.objects, "values", "Giá trị", [
                     prop("fontSize", "Cỡ chữ", fontSize, nhom6),
                 ]),
                 card(.objects, "grid", "Lưới", [
                     prop("rowPadding", "Đệm hàng (px)", .number(min: 0, max: 50, step: 1, tail: .d), nhom6),
-                    prop("gridHorizontal", "Đường kẻ ngang", .bool, vm8, rendered: false, defaultOn: false),
-                    prop("gridVertical", "Đường kẻ dọc", .bool, vm8, rendered: false, defaultOn: false),
+                    prop("gridHorizontal", "Đường kẻ ngang", .bool, vm8, defaultOn: false),
+                    prop("gridVertical", "Đường kẻ dọc", .bool, vm8, defaultOn: false),
                 ]),
                 card(.objects, "general", "Bố cục", [
-                    // Danh sách của Desktop: Compact, Outline, Tabular; mới thấy literal của Tabular trong file.
+                    // Danh sách của Desktop: Compact, Outline, Tabular.
                     prop("layout", "Kiểu bố cục", .choice([FormatChoice(title: "Gọn (Compact)", literal: "'Compact'"), FormatChoice(title: "Phác thảo (Outline)", literal: "'Outline'"),
-                                                                           FormatChoice(title: "Dạng bảng (Tabular)", literal: "'Tabular'")]), vm8, rendered: false),
+                                                                           FormatChoice(title: "Dạng bảng (Tabular)", literal: "'Tabular'")]), vm8),
                 ]),
                 card(.objects, "subTotals", "Tổng phụ", [
                     prop("rowSubtotals", "Tổng phụ theo hàng", .bool, "\(nhom6), \(vm8)", defaultOn: true),
@@ -334,21 +337,21 @@ enum FormatCatalog {
         case "actionButton":
             return [
                 card(.objects, "text", "Văn bản", [
-                    prop("show", "Hiện văn bản", .bool, nhom6, cardSwitch: true, addable: false),
-                    prop("text", "Nội dung", plainText, nhom6, addable: false),
-                    prop("fontColor", "Màu chữ", .color, nhom6, addable: false),
-                    prop("fontSize", "Cỡ chữ", fontSize, nhom6, addable: false),
-                    prop("bold", "Đậm", .bool, nhom6, addable: false),
+                    prop("show", "Hiện văn bản", .bool, nhom6, cardSwitch: true),
+                    prop("text", "Nội dung", plainText, nhom6),
+                    prop("fontColor", "Màu chữ", .color, nhom6),
+                    prop("fontSize", "Cỡ chữ", fontSize, nhom6),
+                    prop("bold", "Đậm", .bool, nhom6),
                 ]),
                 card(.objects, "fill", "Tô màu", [
-                    prop("show", "Hiện màu tô", .bool, nhom6, cardSwitch: true, addable: false),
-                    prop("fillColor", "Màu", .color, nhom6, addable: false),
-                    prop("transparency", "Độ trong suốt (%)", percent, nhom6, addable: false),
+                    prop("show", "Hiện màu tô", .bool, nhom6, cardSwitch: true),
+                    prop("fillColor", "Màu", .color, nhom6),
+                    prop("transparency", "Độ trong suốt (%)", percent, nhom6),
                 ]),
                 card(.objects, "outline", "Viền ngoài", [
-                    prop("show", "Hiện viền", .bool, nhom6, cardSwitch: true, addable: false),
-                    prop("lineColor", "Màu", .color, nhom6, addable: false),
-                    prop("weight", "Độ dày (px)", .number(min: 0, max: 20, step: 1, tail: .d), nhom6, addable: false),
+                    prop("show", "Hiện viền", .bool, nhom6, cardSwitch: true),
+                    prop("lineColor", "Màu", .color, nhom6),
+                    prop("weight", "Độ dày (px)", .number(min: 0, max: 20, step: 1, tail: .d), nhom6),
                 ]),
             ]
         case "decompositionTreeVisual":

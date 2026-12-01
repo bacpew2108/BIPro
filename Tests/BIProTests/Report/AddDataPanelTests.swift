@@ -19,7 +19,7 @@ import Testing
         #expect(AddDataPanel.isShown(for: state))
         #expect(AddDataPanel.tiles.map(\.title) == ["Nhập dữ liệu từ Excel", "Nhập dữ liệu từ SQL Server", "Dán dữ liệu vào bảng trống",
                                                     "Dùng dữ liệu mẫu"])
-        #expect(AddDataPanel.tiles.filter { $0.disabledReason != nil }.map(\.action) == [.sqlServer, .sample])
+        #expect(AddDataPanel.tiles.filter { $0.disabledReason != nil }.isEmpty)
     }
 
     @Test func bamOMoDungHopThoai() throws {
@@ -30,8 +30,9 @@ import Testing
         AddDataPanel.perform(.otherSource, on: state)
         #expect(state.getDataState != nil)
         state.closeGetData()
-        AddDataPanel.perform(.sqlServer, on: state)   // xám: không mở gì
-        #expect(state.getDataState == nil && state.enterData == nil)
+        AddDataPanel.perform(.sqlServer, on: state)   // Phase O: đã mở khoá SQL Server
+        #expect(state.getDataState != nil)
+        state.closeGetData()
         var picked: SourceKind?
         AddDataPanel.perform(.excel, on: state, pickFile: { kind in picked = kind; return nil })
         #expect(picked == .excel)

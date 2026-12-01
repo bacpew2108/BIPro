@@ -5,6 +5,61 @@ import ColumnStore
 
 enum ValueList {
     static let functions: [MFunction] = [
+        // Phase O (O4-02): List.Generate(initial, condition, next, optional selector) — phân trang REST API & sinh chuỗi M chuẩn.
+        MFunction(
+            name: "List.Generate",
+            parameters: [
+                MParameter(name: "initial"),
+                MParameter(name: "condition"),
+                MParameter(name: "next"),
+                MParameter(name: "selector", isOptional: true),
+            ],
+            observed: true
+        ) { args in
+            guard case .function(let initialFn) = args[0] else {
+                throw MError.expression(lt("List.Generate: tham số initial phải là hàm", "List.Generate: initial must be a function"))
+            }
+            guard case .function(let conditionFn) = args[1] else {
+                throw MError.expression(lt("List.Generate: tham số condition phải là hàm", "List.Generate: condition must be a function"))
+            }
+            guard case .function(let nextFn) = args[2] else {
+                throw MError.expression(lt("List.Generate: tham số next phải là hàm", "List.Generate: next must be a function"))
+            }
+            let selectorFn: MFunction?
+            if args.count >= 4, case .function(let fn) = args[3] {
+                selectorFn = fn
+            } else if args.count >= 4, case .null = args[3] {
+                selectorFn = nil
+            } else if args.count >= 4 {
+                throw MError.expression(lt("List.Generate: tham số selector phải là hàm", "List.Generate: selector must be a function"))
+            } else {
+                selectorFn = nil
+            }
+
+            let maxIterations = 100_000
+            var results: [MValue] = []
+            var state = try initialFn.call([])
+            var count = 0
+            while true {
+                let condVal = try conditionFn.call([state])
+                guard case .logical(let keepGoing) = condVal else {
+                    throw MError.expression(lt("List.Generate: hàm condition phải trả về logic (true/false)", "List.Generate: condition must return a logical value"))
+                }
+                if !keepGoing { break }
+                if count >= maxIterations {
+                    throw MError.expression(lt("List.Generate: vượt quá giới hạn an toàn \(maxIterations) phần tử (kiểm tra điều kiện dừng)", "List.Generate: exceeded safety limit of \(maxIterations) items (check stop condition)"))
+                }
+                if let selectorFn {
+                    results.append(try selectorFn.call([state]))
+                } else {
+                    results.append(state)
+                }
+                state = try nextFn.call([state])
+                count += 1
+            }
+            return .list(results)
+        },
+
         // Desktop 2.159 (VM-F4, probe p1..p5): nối các danh sách theo thứ tự.
         MFunction(name: "List.Combine", parameters: [MParameter(name: "lists")], observed: true) { args in
             var out: [MValue] = []

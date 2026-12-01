@@ -1185,6 +1185,9 @@ public enum StepCommand: Sendable, Equatable {
     case durationStatistic(column: String, statistic: DurationStatistic)
     case combineDateAndTime(dateColumn: String, timeColumn: String, output: ColumnOutput = .replace, outputName: String = "Merged")
     case subtractTemporal(leftColumn: String, rightColumn: String, kind: TemporalSubtractKind, outputName: String = "Subtraction")
+    // MARK: Phase O Nhóm 1 (O1-05)
+    case runPythonScript(script: String)
+    case runRScript(script: String)
 }
 
 public enum StepFactory {
@@ -1661,6 +1664,10 @@ public enum StepFactory {
             guard !outputName.isEmpty else { return [] }
             return [make(kind.addStepName,
                          "Table.AddColumn(\(p), \(quote(outputName)), each \(fieldSelector(leftColumn)) - \(fieldSelector(rightColumn)), type duration)")]
+        case .runPythonScript(let script):
+            return [make("Run Python script", "Python.Execute(\(quote(script)), [dataset = \(p)])")]
+        case .runRScript(let script):
+            return [make("Run R script", "R.Execute(\(quote(script)), [dataset = \(p)])")]
         }
     }
 

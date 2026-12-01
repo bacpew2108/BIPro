@@ -134,9 +134,9 @@ public final class NavigatorState {
         phase = .choosingSource
     }
 
-    /// Mở hộp kết nối Web / REST API.
-    public func beginWeb() {
-        sourceKind = .web
+    /// Mở hộp kết nối Web / REST API hoặc OData Feed.
+    public func beginWeb(kind: SourceKind = .web) {
+        sourceKind = kind
         databaseForm = nil
         webForm = WebForm()
         phase = .choosingSource
@@ -149,6 +149,7 @@ public final class NavigatorState {
 
     public func submitWeb() async {
         guard var form = webForm, let url = form.trimmedURL else { return }
+        let targetKind = sourceKind == .odata ? SourceKind.odata : SourceKind.web
         form.isConnecting = true
         form.warning = nil
         webForm = form
@@ -159,7 +160,7 @@ public final class NavigatorState {
         }
         form.secret = ""
         webForm = form
-        await openSource(kind: .web, location: url.absoluteString)
+        await openSource(kind: targetKind, location: url.absoluteString)
         form.isConnecting = false
         if case .failed(let message) = phase {
             form.warning = message

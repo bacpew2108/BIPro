@@ -159,4 +159,168 @@ extension DocumentState {
             _ = Alerts.ask(tr(.exportErrorTitle), error.localizedDescription, buttons: [tr(.close)], style: .critical)
         }
     }
+
+    // MARK: - Phase O Nhóm 4: Xuất Excel (.xlsx), .pbip & .pbit
+
+    func exportSelectedVisualToXLSX() {
+        guard let currentPage = page, let visual = selectedVisual else { return }
+        if let cached = interaction.loadedDataViews[visual.id] {
+            exportVisualToXLSX(visual: visual, view: cached)
+            return
+        }
+        Task { @MainActor in
+            do {
+                let loaded = try await interaction.load(page: currentPage, visual: visual, state: interaction.state(for: currentPage))
+                exportVisualToXLSX(visual: visual, view: loaded.view)
+            } catch {
+                _ = Alerts.ask(tr(.exportErrorTitle), error.localizedDescription, buttons: [tr(.close)], style: .critical)
+            }
+        }
+    }
+
+    func exportVisualToXLSX(visual: ReportVisual, view: DataView) {
+        do {
+            let title = visual.containerObjects.string("title", "text")
+                ?? visual.fields.first?.label
+                ?? visual.type
+            let xlsxData = try XLSXExporter.export(dataView: view, sheetName: title)
+            let panel = NSSavePanel()
+            if let ct = UTType(filenameExtension: "xlsx") {
+                panel.allowedContentTypes = [ct]
+            }
+            panel.canCreateDirectories = true
+            panel.nameFieldStringValue = defaultExportName(suffix: title, ext: "xlsx")
+            guard panel.runModal() == .OK, let destination = panel.url else { return }
+            try xlsxData.write(to: destination, options: .atomic)
+            AccessibilityAnnouncer.announce(trf(.a11yAnnouncementExportedFormat, destination.lastPathComponent))
+        } catch {
+            _ = Alerts.ask(tr(.exportErrorTitle), error.localizedDescription, buttons: [tr(.close)], style: .critical)
+        }
+    }
+
+    /// Lưu báo cáo và mô hình hiện tại sang cấu trúc dự án Git-friendly `.pbip` (O4-01).
+    @discardableResult
+    func exportPBIPProject() -> String? {
+        let baseName = (fileName as NSString).deletingPathExtension
+        let panel = NSSavePanel()
+        panel.title = bi("Lưu thành dự án Power BI (.pbip)", "Save as Power BI Project (.pbip)")
+        panel.allowedContentTypes = [.data]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = "\(baseName.isEmpty ? "Report" : baseName).pbip"
+        guard panel.runModal() == .OK, let destination = panel.url else { return nil }
+        do {
+            var reportFiles: [String: Data] = [:]
+            if workspace.pbix.reportFormat == .legacyLayout,
+               let layoutEntry = workspace.pbix.archive.entry("Report/Layout"),
+               let legacyData = try? workspace.pbix.archive.read(layoutEntry) {
+                let converted = try LegacyToPBIRConverter.convert(legacyLayoutData: legacyData)
+                reportFiles = converted.pbirParts
+            } else {
+                for entry in workspace.pbix.archive.entries where entry.path.hasPrefix("Report/") {
+                    if let bytes = try? workspace.pbix.archive.read(entry) {
+                        reportFiles[entry.path] = bytes
+                    }
+                }
+            }
+            var tmdlFiles: [String: String] = [:]
+            for doc in workspace.tmdlDocuments {
+                tmdlFiles[doc.path] = doc.text
+            }
+            let projectName = destination.deletingPathExtension().lastPathComponent
+            let doc = PBIPDocument(name: projectName, reportFiles: reportFiles, tmdlFiles: tmdlFiles)
+            try PBIPWriter.write(doc, to: destination)
+            return bi("Đã lưu dự án .pbip vào \(destination.lastPathComponent).",
+                      "Saved .pbip project to \(destination.lastPathComponent).")
+        } catch {
+            _ = Alerts.ask(tr(.exportErrorTitle), error.localizedDescription, buttons: [tr(.close)], style: .critical)
+            return nil
+        }
+    }
+
+    /// Xuất mẫu báo cáo Power BI Template `.pbit` (schema + layout, không chứa DataModel nhị phân hay mật khẩu).
+    @discardableResult
+    func exportPBITTemplate() -> String? {
+        let panel = NSSavePanel()
+        panel.title = bi("Xuất mẫu Power BI Template (.pbit)", "Export Power BI Template (.pbit)")
+        panel.allowedContentTypes = [.data]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = defaultExportName(suffix: "", ext: "pbit")
+        guard panel.runModal() == .OK, let destination = panel.url else { return nil }
+        do {
+            let pkg = try PBITWriter.exportFromPBIX(archive: workspace.pbix.archive, metadata: workspace.metadata)
+            try PBITWriter.write(pkg, to: destination)
+            AccessibilityAnnouncer.announce(trf(.a11yAnnouncementExportedFormat, destination.lastPathComponent))
+            return bi("Đã xuất mẫu .pbit tới \(destination.lastPathComponent).",
+                      "Exported .pbit template to \(destination.lastPathComponent).")
+        } catch {
+            _ = Alerts.ask(tr(.exportErrorTitle), error.localizedDescription, buttons: [tr(.close)], style: .critical)
+            return nil
+        }
+    }
+
+    /// Nhập tệp mẫu `.pbit` thành một tài liệu mới (khôi phục layout + schema + tham số).
+    @discardableResult
+    func importPBITTemplate() -> String? {
+        let panel = NSOpenPanel()
+        panel.title = bi("Nhập mẫu Power BI Template (.pbit)", "Import Power BI Template (.pbit)")
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if let ct = UTType(filenameExtension: "pbit") {
+            panel.allowedContentTypes = [ct]
+        }
+        guard panel.runModal() == .OK, let sourceURL = panel.url else { return nil }
+        do {
+            let pkg = try PBITReader.read(pbitURL: sourceURL)
+            let tempPBIX = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(sourceURL.deletingPathExtension().lastPathComponent)-\(UUID().uuidString.prefix(6)).pbix")
+            var members: [(path: String, source: ZipWriter.Source)] = [
+                ("Version", .bytes(Data("1.28".utf8), method: 8)),
+                ("DataModelSchema", .bytes(pkg.dataModelSchemaJSON, method: 8)),
+            ]
+            for (path, data) in pkg.reportParts.sorted(by: { $0.key < $1.key }) {
+                members.append((path, .bytes(data, method: 8)))
+            }
+            let pbixData = try ZipWriter.write(members)
+            try pbixData.write(to: tempPBIX, options: .atomic)
+            NSDocumentController.shared.openDocument(withContentsOf: tempPBIX, display: true) { _, _, _ in }
+            return bi("Đã nhập mẫu \(sourceURL.lastPathComponent) (\(pkg.parameters.count) tham số).",
+                      "Imported template \(sourceURL.lastPathComponent) (\(pkg.parameters.count) parameters).")
+        } catch {
+            _ = Alerts.ask(biN("Không nhập được tệp .pbit", "Couldn't import .pbit file"),
+                           error.localizedDescription, buttons: [tr(.close)], style: .warning)
+            return nil
+        }
+    }
+
+    /// Mở một dự án `.pbip` cục bộ thành tài liệu báo cáo trong BI Pro.
+    @discardableResult
+    func importPBIPProject() -> String? {
+        let panel = NSOpenPanel()
+        panel.title = bi("Mở dự án Power BI (.pbip)", "Open Power BI Project (.pbip)")
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let sourceURL = panel.url else { return nil }
+        do {
+            let doc = try PBIPReader.read(pbipFileURL: sourceURL)
+            let tempPBIX = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(doc.name)-\(UUID().uuidString.prefix(6)).pbix")
+            var members: [(path: String, source: ZipWriter.Source)] = [
+                ("Version", .bytes(Data("1.28".utf8), method: 8)),
+            ]
+            for (relPath, bytes) in doc.reportFiles.sorted(by: { $0.key < $1.key }) {
+                members.append(("Report/\(relPath)", .bytes(bytes, method: 8)))
+            }
+            let pbixData = try ZipWriter.write(members)
+            try pbixData.write(to: tempPBIX, options: .atomic)
+            NSDocumentController.shared.openDocument(withContentsOf: tempPBIX, display: true) { _, _, _ in }
+            return bi("Đã mở dự án .pbip \(doc.name) (\(doc.reportFiles.count) tệp PBIR, \(doc.tmdlFiles.count) tệp TMDL).",
+                      "Opened .pbip project \(doc.name) (\(doc.reportFiles.count) PBIR files, \(doc.tmdlFiles.count) TMDL files).")
+        } catch {
+            _ = Alerts.ask(biN("Không mở được dự án .pbip", "Couldn't open .pbip project"),
+                           error.localizedDescription, buttons: [tr(.close)], style: .warning)
+            return nil
+        }
+    }
 }

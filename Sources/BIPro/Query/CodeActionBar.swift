@@ -197,10 +197,12 @@ struct TMDLCodeActionBar: View {
     let changed: Bool
     let onDiscard: () -> Void
     let onApply: () -> Void
+    var onPreviewDiff: (() -> Void)? = nil
 
     var body: some View {
         let blocker = state.modelEditingBlocker
         let canApply = changed && blocker == nil
+        let canPreview = changed && onPreviewDiff != nil
 
         HStack(spacing: 8) {
             Button(action: onApply) {
@@ -221,19 +223,22 @@ struct TMDLCodeActionBar: View {
                 : bi("Chưa có thay đổi TMDL nào để áp dụng", "No pending TMDL changes to apply")))
             .accessibilityLabel(bi("Áp dụng TMDL", "Apply TMDL"))
 
-            Button {} label: {
+            Button { onPreviewDiff?() } label: {
                 Text(bi("Xem trước", "Preview"))
                     .font(.system(size: 12))
-                    .foregroundStyle(DS.Palette.secondaryLabel)
+                    .foregroundStyle(canPreview ? DS.Palette.label : DS.Palette.secondaryLabel)
                     .padding(.horizontal, 10)
                     .frame(height: 26)
                     .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
             }
             .buttonStyle(.plain).biHover()
-            .disabled(true)
-            .opacity(0.45)
-            .help(bi("BI Pro chưa hỗ trợ xem trước diff TMDL", "TMDL preview diff is not yet implemented in BI Pro"))
+            .disabled(!canPreview)
+            .opacity(canPreview ? 1 : 0.45)
+            .axID(AXID.tmdlPreviewDiff)
+            .help(canPreview
+                  ? bi("Xem trước các dòng thêm/xoá trước khi áp dụng TMDL", "Preview line-by-line diff before applying TMDL")
+                  : bi("Chưa có thay đổi TMDL nào để xem trước", "No pending TMDL changes to preview"))
             .accessibilityLabel(bi("Xem trước TMDL", "Preview TMDL"))
 
             if changed {

@@ -65,6 +65,13 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.pq.status.<left\|right>` | Hai đầu thanh trạng thái Power Query (Phase J) | UI-J-013 |
 | `bipro.model.card.<bảng>.row.<cột>` | Dòng cột trong thẻ bảng sơ đồ Model (Phase J) | UI-J-030 |
 | `bipro.model.line.<từ>.<cột>.<đến>.<cột>` | Đường nối quan hệ trên sơ đồ Model, điểm giữa đường (Phase J) | UI-J-031 |
+| `bipro.pagetabs.<desktopLayout\|mobileLayout>` | Nút chuyển bố cục Desktop / Mobile trên thanh PageTabs (Phase O) | PHASE-O |
+| `bipro.qna.convertToVisual` | Nút chuyển Q&A thành visual chuẩn (Phase O) | PHASE-O |
+| `bipro.pq.runScript.<editor\|ok\|trustConfirm>` | Hộp thoại Run Python / R script trong Power Query (Phase O) | PHASE-O |
+| `bipro.tmdl.<previewDiff\|diff.apply\|newScript>` | Nút Preview Diff, Áp dụng Diff, New TMDL script (Phase O) | PHASE-O |
+| `bipro.report.upgradeLegacyPBIR` | Nút nâng cấp báo cáo legacy `Report/Layout` sang PBIR (Phase O) | PHASE-O |
+| `bipro.azureMap.baseStyle.<vector\|mapkit>` | Chuyển nền Vector ngoại tuyến / Apple MapKit trên Azure Map (Phase O) | PHASE-O |
+| `bipro.export.xlsx` | Tuỳ chọn xuất Excel `.xlsx` (Phase O) | PHASE-O |
 
 ## Quy tắc thay đổi
 

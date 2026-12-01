@@ -101,9 +101,9 @@ struct V11BFormattingThemeAnalyticsTests {
         #expect(resolved.first { $0.label == "Average line 1" }?.value == 250)
     }
 
-    @Test("ThemeCatalog có 6 preset hợp lệ và PBIRResourcePatch.settingCustomTheme ghi chuẩn report.json")
+    @Test("ThemeCatalog có 16 preset hợp lệ và PBIRResourcePatch.settingCustomTheme ghi chuẩn report.json")
     func themeCatalogAndPBIRResourcePatch() throws {
-        #expect(ThemeCatalog.presets.count == 6)
+        #expect(ThemeCatalog.presets.count == 16)
         for preset in ThemeCatalog.presets {
             #expect(ThemeCatalog.validateThemeJSON(preset.jsonData) == nil)
             let applied = ReportTheme.fallback.applying(jsonData: preset.jsonData)

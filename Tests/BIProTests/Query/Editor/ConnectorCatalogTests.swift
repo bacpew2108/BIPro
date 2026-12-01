@@ -6,9 +6,10 @@ import Connectors
 @Suite struct ConnectorCatalogTests {
 
     @Test func initialCountsByCategory() {
-        #expect(ConnectorCatalog.count(for: .all, query: "") == 6)
-        #expect(ConnectorCatalog.count(for: .file, query: "") == 4)
-        #expect(ConnectorCatalog.count(for: .database, query: "") == 2)
+        #expect(ConnectorCatalog.count(for: .all, query: "") == 11)
+        #expect(ConnectorCatalog.count(for: .file, query: "") == 5)
+        #expect(ConnectorCatalog.count(for: .database, query: "") == 4)
+        #expect(ConnectorCatalog.count(for: .web, query: "") == 2)
     }
 
     @Test func searchFiltering() {
@@ -70,9 +71,12 @@ import Connectors
 
     @Test func categoryPartition() {
         let fileEntries = ConnectorCatalog.visible(category: .file, query: "")
-        #expect(fileEntries.map(\.kind) == [.excel, .csv, .json, .parquet])
+        #expect(fileEntries.map(\.kind) == [.excel, .csv, .json, .parquet, .folder])
 
         let dbEntries = ConnectorCatalog.visible(category: .database, query: "")
-        #expect(dbEntries.map(\.kind) == [.sqlite, .postgres])
+        #expect(dbEntries.map(\.kind) == [.sqlite, .postgres, .mysql, .sqlServer])
+
+        let webEntries = ConnectorCatalog.visible(category: .web, query: "")
+        #expect(webEntries.map(\.kind) == [.web, .odata])
     }
 }

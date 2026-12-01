@@ -167,6 +167,12 @@ enum SourceQuery {
             } else {
                 add("Source", "Json.Document(Web.Contents(\(path)))", StepKind.source)
             }
+        case .odata:
+            let navStepName = "\(origin.itemName)_table".replacingOccurrences(of: " ", with: "_")
+            return [
+                QueryStep(name: "Source", expression: "OData.Feed(\(path), null, [Implementation=\"2.0\"])", kind: StepKind.source),
+                QueryStep(name: navStepName, expression: "Source{[Name=\(StepFactory.quote(origin.itemName)),Signature=\"table\"]}[Data]", kind: StepKind.navigation)
+            ]
         case .folder:
             return [QueryStep(name: "Source", expression: "Folder.Files(\(path))", kind: StepKind.source)]
         }

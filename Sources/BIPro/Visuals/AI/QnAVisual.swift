@@ -130,7 +130,7 @@ struct QnAVisualView: View {
     let workspace: Workspace
     let visual: ReportVisual
     let interaction: ReportInteraction
-    var onConvertToVisual: ((String) -> Void)? = nil
+    var onConvertToVisual: ((QnAParsedIntent) -> Void)? = nil
 
     @State private var question: String = ""
     @State private var rows: [(label: String, value: Double, formatted: String)] = []
@@ -189,13 +189,14 @@ struct QnAVisualView: View {
                 }
                 if let intent = lastIntent, let onConvertToVisual {
                     Button {
-                        onConvertToVisual(intent.chartKind.pbirVisualType)
+                        onConvertToVisual(intent)
                     } label: {
                         Image(systemName: "arrow.up.right.square")
                             .font(.system(size: 13))
                             .foregroundStyle(DS.Palette.secondaryLabel)
                     }
                     .buttonStyle(.plain).biHover()
+                    .axID(AXID.qnaConvertToVisual)
                     .help(bi("Chuyển kết quả Q&A thành visual chuẩn", "Turn this Q&A result into a standard visual"))
                 }
             }

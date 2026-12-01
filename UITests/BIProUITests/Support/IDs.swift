@@ -102,6 +102,17 @@ enum IDs {
         "bipro.model.line.\(from).\(fromColumn).\(to).\(toColumn)"
     }
 
+    // MARK: Phase O (specs/020-o-hoan-thien-04-beta/contracts/phase-o-contracts.md §1)
+    static let pageTabsDesktopLayout = "bipro.pagetabs.desktopLayout"
+    static let pageTabsMobileLayout = "bipro.pagetabs.mobileLayout"
+    static let qnaConvertToVisual = "bipro.qna.convertToVisual"
+    static func pqRunScript(_ part: String) -> String { "bipro.pq.runScript.\(part)" }
+    static let tmdlPreviewDiff = "bipro.tmdl.previewDiff"
+    static let tmdlDiffApply = "bipro.tmdl.diff.apply"
+    static let tmdlNewScript = "bipro.tmdl.newScript"
+    static let upgradeLegacyPBIR = "bipro.report.upgradeLegacyPBIR"
+    static func azureMapBaseStyle(_ style: String) -> String { "bipro.azureMap.baseStyle.\(style)" }
+
     // MARK: Thẻ trạng thái trống, hộp thoại
     static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
     /// `kind`: `default`, `cancel` hoặc `close`.

@@ -46,7 +46,7 @@ private struct FakeSource: DataSource {
 
     @Test func errorsCarryReadableMessages() {
         #expect(SourceError.unsupported("zstd") == SourceError.unsupported("zstd"))
-        #expect(SourceKind.allCases.count == 10)
+        #expect(SourceKind.allCases.count == 11)
     }
 }
 

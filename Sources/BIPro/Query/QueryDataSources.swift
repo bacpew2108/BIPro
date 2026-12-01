@@ -133,6 +133,9 @@ enum QuerySourceInspector {
         for url in captureFirstStringArg(in: fullSource, functionName: "Web.Contents") {
             add(.web, .file(path: url))
         }
+        for url in captureFirstStringArg(in: fullSource, functionName: "OData.Feed") {
+            add(.odata, .file(path: url))
+        }
 
         return found
     }
@@ -173,6 +176,8 @@ enum QuerySourceInspector {
             return replacePostgresArgs(in: expression, oldServer: oldServer, oldDB: oldDB, newServer: newServer, newDB: newDB)
         case (.web, .file(let oldURL), .file(let newURL)):
             return replaceStringArg(in: expression, functionName: "Web.Contents", oldValue: oldURL, newValue: newURL)
+        case (.odata, .file(let oldURL), .file(let newURL)):
+            return replaceStringArg(in: expression, functionName: "OData.Feed", oldValue: oldURL, newValue: newURL)
         case (_, .file(let oldPath), .file(let newPath)):
             return replaceStringArg(in: expression, functionName: "File.Contents", oldValue: oldPath, newValue: newPath)
         default:

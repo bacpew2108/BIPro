@@ -26,13 +26,13 @@ struct StartAndBackstageTests {
             "Get data from other sources",
         ])
 
-        // OneLake và Learn with sample data là unsupported (vô hiệu + tooltip)
+        // OneLake là unsupported (đám mây Fabric); sampleData đã mở khoá trong Phase O
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         #expect(byID["blankReport"]?.isSupported == true)
         #expect(byID["oneLake"]?.isSupported == false)
         #expect(byID["excel"]?.isSupported == true)
         #expect(byID["sqlServer"]?.isSupported == true)
-        #expect(byID["sampleData"]?.isSupported == false)
+        #expect(byID["sampleData"]?.isSupported == true)
         #expect(byID["otherSources"]?.isSupported == true)
 
         for entry in entries where !entry.isSupported {
@@ -61,7 +61,7 @@ struct StartAndBackstageTests {
 
         let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         #expect(byID["share"]?.isSupported == false)
-        #expect(byID["importFile"]?.isSupported == false)
+        #expect(byID["importFile"]?.isSupported == true)
         #expect(byID["publish"]?.isSupported == false)
         #expect(byID["home"]?.isSupported == true)
         #expect(byID["export"]?.isSupported == true)
@@ -125,9 +125,15 @@ struct StartAndBackstageTests {
         #expect(globalByEN["Data Load"]?.available == true)
         #expect(globalByEN["Regional Settings"]?.available == true)
         #expect(globalByEN["Report settings"]?.available == true)
+        #expect(globalByEN["Power Query Editor"]?.available == true)
+        #expect(globalByEN["Python scripting"]?.available == true)
+        #expect(globalByEN["R scripting"]?.available == true)
+        #expect(globalByEN["Security"]?.available == true)
+        #expect(globalByEN["Save and Recover"]?.available == true)
         #expect(globalByEN["Copilot (preview)"]?.available == false)
-        #expect(globalByEN["R scripting"]?.available == false)
         #expect(currentByEN["Data Load"]?.available == true)
+        #expect(currentByEN["Auto recovery"]?.available == true)
+        #expect(currentByEN["Query reduction"]?.available == true)
         #expect(currentByEN["Published semantic model settings"]?.available == false)
     }
 }

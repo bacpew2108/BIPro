@@ -1,8 +1,37 @@
 # BI Pro: trạng thái làm việc
 
-**Bản hiện tại: 0.3 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.3.0`, build `131`.
+**Bản hiện tại: 0.4 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.4.0`, build `140` (`build/BI Pro.app`, không đóng gói `.dmg`).
 
-**Bổ sung Toàn bộ Visual theo REA Power BI Desktop `2.160.1151.0` — 5 Đợt HOÀN THÀNH 100% (2026-11-30, working tree chưa commit trên `06c784d`):**
+**Phase O (Hoàn thiện Toàn diện Ứng dụng — 4 Nhóm, đích `0.4 Beta`, bỏ `.dmg`) — HOÀN TẤT CODE, UNIT TEST & BẢN DỰNG `0.4 Beta` (2026-11-30, working tree chưa commit):**
+- Kế hoạch & Spec Kit: [PHASE_O_COMPLETION_PLAN.md](PHASE_O_COMPLETION_PLAN.md), [PHASE_O_TASKS.md](PHASE_O_TASKS.md), [phase-o-ownership.tsv](phase-o-ownership.tsv), `specs/020-o-hoan-thien-04-beta/`, bằng chứng REA `docs/phase-o-evidence/nhom1|nhom2|nhom4/QUAN-SAT.md`.
+- **Nhóm 1 (O1 — Quick Wins & Nối dây Backend):**
+  - Mở khoá nút **Desktop / Phone layout** trên `PageTabs` (`ReportWorkspace.swift`, AXID `pageTabsDesktopLayout`/`pageTabsMobileLayout`).
+  - Mở khoá thẻ **SQL Server** và **Sample data** trên `AddDataPanel.swift` & `StartScreen.swift`; tạo `SampleDatasetBuilder.swift` sinh bảng `Financials` 16 cột chuẩn Desktop `2.160` (480 dòng tất định + 3 measure `Total Sales`, `Total Profit`, `Profit Margin %`).
+  - Nối đủ callback `onSaveAnnotation` & `onConvertQnA` từ `ReportWorkspace` → `ReportCanvas` → `VisualContainerView` → `LiveVisualView` cho `NarrativeVisual` (`BIPro_Narrative`), `ScorecardVisual` (`BIPro_Scorecard`), `ScriptVisual` (`BIPro_ScriptVisual`) và `QnAVisual` (`AXID.qnaConvertToVisual`).
+  - Bổ sung `Python.Execute` & `R.Execute` vào `MEngine/Library/ScriptFunctions.swift` (cô lập thư mục tạm, timeout 15s, bắt buộc opt-in trust, trả `[Name, Value]` khớp REA `Microsoft.Mashup.Document.dll`), thêm `RunScriptDialog.swift`, mở khoá `transform.runRScript` & `transform.runPythonScript` (**0 nút `disabled-by-design` trên PQ Ribbon**).
+- **Nhóm 2 (O2 — UI còn khoá & Logic nâng cao):**
+  - Mở khoá **13/22 mục cục bộ** trên `OptionsDialog.swift` + mở rộng `AppPreferences.swift` (Python/R interpreter sync `MScriptRuntimeConfig`, PQ Editor, Security/TLS, AutoRecovery, Regional, Query Reduction, Report Settings) + tạo `AutoRecoveryManager.swift`.
+  - Tạo `TMDLDiffSheet.swift` (LCS line diff) và mở khoá **Preview Diff** + **New TMDL script** nhiều tab rời trên TMDL View (`CodeActionBar.swift`, `QueryWorkspaces.swift`).
+  - Mở rộng `BookmarkSpec` (`PBIRBookmarkPatch.swift`) và `BookmarkExport.swift` hỗ trợ `filterSlicer` + `pageFilters`/`reportFilters` vào `explorationState`, thêm `bookmarkUndoStack` + `undoLastBookmarkRestore()` trong `ReportInteraction.swift`.
+  - Bổ sung `SourceFunctions.NativeQueryParameterizer` (phân tích token SQL an toàn, bỏ qua chuỗi/comment/`::cast`, hỗ trợ `$1`/`?`/`@p1` và `@name`/`:name`) và mở khoá **đổi tên bảng tính toán trên Formula Bar** qua `CascadeRenamePlanner` (`CalculatedEditor.swift`).
+- **Nhóm 3 (O3 — Độ sâu Hiển thị & Vệ sinh Kỹ thuật):**
+  - Chuyển toàn bộ **31 thuộc tính Format Pane** từ `rendered: false` → `rendered: true` trong `FormatCatalog.swift` (mở `addable: true` cho `actionButton`) và vẽ thực tế trên `ReportCanvas` (`title.fontFamily`/`titleWrap`, `subTitle`, `divider`, `dropShadow` 5 tham số, `padding`), `CartesianChart` (trục X/Y, `invertAxis`, Zoom Slider 2 đầu, `areaShow` + `fillTransparency`) và `MatrixVisual` (lưới ngang/dọc riêng, 3 bố cục `Compact`/`Outline`/`Tabular`).
+  - Nâng cấp 3 visual: `LiveTooltipLoader` bất đồng bộ (debounce 120ms, huỷ cũ, LRU 32 mục) trong `ReportPageTooltip.swift`; công tắc **Vector ngoại tuyến ↔ Apple MapKit** (`AXID.azureMapBaseStyle`) trong `AzureMapVisual.swift`; `CardReferenceLabelSpec` & `CardMiniSparklineView` trong `CardVisual.swift`.
+  - Tạo `LegacyToPBIRConverter.swift` (nâng cấp `Report/Layout` → `Report/definition/**` bảo toàn nguyên byte `DataModel` ABF qua `ZipWriter.rawCopy`) + banner nâng cấp (`AXID.upgradeLegacyPBIR`) trong `ReportWorkspace.swift`.
+  - Dọn mã chết `QueryToolbar.swift` + loại trừ `usa.states.topo.json` trong `Package.swift` (**0 cảnh báo SwiftPM**).
+- **Nhóm 4 (O4 — Định dạng Mới, Connectors & Cổng `0.4 Beta`):**
+  - Tạo `PBIPPackage.swift` (`PBIPWriter`/`PBIPReader` cho `.pbip` + `.Report/definition/**` + `.SemanticModel/definition/*.tmdl`) và `PBITPackage.swift` (`PBITWriter`/`PBITReader` tạo `DataModelSchema` UTF-16LE JSON và tuyệt đối bỏ `DataModel`/`SecurityBindings`), mở khoá `File ▸ Import` và `Save as .pbip` / `Export .pbit` trên `BackstageView.swift`.
+  - Tạo `ODataSource.swift` (`SourceKind.odata`, `$metadata` EDMX `XMLParser`, OData v3/v4, `@odata.nextLink`/`d.__next` + chống lặp, đăng ký `OData.Feed`, hiển thị trong `GetDataDialog` & `ConnectorCatalog` → 11 nguồn), thêm `List.Generate` (3 & 4 tham số) trong `MEngine/Library/ValueList.swift`.
+  - Tạo `XLSXExporter.swift` xuất OOXML `.xlsx` thuần Swift (dùng `PBIXKit.ZipWriter`), nối vào `BackstageView` (`AXID.export("xlsx")`), `DocumentState+Export.swift` và `QueryEditorState.exportQueryResults`.
+  - Soạn bộ XCUITest `UITests/BIProUITests/Areas/PhaseOCompletionTests.swift` (nhóm `phaseo` trong `UITests/groups.txt`).
+- **Kiểm chứng:**
+  - Toàn bộ **`swift test --no-parallel`: 2.999/2.999 test trên 510 suite PASS 100%** (0 lỗi, 0 cảnh báo SwiftPM, gồm `PhaseOGateRoundTripTests`).
+  - `python3 scripts/ui_coverage.py check --final --no-regen`: **491 mục, 0 pending (--final)**.
+  - **XCUITest trên `build/BI Pro.app` (`0.4 Beta`):** `PhaseOCompletionTests` **3/3 PASS** (`29 s`), `ShellTests` **5/5 PASS** (`68 s`), `BootTests` **3/4 PASS** (ca mở file fixture từ container bị chặn bởi hộp thoại TCC macOS sau khi ký lại `0.4 Beta`).
+  - **Power BI Desktop `2.160.1151.0` VM Gate (Windows 11): 3/3 định dạng mở 0 lỗi** — `PhaseO_Financials.pbix` (bảng mẫu `Financials` + biểu đồ cột kèm Subtitle/Divider/Drop Shadow), `PhaseO_Project.pbip` (nhận diện `(Power BI Project)` + nạp TMDL + PBIR), và `PhaseO_Template.pbit` (phát hiện & vá thực địa chuẩn OPC/TOM: `Version` `1.32` UTF-16LE, `DataModelSchema` UTF-16LE không BOM với `tmdlName` + `partitions`, `[Content_Types].xml` khai báo `/DataModelSchema` → mở sạch tạo tài liệu mới `Untitled` không lỗi). Ảnh bằng chứng đã cắt thanh tiêu đề/taskbar tại `docs/phase-o-evidence/nhom4/desktop-2160-pbix-gate.png` và `desktop-2160-pbit-gate.png`.
+  - `zsh scripts/build-app.sh release` + `codesign --verify --deep --strict "build/BI Pro.app"`: **PASS** (`CFBundleShortVersionString = 0.4.0`, `CFBundleVersion = 140`, `BIPRODisplayVersion = 0.4 Beta`, không tạo `.dmg`).
+
+**Bổ sung Toàn bộ Visual theo REA Power BI Desktop `2.160.1151.0` — 5 Đợt HOÀN THÀNH 100% (2026-11-30, đã commit `92b1f0d`):**
 - **Bằng chứng REA (`ev_2c9c676a...`):** Dùng `rea-agents@6.8.0` (`analyze_javascript_application`) kết hợp trích xuất `desktop.min.js`, `desktop.reportThemeSchema.json.min.js` và `Strings.vi.resjson` từ Power BI Desktop `2.160.1151.0` (`59` enum `VisualType` / `49` visual trong `reportThemeSchema` / `54` khối `dataViewMappings`).
 - **Đợt 1 (Chuẩn hoá AI Visual PBIR & Gallery):** Chuẩn hoá 2 visual AI bị lệch tên PBIR so với Desktop `2.160` (`keyInfluencers` → `keyDriversVisual` với roles `Target`/`ExplainBy`/`Details`, `narrative` → `aiNarratives` với role `Values`, bổ sung `Tooltips` cho `decompositionTreeVisual`, giữ tương thích ngược 100% tệp cũ); mở khoá lưới 42 ô `VisualizationsPane.desktopGallery` và cập nhật `FormatCatalog` / `WellRules` / `VisualTypes` (**58 loại visual** hỗ trợ tạo/đổi).
 - **Đợt 2 (`ganttChart`, `azureMap`, `cardVisual` v2):**

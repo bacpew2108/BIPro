@@ -1,6 +1,8 @@
+import MEngine
 import SwiftUI
 
 /// Danh mục mục cài đặt hộp Options theo `docs/PHASE_H_UI_PARITY.md` mục 3.10 và `dd_options_dialog.png`.
+/// Phase O (O2-01): Mở khoá 13/22 mục cục bộ khả thi theo REA `Microsoft.PowerBI.Client.Windows.dll`.
 struct OptionsSection: Identifiable, Equatable {
     enum Scope: Equatable { case global, currentFile }
 
@@ -11,30 +13,30 @@ struct OptionsSection: Identifiable, Equatable {
 
     static let global: [OptionsSection] = [
         OptionsSection(id: "global.dataLoad", scope: .global, title: Bilingual(vi: "Nạp dữ liệu", en: "Data Load"), available: true),
-        OptionsSection(id: "global.pqEditor", scope: .global, title: Bilingual(vi: "Trình sửa Power Query", en: "Power Query Editor"), available: false),
+        OptionsSection(id: "global.pqEditor", scope: .global, title: Bilingual(vi: "Trình sửa Power Query", en: "Power Query Editor"), available: true),
         OptionsSection(id: "global.directQuery", scope: .global, title: Bilingual(vi: "DirectQuery", en: "DirectQuery"), available: false),
-        OptionsSection(id: "global.rScripting", scope: .global, title: Bilingual(vi: "Kịch bản R", en: "R scripting"), available: false),
-        OptionsSection(id: "global.pythonScripting", scope: .global, title: Bilingual(vi: "Kịch bản Python", en: "Python scripting"), available: false),
-        OptionsSection(id: "global.security", scope: .global, title: Bilingual(vi: "Bảo mật", en: "Security"), available: false),
+        OptionsSection(id: "global.rScripting", scope: .global, title: Bilingual(vi: "Kịch bản R", en: "R scripting"), available: true),
+        OptionsSection(id: "global.pythonScripting", scope: .global, title: Bilingual(vi: "Kịch bản Python", en: "Python scripting"), available: true),
+        OptionsSection(id: "global.security", scope: .global, title: Bilingual(vi: "Bảo mật", en: "Security"), available: true),
         OptionsSection(id: "global.privacy", scope: .global, title: Bilingual(vi: "Quyền riêng tư", en: "Privacy"), available: false),
         OptionsSection(id: "global.regional", scope: .global, title: Bilingual(vi: "Cài đặt vùng", en: "Regional Settings"), available: true),
         OptionsSection(id: "global.updates", scope: .global, title: Bilingual(vi: "Cập nhật", en: "Updates"), available: false),
         OptionsSection(id: "global.usageData", scope: .global, title: Bilingual(vi: "Dữ liệu sử dụng", en: "Usage Data"), available: false),
         OptionsSection(id: "global.diagnostics", scope: .global, title: Bilingual(vi: "Chẩn đoán", en: "Diagnostics"), available: false),
         OptionsSection(id: "global.previewFeatures", scope: .global, title: Bilingual(vi: "Tính năng xem trước", en: "Preview features"), available: false),
-        OptionsSection(id: "global.saveRecover", scope: .global, title: Bilingual(vi: "Lưu và khôi phục", en: "Save and Recover"), available: false),
+        OptionsSection(id: "global.saveRecover", scope: .global, title: Bilingual(vi: "Lưu và khôi phục", en: "Save and Recover"), available: true),
         OptionsSection(id: "global.reportSettings", scope: .global, title: Bilingual(vi: "Cài đặt báo cáo", en: "Report settings"), available: true),
         OptionsSection(id: "global.copilot", scope: .global, title: Bilingual(vi: "Copilot (xem trước)", en: "Copilot (preview)"), available: false),
     ]
 
     static let currentFile: [OptionsSection] = [
         OptionsSection(id: "file.dataLoad", scope: .currentFile, title: Bilingual(vi: "Nạp dữ liệu", en: "Data Load"), available: true),
-        OptionsSection(id: "file.regional", scope: .currentFile, title: Bilingual(vi: "Cài đặt vùng", en: "Regional Settings"), available: false),
+        OptionsSection(id: "file.regional", scope: .currentFile, title: Bilingual(vi: "Cài đặt vùng", en: "Regional Settings"), available: true),
         OptionsSection(id: "file.privacy", scope: .currentFile, title: Bilingual(vi: "Quyền riêng tư", en: "Privacy"), available: false),
-        OptionsSection(id: "file.autoRecovery", scope: .currentFile, title: Bilingual(vi: "Tự khôi phục", en: "Auto recovery"), available: false),
+        OptionsSection(id: "file.autoRecovery", scope: .currentFile, title: Bilingual(vi: "Tự khôi phục", en: "Auto recovery"), available: true),
         OptionsSection(id: "file.publishedModel", scope: .currentFile, title: Bilingual(vi: "Mô hình đã xuất bản", en: "Published semantic model settings"), available: false),
-        OptionsSection(id: "file.queryReduction", scope: .currentFile, title: Bilingual(vi: "Giảm truy vấn", en: "Query reduction"), available: false),
-        OptionsSection(id: "file.reportSettings", scope: .currentFile, title: Bilingual(vi: "Cài đặt báo cáo", en: "Report settings"), available: false),
+        OptionsSection(id: "file.queryReduction", scope: .currentFile, title: Bilingual(vi: "Giảm truy vấn", en: "Query reduction"), available: true),
+        OptionsSection(id: "file.reportSettings", scope: .currentFile, title: Bilingual(vi: "Cài đặt báo cáo", en: "Report settings"), available: true),
     ]
 }
 
@@ -48,6 +50,8 @@ struct OptionsDialog: View {
     @Environment(\.isSnapshotRender) private var isSnapshotRender
     @State private var selectedSectionID: String = "file.dataLoad"
     @State private var message: String?
+    @State private var pythonProbeResult: String?
+    @State private var rProbeResult: String?
     private let preferences = AppPreferences.shared
 
     var body: some View {
@@ -194,9 +198,23 @@ struct OptionsDialog: View {
     @ViewBuilder private var detailContent: some View {
         VStack(alignment: .leading, spacing: 18) {
             switch selectedSectionID {
+            case "global.pqEditor":
+                pqEditorSettingsContent
+            case "global.pythonScripting":
+                scriptSettingsContent(language: .python)
+            case "global.rScripting":
+                scriptSettingsContent(language: .r)
+            case "global.security":
+                securitySettingsContent
+            case "global.saveRecover", "file.autoRecovery":
+                autoRecoverySettingsContent
             case "global.regional":
                 regionalSettingsContent
-            case "global.reportSettings":
+            case "file.regional":
+                fileRegionalSettingsContent
+            case "file.queryReduction":
+                queryReductionSettingsContent
+            case "global.reportSettings", "file.reportSettings":
                 reportSettingsContent
             default:
                 dataLoadContent
@@ -204,6 +222,156 @@ struct OptionsDialog: View {
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var pqEditorSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            optionGroup(bi("Trình soạn thảo Power Query", "Power Query Editor")) {
+                HStack(spacing: 10) {
+                    Text(bi("Cỡ chữ công thức:", "Formula font size:"))
+                        .font(.system(size: 12))
+                    Picker("", selection: Binding(get: { Int(preferences.pqEditorFontSize) }, set: { preferences.pqEditorFontSize = Double($0) })) {
+                        ForEach([11, 12, 13, 14, 15, 16, 18], id: \.self) { sz in
+                            Text("\(sz) pt").tag(sz)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 90)
+                }
+                checkboxRow(title: bi("Hiển thị khoảng trắng trong lưới xem trước", "Show whitespace in preview grid"),
+                            isOn: Binding(get: { preferences.pqEditorShowWhitespace }, set: { preferences.pqEditorShowWhitespace = $0 }),
+                            disabled: false)
+                HStack(spacing: 10) {
+                    Text(bi("Số dòng xem trước mặc định:", "Default preview row limit:"))
+                        .font(.system(size: 12))
+                    Picker("", selection: Binding(get: { preferences.pqPreviewRowLimit }, set: { preferences.pqPreviewRowLimit = $0 })) {
+                        Text("200").tag(200)
+                        Text("500").tag(500)
+                        Text("1000").tag(1000)
+                    }
+                    .labelsHidden()
+                    .frame(width: 100)
+                }
+            }
+        }
+    }
+
+    private func scriptSettingsContent(language: MScriptLanguage) -> some View {
+        let isPython = language == .python
+        let binding = Binding<String>(
+            get: { isPython ? preferences.pythonInterpreterPath : preferences.rInterpreterPath },
+            set: { if isPython { preferences.pythonInterpreterPath = $0 } else { preferences.rInterpreterPath = $0 } }
+        )
+        let probe = isPython ? pythonProbeResult : rProbeResult
+        return VStack(alignment: .leading, spacing: 16) {
+            optionGroup(isPython ? bi("Trình thông dịch Python", "Python interpreter") : bi("Trình thông dịch R", "R interpreter")) {
+                Text(bi(
+                    "Để trống để BI Pro tự tìm trình thông dịch hệ thống (`/usr/bin/env \(isPython ? "python3" : "Rscript")`), hoặc nhập đường dẫn tuyệt đối (Homebrew / Conda / venv).",
+                    "Leave blank to auto-detect via `/usr/bin/env \(isPython ? "python3" : "Rscript")`, or specify an absolute path (Homebrew / Conda / venv)."
+                ))
+                .font(DS.Typeface.bodySmall)
+                .foregroundStyle(DS.Palette.secondaryLabel)
+
+                HStack(spacing: 8) {
+                    TextField(isPython ? "/opt/homebrew/bin/python3" : "/usr/local/bin/Rscript", text: binding)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12, design: .monospaced))
+                    Button(bi("Kiểm tra", "Test")) {
+                        let res = ScriptMExecutor.probeInterpreter(language: language, customPath: binding.wrappedValue)
+                        let text: String
+                        switch res {
+                        case .success(let ver): text = "✓ \(ver)"
+                        case .failure(let err): text = "✗ \(err.localizedDescription)"
+                        }
+                        if isPython { pythonProbeResult = text } else { rProbeResult = text }
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                }
+                if let probe {
+                    Text(probe)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(probe.hasPrefix("✓") ? DS.Palette.success : DS.Palette.danger)
+                }
+            }
+        }
+    }
+
+    private var securitySettingsContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            optionGroup(bi("Thực thi kịch bản Python / R", "Python / R script execution")) {
+                Button { preferences.scriptTrustPolicy = .promptPerSession } label: {
+                    radioRow(bi("Hỏi xác nhận tin cậy cho mỗi phiên (khuyên dùng)", "Prompt to trust scripts per session (recommended)"),
+                             selected: preferences.scriptTrustPolicy == .promptPerSession)
+                }
+                .buttonStyle(.plain).biHover()
+                Button { preferences.scriptTrustPolicy = .alwaysBlock } label: {
+                    radioRow(bi("Luôn chặn thực thi kịch bản cục bộ", "Always block local script execution"),
+                             selected: preferences.scriptTrustPolicy == .alwaysBlock)
+                }
+                .buttonStyle(.plain).biHover()
+            }
+            optionGroup(bi("Kết nối cơ sở dữ liệu nội bộ", "Local database connections")) {
+                checkboxRow(title: bi("Cho phép chứng chỉ TLS tự ký cho máy chủ PostgreSQL / MySQL / SQL Server nội bộ",
+                                      "Allow self-signed TLS certificates for local PostgreSQL / MySQL / SQL Server hosts"),
+                            isOn: Binding(get: { preferences.allowSelfSignedDatabaseTLS }, set: { preferences.allowSelfSignedDatabaseTLS = $0 }),
+                            disabled: false)
+            }
+        }
+    }
+
+    private var autoRecoverySettingsContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            optionGroup(bi("Tự động lưu bản khôi phục", "Auto recovery")) {
+                checkboxRow(title: bi("Tự động sao lưu định kỳ khi tài liệu có thay đổi chưa lưu",
+                                      "Automatically save recovery snapshots when document has unsaved changes"),
+                            isOn: Binding(get: { preferences.autoRecoveryEnabled }, set: { preferences.autoRecoveryEnabled = $0 }),
+                            disabled: false)
+                HStack(spacing: 10) {
+                    Text(bi("Chu kỳ lưu:", "Save interval:"))
+                        .font(.system(size: 12))
+                    Picker("", selection: Binding(get: { preferences.autoRecoveryIntervalMinutes }, set: { preferences.autoRecoveryIntervalMinutes = $0 })) {
+                        Text(bi("1 phút", "1 minute")).tag(1)
+                        Text(bi("5 phút", "5 minutes")).tag(5)
+                        Text(bi("10 phút", "10 minutes")).tag(10)
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                    .disabled(!preferences.autoRecoveryEnabled)
+                }
+                Text(bi("Thư mục lưu: ~/Library/Application Support/BIPro/AutoRecovery (không chứa mật khẩu).",
+                        "Location: ~/Library/Application Support/BIPro/AutoRecovery (no credentials stored)."))
+                    .font(DS.Typeface.bodySmall)
+                    .foregroundStyle(DS.Palette.secondaryLabel)
+            }
+        }
+    }
+
+    private var fileRegionalSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            optionGroup(bi("Định dạng vùng cho tệp hiện tại", "Locale for current file")) {
+                ForEach([("", bi("Theo hệ thống", "System default")), ("vi-VN", "Tiếng Việt (vi-VN)"), ("en-US", "English (en-US)")], id: \.0) { code, label in
+                    Button { preferences.fileLocaleIdentifier = code } label: {
+                        radioRow(label, selected: preferences.fileLocaleIdentifier == code)
+                    }
+                    .buttonStyle(.plain).biHover()
+                }
+            }
+        }
+    }
+
+    private var queryReductionSettingsContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            optionGroup(bi("Giảm truy vấn cho mô hình lớn", "Query reduction for large models")) {
+                checkboxRow(title: bi("Tạm dừng truy vấn visual mặc định khi mở chế độ Sửa",
+                                      "Pause visual queries by default when editing"),
+                            isOn: Binding(get: { preferences.queryReductionPauseVisuals }, set: { preferences.queryReductionPauseVisuals = $0 }),
+                            disabled: false)
+                checkboxRow(title: bi("Thêm nút «Áp dụng mọi slicer» khi tạo trang nhiều slicer",
+                                      "Add an «Apply all slicers» button on multi-slicer pages"),
+                            isOn: Binding(get: { preferences.queryReductionApplyAllSlicers }, set: { preferences.queryReductionApplyAllSlicers = $0 }),
+                            disabled: false)
+            }
+        }
     }
 
     private var dataLoadContent: some View {

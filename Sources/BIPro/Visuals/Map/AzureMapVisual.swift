@@ -1,7 +1,14 @@
 import DAXEngine
 import Foundation
+import MapKit
 import PBIXKit
 import SwiftUI
+
+/// Chế độ nền bản đồ của Azure Map (Phase O — O3-02: Vector ngoại tuyến mặc định hoặc Apple MapKit native macOS).
+enum AzureMapBaseStyle: String, CaseIterable, Codable, Hashable, Sendable {
+    case offlineVector
+    case appleMapKit
+}
 
 /// Chế độ lớp hiển thị của Azure Map (`azureMap` — REA Power BI Desktop 2.160.1151.0).
 enum AzureMapLayerMode: String, CaseIterable, Hashable, Sendable {
@@ -206,6 +213,7 @@ struct AzureMapVisualView: View {
     var isEsriFallback: Bool = false
 
     @State private var userLayerOverride: AzureMapLayerMode?
+    @State private var baseStyle: AzureMapBaseStyle = .offlineVector
     @State private var hovered: AzureMapPoint?
     @State private var hoverLoc: CGPoint = .zero
 
@@ -225,6 +233,8 @@ struct AzureMapVisualView: View {
         ZStack(alignment: .topTrailing) {
             if layer == .filled, let topoMap, !data.categories.isEmpty {
                 GeoMapView(data: data, isFilled: true, topoMap: topoMap, context: context, interactive: interactive)
+            } else if baseStyle == .appleMapKit && !layout.points.isEmpty {
+                appleMapKitView(layout: layout, layer: layer)
             } else if layout.points.isEmpty {
                 ZStack {
                     Color(hex: "#EAF2F8") ?? Color.blue.opacity(0.06)
@@ -340,9 +350,33 @@ struct AzureMapVisualView: View {
                 }
             }
 
-            // Bộ chuyển tầng nhanh góc trên phải
+            // Bộ chuyển tầng & nền bản đồ góc trên phải (Phase O — O3-02: Vector ngoại tuyến ↔ Apple MapKit)
             if interactive {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
+                    HStack(spacing: 2) {
+                        Button { baseStyle = .offlineVector } label: {
+                            Text(bi("Vector", "Vector"))
+                                .font(.system(size: 9.5, weight: baseStyle == .offlineVector ? .semibold : .regular))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3)
+                                .background(RoundedRectangle(cornerRadius: 3).fill(baseStyle == .offlineVector ? DS.Palette.accentBrand : Color.white.opacity(0.9)))
+                                .foregroundStyle(baseStyle == .offlineVector ? Color.white : Color(hex: "#252423") ?? .primary)
+                        }
+                        .buttonStyle(.plain).biHover()
+                        .axID(AXID.azureMapBaseStyle("vector"))
+
+                        Button { baseStyle = .appleMapKit } label: {
+                            Text("MapKit")
+                                .font(.system(size: 9.5, weight: baseStyle == .appleMapKit ? .semibold : .regular))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3)
+                                .background(RoundedRectangle(cornerRadius: 3).fill(baseStyle == .appleMapKit ? DS.Palette.accentBrand : Color.white.opacity(0.9)))
+                                .foregroundStyle(baseStyle == .appleMapKit ? Color.white : Color(hex: "#252423") ?? .primary)
+                        }
+                        .buttonStyle(.plain).biHover()
+                        .axID(AXID.azureMapBaseStyle("mapkit"))
+                    }
+
                     ForEach(AzureMapLayerMode.allCases, id: \.self) { mode in
                         Button { userLayerOverride = mode } label: {
                             Text(mode.label)
@@ -359,6 +393,50 @@ struct AzureMapVisualView: View {
                     }
                 }
                 .padding(6)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func appleMapKitView(layout: AzureMapLayout, layer: AzureMapLayerMode) -> some View {
+        let centerLat = (layout.minLat + layout.maxLat) * 0.5
+        let centerLon = (layout.minLon + layout.maxLon) * 0.5
+        let spanLat = max(2.0, min(140.0, layout.maxLat - layout.minLat))
+        let spanLon = max(2.0, min(260.0, layout.maxLon - layout.minLon))
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLon),
+            span: MKCoordinateSpan(latitudeDelta: spanLat, longitudeDelta: spanLon)
+        )
+        Map(initialPosition: .region(region)) {
+            ForEach(Array(layout.paths.enumerated()), id: \.offset) { pIdx, pathPts in
+                let coords = pathPts.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+                MapPolyline(coordinates: coords)
+                    .stroke(context.theme.dataColor(pIdx), lineWidth: 2)
+            }
+            ForEach(layout.points) { pt in
+                let color = context.theme.dataColor(pt.seriesIndex)
+                Annotation(pt.label, coordinate: CLLocationCoordinate2D(latitude: pt.lat, longitude: pt.lon)) {
+                    Group {
+                        if layer == .heatMap {
+                            Circle()
+                                .fill(RadialGradient(colors: [Color.red.opacity(0.6), Color.orange.opacity(0.25), .clear], center: .center, startRadius: 2, endRadius: pt.radius * 1.4))
+                                .frame(width: pt.radius * 2.8, height: pt.radius * 2.8)
+                        } else if layer == .columns3D {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(color.opacity(0.9))
+                                .frame(width: 10, height: max(12, pt.radius * 2.2))
+                        } else {
+                            Circle()
+                                .fill(color.opacity(0.72))
+                                .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                                .frame(width: pt.radius * 1.6, height: pt.radius * 1.6)
+                        }
+                    }
+                    .onTapGesture {   // biHover-exempt: điểm dữ liệu bản đồ MapKit dùng lọc chéo
+                        guard interactive else { return }
+                        context.actions.select(pt.pointID, false)
+                    }
+                }
             }
         }
     }

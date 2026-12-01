@@ -92,7 +92,10 @@ import Testing
         #expect(await state.addCalculatedColumn(table: "Vùng", formula: "Trọng số = IF(Vùng[Region] = \"N\", 10, 1)") == nil)
         #expect(try await scalar(state, "SUM(Vùng[Trọng số])") == .integer(12))
         #expect(await state.updateCalculatedTable(name: "Vùng", formula: "Vùng = DISTINCT(Sales[Price])") != nil)  // cột Region mất mà còn dùng
-        #expect(await state.updateCalculatedTable(name: "Vùng", formula: "Khác = DISTINCT(Sales[Region])") != nil)  // đổi tên chưa hỗ trợ
+        // Phase O2-04: đổi tên bảng tính toán qua thanh công thức được hỗ trợ + cascade tới cột tính toán trên bảng đó
+        #expect(await state.updateCalculatedTable(name: "Vùng", formula: "Khác = DISTINCT(Sales[Region])") == nil)
+        #expect(try await scalar(state, "COUNTROWS(Khác)") == .integer(3))
+        #expect(await state.updateCalculatedTable(name: "Khác", formula: "Vùng = DISTINCT(Sales[Region])") == nil)
         let reason = await state.updateCalculatedTable(name: "Vùng", formula: "Vùng = FILTER(DISTINCT(Sales[Region]), Sales[Region] <> \"E\")")
         #expect(reason == nil, Comment(rawValue: reason ?? ""))
         #expect(try await scalar(state, "COUNTROWS(Vùng)") == .integer(2))

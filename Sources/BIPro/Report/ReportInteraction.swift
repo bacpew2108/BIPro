@@ -290,11 +290,39 @@ final class ReportInteraction {
         return apply(bookmark)
     }
 
+    struct BookmarkDataUndoSnapshot: Sendable {
+        let userFilters: [UserFilterKey: UserFilter]
+        let removedFilters: Set<UserFilterKey>
+        let states: [String: FilterState]
+        let visibility: VisibilityState
+    }
+
+    /// Ngăn xếp hoàn tác trạng thái bộ lọc/slicer trước khi áp bookmark (Phase O — O2-03).
+    private(set) var bookmarkUndoStack: [BookmarkDataUndoSnapshot] = []
+
+    /// Hoàn tác lần áp bookmark gần nhất (khôi phục bộ lọc, slicer và trạng thái hiển thị trước đó).
+    @discardableResult
+    func undoLastBookmarkRestore() -> Bool {
+        guard let previous = bookmarkUndoStack.popLast() else { return false }
+        userFilters = previous.userFilters
+        removedFilters = previous.removedFilters
+        states = previous.states
+        visibility.restore(previous.visibility)
+        return true
+    }
+
     /// Áp một bookmark (tách riêng để test với bookmark dựng tay).
     @discardableResult
     func apply(_ bookmark: ReportBookmark) -> String? {
-        // [SUY ĐOÁN] Bookmark không `suppressData` khôi phục bộ lọc và slicer đã lưu (VM-TODO-C2.md, mục B1).
-        if !bookmark.suppressData, let data = bookmark.data { applyBookmarkData(data) }
+        if !bookmark.suppressData, let data = bookmark.data {
+            bookmarkUndoStack.append(BookmarkDataUndoSnapshot(
+                userFilters: userFilters,
+                removedFilters: removedFilters,
+                states: states,
+                visibility: visibility
+            ))
+            applyBookmarkData(data)
+        }
         return visibility.apply(bookmark)
     }
 

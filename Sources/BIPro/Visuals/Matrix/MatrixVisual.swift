@@ -275,8 +275,20 @@ struct MatrixGridView: View {
 
     private func rowHeaderCell(row: MatrixHeader, rowIndex r: Int) -> some View {
         let isTotal = row.isGrandTotal || row.isSubtotal
-        let label = row.isGrandTotal ? "Total" : (row.path.last.map { data.rowLevels.text($0, at: row.path.count - 1) } ?? "")
-        let indent = CGFloat(max(0, row.level)) * 16.0
+        let mode = context.format.matrix.layoutMode
+        let label: String = {
+            if row.isGrandTotal { return "Total" }
+            switch mode {
+            case .compact:
+                return row.path.last.map { data.rowLevels.text($0, at: row.path.count - 1) } ?? ""
+            case .outline:
+                let cur = row.path.last.map { data.rowLevels.text($0, at: row.path.count - 1) } ?? ""
+                return row.isSubtotal ? "\(cur) Total" : cur
+            case .tabular:
+                return row.path.enumerated().map { idx, val in data.rowLevels.text(val, at: idx) }.joined(separator: "  │  ")
+            }
+        }()
+        let indent: CGFloat = mode == .tabular ? 0 : CGFloat(max(0, row.level)) * (mode == .outline ? 12.0 : 16.0)
         let pointID = rowPointID(row: r)
         let isSelected = context.selection.contains(pointID)
 
@@ -395,9 +407,29 @@ struct MatrixGridView: View {
 
     // MARK: - Trợ giúp DataPointID và viền
 
+    @ViewBuilder
     private var cellBorder: some View {
-        Rectangle()
-            .stroke(Color(hex: "#E5E7EB") ?? Color.gray.opacity(0.2), lineWidth: 0.5)
+        let showH = context.format.matrix.gridHorizontal ?? true
+        let showV = context.format.matrix.gridVertical ?? true
+        let strokeColor = Color(hex: "#E5E7EB") ?? Color.gray.opacity(0.2)
+        if showH && showV {
+            Rectangle().stroke(strokeColor, lineWidth: 0.5)
+        } else {
+            ZStack {
+                if showH {
+                    VStack(spacing: 0) {
+                        Spacer()
+                        Rectangle().fill(strokeColor).frame(height: 0.5)
+                    }
+                }
+                if showV {
+                    HStack(spacing: 0) {
+                        Spacer()
+                        Rectangle().fill(strokeColor).frame(width: 0.5)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder

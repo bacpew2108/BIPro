@@ -25,8 +25,8 @@ extension DocumentState {
         if kind == .postgres || kind == .mysql || kind == .sqlServer {
             navigator.beginDatabase(kind!)   // hộp kết nối máy chủ, không chọn tệp
             getDataState = navigator
-        } else if kind == .web {
-            navigator.beginWeb()
+        } else if kind == .web || kind == .odata {
+            navigator.beginWeb(kind: kind!)
             getDataState = navigator
         } else if let kind {
             guard let location = pickFile(kind) else { return }
@@ -44,8 +44,8 @@ extension DocumentState {
         if record.kind == .postgres || record.kind == .mysql || record.kind == .sqlServer {
             navigator.beginDatabase(record.kind)
             getDataState = navigator
-        } else if record.kind == .web {
-            navigator.beginWeb()
+        } else if record.kind == .web || record.kind == .odata {
+            navigator.beginWeb(kind: record.kind)
             navigator.webForm?.url = record.location
             getDataState = navigator
         } else {

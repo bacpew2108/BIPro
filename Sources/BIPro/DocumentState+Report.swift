@@ -1,4 +1,5 @@
 // D6: bookmark và bộ lọc sửa được ở chế độ Sửa, ghi vào file khi lưu (specs/007-d6-bookmark-filter).
+import AppKit
 import Foundation
 import PBIXKit
 
@@ -122,5 +123,31 @@ extension DocumentState {
         guard let mine = interaction.userBookmark(id: id) else { return nil }
         let visuals = mine.pageID.flatMap { pageID in pages.contains { $0.id == pageID } ? layout.visuals(of: pageID) : nil }
         return BookmarkExport.spec(for: mine, name: id, displayName: mine.name, pageVisuals: visuals).reason
+    }
+
+    /// Phase O (O3-03): Nâng cấp tệp `.pbix` legacy (`Report/Layout`) sang PBIR (`Report/definition/**`) thành bản sao mới (không ghi đè tệp gốc).
+    func upgradeLegacyReportToPBIR() {
+        guard workspace.pbix.reportFormat == .legacyLayout else { return }
+        let panel = NSSavePanel()
+        panel.title = bi("Lưu bản nâng cấp PBIR", "Save PBIR Upgraded Copy")
+        let baseName = fileURL?.deletingPathExtension().lastPathComponent ?? "Report"
+        panel.nameFieldStringValue = "\(baseName)-PBIR.pbix"
+        panel.allowedContentTypes = [.data]
+        guard panel.runModal() == .OK, let destURL = panel.url else { return }
+        do {
+            let sourceData: Data
+            if let fileURL {
+                sourceData = try Data(contentsOf: fileURL)
+            } else {
+                let members: [(path: String, source: ZipWriter.Source)] = workspace.pbix.archive.entries.map { ($0.path, .rawCopy(workspace.pbix.archive, $0)) }
+                sourceData = try ZipWriter.write(members)
+            }
+            let (upgradedData, _) = try LegacyToPBIRConverter.upgradePBIXArchive(from: sourceData)
+            try upgradedData.write(to: destURL, options: .atomic)
+            NSDocumentController.shared.openDocument(withContentsOf: destURL, display: true) { _, _, _ in }
+        } catch {
+            _ = Alerts.ask(biN("Không nâng cấp được sang PBIR", "Couldn't upgrade to PBIR"),
+                           error.localizedDescription, buttons: [biN("Đóng", "Close")], style: .warning)
+        }
     }
 }

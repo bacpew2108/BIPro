@@ -321,16 +321,36 @@ struct TMDLWorkspace: View {
     @State private var outputLog: String = ""
     @State private var showDataPane = true
     @State private var showIntro = false
+    @State private var showDiffSheet = false
+    @State private var detachedScripts: [TMDLDetachedScript] = []
+    @State private var activeDetachedID: UUID? = nil
+
+    struct TMDLDetachedScript: Identifiable, Equatable {
+        let id: UUID
+        var title: String
+        var text: String
+    }
 
     var body: some View {
         let docs = state.workspace.tmdlDocuments
         let blocker = state.modelEditingBlocker
-        let path = state.tmdlPath ?? ""
-        let original = docs.first { $0.path == path }?.text ?? ""
+        let activeDetachedIdx = activeDetachedID.flatMap { id in detachedScripts.firstIndex(where: { $0.id == id }) }
+        let path = activeDetachedIdx.map { "scripts/\(detachedScripts[$0].title).tmdl" } ?? (state.tmdlPath ?? "")
+        let original = activeDetachedIdx != nil ? "" : (docs.first { $0.path == path }?.text ?? "")
         let activeIdx = (docs.firstIndex(where: { $0.path == state.tmdlPath }) ?? 0) + 1
         let activeTextBinding = Binding<String>(
-            get: { state.tmdlDrafts[path] ?? original },
-            set: { state.tmdlDrafts[path] = $0; issues = [] }
+            get: {
+                if let idx = activeDetachedIdx { return detachedScripts[idx].text }
+                return state.tmdlDrafts[path] ?? original
+            },
+            set: { newValue in
+                if let idx = activeDetachedIdx {
+                    detachedScripts[idx].text = newValue
+                } else {
+                    state.tmdlDrafts[path] = newValue
+                }
+                issues = []
+            }
         )
         HStack(spacing: 0) {
             tmdlDefinitionsSidebar
@@ -339,8 +359,16 @@ struct TMDLWorkspace: View {
                     state: state,
                     path: path,
                     changed: changed,
-                    onDiscard: { state.tmdlDrafts = [:]; issues = [] },
-                    onApply: { apply() }
+                    onDiscard: {
+                        if let idx = activeDetachedIdx {
+                            detachedScripts[idx].text = Self.defaultScriptTemplate(index: idx + 1)
+                        } else {
+                            state.tmdlDrafts = [:]
+                        }
+                        issues = []
+                    },
+                    onApply: { apply() },
+                    onPreviewDiff: { showDiffSheet = true }
                 )
                 if state.codeFindReplace.isPresented && !path.isEmpty {
                     CodeFindReplaceBar(
@@ -365,6 +393,17 @@ struct TMDLWorkspace: View {
         }
         .sheet(isPresented: $showIntro) {
             tmdlIntroSheet
+        }
+        .sheet(isPresented: $showDiffSheet) {
+            TMDLDiffSheet(
+                diffs: currentDiffs(),
+                canApply: changed && state.modelEditingBlocker == nil,
+                onApply: {
+                    showDiffSheet = false
+                    apply()
+                },
+                onClose: { showDiffSheet = false }
+            )
         }
         .onChange(of: state.modelVersion) { _, _ in state.tmdlDrafts = [:]; issues = []; state.tmdlHasPendingChanges = false }
         .onChange(of: state.tmdlDrafts) { _, _ in state.tmdlHasPendingChanges = changed }
@@ -503,25 +542,73 @@ struct TMDLWorkspace: View {
     private func tmdlBottomScriptBar(activeIndex idx: Int) -> some View {
         let lang = AppPreferences.shared.effectiveLanguage
         return HStack(spacing: 4) {
-            Text(TMDLViewChrome.defaultScriptTabTitle(index: idx, language: lang))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(DS.Palette.label)
-                .padding(.horizontal, 12)
-                .frame(height: UIMetrics.pageTabs)
-                .background(DS.Palette.canvas)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
+            Button {
+                activeDetachedID = nil
+            } label: {
+                Text(TMDLViewChrome.defaultScriptTabTitle(index: idx, language: lang))
+                    .font(.system(size: 12, weight: activeDetachedID == nil ? .semibold : .regular))
+                    .foregroundStyle(DS.Palette.label)
+                    .padding(.horizontal, 12)
+                    .frame(height: UIMetrics.pageTabs)
+                    .background(activeDetachedID == nil ? DS.Palette.canvas : Color.clear)
+                    .overlay(alignment: .bottom) {
+                        if activeDetachedID == nil {
+                            Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
+                        }
+                    }
+            }
+            .buttonStyle(.plain).biHover()
+
+            ForEach(detachedScripts) { script in
+                let isSelected = activeDetachedID == script.id
+                HStack(spacing: 4) {
+                    Button {
+                        activeDetachedID = script.id
+                    } label: {
+                        Text(script.title)
+                            .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(DS.Palette.label)
+                    }
+                    .buttonStyle(.plain).biHover()
+                    Button {
+                        detachedScripts.removeAll { $0.id == script.id }
+                        if activeDetachedID == script.id { activeDetachedID = detachedScripts.last?.id }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(DS.Palette.secondaryLabel)
+                    }
+                    .buttonStyle(.plain).biHover()
                 }
-            Button {} label: {
+                .padding(.horizontal, 10)
+                .frame(height: UIMetrics.pageTabs)
+                .background(isSelected ? DS.Palette.canvas : Color.clear)
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
+                    }
+                }
+            }
+
+            Button {
+                let nextNum = detachedScripts.count + 2
+                let newTab = TMDLDetachedScript(
+                    id: UUID(),
+                    title: bi("Kịch bản \(nextNum)", "Script \(nextNum)"),
+                    text: Self.defaultScriptTemplate(index: nextNum)
+                )
+                detachedScripts.append(newTab)
+                activeDetachedID = newTab.id
+            } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
-                    .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.accentBrand.opacity(0.45)))
+                    .background(RoundedRectangle(cornerRadius: 3).fill(DS.Palette.accentBrand))
             }
             .buttonStyle(.plain).biHover()
-            .disabled(true)
-            .help(bi("Tạo kịch bản TMDL rời chưa hỗ trợ; chọn tệp ở cây Định nghĩa bên trái.", "Additional detached TMDL scripts are not supported yet; pick a file in Definitions."))
+            .axID(AXID.tmdlNewScript)
+            .help(bi("Tạo tab kịch bản TMDL mới (createOrReplace)", "Create a new detached TMDL script tab (createOrReplace)"))
             Spacer()
         }
         .padding(.horizontal, 8)
@@ -530,13 +617,45 @@ struct TMDLWorkspace: View {
         .hairline(.top)
     }
 
+    private static func defaultScriptTemplate(index: Int) -> String {
+        """
+        // TMDL Script \(index) — dán định nghĩa table / measure / calculationGroup
+        createOrReplace
+        \tref table Financials
+        \t\tmeasure 'New Measure \(index)' = SUM('Financials'[Sales])
+        \t\t\tformatString: $#,0
+        """
+    }
+
+    private func currentDiffs() -> [TMDLFileDiff] {
+        let docs = state.workspace.tmdlDocuments
+        var out: [TMDLFileDiff] = []
+        for (path, draft) in state.tmdlDrafts.sorted(by: { $0.key < $1.key }) {
+            let original = docs.first { $0.path == path }?.text ?? ""
+            let lines = TMDLDiffEngine.diff(old: original, new: draft)
+            if !lines.isEmpty { out.append(TMDLFileDiff(path: path, lines: lines)) }
+        }
+        if let id = activeDetachedID, let tab = detachedScripts.first(where: { $0.id == id }) {
+            let lines = TMDLDiffEngine.diff(old: "", new: tab.text)
+            if !lines.isEmpty { out.append(TMDLFileDiff(path: "scripts/\(tab.title).tmdl", lines: lines)) }
+        }
+        return out
+    }
+
     private var changed: Bool {
+        if let id = activeDetachedID, let tab = detachedScripts.first(where: { $0.id == id }) {
+            return !tab.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         let docs = state.workspace.tmdlDocuments
         return state.tmdlDrafts.contains { path, text in docs.first { $0.path == path }.map { $0.text != text } ?? !text.isEmpty }
     }
 
     private func apply() {
-        let result = state.applyTMDL(drafts: state.tmdlDrafts)
+        var drafts = state.tmdlDrafts
+        if let id = activeDetachedID, let tab = detachedScripts.first(where: { $0.id == id }) {
+            drafts["scripts/\(tab.title).tmdl"] = tab.text
+        }
+        let result = state.applyTMDL(drafts: drafts)
         issues = result
         if result.isEmpty {
             state.tmdlDrafts = [:]

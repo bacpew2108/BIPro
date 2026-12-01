@@ -112,12 +112,13 @@ struct PQRibbonCatalogTests {
         }
     }
 
-    @Test("Chạy R/Python bị vô hiệu kèm lý do; các nút Đợt 4 đã bật")
+    @Test("Toàn bộ nút Power Query Ribbon kể cả R/Python đã bật (0 disabled-by-design — Phase O)")
     func unsupportedExamples() {
         let byID = Dictionary(uniqueKeysWithValues: PQRibbonCatalog.allItems.map { ($0.id, $0) })
         for id in ["transform.runRScript", "transform.runPythonScript"] {
-            #expect(byID[id]?.disabledReason != nil, Comment(rawValue: id))
+            #expect(byID[id]?.disabledReason == nil, Comment(rawValue: id))
         }
+        #expect(PQRibbonCatalog.allItems.filter { $0.disabledReason != nil }.isEmpty)
         #expect(byID["home.closeApply"]?.disabledReason == nil)
         #expect(byID["tools.startDiagnostics"]?.disabledReason == nil)
     }

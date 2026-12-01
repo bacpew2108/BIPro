@@ -74,6 +74,9 @@ struct LegendFormat: Hashable, Sendable {
 }
 
 struct ValueAxisFormat: Hashable, Sendable {
+    var show: Bool?
+    var showAxisTitle: Bool?
+    var invertAxis: Bool?
     var start: Double?
     var end: Double?
     var displayUnits: DisplayUnits = .auto
@@ -89,24 +92,44 @@ struct ValueAxisFormat: Hashable, Sendable {
 }
 
 struct CategoryAxisFormat: Hashable, Sendable {
+    var show: Bool?
+    var showAxisTitle: Bool?
     var fontSize: Double?
     /// "Categorical" hoặc "Scalar" (trục liên tục; line chart D1 dùng Scalar).
     var axisType: String?
 }
 
+struct ZoomFormat: Hashable, Sendable {
+    var show: Bool?
+}
+
+struct LineStylesFormat: Hashable, Sendable {
+    var areaShow: Bool?
+}
+
 struct DataPointFormat: Hashable, Sendable {
     /// Màu mặc định của mọi điểm (dataPoint.fill không có selector).
     var defaultFill: ReportLiteral?
+    /// Độ trong suốt chung của cột/thanh/vùng (`dataPoint.fillTransparency`, 0...100).
+    var fillTransparency: Double?
     /// Màu theo measure (selector chỉ có `metadata`), khoá là queryRef measure.
     var fillByMeasure: [String: ReportLiteral] = [:]
     /// Màu theo giá trị danh mục/series (selector `scopeId` = Comparison), khoá là (queryRef cột, giá trị).
     var fillByValue: [ScopedValue: ReportLiteral] = [:]
 }
 
-struct ScopedValue: Hashable, Sendable {
-    /// "Bảng.cột", ví dụ "Dim_Loan_Profile.status_vn".
-    var column: String
-    var value: ReportLiteral
+enum MatrixLayoutMode: String, Hashable, Sendable, CaseIterable {
+    case compact = "Compact"
+    case outline = "Outline"
+    case tabular = "Tabular"
+
+    init(rawLayout: String?) {
+        switch rawLayout?.trimmingCharacters(in: CharacterSet(charactersIn: "'\" ")).lowercased() {
+        case "outline": self = .outline
+        case "tabular": self = .tabular
+        default: self = .compact
+        }
+    }
 }
 
 struct MatrixFormat: Hashable, Sendable {
@@ -119,6 +142,11 @@ struct MatrixFormat: Hashable, Sendable {
     var columnWidths: [String: Double] = [:]
     var rowSubtotals: Bool?
     var columnSubtotals: Bool?
+    /// Phase O (O3-01): đường kẻ lưới, tiêu đề hàng không cố định & 3 chế độ bố cục.
+    var gridHorizontal: Bool?
+    var gridVertical: Bool?
+    var rowHeadersUnfrozen: Bool?
+    var layoutMode: MatrixLayoutMode = .compact
 }
 
 struct SlicerFormat: Hashable, Sendable {
@@ -127,6 +155,7 @@ struct SlicerFormat: Hashable, Sendable {
     var headerShow: Bool?
     var headerFontColor: ReportLiteral?
     var headerTextSize: Double?
+    var itemPadding: Double?
 }
 
 /// Quy tắc định dạng có điều kiện (Rules — `expr.Conditional.Cases`, VM-V11B).
@@ -260,15 +289,32 @@ struct ShapeMapFormat: Hashable, Sendable {
     var defaultShow: Bool?
 }
 
+struct ScopedValue: Hashable, Sendable {
+    /// "Bảng.cột", ví dụ "Dim_Loan_Profile.status_vn".
+    var column: String
+    var value: ReportLiteral
+}
+
+struct CardV2Format: Hashable, Sendable {
+    var showImage: Bool?
+    var referenceLabelTitle: String?
+    var referenceLabelValue: String?
+    var referenceDeltaPercent: Double?
+    var showSparkline: Bool?
+}
+
 struct VisualFormat: Hashable, Sendable {
     var dataLabels = DataLabelsFormat()
     var categoryLabels = CategoryLabelsFormat()
     var legend = LegendFormat()
     var valueAxis = ValueAxisFormat()
     var categoryAxis = CategoryAxisFormat()
+    var zoom = ZoomFormat()
+    var lineStyles = LineStylesFormat()
     var dataPoint = DataPointFormat()
     var matrix = MatrixFormat()
     var slicer = SlicerFormat()
+    var cardV2 = CardV2Format()
     var analytics = AnalyticsFormat()
     var shapeMap = ShapeMapFormat()
     var measureDriven: [MeasureDrivenProperty] = []
@@ -298,6 +344,9 @@ struct VisualFormat: Hashable, Sendable {
         legend = LegendFormat(show: o.bool("legend", "show"), position: o.string("legend", "position"),
                               fontSize: o.number("legend", "fontSize"))
         valueAxis = ValueAxisFormat(
+            show: o.bool("valueAxis", "show"),
+            showAxisTitle: o.bool("valueAxis", "showAxisTitle"),
+            invertAxis: o.bool("valueAxis", "invertAxis"),
             start: o.number("valueAxis", "start"), end: o.number("valueAxis", "end"),
             displayUnits: DisplayUnits(code: o.number("valueAxis", "labelDisplayUnits")),
             precision: o.number("valueAxis", "labelPrecision").map { Int($0) },
@@ -305,16 +354,32 @@ struct VisualFormat: Hashable, Sendable {
             secondaryDisplayUnits: DisplayUnits(code: o.number("valueAxis", "secLabelDisplayUnits")),
             secondaryPrecision: o.number("valueAxis", "secLabelPrecision").map { Int($0) },
             logScale: o.bool("valueAxis", "logAxisScale"), roundRange: o.bool("valueAxis", "roundRange"))
-        categoryAxis = CategoryAxisFormat(fontSize: o.number("categoryAxis", "fontSize"),
+        categoryAxis = CategoryAxisFormat(show: o.bool("categoryAxis", "show"),
+                                          showAxisTitle: o.bool("categoryAxis", "showAxisTitle"),
+                                          fontSize: o.number("categoryAxis", "fontSize"),
                                           axisType: o.string("categoryAxis", "axisType"))
+        zoom = ZoomFormat(show: o.bool("zoom", "show"))
+        lineStyles = LineStylesFormat(areaShow: o.bool("lineStyles", "areaShow"))
         matrix = MatrixFormat(
             columnHeaderFontSize: o.number("columnHeaders", "fontSize"), rowHeaderFontSize: o.number("rowHeaders", "fontSize"),
             valuesFontSize: Self.firstNumber(o, "values", "fontSize"), rowPadding: o.number("grid", "rowPadding"),
             autoSizeColumnWidth: o.bool("columnHeaders", "autoSizeColumnWidth"),
             columnWidths: Self.columnWidths(o), rowSubtotals: o.bool("subTotals", "rowSubtotals"),
-            columnSubtotals: o.bool("subTotals", "columnSubtotals"))
+            columnSubtotals: o.bool("subTotals", "columnSubtotals"),
+            gridHorizontal: o.bool("grid", "gridHorizontal"),
+            gridVertical: o.bool("grid", "gridVertical"),
+            rowHeadersUnfrozen: o.bool("rowHeaders", "unfrozen"),
+            layoutMode: MatrixLayoutMode(rawLayout: o.string("general", "layout")))
         slicer = SlicerFormat(mode: o.string("data", "mode"), headerShow: o.bool("header", "show"),
-                              headerFontColor: o.color("header", "fontColor"), headerTextSize: o.number("header", "textSize"))
+                              headerFontColor: o.color("header", "fontColor"), headerTextSize: o.number("header", "textSize"),
+                              itemPadding: o.number("items", "padding"))
+        cardV2 = CardV2Format(
+            showImage: o.bool("cardImage", "show"),
+            referenceLabelTitle: o.string("referenceLabel", "title"),
+            referenceLabelValue: o.string("referenceLabel", "value"),
+            referenceDeltaPercent: o.number("referenceLabel", "deltaPercent"),
+            showSparkline: o.bool("referenceLabel", "showSparkline")
+        )
         analytics = AnalyticsFormat(trendShow: o.bool("trend", "show"), forecastShow: o.bool("forecast", "show"),
                                     forecastDisplayName: o.string("forecast", "displayName"),
                                     forecastParameters: Self.forecastParameters(o),
@@ -326,6 +391,7 @@ struct VisualFormat: Hashable, Sendable {
             projection: o.string("shape", "projectionEnum"), defaultColor: o.color("defaultColors", "defaultColor"),
             defaultShow: o.bool("defaultColors", "defaultShow"))
         dataPoint = Self.dataPoints(o)
+        dataPoint.fillTransparency = o.number("dataPoint", "fillTransparency")
         let parsedCond = Self.conditional(o)
         measureDriven = parsedCond.driven
         gradients = parsedCond.gradients

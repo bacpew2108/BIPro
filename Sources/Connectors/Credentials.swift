@@ -30,7 +30,7 @@ public final class CredentialVault: Sendable {
         switch kind {
         case .mysql: return .mysql
         case .sqlServer: return .sqlServer
-        case .web: return .web
+        case .web, .odata: return .web
         default: return .shared
         }
     }

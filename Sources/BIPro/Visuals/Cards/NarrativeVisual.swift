@@ -16,12 +16,27 @@ public enum NarrativeBlock: Identifiable, Codable, Hashable, Sendable {
 }
 
 public struct NarrativeSpec: Codable, Hashable, Sendable {
+    public static let annotationName = "BIPro_Narrative"
     public static let pbirObjectName = "narrative"
 
     public var blocks: [NarrativeBlock]
 
     public init(blocks: [NarrativeBlock] = []) {
         self.blocks = blocks
+    }
+
+    public func encodedJSON() -> String? {
+        guard let data = try? JSONEncoder().encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    public static func load(from visual: ReportVisual) -> NarrativeSpec {
+        if let raw = visual.annotations[annotationName],
+           let data = raw.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(NarrativeSpec.self, from: data) {
+            return decoded
+        }
+        return load(from: visual.objects)
     }
 
     public static func load(from objects: ObjectProperties) -> NarrativeSpec {
@@ -119,7 +134,7 @@ struct NarrativeVisualView: View {
     @State private var dynamicName = "Value"
     @State private var dynamicExpr = ""
 
-    private var spec: NarrativeSpec { NarrativeSpec.load(from: visual.objects) }
+    private var spec: NarrativeSpec { NarrativeSpec.load(from: visual) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

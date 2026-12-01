@@ -87,6 +87,14 @@ public enum SourceFactory {
             let key = WebSource.credentialKey(for: webURL)
             let auth = CredentialVault.web.credential(for: key).map(WebAuthConfig.fromVaultCredential) ?? WebAuthConfig()
             return WebSource(url: webURL, auth: auth)
+        case .odata:
+            guard let odataURL = URL(string: location.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  let scheme = odataURL.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                throw SourceError.unreadable(biN("Địa chỉ OData không hợp lệ: \(location)", "Invalid OData URL: \(location)"))
+            }
+            let key = WebSource.credentialKey(for: odataURL)
+            let auth = CredentialVault.web.credential(for: key).map(WebAuthConfig.fromVaultCredential) ?? WebAuthConfig()
+            return ODataSource(serviceURL: odataURL, auth: auth)
         case .postgres:
             let parsed = PostgresLocation(location)
             guard let credential = credentials.credential(for: parsed.address.server) else {

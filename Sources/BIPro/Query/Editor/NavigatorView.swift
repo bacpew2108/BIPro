@@ -21,7 +21,7 @@ struct NavigatorView: View {
             let address = PostgresLocation(state.location).address
             return "\(address.server): \(address.database)"
         }
-        if state.sourceKind == .web {
+        if state.sourceKind == .web || state.sourceKind == .odata {
             return URL(string: state.location)?.host ?? state.location
         }
         let name = URL(fileURLWithPath: state.location).lastPathComponent
@@ -40,6 +40,7 @@ struct NavigatorView: View {
         case .mysql: return bi("Cơ sở dữ liệu MySQL", "MySQL Database")
         case .sqlServer: return bi("Cơ sở dữ liệu SQL Server", "SQL Server Database")
         case .web: return "Web / REST API"
+        case .odata: return bi("Nguồn cấp OData", "OData Feed")
         case .folder: return bi("Thư mục", "Folder")
         }
     }

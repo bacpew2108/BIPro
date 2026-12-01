@@ -205,23 +205,26 @@ struct WebConnectView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(bi("Từ Web / REST API", "From Web / REST API")).font(DS.Typeface.headlineMedium)
+                let isOData = state.sourceKind == .odata
+                Text(isOData ? bi("Nguồn cấp OData", "OData Feed") : bi("Từ Web / REST API", "From Web / REST API")).font(DS.Typeface.headlineMedium)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("URL").font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.secondaryLabel)
-                    TextField("https://api.example.com/data.json", text: binding(\.url))
+                    TextField(isOData ? "https://services.odata.org/V4/Northwind/Northwind.svc/" : "https://api.example.com/data.json", text: binding(\.url))
                         .textFieldStyle(.roundedBorder)
                 }
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(bi("Định dạng", "Format")).font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.secondaryLabel)
-                        Picker("", selection: binding(\.format)) {
-                            Text(bi("Tự động", "Auto")).tag(WebResponseFormat.auto)
-                            Text("JSON").tag(WebResponseFormat.json)
-                            Text("CSV").tag(WebResponseFormat.csv)
-                            Text("XML").tag(WebResponseFormat.xml)
+                    if !isOData {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(bi("Định dạng", "Format")).font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.secondaryLabel)
+                            Picker("", selection: binding(\.format)) {
+                                Text(bi("Tự động", "Auto")).tag(WebResponseFormat.auto)
+                                Text("JSON").tag(WebResponseFormat.json)
+                                Text("CSV").tag(WebResponseFormat.csv)
+                                Text("XML").tag(WebResponseFormat.xml)
+                            }
+                            .labelsHidden()
+                            .frame(width: 140)
                         }
-                        .labelsHidden()
-                        .frame(width: 140)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(bi("Xác thực", "Authentication")).font(DS.Typeface.labelSmall).foregroundStyle(DS.Palette.secondaryLabel)

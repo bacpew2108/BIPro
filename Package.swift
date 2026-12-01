@@ -71,6 +71,7 @@ let package = Package(
         .testTarget(
             name: "BIProTests",
             dependencies: ["BIPro", "DAXEngine"],
+            exclude: ["Map/Fixtures/usa.states.topo.json"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(

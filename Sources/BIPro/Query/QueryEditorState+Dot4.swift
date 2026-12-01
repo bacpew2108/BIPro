@@ -646,8 +646,13 @@ extension QueryEditorState {
             throw ExportError.noData(reason: biN("Không tìm thấy truy vấn để xuất.", "Couldn't find the query to export."))
         }
         let table = try await evaluateFull(query, rowLimit: nil)
-        let csvData = VisualCSVExporter.exportTable(table)
-        try csvData.write(to: destination, options: Data.WritingOptions.atomic)
+        let bytes: Data
+        if destination.pathExtension.lowercased() == "xlsx" {
+            bytes = try XLSXExporter.export(table: table, sheetName: query.name)
+        } else {
+            bytes = VisualCSVExporter.exportTable(table)
+        }
+        try bytes.write(to: destination, options: Data.WritingOptions.atomic)
     }
 
     // MARK: - K7-01: Danh mục gợi ý M (`completionItems`)

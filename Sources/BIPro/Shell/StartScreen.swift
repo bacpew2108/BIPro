@@ -62,12 +62,9 @@ struct StartEntry: Identifiable, Equatable {
             id: "sampleData",
             title: Bilingual(vi: "Học với dữ liệu mẫu", en: "Learn with sample data"),
             symbol: "book.closed",
-            tintHex: "#6B7280",
-            isSupported: false,
-            disabledReason: Bilingual(
-                vi: "BI Pro chưa đi kèm bộ dữ liệu mẫu trực tuyến.",
-                en: "BI Pro does not bundle online sample datasets yet."
-            )
+            tintHex: "#5B4BDB",
+            isSupported: true,
+            disabledReason: nil
         ),
         StartEntry(
             id: "otherSources",

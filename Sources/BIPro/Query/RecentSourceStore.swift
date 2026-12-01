@@ -26,7 +26,7 @@ struct RecentSourceRecord: Codable, Identifiable, Hashable, Sendable {
     /// Loại bỏ mật khẩu khỏi chuỗi kết nối trước khi lưu ra đĩa / UserDefaults.
     static func sanitize(location: String, kind: SourceKind) -> String {
         let trimmed = location.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard kind == .postgres || kind == .mysql || kind == .sqlServer || kind == .web else { return trimmed }
+        guard kind == .postgres || kind == .mysql || kind == .sqlServer || kind == .web || kind == .odata else { return trimmed }
         if var components = URLComponents(string: trimmed), components.password != nil {
             components.password = nil
             if let cleaned = components.string { return cleaned }
@@ -48,11 +48,12 @@ struct RecentSourceRecord: Codable, Identifiable, Hashable, Sendable {
             }
             return location.isEmpty ? prefix : "\(prefix): \(location)"
         }
-        if kind == .web {
+        if kind == .web || kind == .odata {
+            let prefix = kind == .odata ? "OData" : "Web"
             if let url = URL(string: location), let host = url.host {
-                return "Web: \(host)\(url.path)"
+                return "\(prefix): \(host)\(url.path)"
             }
-            return location.isEmpty ? "Web" : location
+            return location.isEmpty ? prefix : location
         }
         let url = URL(fileURLWithPath: location)
         let name = url.lastPathComponent

@@ -506,6 +506,7 @@ struct DataSourceSettingsDialog: View {
         case .mysql: "cylinder.fill"
         case .sqlServer: "externaldrive.connected.to.line.below.fill"
         case .web: "globe"
+        case .odata: "dot.radiowaves.left.and.right"
         case .folder: "folder.fill"
         }
     }

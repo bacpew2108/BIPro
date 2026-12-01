@@ -28,13 +28,19 @@ public struct BookmarkSpec: Equatable, Sendable {
     public var suppressDisplay: Bool
     /// Chỉ dùng khi `suppressData == false`: mã slicer → lựa chọn. Slicer của trang không có trong bảng này được đặt về "All".
     public var slicers: [String: SlicerSelection]
+    /// Phase O (O2-03): Bộ lọc cấp trang (`explorationState.sections.<page>.filters.byExpr`) khi `suppressData == false`.
+    public var pageFilters: [FilterCardSpec]
+    /// Phase O (O2-03): Bộ lọc cấp báo cáo (`explorationState.filters.byExpr`) khi `suppressData == false`.
+    public var reportFilters: [FilterCardSpec]
 
     public init(name: String, displayName: String, page: String, visuals: [VisualState],
                 suppressActiveSection: Bool = false, suppressData: Bool = true, suppressDisplay: Bool = false,
-                slicers: [String: SlicerSelection] = [:]) {
+                slicers: [String: SlicerSelection] = [:],
+                pageFilters: [FilterCardSpec] = [],
+                reportFilters: [FilterCardSpec] = []) {
         self.name = name; self.displayName = displayName; self.page = page; self.visuals = visuals
         self.suppressActiveSection = suppressActiveSection; self.suppressData = suppressData; self.suppressDisplay = suppressDisplay
-        self.slicers = slicers
+        self.slicers = slicers; self.pageFilters = pageFilters; self.reportFilters = reportFilters
     }
 }
 
@@ -84,7 +90,13 @@ public enum PBIRBookmarkPatch {
             if visual.hidden && !spec.suppressDisplay { single += ",\"display\":{\"mode\":\"hidden\"}" }
             return "\(token(visual.id)):{\"singleVisual\":{\(single)}}"
         }.joined(separator: ",")
-        let state = "{\"version\":\"1.3\",\"activeSection\":\(token(spec.page)),\"sections\":{\(token(spec.page)):{\"visualContainers\":{\(containers)}}}}"
+        let pageFiltersJSON = spec.pageFilters.isEmpty
+            ? ""
+            : ",\"filters\":{\"byExpr\":[\(spec.pageFilters.map { PBIRFilterPatch.cardJSON($0) }.joined(separator: ","))]}"
+        let reportFiltersJSON = spec.reportFilters.isEmpty
+            ? ""
+            : ",\"filters\":{\"byExpr\":[\(spec.reportFilters.map { PBIRFilterPatch.cardJSON($0) }.joined(separator: ","))]}"
+        let state = "{\"version\":\"1.3\",\"activeSection\":\(token(spec.page)),\"sections\":{\(token(spec.page)):{\"visualContainers\":{\(containers)}\(pageFiltersJSON)}}\(reportFiltersJSON)}"
         let text = "{\"$schema\":\(token(bookmarkSchema)),\"displayName\":\(token(spec.displayName)),\"name\":\(token(spec.name)),"
             + "\"options\":{\(options.joined(separator: ","))},\"explorationState\":\(state)}"
         return Data(text.utf8)

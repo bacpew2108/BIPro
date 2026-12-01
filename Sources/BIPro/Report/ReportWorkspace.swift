@@ -72,6 +72,27 @@ struct ReportWorkspace: View {
                     .background(DS.Palette.accent.opacity(0.10))
                     .hairline(.bottom)
                 }
+                if state.workspace.pbix.reportFormat == .legacyLayout {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                            .foregroundStyle(DS.Palette.accentBrand)
+                        Text(bi("Tệp đang dùng định dạng báo cáo cũ (Report/Layout). Nâng cấp sang PBIR để chỉnh sửa đầy đủ mà vẫn giữ nguyên DataModel.",
+                                "This file uses the legacy report format (Report/Layout). Upgrade to PBIR for full editing while preserving DataModel."))
+                            .font(DS.Typeface.bodySmall.weight(.medium))
+                            .foregroundStyle(DS.Palette.label)
+                        Spacer()
+                        Button(bi("Nâng cấp sang PBIR…", "Upgrade to PBIR…")) {
+                            state.upgradeLegacyReportToPBIR()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .axID(AXID.upgradeLegacyPBIR)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(DS.Palette.accentBrand.opacity(0.10))
+                    .hairline(.bottom)
+                }
                 if NeedDataBanner.isShown(for: state) { NeedDataBanner(state: state) }
                 if let page = state.page {
                     if state.isMobileLayout {
@@ -88,7 +109,24 @@ struct ReportWorkspace: View {
                                        state.pageID = target; state.visualID = nil
                                    },
                                    editor: state.layout, editMode: state.editMode,
-                                   onExportCSV: { visual, view in state.exportVisualToCSV(visual: visual, view: view) })
+                                   onExportCSV: { visual, view in state.exportVisualToCSV(visual: visual, view: view) },
+                                   onSaveAnnotation: { visualID, name, value in
+                                       state.layout.setVisualAnnotation(name: name, value: value, visual: visualID)
+                                   },
+                                   onConvertQnA: { visualID, intent in
+                                       let targetType = intent.chartKind.pbirVisualType
+                                       state.visualID = visualID
+                                       _ = state.changeType(targetType)
+                                       let wells = state.page?.visuals.first(where: { $0.id == visualID }).map { WellRules.rules(for: $0) } ?? []
+                                       if let col = intent.groupColumn,
+                                          let catRole = wells.first(where: { ["Category", "Axis", "Values"].contains($0.role) })?.role {
+                                           _ = state.layout.addField(FieldRef(kind: .column, entity: col.table, property: col.name), to: catRole, visual: visualID)
+                                       }
+                                       if let m = intent.measure,
+                                          let valRole = wells.first(where: { ["Y", "Data", "Values"].contains($0.role) })?.role {
+                                           _ = state.layout.addField(FieldRef(kind: .measure, entity: m.table, property: m.name), to: valRole, visual: visualID)
+                                       }
+                                   })
                         .id(page.id)
                         .overlay {
                             // T029: tài liệu chưa có bảng thì giữa khung trang là màn "Thêm dữ liệu vào báo cáo" (VM-F11a).
@@ -202,27 +240,48 @@ struct PageTabs: View {
         let pages = state.pages
         let currentIndex = pages.firstIndex(where: { $0.id == state.pageID }) ?? 0
         HStack(spacing: 0) {
-            // Chuyển bố cục Desktop / Phone (Phone vô hiệu theo FR-008)
+            // Chuyển bố cục Desktop / Phone (Phase O — O1-01: mở khoá đồng bộ 2 chiều với state.isMobileLayout)
             HStack(spacing: 2) {
-                Image(systemName: "desktopcomputer")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(DS.Palette.accentBrand)
-                    .frame(width: 28, height: UIMetrics.pageTabs)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
-                    }
-                    .help(bi("Bố cục máy tính", "Desktop layout"))
-                    .accessibilityLabel(bi("Bố cục máy tính", "Desktop layout"))
-
-                Button {} label: {
-                    Image(systemName: "iphone")
+                Button {
+                    state.isMobileLayout = false
+                } label: {
+                    Image(systemName: "desktopcomputer")
                         .font(.system(size: 12.5))
-                        .foregroundStyle(DS.Palette.tertiaryLabel.opacity(0.65))
-                        .frame(width: 26, height: UIMetrics.pageTabs)
+                        .foregroundStyle(!state.isMobileLayout ? DS.Palette.accentBrand : DS.Palette.secondaryLabel)
+                        .frame(width: 28, height: UIMetrics.pageTabs)
+                        .overlay(alignment: .bottom) {
+                            if !state.isMobileLayout {
+                                Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
+                            }
+                        }
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).biHover()
-                .disabled(true)
-                .help(bi("Bố cục di động: chưa hỗ trợ trên BI Pro.", "Mobile layout: not supported in BI Pro yet."))
+                .axID(AXID.pageTabsDesktopLayout)
+                .help(bi("Bố cục máy tính", "Desktop layout"))
+                .accessibilityLabel(bi("Bố cục máy tính", "Desktop layout"))
+
+                Button {
+                    guard state.canEditCanvas else { return }
+                    state.isMobileLayout = true
+                } label: {
+                    Image(systemName: "iphone")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(state.isMobileLayout ? DS.Palette.accentBrand : (state.canEditCanvas ? DS.Palette.secondaryLabel : DS.Palette.tertiaryLabel.opacity(0.65)))
+                        .frame(width: 26, height: UIMetrics.pageTabs)
+                        .overlay(alignment: .bottom) {
+                            if state.isMobileLayout {
+                                Rectangle().fill(DS.Palette.accentBrand).frame(height: 2.5)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).biHover()
+                .disabled(!state.canEditCanvas)
+                .axID(AXID.pageTabsMobileLayout)
+                .help(state.canEditCanvas
+                      ? bi("Bố cục di động (320×568)", "Mobile layout (320×568)")
+                      : bi("Bố cục di động: chỉ khả dụng khi tệp hỗ trợ chỉnh sửa bố cục.", "Mobile layout: only available when layout editing is supported."))
                 .accessibilityLabel(bi("Bố cục di động", "Mobile layout"))
             }
             .padding(.leading, 6)

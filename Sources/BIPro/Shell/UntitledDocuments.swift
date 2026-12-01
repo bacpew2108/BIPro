@@ -149,7 +149,9 @@ enum UntitledDocuments {
     @MainActor static func start(entryID: String) {
         switch entryID {
         case "excel": openNew { $0.showGetData(kind: .excel) }
-        case "sqlServer", "otherSources": openNew { $0.showGetData() }
+        case "sqlServer": openNew { $0.showGetData(kind: .sqlServer) }
+        case "sampleData": openNew { _ = $0.loadSampleFinancialsDataset() }
+        case "otherSources": openNew { $0.showGetData() }
         default: openNew()
         }
     }

@@ -1,0 +1,51 @@
+# Phân khu sở hữu tệp — Phase O (Hoàn thiện toàn diện 0.4 Beta, specs/020-o-hoan-thien-04-beta)
+# Format: area<TAB>glob<TAB>owner<TAB>notes   (làm tuần tự theo nhóm O1 -> O2 -> O3 -> O4; mỗi file một chủ trong cùng gói)
+contract	Sources/BIPro/DesignSystem/AccessibilityID.swift	O0	chỉ thêm mã bipro.* theo contracts/phase-o-contracts.md
+contract	UITests/BIProUITests/Support/IDs.swift	O0	đồng bộ mã AXID với AccessibilityID.swift
+contract	specs/017-i-ui-test-xcode/contracts/accessibility-identifiers.md	O0	cập nhật danh sách AXID
+O1	Sources/BIPro/Report/ReportWorkspace.swift	O1	mở khoá Phone tab ở PageTabs (O3 bổ sung banner upgrade PBIR sau O1)
+O1	Sources/BIPro/Report/AddDataPanel.swift	O1	mở khoá tile SQL Server & Sample
+O1	Sources/BIPro/Shell/StartScreen.swift	O1	mở khoá thẻ Sample dataset
+O1	Sources/BIPro/Report/ReportCanvas.swift	O1	nối 4 callback visual (O3 vẽ VisualFrame Format props sau O1)
+O1	Sources/BIPro/Report/LiveVisual.swift	O1	chuyển tiếp onSaveAnnotation & onChangeVisualType (O3 gắn Live Tooltip sau O1)
+O1	Sources/BIPro/Model/SampleDatasetBuilder.swift	O1	mới — sinh bảng Financials 16 cột chuẩn Desktop
+O1	Sources/MEngine/Functions/ScriptFunctions.swift	O1	mới — Python.Execute & R.Execute (cô lập, opt-in, timeout 15s)
+O1	Sources/BIPro/Query/Editor/Dialogs/RunScriptDialog.swift	O1	mới — hộp thoại soạn R/Python trong Power Query
+O1	Sources/BIPro/Query/Editor/PQRibbonCatalog.swift	O1	mở khoá transform.runRScript & transform.runPythonScript
+O2	Sources/BIPro/Settings/AppPreferences.swift	O2	thêm cấu hình Python/R, PQ Editor, Security, AutoRecovery, Locale
+O2	Sources/BIPro/Shell/OptionsDialog.swift	O2	mở 9 mục Options (4/22 -> 13/22)
+O2	Sources/BIPro/Shell/AutoRecoveryManager.swift	O2	mới — tự lưu nháp & khôi phục sau tắt đột ngột
+O2	Sources/BIPro/Query/TMDLDiffSheet.swift	O2	mới — LCS line diff & áp dụng trực tiếp
+O2	Sources/BIPro/Query/CodeActionBar.swift	O2	mở khoá nút Preview Diff
+O2	Sources/BIPro/Query/QueryWorkspaces.swift	O2	mở khoá New TMDL script tab
+O2	Sources/PBIXKit/ReportBookmarks.swift	O2	đọc/ghi explorationState cho slicer & filter
+O2	Sources/BIPro/Report/ReportInteraction.swift	O2	chụp & khôi phục slicer/filter khi suppressData == false
+O2	Sources/BIPro/Report/ViewState.swift	O2	hỗ trợ khôi phục trạng thái bộ lọc bookmark có Undo
+O2	Sources/BIPro/Query/SourceFunctions.swift	O2	tham số hoá Value.NativeQuery ($1 / ? / @p1)
+O2	Sources/BIPro/Model/Edit/CalculatedEditor.swift	O2	đổi tên bảng tính toán từ thanh công thức qua Cascade Rename
+O3	Sources/BIPro/Report/Edit/FormatCatalog.swift	O3	đổi 31 thuộc tính sang rendered: true & mở addable actionButton
+O3	Sources/BIPro/Visuals/Charts/CartesianChart.swift	O3	vẽ axis show/title/invert, zoom RangeSlider, areaShow
+O3	Sources/BIPro/Visuals/Matrix/MatrixVisual.swift	O3	vẽ gridHorizontal/Vertical, unfrozen rowHeaders, Compact/Outline/Tabular
+O3	Sources/BIPro/Visuals/ReportPageTooltip.swift	O3	chạy DAX lọc sống bất đồng bộ (debounce 120ms, LRU cache)
+O3	Sources/BIPro/Visuals/Maps/AzureMapVisual.swift	O3	thêm chế độ nền Apple MapKit tuỳ chọn
+O3	Sources/BIPro/Visuals/Cards/CardVisual.swift	O3	Reference Labels & Mini Sparkline cho Card v2
+O3	Sources/PBIXKit/Writing/LegacyToPBIRConverter.swift	O3	mới — nâng cấp Report/Layout cũ sang PBIR 2.1.0/2.15.0
+O3	Sources/BIPro/Query/QueryToolbar.swift	O3	xoá tệp mã chết
+O3	Package.swift	O3	khai báo/exclude usa.states.topo.json (0 warning SwiftPM)
+O4	Sources/PBIXKit/PBIP/*	O4	mới — PBIPReader & PBIPWriter (.pbip folder)
+O4	Sources/PBIXKit/PBIT/*	O4	mới — PBITReader & PBITWriter (.pbit template)
+O4	Sources/BIPro/Shell/BackstageView.swift	O4	mở khoá Import/Export .pbit & Save as .pbip
+O4	Sources/Connectors/OData/ODataSource.swift	O4	mới — OData v3/v4 JSON + $metadata + nextLink
+O4	Sources/MEngine/Functions/ListGenerate.swift	O4	mới — List.Generate cho phân trang REST API
+O4	Sources/BIPro/Export/XLSXExporter.swift	O4	mới — xuất OOXML .xlsx thuần Swift dùng ZipWriter
+O4	scripts/build-app.sh	O4	nâng version 0.3.0 -> 0.4.0 (0.4 Beta), không tạo .dmg
+test	Tests/BIProTests/PhaseO/*	O*	test đơn vị theo nhóm O1..O4
+test	Tests/MEngineTests/PhaseO/*	O*	test Python.Execute, R.Execute, List.Generate
+test	Tests/PBIXKitTests/PhaseO/*	O*	test Bookmark explorationState, LegacyToPBIR, PBIP, PBIT
+test	Tests/ConnectorsTests/ODataSourceTests.swift	O4	test OData v3/v4 & $metadata
+test	UITests/BIProUITests/Areas/PhaseOCompletionTests.swift	O4	XCUITest tổng hợp Nhóm 1–4
+docs	docs/PHASE_O_COMPLETION_PLAN.md	lead	kế hoạch cấp trên
+docs	docs/PHASE_O_TASKS.md	lead	tiến độ công việc cấp trên
+docs	docs/phase-o-evidence/**	lead	bằng chứng REA & cổng Desktop 2.160
+docs	docs/ui-test/COVERAGE.tsv	lead	sổ phủ 0 pending
+docs	docs/STATE.md	lead	cập nhật trạng thái 0.4 Beta

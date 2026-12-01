@@ -383,6 +383,7 @@ struct QueryRibbonView: View {
                 || action == .conditionalColumn || action == .invokeCustomFunction
                 || action == .columnFromExamplesAll || action == .columnFromExamplesSelection
                 || action == .detectDataType || action == .renameSelectedColumn
+                || action == .runRScript || action == .runPythonScript
         }
     }
 
@@ -391,7 +392,8 @@ struct QueryRibbonView: View {
         return switch target {
         case .command(let command): command.isEnabled(context: context)
         case .action(.merge), .action(.mergeAsNew), .action(.append), .action(.appendAsNew): hasMergeCandidates
-        case .action(.goToColumn), .action(.conditionalColumn), .action(.invokeCustomFunction), .action(.columnFromExamplesAll):
+        case .action(.goToColumn), .action(.conditionalColumn), .action(.invokeCustomFunction), .action(.columnFromExamplesAll),
+             .action(.runRScript), .action(.runPythonScript):
             !context.allColumns.isEmpty
         case .action(.columnFromExamplesSelection), .action(.detectDataType):
             !context.selectedColumns.isEmpty

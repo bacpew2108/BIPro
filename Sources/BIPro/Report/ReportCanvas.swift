@@ -22,6 +22,10 @@ struct ReportPageView: View {
     var editMode = false
     /// Gọi khi người dùng bấm "Xuất dữ liệu ra CSV…" trên menu chuột phải của một visual.
     var onExportCSV: ((ReportVisual, DataView) -> Void)? = nil
+    /// Phase O (O1-03): Lưu annotation JSON cho visual (`Narrative`, `Scorecard`, `ScriptVisual`).
+    var onSaveAnnotation: ((String, String, String?) -> Void)? = nil
+    /// Phase O (O1-03): Chuyển visual Q&A thành visual chuẩn kèm các trường đã phân tích.
+    var onConvertQnA: ((String, QnAParsedIntent) -> Void)? = nil
 
     /// Khung tạm của các visual đang bị kéo (chỉ chế độ Sửa).
     @State private var preview = CanvasPreview()
@@ -144,8 +148,13 @@ struct ReportPageView: View {
                 language: AppPreferences.shared.effectiveLanguage
             )
             // Container dựng một lần ở đây; `PositionedVisual` chỉ đọc khung tạm nên kéo/đổi cỡ không dựng lại các visual khác.
-            let container = VisualContainerView(workspace: workspace, page: page, visual: visual, interaction: interaction,
-                                                navigate: navigate, onExportCSV: onExportCSV.map { handler in { view in handler(visual, view) } })
+            let container = VisualContainerView(
+                workspace: workspace, page: page, visual: visual, interaction: interaction,
+                navigate: navigate,
+                onExportCSV: onExportCSV.map { handler in { view in handler(visual, view) } },
+                onSaveAnnotation: onSaveAnnotation.map { save in { name, val in save(visual.id, name, val) } },
+                onConvertQnA: onConvertQnA.map { convert in { intent in convert(visual.id, intent) } }
+            )
             PositionedVisual(
                 preview: preview, id: visual.id, base: CGRect(x: visual.x, y: visual.y, width: visual.width, height: visual.height),
                 blocksHits: isEditing && editor?.isFormatPainterActive == true, isEditing: isEditing,
@@ -245,6 +254,48 @@ struct ReportPageView: View {
     }
 }
 
+/// Toán học đổ bóng container chuẩn Power BI (`angle`, `shadowDistance`, `shadowBlur`, `transparency`).
+struct VisualDropShadowGeometry: Equatable, Sendable {
+    let enabled: Bool
+    let color: Color
+    let opacity: Double
+    let radius: CGFloat
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+
+    static func compute(
+        enabled: Bool,
+        color: Color = .black,
+        transparency: Double = 85,
+        blur: Double = 8,
+        spread: Double = 0,
+        distance: Double = 2,
+        angleDegrees: Double = 90
+    ) -> VisualDropShadowGeometry {
+        let clampedTrans = min(100, max(0, transparency))
+        let rad = angleDegrees * .pi / 180.0
+        return VisualDropShadowGeometry(
+            enabled: enabled,
+            color: color,
+            opacity: max(0.0, 1.0 - clampedTrans / 100.0),
+            radius: CGFloat(max(0, (blur + spread) * 0.5)),
+            offsetX: CGFloat(cos(rad) * distance),
+            offsetY: CGFloat(sin(rad) * distance)
+        )
+    }
+
+    static func from(container: ObjectProperties, theme: ReportTheme) -> VisualDropShadowGeometry {
+        let enabled = container.bool("dropShadow", "show") ?? false
+        let color = theme.color(container.color("dropShadow", "color")) ?? .black
+        let transparency = container.number("dropShadow", "transparency") ?? 85
+        let blur = container.number("dropShadow", "shadowBlur") ?? 8
+        let spread = container.number("dropShadow", "shadowSpread") ?? 0
+        let distance = container.number("dropShadow", "shadowDistance") ?? 2
+        let angle = container.number("dropShadow", "angle") ?? 90
+        return compute(enabled: enabled, color: color, transparency: transparency, blur: blur, spread: spread, distance: distance, angleDegrees: angle)
+    }
+}
+
 /// The container chrome Power BI draws around every visual: background, border, title, padding.
 struct VisualContainerView: View {
     let workspace: Workspace
@@ -255,6 +306,8 @@ struct VisualContainerView: View {
     var preloaded: LiveVisualData? = nil
     var isExporting: Bool = false
     var onExportCSV: ((DataView) -> Void)? = nil
+    var onSaveAnnotation: ((String, String?) -> Void)? = nil
+    var onConvertQnA: ((QnAParsedIntent) -> Void)? = nil
 
     private var container: ObjectProperties { visual.containerObjects }
     private var theme: ReportTheme { workspace.theme }
@@ -266,16 +319,32 @@ struct VisualContainerView: View {
 
     var body: some View {
         let radius = CGFloat(container.number("border", "radius") ?? 0)
+        let shadow = VisualDropShadowGeometry.from(container: container, theme: theme)
         VStack(alignment: .leading, spacing: 2) {
             if let title {
                 Text(title.text)
-                    .font(.system(size: title.size, weight: title.bold ? .bold : .semibold))
+                    .font(title.font)
                     .foregroundStyle(title.color)
                     .frame(maxWidth: .infinity, alignment: Alignment(horizontal: title.alignment, vertical: .center))
-                    .lineLimit(1)
+                    .lineLimit(title.wrap ? nil : 1)
+                    .multilineTextAlignment(title.alignment == .center ? .center : (title.alignment == .trailing ? .trailing : .leading))
+            }
+            if let subTitle {
+                Text(subTitle.text)
+                    .font(.system(size: subTitle.size))
+                    .foregroundStyle(subTitle.color)
+                    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: title?.alignment ?? .leading, vertical: .center))
+                    .lineLimit(2)
+            }
+            if container.bool("divider", "show") == true {
+                Rectangle()
+                    .fill(theme.color(container.color("divider", "color")) ?? Color.gray.opacity(0.28))
+                    .frame(height: 1)
+                    .padding(.vertical, 2)
             }
             VisualContentView(workspace: workspace, page: page, visual: visual, interaction: interaction,
-                              navigate: navigate, preloaded: preloaded, isExporting: isExporting, onExportCSV: onExportCSV)
+                              navigate: navigate, preloaded: preloaded, isExporting: isExporting,
+                              onExportCSV: onExportCSV, onSaveAnnotation: onSaveAnnotation, onConvertQnA: onConvertQnA)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(padding)
@@ -294,7 +363,12 @@ struct VisualContainerView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius))
-        .shadow(color: (container.bool("dropShadow", "show") ?? false) ? .black.opacity(0.15) : .clear, radius: 4, y: 2)
+        .shadow(
+            color: shadow.enabled ? shadow.color.opacity(shadow.opacity) : .clear,
+            radius: shadow.radius,
+            x: shadow.offsetX,
+            y: shadow.offsetY
+        )
     }
 
     private var padding: EdgeInsets {
@@ -303,7 +377,41 @@ struct VisualContainerView: View {
         return EdgeInsets(top: edge("top"), leading: edge("left"), bottom: edge("bottom"), trailing: edge("right"))
     }
 
-    private struct Title { var text: String; var size: CGFloat; var color: Color; var bold: Bool; var alignment: HorizontalAlignment }
+    private struct Title {
+        var text: String
+        var size: CGFloat
+        var color: Color
+        var bold: Bool
+        var fontFamily: String?
+        var wrap: Bool
+        var alignment: HorizontalAlignment
+
+        var font: Font {
+            if let family = fontFamily?.trimmingCharacters(in: CharacterSet(charactersIn: "'\" ")), !family.isEmpty {
+                let first = family.split(separator: ",").first.map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: "'\" ")) } ?? family
+                if first.lowercased().contains("georgia") {
+                    return .custom("Georgia", size: size).weight(bold ? .bold : .semibold)
+                }
+            }
+            return .system(size: size, weight: bold ? .bold : .semibold)
+        }
+    }
+
+    private struct SubTitle {
+        var text: String
+        var size: CGFloat
+        var color: Color
+    }
+
+    private var subTitle: SubTitle? {
+        guard container.bool("subTitle", "show") == true,
+              let text = container.string("subTitle", "text"), !text.isEmpty else { return nil }
+        return SubTitle(
+            text: text,
+            size: ReportUnits.pixels(fromPoints: container.number("subTitle", "fontSize") ?? 10),
+            color: theme.color(container.color("subTitle", "fontColor")) ?? DS.Palette.paperSecondaryLabel
+        )
+    }
 
     private var title: Title? {
         let show = container.bool("title", "show") ?? (!isDecorative && !["card", "cardVisual", "slicer", "multiRowCard", "kpi"].contains(visual.type))
@@ -314,6 +422,8 @@ struct VisualContainerView: View {
                      size: ReportUnits.pixels(fromPoints: container.number("title", "fontSize") ?? 12),
                      color: theme.color(container.color("title", "fontColor")) ?? theme.foregroundColor,
                      bold: container.bool("title", "bold") ?? false,
+                     fontFamily: container.string("title", "fontFamily"),
+                     wrap: container.bool("title", "titleWrap") ?? true,
                      alignment: HorizontalAlignment(reportAlignment: container.string("title", "alignment")))
     }
 
@@ -343,6 +453,8 @@ struct VisualContentView: View {
     var preloaded: LiveVisualData? = nil
     var isExporting: Bool = false
     var onExportCSV: ((DataView) -> Void)? = nil
+    var onSaveAnnotation: ((String, String?) -> Void)? = nil
+    var onConvertQnA: ((QnAParsedIntent) -> Void)? = nil
 
     /// Loại visual có renderer số thật (gói G). Còn lại giữ bản giữ chỗ.
     static let liveTypes: Set<String> = [
@@ -362,7 +474,8 @@ struct VisualContentView: View {
     var body: some View {
         if let interaction, interaction.isAvailable, Self.liveTypes.contains(visual.type) {
             LiveVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction,
-                           navigate: navigate, preloaded: preloaded, isExporting: isExporting, onExportCSV: onExportCSV)
+                           navigate: navigate, preloaded: preloaded, isExporting: isExporting,
+                           onExportCSV: onExportCSV, onSaveAnnotation: onSaveAnnotation)
         } else {
             staticContent
         }
@@ -391,7 +504,10 @@ struct VisualContentView: View {
             }
         case "aiNarratives", "narrative":
             if let interaction {
-                NarrativeVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction, onSaveSpec: nil)
+                NarrativeVisualView(
+                    workspace: workspace, page: page, visual: visual, interaction: interaction,
+                    onSaveSpec: onSaveAnnotation.map { save in { spec in save(NarrativeSpec.annotationName, spec.encodedJSON()) } }
+                )
             } else {
                 TextboxVisual(visual: visual, theme: workspace.theme)
             }
@@ -403,16 +519,22 @@ struct VisualContentView: View {
             }
         case "qnaVisual":
             if let interaction {
-                QnAVisualView(workspace: workspace, visual: visual, interaction: interaction)
+                QnAVisualView(workspace: workspace, visual: visual, interaction: interaction, onConvertToVisual: onConvertQnA)
             } else {
                 ChartPlaceholder(visual: visual, theme: workspace.theme)
             }
         case "scorecard":
-            ScorecardVisualView(visual: visual, theme: workspace.theme)
+            ScorecardVisualView(
+                visual: visual, theme: workspace.theme,
+                onSaveSpec: onSaveAnnotation.map { save in { spec in save(ScorecardSpec.annotationName, spec.encodedJSON()) } }
+            )
         case "rdlVisual":
             RdlCompatibilityView(visual: visual, theme: workspace.theme)
         case "pythonVisual", "scriptVisual":
-            ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting)
+            ScriptVisualView(
+                visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting,
+                onSaveSpec: onSaveAnnotation.map { save in { spec in save(ScriptVisualSpec.annotationName, spec.encodedJSON()) } }
+            )
         case "card", "cardVisual", "multiRowCard", "kpi", "animatedNumber":
             CardPlaceholder(visual: visual, theme: workspace.theme)
         case "slicer", "advancedSlicerVisual", "listSlicer", "textSlicer", "filterSlicer":

@@ -60,3 +60,5 @@ phasek	PhaseJPowerQueryTests
 phasel	PhaseLRibbonTests
 # visualsrea = Toàn bộ Visual REA Desktop 2.160 + Phase M/N
 visualsrea	AllVisualsREAUITests
+# phaseo = Phase O (0.4 Beta — Hoàn thiện 4 nhóm)
+phaseo	PhaseOCompletionTests

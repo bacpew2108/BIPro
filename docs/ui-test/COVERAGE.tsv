@@ -227,13 +227,12 @@ connector	postgres	getdata	exempt	code			Runner UI mặc định không dựng m
 connector	mysql	getdata	exempt	code			Runner UI mặc định không dựng máy chủ MySQL. Đã kiểm giao thức MySQL v10 (Handshake/Auth/COM_QUERY) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ MySQL, nhập máy chủ/CSDL/tài khoản
 connector	sqlServer	getdata	exempt	code			Runner UI mặc định không dựng máy chủ SQL Server. Đã kiểm giao thức TDS 7.4 (PRELOGIN/LOGIN7/SQL_BATCH) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ SQL Server, nhập máy chủ/CSDL/tài khoản
 connector	web	getdata	exempt	code			Runner UI mặc định không truy cập mạng ngoài. Đã kiểm offline (JSON/CSV/XML, Bearer/API Key/Basic) bằng EnterpriseConnectorsTests. Kiểm giao diện bằng Get data ▸ Web, nhập URL/xác thực và xem trước bảng
+connector	odata	getdata	exempt	code			Runner UI mặc định không truy cập mạng ngoài. Đã kiểm offline ($metadata EDMX, OData v3/v4, @odata.nextLink, chống lặp) bằng ODataSourceTests. Kiểm giao diện bằng Get data ▸ OData Feed (PhaseOCompletionTests)
 connector	folder	getdata	covered	code	UI-K4-002	state:Folder source liệt kê tệp qua Folder.Files và hỗ trợ Combine Files	
 shortcut	escape	Model/ModelWorkspace.swift	covered	code	UI-MODEL-050	key:Esc cancels layout rename; Enter commits	
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
 shortcut	cmd+.	Query/QueryResultsView.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
-shortcut	cmd+.	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
-shortcut	cmd+return	Query/QueryToolbar.swift	exempt	code			QueryToolbar không có chỗ gọi nào trong Sources/BIPro (mã không dùng); phím cùng tác dụng đã có ca ở CodeActionBar (UI-KEY-002, UI-KEY-017). Người dùng không thể kiểm tay vì không có giao diện.
 shortcut	cmd+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⌘Z removes added step even with Query Settings closed; preserves text input undo	
 shortcut	cmd+shift+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⇧⌘Z restores step even with Query Settings closed	
 shortcut	delete	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-K1-002	state:Delete removes selected columns	
@@ -450,8 +449,8 @@ pqribbon	transform.information	transform	covered	code	UI-K2-005	menu:Information
 pqribbon	transform.date	transform	covered	code	UI-PQ-008	state:Year thêm bước	
 pqribbon	transform.time	transform	covered	code	UI-K2-006	menu:Time trích thành phần giờ, Parse, Local Time và cực trị	
 pqribbon	transform.duration	transform	covered	code	UI-K2-006	menu:Duration trích thành phần, nhân/chia và tổng hợp	
-pqribbon	transform.runRScript	transform	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't run R or Python scripts	
-pqribbon	transform.runPythonScript	transform	disabled-by-design	code	UI-J-012	tooltip:BI Pro doesn't run R or Python scripts	
+pqribbon	transform.runRScript	transform	covered	code	UI-J-011	dialog:Run R script mở hộp thoại soạn mã R (opt-in trust)	
+pqribbon	transform.runPythonScript	transform	covered	code	UI-J-011	dialog:Run Python script mở hộp thoại soạn mã Python (opt-in trust)	
 pqribbon	add.fromExamples	addColumn	covered	code	UI-K3-003	dialog:Column From Examples opens and cancels cleanly	
 pqribbon	add.customColumn	addColumn	covered	code	UI-PQ-007	dialog:Custom Column mở, giữ nháy thẳng	
 pqribbon	add.invokeFunction	addColumn	covered	code	UI-J-011	state:nút có mặt ở tab, bật theo cột đang chọn	

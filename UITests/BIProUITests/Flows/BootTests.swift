@@ -2,11 +2,11 @@ import XCTest
 
 /// Khởi động app và mở tài liệu (Phase I, US1, T024). Mã ca `UI-BOOT-nnn`.
 final class BootTests: BIProTestCase {
-    /// UI-BOOT-001: Màn hình Khởi động có đủ 6 thẻ; 2 thẻ vô hiệu có chủ ý (OneLake, dữ liệu mẫu), 4 thẻ bật.
+    /// UI-BOOT-001: Màn hình Khởi động có đủ 6 thẻ; chỉ OneLake vô hiệu có chủ ý, 5 thẻ còn lại (gồm dữ liệu mẫu Financials) bật.
     func testStartScreenShowsSixCards() throws {
         launchApp()
-        let enabled = ["blank", "excel", "sql", "other"]
-        let disabled = ["onelake", "sample"]
+        let enabled = ["blank", "excel", "sql", "sample", "other"]
+        let disabled = ["onelake"]
         for name in enabled {
             XCTAssertTrue(require(IDs.startCard(name)).isEnabled, "Thẻ `\(name)` phải bật")
         }
@@ -18,7 +18,7 @@ final class BootTests: BIProTestCase {
     /// UI-BOOT-002: thẻ vô hiệu hiện tooltip giải thích khi rê chuột.
     func testDisabledCardsExplainWhy() throws {
         launchApp()
-        let expectations: [(card: String, phrase: String)] = [("sample", "sample datasets"), ("onelake", "Microsoft Fabric")]
+        let expectations: [(card: String, phrase: String)] = [("onelake", "Microsoft Fabric")]
         for (card, phrase) in expectations {
             let tip = tooltip(of: require(IDs.startCard(card)))
             XCTAssertNotNil(tip, "Không thấy tooltip của thẻ `\(card)`")

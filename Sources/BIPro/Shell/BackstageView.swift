@@ -33,8 +33,8 @@ struct BackstageItem: Identifiable, Equatable {
             group: .middle,
             title: Bilingual(vi: "Nhập", en: "Import"),
             symbol: nil,
-            isSupported: false,
-            disabledReason: Bilingual(vi: "Nhập mẫu Power Query / Power BI Template chưa hỗ trợ trên BI Pro.", en: "Import template is not supported in BI Pro yet.")
+            isSupported: true,
+            disabledReason: nil
         ),
         BackstageItem(id: "export", group: .middle, title: Bilingual(vi: "Xuất", en: "Export"), symbol: nil, isSupported: true, disabledReason: nil),
         BackstageItem(
@@ -169,6 +169,8 @@ struct BackstageView: View {
             switch activeID {
             case "saveAs":
                 saveAsDetail
+            case "importFile":
+                importFileDetail
             case "export":
                 exportDetail
             case "optionsAndSettings":
@@ -224,15 +226,69 @@ struct BackstageView: View {
             Text(bi("Lưu bản sao", "Save a copy"))
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(DS.Palette.label)
-            Text(bi("Lưu báo cáo hiện tại thành một tệp .pbix mới trên máy Mac.",
-                    "Save the current report as a new .pbix file on this Mac."))
+            Text(bi("Lưu báo cáo hiện tại thành tệp .pbix hoặc thư mục dự án .pbip thân thiện Git trên máy Mac.",
+                    "Save the current report as a .pbix file or Git-friendly .pbip project folder on this Mac."))
                 .font(DS.Typeface.body)
                 .foregroundStyle(DS.Palette.secondaryLabel)
-            Button(bi("Duyệt máy này…", "Browse this device…")) {
-                state.showBackstage = false
-                _ = state.saveAs()
+            HStack(spacing: 12) {
+                Button(bi("Lưu thành .pbix…", "Save as .pbix…")) {
+                    state.showBackstage = false
+                    _ = state.saveAs()
+                }
+                .buttonStyle(PrimaryButtonStyle(compact: false))
+                Button(bi("Lưu thành dự án .pbip…", "Save as .pbip project…")) {
+                    if let notice = state.exportPBIPProject() {
+                        exportNotice = notice
+                    }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .axID(AXID.export("pbip"))
             }
-            .buttonStyle(PrimaryButtonStyle(compact: false))
+            if let exportNotice {
+                Text(exportNotice)
+                    .font(DS.Typeface.bodySmall)
+                    .foregroundStyle(DS.Palette.accentBrand)
+            }
+        }
+    }
+
+    private var importFileDetail: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(bi("Nhập", "Import"))
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(DS.Palette.label)
+
+            exportActionCard(
+                symbol: "doc.badge.plus",
+                title: bi("Mẫu Power BI Template (.pbit)", "Power BI Template (.pbit)"),
+                detail: bi("Nhập cấu trúc mô hình và bố cục báo cáo từ tệp .pbit.", "Import semantic model schema and report layout from a .pbit template."),
+                disabled: false
+            ) {
+                if let notice = state.importPBITTemplate() {
+                    exportNotice = notice
+                    state.showBackstage = false
+                }
+            }
+            .axID(AXID.backstageItem("import-pbit"))
+
+            exportActionCard(
+                symbol: "folder.badge.gearshape",
+                title: bi("Dự án Power BI Project (.pbip)", "Power BI Project (.pbip)"),
+                detail: bi("Mở thư mục dự án .pbip gồm tệp PBIR và TMDL.", "Open a .pbip project folder containing PBIR and TMDL files."),
+                disabled: false
+            ) {
+                if let notice = state.importPBIPProject() {
+                    exportNotice = notice
+                    state.showBackstage = false
+                }
+            }
+            .axID(AXID.backstageItem("import-pbip"))
+
+            if let exportNotice {
+                Text(exportNotice)
+                    .font(DS.Typeface.bodySmall)
+                    .foregroundStyle(DS.Palette.accentBrand)
+            }
         }
     }
 
@@ -271,6 +327,29 @@ struct BackstageView: View {
                 state.showBackstage = false
                 state.exportSelectedVisualToCSV()
             }
+
+            exportActionCard(
+                symbol: "tablecells.badge.ellipsis",
+                title: bi("Dữ liệu visual ra Excel (.xlsx)…", "Visual Data to Excel (.xlsx)…"),
+                detail: state.exportCSVDisabledReason ?? bi("Xuất bảng dữ liệu của visual đang chọn sang sổ làm việc Excel OOXML.", "Export data of the selected visual to an OOXML Excel workbook."),
+                disabled: state.exportCSVDisabledReason != nil
+            ) {
+                state.showBackstage = false
+                state.exportSelectedVisualToXLSX()
+            }
+            .axID(AXID.export("xlsx"))
+
+            exportActionCard(
+                symbol: "doc.on.doc",
+                title: bi("Mẫu Power BI Template (.pbit)", "Power BI Template (.pbit)"),
+                detail: bi("Xuất lược đồ mô hình và bố cục báo cáo không kèm dữ liệu dòng hay mật khẩu.", "Export model schema and report layout without row data or credentials."),
+                disabled: state.pages.isEmpty && state.workspace.metadata == nil
+            ) {
+                if let notice = state.exportPBITTemplate() {
+                    exportNotice = notice
+                }
+            }
+            .axID(AXID.export("pbit"))
 
             exportActionCard(
                 symbol: "chevron.left.forwardslash.chevron.right",

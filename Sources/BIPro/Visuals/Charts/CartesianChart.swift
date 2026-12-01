@@ -1162,6 +1162,21 @@ struct CartesianChartView: View {
     /// Danh mục đầu tiên đang hiện khi trục cuộn ngang.
     @State private var scrollX: String = ""
     @State private var scrollRemainder: CGFloat = 0
+    /// Phase O (O3-01): Miền thu phóng của thanh Zoom Slider (`0.0 ... 1.0`).
+    @State private var zoomLow: Double = 0.0
+    @State private var zoomHigh: Double = 1.0
+
+    private var showValueAxis: Bool { context.format.valueAxis.show ?? true }
+    private var showCategoryAxis: Bool { context.format.categoryAxis.show ?? true }
+    private var showValueAxisTitle: Bool { context.format.valueAxis.showAxisTitle ?? false }
+    private var showCategoryAxisTitle: Bool { context.format.categoryAxis.showAxisTitle ?? false }
+    private var invertValueAxis: Bool { context.format.valueAxis.invertAxis ?? false }
+    private var showZoomSlider: Bool { (context.format.zoom.show ?? false) && interactive && layout.categories.count > 2 }
+    private var showLineAreaFill: Bool { kind.isArea || (context.format.lineStyles.areaShow ?? false) }
+    private var dataPointOpacity: Double {
+        guard let trans = context.format.dataPoint.fillTransparency else { return 1.0 }
+        return max(0.05, min(1.0, 1.0 - trans / 100.0))
+    }
     
     init(data: CategoricalData, kind: CartesianKind, context: VisualRenderContext, interactive: Bool = true) {
         self.data = data
@@ -1230,8 +1245,17 @@ struct CartesianChartView: View {
     /// Danh mục đang vẽ trên trục: cả danh sách, hoặc cửa sổ `visibleCategoryCount` phần tử bắt đầu từ `scrollX`.
     /// Không dùng `chartScrollableAxes`: với canvas thu nhỏ (`scaleEffect`) nó làm SwiftUI vẽ lại liên tục (D3 tốn 40% CPU khi rảnh).
     private var axisCategories: [String] {
-        guard needsCategoryScroll else { return layout.categories }
-        return CategoryWindow.slice(layout.categories, from: scrollX, count: visibleCategoryCount)
+        let base: [String]
+        if showZoomSlider, !layout.categories.isEmpty {
+            let n = layout.categories.count
+            let lo = max(0, min(n - 1, Int(floor(zoomLow * Double(n - 1)))))
+            let hi = max(lo, min(n - 1, Int(ceil(zoomHigh * Double(n - 1)))))
+            base = Array(layout.categories[lo...hi])
+        } else {
+            base = layout.categories
+        }
+        guard needsCategoryScroll, !showZoomSlider else { return base }
+        return CategoryWindow.slice(base, from: scrollX, count: visibleCategoryCount)
     }
 
     private var needsCategoryScroll: Bool {
@@ -1287,7 +1311,8 @@ struct CartesianChartView: View {
                         .onChange(of: geo.size.width) { _, w in plotWidth = w }
                         .onChange(of: geo.size.height) { _, h in chartHeight = h }
                 })
-            if needsCategoryScroll { scrollBar }
+            if needsCategoryScroll && !showZoomSlider { scrollBar }
+            if showZoomSlider { zoomSliderBar }
         }
         .padding(.top, 14)
         .padding(.trailing, layout.hasSecondaryAxis ? 16 : 8)
@@ -1295,9 +1320,48 @@ struct CartesianChartView: View {
         .padding(.bottom, 6)
     }
 
+    private var zoomSliderBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+            GeometryReader { geo in
+                let w = max(24, geo.size.width)
+                let loX = CGFloat(zoomLow) * w
+                let hiX = CGFloat(zoomHigh) * w
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.black.opacity(0.08)).frame(height: 4)
+                    Capsule().fill(DS.Palette.accentBrand.opacity(0.45))
+                        .frame(width: max(8, hiX - loX), height: 4)
+                        .offset(x: loX)
+                    Circle().fill(DS.Palette.accentBrand)
+                        .frame(width: 11, height: 11)
+                        .offset(x: max(0, loX - 5.5))
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                            zoomLow = max(0, min(zoomHigh - 0.1, Double(g.location.x / w)))
+                        })
+                    Circle().fill(DS.Palette.accentBrand)
+                        .frame(width: 11, height: 11)
+                        .offset(x: min(w - 11, hiX - 5.5))
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                            zoomHigh = min(1, max(zoomLow + 0.1, Double(g.location.x / w)))
+                        })
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 14)
+        }
+        .padding(.horizontal, 8)
+    }
+
     @ViewBuilder
     private var chartViewWithEvents: some View {
         let base = chartBody
+            .chartYAxis(showValueAxis ? .automatic : .hidden)
+            .chartXAxis(showCategoryAxis ? .automatic : .hidden)
+            .chartYAxisLabel(showValueAxisTitle ? (data.measures.first?.displayName ?? "") : "")
+            .chartXAxisLabel(showCategoryAxisTitle ? (data.categoryLevels.first?.displayName ?? "") : "")
+            .scaleEffect(x: 1, y: (invertValueAxis && !kind.isHorizontalBar) ? -1 : 1)
             .chartPlotStyle { plot in
                 plot.background(Color.clear)
             }
@@ -1593,8 +1657,8 @@ struct CartesianChartView: View {
     
     private var lineChart: some View {
         Chart {
-            // Vùng (VM-D15 mục 4): phần tô nhạt dưới đường, vẽ trước để đường nằm trên; mờ ≈ 0,43 như Desktop.
-            if kind.isArea {
+            // Vùng (VM-D15 mục 4 & Phase O O3-01 `lineStyles.areaShow`): phần tô nhạt dưới đường, vẽ trước để đường nằm trên.
+            if showLineAreaFill {
                 ForEach(layout.lineSeries) { s in
                     ForEach(s.points) { pt in
                         AreaMark(
@@ -1603,7 +1667,7 @@ struct CartesianChartView: View {
                             yEnd: .value("Value", pt.value),
                             series: .value("AreaSeries", s.name)
                         )
-                        .foregroundStyle(s.color.opacity(0.43 * pt.opacity))
+                        .foregroundStyle(s.color.opacity(0.43 * dataPointOpacity * pt.opacity))
                         .interpolationMethod(.catmullRom)
                     }
                 }

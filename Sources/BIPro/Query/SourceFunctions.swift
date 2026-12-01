@@ -23,11 +23,12 @@ enum SourceFunctions {
         let mysql = mysqlDatabase(credentials === CredentialVault.shared ? .mysql : credentials)
         let sqlServer = sqlDatabase(credentials === CredentialVault.shared ? .sqlServer : credentials)
         let web = webContents(credentials === CredentialVault.shared ? .web : credentials)
+        let odata = odataFeed(credentials === CredentialVault.shared ? .web : credentials)
         return [fileContents.name: .function(fileContents), folderFiles.name: .function(folderFiles),
                 csvDocument.name: .function(csvDocument), excelWorkbook.name: .function(excelWorkbook),
                 jsonDocument.name: .function(jsonDocument), parquetDocument.name: .function(parquetDocument),
                 postgres.name: .function(postgres), mysql.name: .function(mysql),
-                sqlServer.name: .function(sqlServer), web.name: .function(web),
+                sqlServer.name: .function(sqlServer), web.name: .function(web), odata.name: .function(odata),
                 nativeQuery.name: .function(nativeQuery), odbcDataSource.name: .function(odbcDataSource)]
     }
 
@@ -66,6 +67,53 @@ enum SourceFunctions {
             let requestHeaders = headers
             let response = try blocking { try await WebSource(url: url, headers: requestHeaders, auth: auth).fetchRaw() }
             return .binary(response.data)
+        }
+    }
+
+    /// `OData.Feed(serviceUri, optional headers, optional options)` (Phase O4-02).
+    /// Trả bảng điều hướng `[Name, Data, Signature]` với `MDeferred` (khi trỏ gốc dịch vụ) hoặc đọc thẳng bảng entity set.
+    static func odataFeed(_ credentials: CredentialVault) -> MFunction {
+        MFunction(
+            name: "OData.Feed",
+            parameters: [
+                MParameter(name: "serviceUri"),
+                MParameter(name: "headers", isOptional: true),
+                MParameter(name: "options", isOptional: true),
+            ],
+            observed: true
+        ) { args in
+            guard case .text(let rawURL) = args[0], let url = URL(string: rawURL),
+                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                throw MError.expression(biN("OData.Feed: địa chỉ serviceUri không hợp lệ", "OData.Feed: invalid serviceUri"))
+            }
+            var headers: [String: String] = [:]
+            if case .record(let hdrFields) = args[1] {
+                for f in hdrFields {
+                    if case .text(let v) = f.value { headers[f.name] = v }
+                }
+            }
+            let key = WebSource.credentialKey(for: url)
+            let auth = credentials.credential(for: key).map(WebAuthConfig.fromVaultCredential) ?? WebAuthConfig()
+            let requestHeaders = headers
+            let source = ODataSource(serviceURL: url, auth: auth, headers: requestHeaders)
+            let items = try blocking { try await source.items() }
+            if items.isEmpty {
+                throw MError(reason: "DataSource.Error", message: biN("OData.Feed: không tìm thấy thực thể nào tại \(rawURL)", "OData.Feed: no entity sets found at \(rawURL)"))
+            }
+            var names: [String] = []
+            var signatures: [String] = []
+            var cells: [Int: any Sendable] = [:]
+            for (row, item) in items.enumerated() {
+                names.append(item.name)
+                signatures.append("table")
+                cells[row] = MDeferred(tag: nil) { .table(try blocking { try await item.load(progress: nil) }) }
+            }
+            let columns = [
+                TableColumn(name: "Name", data: ColumnBuilder.strings(names)),
+                TableColumn(name: "Data", data: ColumnBuilder.strings(Array(repeating: "Table", count: names.count))),
+                TableColumn(name: "Signature", data: ColumnBuilder.strings(signatures)),
+            ]
+            return .table(try TableData(columns: columns, structured: [1: cells]))
         }
     }
 
@@ -244,8 +292,195 @@ enum SourceFunctions {
         }
     }
 
-    /// `Value.NativeQuery(PostgreSQL.Database(…), "sql", null, [EnableFolding=true])`: chạy câu SQL trên máy chủ của bảng điều hướng.
-    /// Tham số câu lệnh chưa hỗ trợ; tuỳ chọn `EnableFolding` nhận nhưng không đổi kết quả.
+    /// Bộ gắn tham số SQL an toàn cho `Value.NativeQuery` (Phase O — O2-04).
+    /// Bỏ qua chuỗi nháy đơn `'...'`, định danh `"..."`/`[...]` và chú thích `--` / `/* */` để không thay nhầm placeholder trong literal.
+    public enum SQLDialect: Sendable, Equatable {
+        case postgres, mysql, sqlite, sqlServer
+    }
+
+    public enum NativeQueryParameterizer {
+        public static func bind(sql: String, parameters: MValue, dialect: SQLDialect = .postgres) throws -> String {
+            switch parameters {
+            case .null:
+                return sql
+            case .record(let fields) where fields.isEmpty:
+                return sql
+            case .list(let values):
+                return try replacePlaceholders(in: sql, positional: values, named: nil, dialect: dialect)
+            case .record(let fields):
+                var map: [String: MValue] = [:]
+                for field in fields { map[field.name.lowercased()] = field.value }
+                return try replacePlaceholders(in: sql, positional: nil, named: map, dialect: dialect)
+            default:
+                throw MError(reason: "Expression.Error",
+                             message: biN("Value.NativeQuery: tham số phải là danh sách `{...}`, bản ghi `[...]` hoặc `null`.",
+                                          "Value.NativeQuery: parameters must be a list `{...}`, a record `[...]`, or `null`."))
+            }
+        }
+
+        public static func sqlLiteral(for value: MValue, dialect: SQLDialect) throws -> String {
+            switch value {
+            case .null:
+                return "NULL"
+            case .logical(let b):
+                switch dialect {
+                case .postgres: return b ? "TRUE" : "FALSE"
+                case .mysql, .sqlite, .sqlServer: return b ? "1" : "0"
+                }
+            case .number(let n):
+                guard n.isFinite else {
+                    throw MError(reason: "Expression.Error", message: biN("Value.NativeQuery: tham số số không hữu hạn.", "Value.NativeQuery: non-finite numeric parameter."))
+                }
+                return n.rounded() == n && abs(n) < 1e15 ? String(Int64(n)) : String(n)
+            case .currency(let scaled):
+                let val = Double(scaled) / 10_000.0
+                return val.rounded() == val && abs(val) < 1e15 ? String(Int64(val)) : String(val)
+            case .text(let s):
+                let escaped = s.replacingOccurrences(of: "'", with: "''")
+                return dialect == .sqlServer ? "N'\(escaped)'" : "'\(escaped)'"
+            case .date(let serial), .dateTime(let serial):
+                var cal = Calendar(identifier: .gregorian)
+                cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+                let epoch = cal.date(from: DateComponents(year: 1899, month: 12, day: 30)) ?? Date(timeIntervalSince1970: -2_209_161_600)
+                let date = epoch.addingTimeInterval(serial * 86_400.0)
+                let fmt = ISO8601DateFormatter()
+                fmt.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime, .withDashSeparatorInDate]
+                return "'\(fmt.string(from: date))'"
+            default:
+                throw MError(reason: "Expression.Error",
+                             message: biN("Value.NativeQuery: kiểu tham số '\(value.kindName)' chưa được hỗ trợ.",
+                                          "Value.NativeQuery: parameter type '\(value.kindName)' is not supported."))
+            }
+        }
+
+        private static func replacePlaceholders(
+            in sql: String,
+            positional: [MValue]?,
+            named: [String: MValue]?,
+            dialect: SQLDialect
+        ) throws -> String {
+            let scalars = Array(sql.unicodeScalars)
+            var out = ""
+            out.reserveCapacity(sql.count + 32)
+            var i = 0
+            var nextPositionalIndex = 0
+
+            func isIdentStart(_ s: UnicodeScalar) -> Bool {
+                CharacterSet.letters.contains(s) || s == "_"
+            }
+            func isIdentChar(_ s: UnicodeScalar) -> Bool {
+                CharacterSet.alphanumerics.contains(s) || s == "_"
+            }
+            func isDigit(_ s: UnicodeScalar) -> Bool {
+                s >= "0" && s <= "9"
+            }
+
+            while i < scalars.count {
+                let c = scalars[i]
+                // Single-quoted SQL string literal ('...' with '' escaping)
+                if c == "'" {
+                    out.unicodeScalars.append(c); i += 1
+                    while i < scalars.count {
+                        let ch = scalars[i]
+                        out.unicodeScalars.append(ch); i += 1
+                        if ch == "'" {
+                            if i < scalars.count && scalars[i] == "'" {
+                                out.unicodeScalars.append(scalars[i]); i += 1
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                    continue
+                }
+                // Double-quoted identifier
+                if c == "\"" {
+                    out.unicodeScalars.append(c); i += 1
+                    while i < scalars.count {
+                        let ch = scalars[i]
+                        out.unicodeScalars.append(ch); i += 1
+                        if ch == "\"" {
+                            if i < scalars.count && scalars[i] == "\"" {
+                                out.unicodeScalars.append(scalars[i]); i += 1
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                    continue
+                }
+                // Line comment --
+                if c == "-", i + 1 < scalars.count, scalars[i + 1] == "-" {
+                    while i < scalars.count && scalars[i] != "\n" {
+                        out.unicodeScalars.append(scalars[i]); i += 1
+                    }
+                    continue
+                }
+                // Block comment /* ... */
+                if c == "/", i + 1 < scalars.count, scalars[i + 1] == "*" {
+                    out += "/*"; i += 2
+                    while i < scalars.count {
+                        if scalars[i] == "*", i + 1 < scalars.count, scalars[i + 1] == "/" {
+                            out += "*/"; i += 2; break
+                        }
+                        out.unicodeScalars.append(scalars[i]); i += 1
+                    }
+                    continue
+                }
+                // Positional `?` (SQLite / MySQL / generic)
+                if c == "?", let positional {
+                    guard nextPositionalIndex < positional.count else {
+                        throw MError(reason: "Expression.Error", message: biN("Value.NativeQuery: thiếu tham số cho placeholder `?`.", "Value.NativeQuery: missing value for `?` placeholder."))
+                    }
+                    out += try sqlLiteral(for: positional[nextPositionalIndex], dialect: dialect)
+                    nextPositionalIndex += 1
+                    i += 1
+                    continue
+                }
+                // PostgreSQL positional `$1`, `$2`...
+                if c == "$", i + 1 < scalars.count, isDigit(scalars[i + 1]), let positional {
+                    var j = i + 1
+                    var numStr = ""
+                    while j < scalars.count && isDigit(scalars[j]) {
+                        numStr.unicodeScalars.append(scalars[j]); j += 1
+                    }
+                    if let idx = Int(numStr), idx >= 1, idx <= positional.count {
+                        out += try sqlLiteral(for: positional[idx - 1], dialect: dialect)
+                        i = j
+                        continue
+                    } else {
+                        throw MError(reason: "Expression.Error", message: biN("Value.NativeQuery: tham số $\(numStr) vượt ngoài phạm vi.", "Value.NativeQuery: parameter $\(numStr) is out of range."))
+                    }
+                }
+                // Named `@name` or `:name` (avoid PostgreSQL `::type` cast!)
+                let isCast = c == ":" && ((i > 0 && scalars[i - 1] == ":") || (i + 1 < scalars.count && scalars[i + 1] == ":"))
+                if (c == "@" || (c == ":" && !isCast)), i + 1 < scalars.count, isIdentStart(scalars[i + 1]) {
+                    var j = i + 1
+                    var name = ""
+                    while j < scalars.count && isIdentChar(scalars[j]) {
+                        name.unicodeScalars.append(scalars[j]); j += 1
+                    }
+                    if let named, let value = named[name.lowercased()] {
+                        out += try sqlLiteral(for: value, dialect: dialect)
+                        i = j
+                        continue
+                    }
+                    // SQL Server positional `@p1`, `@p2`
+                    if let positional, name.lowercased().hasPrefix("p"),
+                       let idx = Int(name.dropFirst()), idx >= 1, idx <= positional.count {
+                        out += try sqlLiteral(for: positional[idx - 1], dialect: dialect)
+                        i = j
+                        continue
+                    }
+                }
+                out.unicodeScalars.append(c)
+                i += 1
+            }
+            return out
+        }
+    }
+
+    /// `Value.NativeQuery(PostgreSQL.Database(…), "sql", parameters, [EnableFolding=true])`: chạy câu SQL có hỗ trợ tham số an toàn (Phase O — O2-04).
     static let nativeQuery = MFunction(
         name: "Value.NativeQuery",
         parameters: [MParameter(name: "target"), MParameter(name: "query"), MParameter(name: "parameters", isOptional: true),
@@ -253,15 +488,14 @@ enum SourceFunctions {
         observed: true
     ) { args in
         guard case .text(let sql) = args[1] else { throw MError.expression(biN("Value.NativeQuery: câu truy vấn phải là text", "Value.NativeQuery: the query must be text")) }
-        if case .null = args[2] {} else if case .record(let fields) = args[2], fields.isEmpty {} else {
-            throw MError(reason: "Expression.Error", message: biN("Value.NativeQuery: chưa hỗ trợ tham số câu lệnh", "Value.NativeQuery: statement parameters aren't supported yet"))
-        }
+        let paramsArg: MValue = args.count > 2 ? args[2] : .null
         guard case .table(let navigation) = args[0], let dataColumn = navigation.index(ofColumn: "Data"),
               let target = navigation.structured[dataColumn]?.values.lazy.compactMap({ ($0 as? MDeferred)?.tag as? PostgresTarget }).first
         else {
             throw MError(reason: "Expression.Error", message: biN("Value.NativeQuery: chỉ chạy được trên kết quả của PostgreSQL.Database (có ít nhất một bảng)", "Value.NativeQuery: only works on the result of PostgreSQL.Database (with at least one table)"))
         }
-        return try runQuery(target, sql: sql)
+        let boundSQL = try NativeQueryParameterizer.bind(sql: sql, parameters: paramsArg, dialect: .postgres)
+        return try runQuery(target, sql: boundSQL)
     }
 
     private static func runQuery(_ target: PostgresTarget, sql: String) throws -> MValue {

@@ -28,6 +28,7 @@ struct ConnectorEntry: Identifiable {
         case .mysql: bi(title, "MySQL Database")
         case .sqlServer: bi(title, "SQL Server Database")
         case .web: bi(title, "Web / REST API")
+        case .odata: bi(title, "OData Feed")
         case .folder: bi(title, "Folder")
         }
     }
@@ -43,13 +44,14 @@ struct ConnectorEntry: Identifiable {
         case .mysql: bi(detail, "MySQL / MariaDB relational database server (native wire protocol)")
         case .sqlServer: bi(detail, "Microsoft SQL Server database (native TDS 7.4)")
         case .web: bi(detail, "Load JSON, CSV, or XML from HTTP/HTTPS REST endpoints")
+        case .odata: bi(detail, "Connect to OData v3/v4 feeds with $metadata discovery and paging")
         case .folder: bi(detail, "List and combine files from a local folder")
         }
     }
 }
 
 enum ConnectorCatalog {
-    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres, .mysql, .sqlServer, .web, .folder]
+    static var availableKinds: Set<SourceKind> = [.excel, .csv, .json, .parquet, .sqlite, .postgres, .mysql, .sqlServer, .web, .odata, .folder]
 
     static let entries: [ConnectorEntry] = [
         ConnectorEntry(
@@ -119,6 +121,13 @@ enum ConnectorCatalog {
             kind: .web,
             title: "Web / REST API",
             detail: "Nạp JSON, CSV hoặc XML từ địa chỉ HTTP/HTTPS kèm xác thực Keychain",
+            category: .web,
+            isDefault: false
+        ),
+        ConnectorEntry(
+            kind: .odata,
+            title: "Nguồn cấp OData",
+            detail: "Kết nối nguồn OData v3/v4, tự đọc $metadata và phân trang @odata.nextLink",
             category: .web,
             isDefault: false
         )

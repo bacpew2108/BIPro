@@ -31,7 +31,7 @@ enum GetDataFilePicker {
             case .folder:
                 panel.canChooseFiles = false
                 panel.canChooseDirectories = true
-            case .postgres, .mysql, .sqlServer, .web:
+            case .postgres, .mysql, .sqlServer, .web, .odata:
                 break
             }
             let response = panel.runModal()
@@ -358,6 +358,7 @@ struct GetDataDialogView: View {
         case .mysql: return Color.teal.opacity(0.15)
         case .sqlServer: return Color.red.opacity(0.14)
         case .web: return Color.purple.opacity(0.15)
+        case .odata: return Color.indigo.opacity(0.15)
         case .folder: return Color.blue.opacity(0.14)
         }
     }
@@ -373,6 +374,7 @@ struct GetDataDialogView: View {
         case .mysql: return Color.teal
         case .sqlServer: return Color.red
         case .web: return Color.purple
+        case .odata: return Color.indigo
         case .folder: return Color.blue
         }
     }
@@ -389,6 +391,7 @@ struct GetDataDialogView: View {
         case .mysql: Image(systemName: "cylinder.fill")
         case .sqlServer: Image(systemName: "externaldrive.connected.to.line.below.fill")
         case .web: Image(systemName: "globe")
+        case .odata: Image(systemName: "dot.radiowaves.left.and.right")
         case .folder: Image(systemName: "folder.fill")
         }
     }
@@ -431,8 +434,8 @@ struct GetDataDialogView: View {
             state.beginDatabase(selectedKind)   // hộp kết nối máy chủ thay cho hộp chọn tệp
             return
         }
-        if selectedKind == .web {
-            state.beginWeb()
+        if selectedKind == .web || selectedKind == .odata {
+            state.beginWeb(kind: selectedKind)
             return
         }
         guard let path = pickFile(selectedKind) else { return }

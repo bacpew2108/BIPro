@@ -79,6 +79,7 @@ public struct QueryEditorWindow: View {
         case diagnosticOptions
         case enterData
         case newSource(NavigatorState)
+        case runScript(MScriptLanguage)
 
         var id: String {
             switch self {
@@ -108,6 +109,7 @@ public struct QueryEditorWindow: View {
             case .diagnosticOptions: return "diagnosticOptions"
             case .enterData: return "enterData"
             case .newSource: return "newSource"
+            case .runScript(let lang): return "runScript-\(lang.rawValue)"
             }
         }
     }
@@ -922,6 +924,17 @@ public struct QueryEditorWindow: View {
                     },
                     onClose: { activeSheet = nil },
                     scrollable: scrollable
+                )
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            case .runScript(let lang):
+                RunScriptDialog(
+                    language: lang,
+                    onCommit: { script in
+                        let cmd: StepCommand = lang == .python ? .runPythonScript(script: script) : .runRScript(script: script)
+                        _ = executeCommand(cmd, confirmInsert: dialogInsertConfirmed)
+                        activeSheet = nil
+                    },
+                    onCancel: { activeSheet = nil }
                 )
                 .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
             }
@@ -1759,6 +1772,10 @@ public struct QueryEditorWindow: View {
             }
         case .diagnosticOptions:
             present { activeSheet = .diagnosticOptions }
+        case .runRScript:
+            present { activeSheet = .runScript(.r) }
+        case .runPythonScript:
+            present { activeSheet = .runScript(.python) }
         }
     }
 
