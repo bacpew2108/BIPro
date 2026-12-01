@@ -319,6 +319,17 @@ struct BackstageView: View {
             }
 
             exportActionCard(
+                symbol: "rectangle.stack.fill",
+                title: bi("Xuất PowerPoint (.pptx)…", "Export to PowerPoint (.pptx)…"),
+                detail: bi("Xuất trang hiện tại hoặc toàn bộ báo cáo sang bài thuyết trình PowerPoint 16:9.", "Export current page or all visible pages to a 16:9 PowerPoint presentation."),
+                disabled: state.pages.isEmpty
+            ) {
+                state.showBackstage = false
+                state.openExportSheet(.pptx)
+            }
+            .axID(AXID.export("pptx"))
+
+            exportActionCard(
                 symbol: "tablecells",
                 title: tr(.exportCSVItem),
                 detail: state.exportCSVDisabledReason ?? bi("Xuất bảng dữ liệu của visual đang chọn sang CSV.", "Export data of the selected visual to CSV."),

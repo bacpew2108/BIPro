@@ -14,7 +14,7 @@ struct OptionsSection: Identifiable, Equatable {
     static let global: [OptionsSection] = [
         OptionsSection(id: "global.dataLoad", scope: .global, title: Bilingual(vi: "Nạp dữ liệu", en: "Data Load"), available: true),
         OptionsSection(id: "global.pqEditor", scope: .global, title: Bilingual(vi: "Trình sửa Power Query", en: "Power Query Editor"), available: true),
-        OptionsSection(id: "global.directQuery", scope: .global, title: Bilingual(vi: "DirectQuery", en: "DirectQuery"), available: false),
+        OptionsSection(id: "global.directQuery", scope: .global, title: Bilingual(vi: "DirectQuery", en: "DirectQuery"), available: true),
         OptionsSection(id: "global.rScripting", scope: .global, title: Bilingual(vi: "Kịch bản R", en: "R scripting"), available: true),
         OptionsSection(id: "global.pythonScripting", scope: .global, title: Bilingual(vi: "Kịch bản Python", en: "Python scripting"), available: true),
         OptionsSection(id: "global.security", scope: .global, title: Bilingual(vi: "Bảo mật", en: "Security"), available: true),
@@ -200,6 +200,8 @@ struct OptionsDialog: View {
             switch selectedSectionID {
             case "global.pqEditor":
                 pqEditorSettingsContent
+            case "global.directQuery":
+                directQuerySettingsContent
             case "global.pythonScripting":
                 scriptSettingsContent(language: .python)
             case "global.rScripting":
@@ -222,6 +224,39 @@ struct OptionsDialog: View {
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var directQuerySettingsContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            optionGroup("DirectQuery") {
+                HStack(spacing: 10) {
+                    Text(bi("Số dòng tối đa mỗi truy vấn:", "Max rows per query:"))
+                        .font(.system(size: 12))
+                    Picker("", selection: Binding(get: { preferences.directQueryMaxRows }, set: { preferences.directQueryMaxRows = $0 })) {
+                        Text("10,000").tag(10_000)
+                        Text("100,000").tag(100_000)
+                        Text("500,000").tag(500_000)
+                        Text("1,000,000").tag(1_000_000)
+                    }
+                    .labelsHidden()
+                    .frame(width: 120)
+                }
+                HStack(spacing: 10) {
+                    Text(bi("Thời gian chờ tối đa (giây):", "Query timeout (seconds):"))
+                        .font(.system(size: 12))
+                    Stepper(value: Binding(get: { preferences.directQueryTimeoutSeconds }, set: { preferences.directQueryTimeoutSeconds = $0 }), in: 5...600, step: 5) {
+                        Text("\(preferences.directQueryTimeoutSeconds) s").monospacedDigit()
+                    }
+                }
+                HStack(spacing: 10) {
+                    Text(bi("Số kết nối song song tối đa:", "Max parallel connections:"))
+                        .font(.system(size: 12))
+                    Stepper(value: Binding(get: { preferences.directQueryMaxConnections }, set: { preferences.directQueryMaxConnections = $0 }), in: 1...20) {
+                        Text("\(preferences.directQueryMaxConnections)").monospacedDigit()
+                    }
+                }
+            }
+        }
     }
 
     private var pqEditorSettingsContent: some View {

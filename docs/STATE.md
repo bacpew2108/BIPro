@@ -1,8 +1,33 @@
 # BI Pro: trạng thái làm việc
 
-**Bản hiện tại: 0.4 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.4.0`, build `140` (`build/BI Pro.app`, không đóng gói `.dmg`).
+**Bản hiện tại: 0.5 Beta.** Ứng dụng và hai extension Quick Look dùng phiên bản bundle `0.5.0`, build `150` (`build/BI Pro.app`, **0 cảnh báo biên dịch**, không đóng gói `.dmg`).
 
-**Phase O (Hoàn thiện Toàn diện Ứng dụng — 4 Nhóm, đích `0.4 Beta`, bỏ `.dmg`) — HOÀN TẤT CODE, UNIT TEST & BẢN DỰNG `0.4 Beta` (2026-11-30, working tree chưa commit):**
+**Phase P (4 Hướng Nâng cấp Kiến trúc & Hệ sinh thái — đích `0.5 Beta`, bỏ `.dmg`) — HOÀN TẤT 100% (2026-12-01):**
+- Kế hoạch & Spec Kit: [PHASE_P_PLAN.md](PHASE_P_PLAN.md), [PHASE_P_TASKS.md](PHASE_P_TASKS.md), `specs/021-p-nang-cap-05-beta/`.
+- **Hướng A (P1 — Query Folding, Incremental Refresh, Web/OAuth2):**
+  - `SQLFoldingEngine.swift`: dịch 8 phép biến đổi Power Query chuẩn sang 4 dialect SQL (PostgreSQL, MySQL, SQL Server T-SQL, SQLite) có thoát định danh/chuỗi an toàn + chấm chỉ báo folding (`AXID.pqStepFolding`) & *View Native Query* (`ViewNativeQuerySheet.swift`, `AXID.pqViewNativeQuery`) trong `AppliedStepsView.swift`.
+  - `IncrementalRefreshPolicy.swift` & `IncrementalRefreshSheet.swift`: khai báo chính sách làm mới gia tăng theo cặp `RangeStart`/`RangeEnd` + tính cửa sổ lưu trữ/làm mới tất định.
+  - `HTMLTableParser.swift` (`Web.Page` trong `SourceFunctions.swift`) & `OAuth2PKCEClient.swift` (RFC 7636 SHA-256 PKCE qua `CryptoKit`, lưu token trong `CredentialVault.web` Keychain, auto-refresh).
+- **Hướng B (P2 — Performance Analyzer 3 Pha, DirectQuery, DAX Formatter):**
+  - `PerformanceAnalyzerPane.swift` & `ReportInteraction.swift`: tách 3 pha (**DAX query**, **Visual display**, **Other**), đính kèm câu DAX gốc, thêm *Copy query* (`AXID.perfCopyQuery`), *Run in DAX query view* (`AXID.perfRunInDax`), sắp xếp và Export JSON (`AXID.perfExportJson`).
+  - `DirectQueryRouter.swift` + `TableStorageMode`: thực thi truy vấn SQL trực tiếp (tái dùng `SQLFoldingEngine`) có cache TTL & giới hạn dòng an toàn + mở khoá mục **#14/22: `DirectQuery`** trong `OptionsDialog.swift` & `AppPreferences.swift`.
+  - Gắn nút **Format DAX (`⇧⌥F`)** (`AXID.daxFormat`) vào `CodeActionBar.swift`.
+- **Hướng C (P3 — Custom Visuals `.pbiviz`, Xuất `.pptx`, `.pbip` Native Live Sync):**
+  - `PBIVizPackage.swift` + `PBIVizBridge.swift` (`CustomVisualHostView`, `PBIVizTrustStore`): giải nén/đóng gói `.pbiviz`, map `DataView` sang Power BI Custom Visuals API, chạy trong `WKWebView` cô lập với CSP `default-src 'none'` + xác nhận tin cậy opt-in + cầu chọn lọc chéo.
+  - `PPTXExporter.swift`: xuất PowerPoint `.pptx` widescreen `16:9` OOXML thuần Swift (tái dùng `PBIXKit.ZipWriter` + PNG 2x) gắn vào `ExportSheet.swift` & `BackstageView.swift` (`AXID.export("pptx")`).
+  - `PBIPFileWatcher.swift` & `DocumentState+Export.swift`: hỗ trợ lưu trực tiếp về thư mục `.pbip` gốc (`saveToPBIPProject`) và tự phát hiện thay đổi từ Git/editor ngoài bằng `DispatchSource` kèm banner tải lại (`AXID.pbipReloadBanner`).
+- **Hướng D (P4 — PBIT Parameter Prompt, Quy mô 1M–10M dòng, 0 Warning & Cổng `0.5 Beta`):**
+  - `PBITParameterSheet.swift` (`PBITParameterInjector`, `AXID.pbitParameterPrompt`): tự mở hộp thoại nhập giá trị tham số khi mở mẫu `.pbit` có Power Query Parameters và tiêm vào `DataModelSchema` UTF-16LE.
+  - `ColumnParallelAgg` (`Sources/ColumnStore/ParallelAggregation.swift`): tổng hợp đa nhân Apple Silicon (`DispatchQueue.concurrentPerform`, ngưỡng 250k dòng); `DAXScalePerformanceTests` (`BIPRO_HEAVY=1`) quét 1.000.000 dòng đạt **122 ms**.
+  - Xử lý sạch 3 cảnh báo deprecated `accessibilityAttributeValue` ở `TableWorkspace.swift` (giữ xanh `GridAccessibilityTests` 2/2 trên bảng 1 triệu dòng, đạt **0 warning** cả `debug` & `release`).
+  - Soạn bộ XCUITest `UITests/BIProUITests/Areas/PhasePCompletionTests.swift` (nhóm `phasep`).
+- **Kiểm chứng:**
+  - Toàn bộ **`swift test --no-parallel`: 3.018/3.018 test trên 521 suite PASS 100%** + `BIPRO_HEAVY=1` `DAXScalePerformanceTests` **2/2 PASS (122 ms/1M dòng)**.
+  - `python3 scripts/ui_coverage.py check --final --no-regen`: **492 mục, 0 pending (`--final`)**.
+  - **XCUITest trên `build/BI Pro.app` (`0.5 Beta`):** `PhasePCompletionTests` (`--group phasep`) **2/2 PASS (`30 s`, 0 trượt)** — kiểm Backstage Export PowerPoint `.pptx`, Options mở khoá `DirectQuery` (#14/22), và nút Format DAX (`⇧⌥F`) trong DAX Query View.
+  - `zsh scripts/build-app.sh release` + `codesign --verify --deep --strict "build/BI Pro.app"`: **PASS** (`0.5.0`, build `150`, `0.5 Beta`, không `.dmg`).
+
+**Phase O (Hoàn thiện Toàn diện Ứng dụng — 4 Nhóm, bản `0.4 Beta`, đã commit & push `6a69d31`):**
 - Kế hoạch & Spec Kit: [PHASE_O_COMPLETION_PLAN.md](PHASE_O_COMPLETION_PLAN.md), [PHASE_O_TASKS.md](PHASE_O_TASKS.md), [phase-o-ownership.tsv](phase-o-ownership.tsv), `specs/020-o-hoan-thien-04-beta/`, bằng chứng REA `docs/phase-o-evidence/nhom1|nhom2|nhom4/QUAN-SAT.md`.
 - **Nhóm 1 (O1 — Quick Wins & Nối dây Backend):**
   - Mở khoá nút **Desktop / Phone layout** trên `PageTabs` (`ReportWorkspace.swift`, AXID `pageTabsDesktopLayout`/`pageTabsMobileLayout`).

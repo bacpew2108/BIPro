@@ -1,3 +1,4 @@
+import Connectors
 import MEngine
 import SwiftUI
 
@@ -47,9 +48,15 @@ struct AppliedStepsView: View {
     @State private var pendingDeleteStepIndex: Int? = nil
     @State private var pendingDeleteReason: PendingDeleteReason = .dependentSteps
     @State private var hoveredStepID: UUID? = nil
+    @State private var nativeQuerySheetInfo: (stepName: String, dialect: SQLDialect, sql: String)? = nil
 
     private var currentQuery: QueryModel? {
         state.selectedQuery
+    }
+
+    private var foldingAnalysis: SQLFoldingAnalysis? {
+        guard let query = currentQuery else { return nil }
+        return SQLFoldingEngine.analyze(steps: query.steps.map { ($0.name, $0.expression) })
     }
 
     var body: some View {
@@ -123,6 +130,14 @@ struct AppliedStepsView: View {
                         return deps.joined(separator: ", ")
                     }
                 }, onCancel: { extractPreviousIndex = nil })
+                .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
+            }
+        }
+        .sheet(isPresented: Binding(get: { nativeQuerySheetInfo != nil }, set: { if !$0 { nativeQuerySheetInfo = nil } })) {
+            if let info = nativeQuerySheetInfo {
+                ViewNativeQuerySheet(stepName: info.stepName, dialect: info.dialect, sql: info.sql) {
+                    nativeQuerySheetInfo = nil
+                }
                 .preferredColorScheme(AppPreferences.shared.preferredColorScheme)
             }
         }
@@ -356,6 +371,18 @@ struct AppliedStepsView: View {
 
                 Spacer(minLength: 4)
 
+                // Phase P1-01: Chấm chỉ báo trạng thái SQL Query Folding
+                if let folding = foldingAnalysis,
+                   let status = folding.statuses.first(where: { $0.stepIndex == index }) {
+                    Circle()
+                        .fill(status.isFolded ? DS.Palette.success : DS.Palette.tertiaryLabel.opacity(0.6))
+                        .frame(width: 6, height: 6)
+                        .help(status.isFolded
+                              ? bi("Query Folding: bước này được đẩy xuống SQL gốc", "Query Folding: this step folds to native SQL")
+                              : bi("Đánh giá cục bộ (không fold xuống SQL)", "Evaluated locally (not folded to SQL)"))
+                        .accessibilityIdentifier(AXID.pqStepFolding(index))
+                }
+
                 // Description info icon (Phase K1-03)
                 if !step.stepDescription.isEmpty {
                     let descText = MStep(name: step.name, expression: step.expression, comment: step.stepDescription).descriptionText
@@ -461,6 +488,17 @@ struct AppliedStepsView: View {
                     Button(bi("Tách các bước trước…", "Extract Previous…")) {
                         onInteract()
                         extractPreviousIndex = index
+                    }
+                }
+
+                if let folding = foldingAnalysis,
+                   let status = folding.statuses.first(where: { $0.stepIndex == index }),
+                   status.isFolded,
+                   let sql = status.nativeSQL {
+                    Divider()
+                    Button(bi("Xem truy vấn gốc…", "View Native Query…")) {
+                        onInteract()
+                        nativeQuerySheetInfo = (step.name, folding.dialect, sql)
                     }
                 }
 

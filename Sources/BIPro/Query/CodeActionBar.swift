@@ -176,6 +176,23 @@ struct DAXCodeActionBar: View {
                 : bi("Chưa có khối DEFINE MEASURE nào để cập nhật mô hình", "No DEFINE MEASURE changes to update the model")))
             .accessibilityLabel(bi("Cập nhật mô hình với thay đổi", "Update model with changes"))
 
+            Button {
+                state.formatActiveDAXQuery()
+            } label: {
+                Label(bi("Định dạng", "Format"), systemImage: "text.alignleft")
+                    .font(.system(size: 12))
+                    .foregroundStyle(DS.Palette.label)
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(DS.Palette.chrome))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(DS.Palette.separator, lineWidth: 0.75))
+            }
+            .buttonStyle(.plain).biHover()
+            .keyboardShortcut("f", modifiers: [.shift, .option])
+            .help(bi("Định dạng lại mã DAX chuẩn Power BI (⇧⌥F)", "Format DAX query (⇧⌥F)"))
+            .accessibilityLabel(bi("Định dạng DAX", "Format DAX"))
+            .axID(AXID.daxFormat)
+
             Spacer()
 
             Text("DAX · UTF-8")

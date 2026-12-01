@@ -61,6 +61,10 @@ final class AppPreferences {
         static let queryReductionPauseVisuals = "bipro.queryReduction.pauseVisuals"
         static let queryReductionApplyAllSlicers = "bipro.queryReduction.applyAllSlicers"
         static let reportExportSummarizedOnly = "bipro.report.exportSummarizedOnly"
+        // Phase P Hướng B (P2-02): DirectQuery
+        static let directQueryMaxRows = "bipro.dq.maxRows"
+        static let directQueryTimeoutSeconds = "bipro.dq.timeoutSeconds"
+        static let directQueryMaxConnections = "bipro.dq.maxConnections"
     }
 
     static let allowedGridSizes: [Int] = [8, 16]
@@ -222,6 +226,18 @@ final class AppPreferences {
         didSet { defaults.set(reportExportSummarizedOnly, forKey: Keys.reportExportSummarizedOnly) }
     }
 
+    var directQueryMaxRows: Int {
+        didSet { defaults.set(directQueryMaxRows, forKey: Keys.directQueryMaxRows) }
+    }
+
+    var directQueryTimeoutSeconds: Int {
+        didSet { defaults.set(directQueryTimeoutSeconds, forKey: Keys.directQueryTimeoutSeconds) }
+    }
+
+    var directQueryMaxConnections: Int {
+        didSet { defaults.set(directQueryMaxConnections, forKey: Keys.directQueryMaxConnections) }
+    }
+
     /// Tăng lên mỗi lần người dùng bấm "Xem lại hướng dẫn" trong Settings hoặc menu Trợ giúp.
     var onboardingRequestToken: Int = 0
 
@@ -283,6 +299,12 @@ final class AppPreferences {
         self.fileLocaleIdentifier = defaults.string(forKey: Keys.fileLocaleIdentifier) ?? ""
         self.queryReductionPauseVisuals = defaults.bool(forKey: Keys.queryReductionPauseVisuals)
         self.queryReductionApplyAllSlicers = defaults.bool(forKey: Keys.queryReductionApplyAllSlicers)
+        let storedDQRows = defaults.integer(forKey: Keys.directQueryMaxRows)
+        self.directQueryMaxRows = [10_000, 100_000, 500_000, 1_000_000].contains(storedDQRows) ? storedDQRows : 100_000
+        let storedDQTimeout = defaults.integer(forKey: Keys.directQueryTimeoutSeconds)
+        self.directQueryTimeoutSeconds = storedDQTimeout >= 5 && storedDQTimeout <= 600 ? storedDQTimeout : 30
+        let storedDQConns = defaults.integer(forKey: Keys.directQueryMaxConnections)
+        self.directQueryMaxConnections = storedDQConns >= 1 && storedDQConns <= 20 ? storedDQConns : 6
         self.reportExportSummarizedOnly = defaults.bool(forKey: Keys.reportExportSummarizedOnly)
 
         MScriptRuntimeConfig.shared.setInterpreterPath(self.pythonInterpreterPath, for: .python)

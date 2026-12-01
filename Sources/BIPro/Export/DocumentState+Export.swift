@@ -272,25 +272,50 @@ extension DocumentState {
         guard panel.runModal() == .OK, let sourceURL = panel.url else { return nil }
         do {
             let pkg = try PBITReader.read(pbitURL: sourceURL)
-            let tempPBIX = FileManager.default.temporaryDirectory
-                .appendingPathComponent("\(sourceURL.deletingPathExtension().lastPathComponent)-\(UUID().uuidString.prefix(6)).pbix")
-            var members: [(path: String, source: ZipWriter.Source)] = [
-                ("Version", .bytes(Data("1.28".utf8), method: 8)),
-                ("DataModelSchema", .bytes(pkg.dataModelSchemaJSON, method: 8)),
-            ]
-            for (path, data) in pkg.reportParts.sorted(by: { $0.key < $1.key }) {
-                members.append((path, .bytes(data, method: 8)))
+            if !pkg.parameters.isEmpty {
+                pendingPBITImport = (url: sourceURL, package: pkg)
+                return bi("Đang chờ nhập \(pkg.parameters.count) tham số cho \(sourceURL.lastPathComponent)…",
+                          "Waiting for \(pkg.parameters.count) parameters for \(sourceURL.lastPathComponent)…")
             }
-            let pbixData = try ZipWriter.write(members)
-            try pbixData.write(to: tempPBIX, options: .atomic)
-            NSDocumentController.shared.openDocument(withContentsOf: tempPBIX, display: true) { _, _, _ in }
-            return bi("Đã nhập mẫu \(sourceURL.lastPathComponent) (\(pkg.parameters.count) tham số).",
-                      "Imported template \(sourceURL.lastPathComponent) (\(pkg.parameters.count) parameters).")
+            return try openPBITPackage(pkg, sourceURL: sourceURL, parameterValues: [:])
         } catch {
             _ = Alerts.ask(biN("Không nhập được tệp .pbit", "Couldn't import .pbit file"),
                            error.localizedDescription, buttons: [tr(.close)], style: .warning)
             return nil
         }
+    }
+
+    @discardableResult
+    func completePBITImport(parameterValues: [String: String]) -> String? {
+        guard let pending = pendingPBITImport else { return nil }
+        pendingPBITImport = nil
+        do {
+            return try openPBITPackage(pending.package, sourceURL: pending.url, parameterValues: parameterValues)
+        } catch {
+            _ = Alerts.ask(biN("Không nhập được tệp .pbit", "Couldn't import .pbit file"),
+                           error.localizedDescription, buttons: [tr(.close)], style: .warning)
+            return nil
+        }
+    }
+
+    private func openPBITPackage(_ pkg: PBITPackage, sourceURL: URL, parameterValues: [String: String]) throws -> String {
+        let injectedSchema = PBITParameterInjector.inject(values: parameterValues, into: pkg.dataModelSchemaJSON)
+        let tempPBIX = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(sourceURL.deletingPathExtension().lastPathComponent)-\(UUID().uuidString.prefix(6)).pbix")
+        var members: [(path: String, source: ZipWriter.Source)] = [
+            ("Version", .bytes("1.32".data(using: .utf16LittleEndian) ?? Data("1.32".utf8), method: 8)),
+            ("DataModelSchema", .bytes(injectedSchema, method: 8)),
+        ]
+        for (path, data) in pkg.reportParts.sorted(by: { $0.key < $1.key }) {
+            let lower = path.lowercased()
+            if lower == "version" || lower == "datamodelschema" { continue }
+            members.append((path, .bytes(data, method: 8)))
+        }
+        let pbixData = try ZipWriter.write(members)
+        try pbixData.write(to: tempPBIX, options: .atomic)
+        NSDocumentController.shared.openDocument(withContentsOf: tempPBIX, display: true) { _, _, _ in }
+        return bi("Đã nhập mẫu \(sourceURL.lastPathComponent) (\(pkg.parameters.count) tham số).",
+                  "Imported template \(sourceURL.lastPathComponent) (\(pkg.parameters.count) parameters).")
     }
 
     /// Mở một dự án `.pbip` cục bộ thành tài liệu báo cáo trong BI Pro.
@@ -322,5 +347,138 @@ extension DocumentState {
                            error.localizedDescription, buttons: [tr(.close)], style: .warning)
             return nil
         }
+    }
+
+    // MARK: - Phase P Hướng C: Xuất PowerPoint (.pptx), .pbip Native Sync & Custom Visual (.pbiviz)
+
+    func runExportPPTX(scope: ExportPDFScope) {
+        let targetPages: [ReportPage]
+        switch scope {
+        case .allVisiblePages:
+            targetPages = pages.filter { !$0.isHidden }
+        case .currentPage:
+            targetPages = page.map { [$0] } ?? []
+        }
+        guard !targetPages.isEmpty else {
+            exportError = tr(.exportNoVisiblePages)
+            return
+        }
+
+        let panel = NSSavePanel()
+        if let ct = UTType(filenameExtension: "pptx") {
+            panel.allowedContentTypes = [ct]
+        }
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = defaultExportName(suffix: scope == .currentPage ? (page?.displayName ?? "") : "", ext: "pptx")
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+
+        isExporting = true
+        exportError = nil
+        exportProgress = tr(.exportProgressPreparing)
+
+        Task { @MainActor in
+            defer { isExporting = false }
+            do {
+                var slides: [PPTXSlideSpec] = []
+                for (idx, p) in targetPages.enumerated() {
+                    exportProgress = trf(.exportProgressRenderingPageFormat, idx + 1, targetPages.count)
+                    let preloaded = await ReportPageExporter.preload(page: p, interaction: interaction)
+                    let pngData = try ReportPageExporter.renderPNG(
+                        page: p,
+                        workspace: workspace,
+                        preloaded: preloaded,
+                        interaction: interaction,
+                        scale: .x2
+                    )
+                    slides.append(PPTXSlideSpec(title: p.displayName, pngData: pngData))
+                }
+                let pptxData = try PPTXExporter.export(slides: slides, presentationTitle: (fileName as NSString).deletingPathExtension)
+                try pptxData.write(to: destination, options: .atomic)
+                exportSheetKind = nil
+                AccessibilityAnnouncer.announce(trf(.a11yAnnouncementExportedFormat, destination.lastPathComponent))
+            } catch {
+                exportError = error.localizedDescription
+            }
+        }
+    }
+
+    /// Gắn dự án `.pbip` gốc và bật `PBIPFileWatcher` theo dõi thay đổi từ Git/editor ngoài (Phase P3-03).
+    func attachPBIPProject(url: URL) {
+        pbipProjectURL = url
+        pbipHasExternalChanges = false
+        let watcher = PBIPFileWatcher { [weak self] in
+            self?.pbipHasExternalChanges = true
+        }
+        watcher.watch(pbipFileURL: url)
+        pbipWatcher = watcher
+    }
+
+    /// Lưu trực tiếp thay đổi báo cáo & TMDL về lại thư mục `.pbip` gốc (không qua `.pbix` trung gian).
+    func saveToPBIPProject(at destination: URL? = nil) throws {
+        guard let target = destination ?? pbipProjectURL else {
+            throw WriteError.invalid("No .pbip project URL attached")
+        }
+        // Tạm dừng watcher trong lúc tự ghi để tránh kích hoạt báo thay đổi ngoài
+        pbipWatcher?.stop()
+        defer {
+            if pbipProjectURL != nil { attachPBIPProject(url: target) }
+        }
+        var reportFiles: [String: Data] = [:]
+        for entry in workspace.pbix.archive.entries where entry.path.hasPrefix("Report/") {
+            if let bytes = try? workspace.pbix.archive.read(entry) {
+                reportFiles[entry.path] = bytes
+            }
+        }
+        // Áp dụng các thay đổi bố cục mới nhất từ LayoutEditor nếu có
+        if let changes = try? layout.makeChanges(archive: workspace.pbix.archive) {
+            for (path, bytes) in changes.reportParts where path.hasPrefix("Report/") {
+                reportFiles[path] = bytes
+            }
+            for (path, bytes) in changes.addedParts where path.hasPrefix("Report/") {
+                reportFiles[path] = bytes
+            }
+            for path in changes.removedParts {
+                reportFiles.removeValue(forKey: path)
+            }
+        }
+        var tmdlFiles: [String: String] = [:]
+        for doc in workspace.tmdlDocuments {
+            tmdlFiles[doc.path] = doc.text
+        }
+        let name = target.deletingPathExtension().lastPathComponent
+        let doc = PBIPDocument(name: name, reportFiles: reportFiles, tmdlFiles: tmdlFiles)
+        try PBIPWriter.write(doc, to: target)
+        pbipHasExternalChanges = false
+    }
+
+    /// Tải lại báo cáo từ thư mục `.pbip` đang gắn sau khi phát hiện thay đổi từ bên ngoài.
+    func reloadFromPBIPProject() {
+        guard let target = pbipProjectURL else { return }
+        pbipHasExternalChanges = false
+        do {
+            let doc = try PBIPReader.read(pbipFileURL: target)
+            let tempPBIX = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(doc.name)-reload-\(UUID().uuidString.prefix(6)).pbix")
+            var members: [(path: String, source: ZipWriter.Source)] = [
+                ("Version", .bytes("1.32".data(using: .utf16LittleEndian) ?? Data("1.32".utf8), method: 8)),
+            ]
+            for (relPath, bytes) in doc.reportFiles.sorted(by: { $0.key < $1.key }) {
+                members.append(("Report/\(relPath)", .bytes(bytes, method: 8)))
+            }
+            let pbixData = try ZipWriter.write(members)
+            try pbixData.write(to: tempPBIX, options: .atomic)
+            NSDocumentController.shared.openDocument(withContentsOf: tempPBIX, display: true) { _, _, _ in }
+        } catch {
+            _ = Alerts.ask(biN("Không tải lại được dự án .pbip", "Couldn't reload .pbip project"),
+                           error.localizedDescription, buttons: [tr(.close)], style: .warning)
+        }
+    }
+
+    /// Nhập một gói Custom Visual `.pbiviz` cục bộ vào phiên hiện tại (Phase P3-01).
+    @discardableResult
+    func importCustomVisualPBIViz(from url: URL) throws -> PBIVizPackage {
+        let pkg = try PBIVizReader.read(url: url)
+        importedCustomVisuals[pkg.guid] = pkg
+        return pkg
     }
 }

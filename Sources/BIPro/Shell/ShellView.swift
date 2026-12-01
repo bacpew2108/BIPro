@@ -104,7 +104,19 @@ struct ShellView: View {
                     errorMessage: $state.exportError,
                     onExportPDF: { state.runExportPDF(scope: $0) },
                     onExportPNG: { state.runExportPNG(scale: $0) },
+                    onExportPPTX: { state.runExportPPTX(scope: $0) },
                     onCancel: { state.closeExportSheet() }
+                )
+                .preferredColorScheme(preferences.preferredColorScheme)
+            }
+        }
+        .sheet(isPresented: Binding(get: { state.pendingPBITImport != nil }, set: { if !$0 { state.pendingPBITImport = nil } })) {
+            if let pending = state.pendingPBITImport {
+                PBITParameterSheet(
+                    templateName: pending.url.lastPathComponent,
+                    parameters: pending.package.parameters,
+                    onApply: { vals in _ = state.completePBITImport(parameterValues: vals) },
+                    onCancel: { state.pendingPBITImport = nil }
                 )
                 .preferredColorScheme(preferences.preferredColorScheme)
             }

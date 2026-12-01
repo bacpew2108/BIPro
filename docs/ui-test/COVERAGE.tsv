@@ -232,6 +232,7 @@ connector	folder	getdata	covered	code	UI-K4-002	state:Folder source liệt kê t
 shortcut	escape	Model/ModelWorkspace.swift	covered	code	UI-MODEL-050	key:Esc cancels layout rename; Enter commits	
 shortcut	cmd+.	Query/CodeActionBar.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+return	Query/CodeActionBar.swift	covered	code	UI-DAX-002	content:⌘↩ chạy truy vấn DAX	
+shortcut	shift+opt+f	Query/CodeActionBar.swift	covered	code	UI-P-001	state:⇧⌥F định dạng mã DAX trong DAX Query View (PhasePCompletionTests)	
 shortcut	cmd+.	Query/QueryResultsView.swift	covered	code	UI-KEY-017	state:huỷ truy vấn DAX đang chạy	
 shortcut	cmd+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⌘Z removes added step even with Query Settings closed; preserves text input undo	
 shortcut	cmd+shift+z	Query/Editor/QueryEditorWindow.swift	covered	manual	UI-PQ-005, UI-K1-001	state:⇧⌘Z restores step even with Query Settings closed	

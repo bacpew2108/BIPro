@@ -72,8 +72,8 @@ final class ReportInteraction {
     var pendingSlicerFilters: [String: [String: PendingSlicerChange]] = [:]
     /// Lịch sử trang đã ghé thăm để nút `Back` quay lại trang trước (Phase L Đợt 3).
     var pageHistory: [String] = []
-    /// Gọi sau mỗi lần nạp visual thành công: (visual, thời gian truy vấn DAX, tổng thời gian nạp). Performance analyzer dùng.
-    @ObservationIgnored var onVisualLoaded: ((ReportVisual, Duration, Duration) -> Void)?
+    /// Gọi sau mỗi lần nạp visual thành công: (visual, thời gian truy vấn DAX, tổng thời gian nạp, văn bản DAX). Performance analyzer dùng.
+    @ObservationIgnored var onVisualLoaded: ((ReportVisual, Duration, Duration, String?) -> Void)?
 
     /// Mô hình hiệu lực đổi (Phase E): bỏ bộ đọc spec và bộ nạp đã dựng trên mô hình cũ (kèm bộ nhớ đệm kết quả) và báo visual nạp lại.
     func modelDidChange() {
@@ -678,7 +678,7 @@ final class ReportInteraction {
         recordLegendValues(of: visual.id, in: finalView)
         loadedDataViews[visual.id] = finalView
         loadedSpecs[visual.id] = spec
-        onVisualLoaded?(visual, loaded.elapsed, ContinuousClock.now - loadStart)
+        onVisualLoaded?(visual, loaded.elapsed, ContinuousClock.now - loadStart, loaded.query)
         return LiveVisualData(spec: spec, view: finalView, query: loaded.query, elapsed: loaded.elapsed)
     }
 

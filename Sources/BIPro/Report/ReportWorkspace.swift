@@ -29,6 +29,32 @@ struct ReportWorkspace: View {
                     .background(Color(red: 1.0, green: 0.87, blue: 0.45))
                     .hairline(.bottom)
                 }
+                if state.pbipHasExternalChanges {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                            .foregroundStyle(DS.Palette.accentBrand)
+                        Text(bi("Dự án .pbip vừa thay đổi từ bên ngoài (Git hoặc trình soạn thảo khác).",
+                                "The .pbip project changed externally (Git or another editor)."))
+                            .font(DS.Typeface.bodySmall.weight(.medium))
+                            .foregroundStyle(DS.Palette.label)
+                        Spacer()
+                        Button(bi("Tải lại", "Reload")) {
+                            state.reloadFromPBIPProject()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        Button(bi("Bỏ qua", "Dismiss")) {
+                            state.pbipHasExternalChanges = false
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(DS.Palette.accentBrand.opacity(0.14))
+                    .hairline(.bottom)
+                    .axContainerID(AXID.pbipReloadBanner)
+                }
                 if state.interaction.isVisualsPaused {
                     HStack(spacing: 10) {
                         Image(systemName: "pause.circle.fill")

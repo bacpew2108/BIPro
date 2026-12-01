@@ -120,6 +120,17 @@ enum AXID {
     static let upgradeLegacyPBIR = "bipro.report.upgradeLegacyPBIR"
     static func azureMapBaseStyle(_ style: String) -> String { "bipro.azureMap.baseStyle.\(style)" }
 
+    // MARK: Phase P (specs/021-p-nang-cap-05-beta/contracts/phase-p-contracts.md §1)
+    static func pqStepFolding(_ n: Int) -> String { "bipro.pq.step.folding.\(n)" }
+    static let pqViewNativeQuery = "bipro.pq.viewNativeQuery"
+    static let perfCopyQuery = "bipro.perf.copyQuery"
+    static let perfRunInDax = "bipro.perf.runInDax"
+    static let perfExportJson = "bipro.perf.exportJson"
+    static let daxFormat = "bipro.dax.format"
+    static let visImportPbiviz = "bipro.vis.importPbiviz"
+    static let pbipReloadBanner = "bipro.pbip.reloadBanner"
+    static let pbitParameterPrompt = "bipro.pbit.parameterPrompt"
+
     // MARK: Thẻ trạng thái trống, hộp thoại
     static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
     /// `kind`: `default`, `cancel` hoặc `close`.
@@ -141,7 +152,9 @@ enum AXID {
          pqFormulaBarExpand, pqStatusLeft, pqStatusRight, modelCardRow(table: "Dim_Date", column: "date"),
          modelLine(from: "Fact", fromColumn: "date", to: "Dim_Date", toColumn: "date"),
          pageTabsDesktopLayout, pageTabsMobileLayout, qnaConvertToVisual, pqRunScript("ok"),
-         tmdlPreviewDiff, tmdlDiffApply, tmdlNewScript, upgradeLegacyPBIR, azureMapBaseStyle("vector")]
+         tmdlPreviewDiff, tmdlDiffApply, tmdlNewScript, upgradeLegacyPBIR, azureMapBaseStyle("vector"),
+         pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
+         daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt]
     }
 }
 

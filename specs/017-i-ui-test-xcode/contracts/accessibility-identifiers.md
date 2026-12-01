@@ -72,6 +72,13 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.report.upgradeLegacyPBIR` | Nút nâng cấp báo cáo legacy `Report/Layout` sang PBIR (Phase O) | PHASE-O |
 | `bipro.azureMap.baseStyle.<vector\|mapkit>` | Chuyển nền Vector ngoại tuyến / Apple MapKit trên Azure Map (Phase O) | PHASE-O |
 | `bipro.export.xlsx` | Tuỳ chọn xuất Excel `.xlsx` (Phase O) | PHASE-O |
+| `bipro.pq.step.folding.<n>` / `bipro.pq.viewNativeQuery` | Chỉ báo SQL Folding và sheet Xem truy vấn gốc (Phase P) | PHASE-P |
+| `bipro.perf.<copyQuery\|runInDax\|exportJson>` | Hành động Copy query, Run in DAX query view, Export JSON của Performance Analyzer (Phase P) | PHASE-P |
+| `bipro.dax.format` | Nút định dạng DAX tự động (Phase P) | PHASE-P |
+| `bipro.vis.importPbiviz` | Mục nhập tệp Custom Visual `.pbiviz` (Phase P) | PHASE-P |
+| `bipro.export.pptx` | Tuỳ chọn xuất PowerPoint `.pptx` (Phase P) | PHASE-P |
+| `bipro.pbip.reloadBanner` | Thanh thông báo tải lại dự án `.pbip` thay đổi từ bên ngoài (Phase P) | PHASE-P |
+| `bipro.pbit.parameterPrompt` | Hộp thoại nhập tham số khi mở `.pbit` (Phase P) | PHASE-P |
 
 ## Quy tắc thay đổi
 

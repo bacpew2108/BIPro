@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Loại tác vụ xuất hiện trên hộp thoại chọn tuỳ chọn xuất (PDF hoặc PNG).
+/// Loại tác vụ xuất hiện trên hộp thoại chọn tuỳ chọn xuất (PDF, PNG hoặc PowerPoint `.pptx`).
 enum ExportSheetKind: Equatable, Sendable {
     case pdf
     case png
+    case pptx
 }
 
-/// Hộp thoại chọn phạm vi PDF / độ phân giải PNG và hiện tiến trình khi xuất (FR-002, FR-003, FR-005).
+/// Hộp thoại chọn phạm vi PDF / PowerPoint hoặc độ phân giải PNG và hiện tiến trình khi xuất (FR-002, FR-003, FR-005, Phase P3-02).
 struct ExportSheet: View {
     let kind: ExportSheetKind
     let visiblePageCount: Int
@@ -16,6 +17,7 @@ struct ExportSheet: View {
     @Binding var errorMessage: String?
     var onExportPDF: (ExportPDFScope) -> Void
     var onExportPNG: (ExportPNGScale) -> Void
+    var onExportPPTX: (ExportPDFScope) -> Void = { _ in }
     var onCancel: () -> Void
 
     @State private var pdfScope: ExportPDFScope = .allVisiblePages
@@ -23,17 +25,21 @@ struct ExportSheet: View {
 
     var body: some View {
         let lang = AppPreferences.shared.effectiveLanguage
+        let iconName = kind == .pdf ? "doc.richtext" : (kind == .pptx ? "rectangle.stack.fill" : "photo")
+        let titleText = kind == .pdf
+            ? L10n.string(.exportPDFTitle, language: lang)
+            : (kind == .pptx ? bi("Xuất PowerPoint (.pptx)", "Export to PowerPoint (.pptx)") : L10n.string(.exportPNGTitle, language: lang))
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image(systemName: kind == .pdf ? "doc.richtext" : "photo")
+                Image(systemName: iconName)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(DS.Palette.accent)
-                Text(L10n.string(kind == .pdf ? .exportPDFTitle : .exportPNGTitle, language: lang))
+                Text(titleText)
                     .font(DS.Typeface.headlineMedium)
                     .foregroundStyle(DS.Palette.label)
             }
 
-            if kind == .pdf {
+            if kind == .pdf || kind == .pptx {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.string(.exportScopeLabel, language: lang))
                         .font(DS.Typeface.bodySmall.weight(.medium))
@@ -93,11 +99,12 @@ struct ExportSheet: View {
                     switch kind {
                     case .pdf: onExportPDF(pdfScope)
                     case .png: onExportPNG(pngScale)
+                    case .pptx: onExportPPTX(pdfScope)
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .disabled(isExporting || (kind == .pdf && pdfScope == .allVisiblePages && visiblePageCount == 0))
+                .disabled(isExporting || ((kind == .pdf || kind == .pptx) && pdfScope == .allVisiblePages && visiblePageCount == 0))
             }
         }
         .padding(22)

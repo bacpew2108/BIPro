@@ -260,13 +260,20 @@ struct TableGridView: View {
 final class GridTableView: NSTableView {
     override func accessibilityRows() -> [any NSAccessibilityRow]? { accessibilityVisibleRows() }
 
-    /// Lấy qua API thuộc tính cũ (trả `NSArray` thô): đi qua `accessibilityVisibleRows()` có kiểu `[NSAccessibilityRow]` thì Swift
-    /// kiểm tra từng phần tử và sập vì lớp dòng nội bộ của AppKit không khai báo giao thức.
+    /// Lấy qua selector Objective-C thô (trả `NSArray` không ép kiểu): đi qua `accessibilityVisibleRows()` có kiểu `[NSAccessibilityRow]`
+    /// thì Swift kiểm tra từng phần tử và sập vì lớp dòng nội bộ của AppKit không khai báo giao thức. Gọi qua `perform(_:with:)` giữ nguyên
+    /// hành vi an toàn trên bảng 1,1 triệu dòng đồng thời đạt 0 cảnh báo deprecated (Phase P4-03).
     override func accessibilityChildren() -> [Any]? {
-        var children = (accessibilityAttributeValue(.visibleRows) as? [AnyObject]) ?? []
-        children += (accessibilityAttributeValue(.columns) as? [AnyObject]) ?? []
-        if let header = accessibilityAttributeValue(.header) as AnyObject? { children.append(header) }
+        var children = (rawAccessibilityAttribute(.visibleRows) as? [AnyObject]) ?? []
+        children += (rawAccessibilityAttribute(.columns) as? [AnyObject]) ?? []
+        if let header = rawAccessibilityAttribute(.header) { children.append(header) }
         return children
+    }
+
+    private func rawAccessibilityAttribute(_ attribute: NSAccessibility.Attribute) -> AnyObject? {
+        let sel = Selector(("accessibilityAttributeValue:"))
+        guard responds(to: sel) else { return nil }
+        return perform(sel, with: attribute.rawValue)?.takeUnretainedValue()
     }
 }
 

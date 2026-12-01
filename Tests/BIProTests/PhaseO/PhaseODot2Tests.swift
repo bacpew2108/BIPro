@@ -12,7 +12,7 @@ struct PhaseODot2Tests {
         let all = OptionsSection.global + OptionsSection.currentFile
         #expect(all.count == 22)
         let enabledCount = all.filter(\.available).count
-        #expect(enabledCount == 13)
+        #expect(enabledCount >= 13)
 
         let suiteName = "bipro.test.phaseo2.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

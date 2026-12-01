@@ -163,6 +163,14 @@ final class DocumentState {
     var showSyncSlicers = false { didSet { if showSyncSlicers { filtersCollapsed = true } } }
     var hasSidePane: Bool { showSelection || showBookmarks || showPerformanceAnalyzer || showSyncSlicers }
     let perf = PerformanceRecorder()
+    /// Phase P3-03: Đường dẫn dự án `.pbip` gốc khi mở trực tiếp & bộ theo dõi thay đổi bên ngoài (Git/editor).
+    var pbipProjectURL: URL? = nil
+    var pbipHasExternalChanges = false
+    @ObservationIgnored var pbipWatcher: PBIPFileWatcher? = nil
+    /// Phase P3-01: Danh sách Custom Visual `.pbiviz` đã nhập cục bộ trong phiên (khóa = `guid`).
+    var importedCustomVisuals: [String: PBIVizPackage] = [:]
+    /// Phase P4-01: Gói `.pbit` đang chờ người dùng nhập giá trị tham số trước khi mở & làm mới.
+    var pendingPBITImport: (url: URL, package: PBITPackage)? = nil
     /// Trạng thái thu gọn pane theo cửa sổ (Phase H / US5, không lưu). Filters thu gọn mặc định như Desktop.
     var filtersCollapsed = true
     /// Phase J (FR-001a): người dùng đã đóng dải "Cần dữ liệu để dựng visual"; chỉ trong phiên của tài liệu này, không lưu tệp.

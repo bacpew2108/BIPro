@@ -358,6 +358,15 @@ extension DocumentState {
         daxQueries[daxSelection].text = DAXEngine.format(daxQueries[daxSelection].text)
     }
 
+    /// Mở trực tiếp một câu truy vấn DAX (vd. từ Performance Analyzer ▸ Run in DAX query view) sang tab mới ở DAX Query View (Phase P2-01).
+    func openInDAXQueryView(title: String, query: String) {
+        let formatted = DAXEngine.format(query)
+        let tab = DAXQueryTab(title: title, text: formatted)
+        daxQueries.append(tab)
+        daxSelection = daxQueries.count - 1
+        mode = .daxQuery
+    }
+
     /// Quét `DEFINE MEASURE ...` trong tab DAX Query đang mở và mở hộp xác nhận Cập nhật mô hình.
     func prepareDAXUpdateModel() {
         guard modelEditingBlocker == nil, let meta = workspace.metadata, daxQueries.indices.contains(daxSelection) else { return }

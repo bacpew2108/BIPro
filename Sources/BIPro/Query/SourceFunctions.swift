@@ -28,7 +28,7 @@ enum SourceFunctions {
                 csvDocument.name: .function(csvDocument), excelWorkbook.name: .function(excelWorkbook),
                 jsonDocument.name: .function(jsonDocument), parquetDocument.name: .function(parquetDocument),
                 postgres.name: .function(postgres), mysql.name: .function(mysql),
-                sqlServer.name: .function(sqlServer), web.name: .function(web), odata.name: .function(odata),
+                sqlServer.name: .function(sqlServer), web.name: .function(web), webPage.name: .function(webPage), odata.name: .function(odata),
                 nativeQuery.name: .function(nativeQuery), odbcDataSource.name: .function(odbcDataSource)]
     }
 
@@ -68,6 +68,37 @@ enum SourceFunctions {
             let response = try blocking { try await WebSource(url: url, headers: requestHeaders, auth: auth).fetchRaw() }
             return .binary(response.data)
         }
+    }
+
+    /// `Web.Page(html)` (Phase P1-03): Trích mọi bảng `<table>` HTML thành bảng điều hướng `[Caption, Data, Source]`.
+    static let webPage = MFunction(
+        name: "Web.Page",
+        parameters: [MParameter(name: "html")],
+        observed: true
+    ) { args in
+        let rawData: Data
+        switch args[0] {
+        case .binary(let d): rawData = d
+        case .text(let s): rawData = Data(s.utf8)
+        default:
+            throw MError.expression(biN("Web.Page: đối số phải là binary (Web.Contents) hoặc text HTML", "Web.Page: argument must be binary (Web.Contents) or HTML text"))
+        }
+        let htmlTables = HTMLTableParser.parseTables(from: rawData)
+        var captions: [String] = []
+        var sources: [String] = []
+        var dataCells: [Int: any Sendable] = [:]
+        for (idx, tbl) in htmlTables.enumerated() {
+            captions.append(tbl.caption ?? "Table \(idx)")
+            sources.append("Table")
+            let tableData = try HTMLTableParser.toTableData(tbl)
+            dataCells[idx] = MValue.table(tableData)
+        }
+        let columns = [
+            TableColumn(name: "Caption", data: ColumnBuilder.strings(captions)),
+            TableColumn(name: "Data", data: ColumnBuilder.strings(Array(repeating: "Table", count: captions.count))),
+            TableColumn(name: "Source", data: ColumnBuilder.strings(sources)),
+        ]
+        return .table(try TableData(columns: columns, structured: [1: dataCells]))
     }
 
     /// `OData.Feed(serviceUri, optional headers, optional options)` (Phase O4-02).

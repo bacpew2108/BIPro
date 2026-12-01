@@ -62,3 +62,5 @@ phasel	PhaseLRibbonTests
 visualsrea	AllVisualsREAUITests
 # phaseo = Phase O (0.4 Beta — Hoàn thiện 4 nhóm)
 phaseo	PhaseOCompletionTests
+# phasep = Phase P (0.5 Beta — 4 hướng nâng cấp)
+phasep	PhasePCompletionTests
