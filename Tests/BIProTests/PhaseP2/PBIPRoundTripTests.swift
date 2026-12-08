@@ -29,7 +29,8 @@ struct PBIPRoundTripTests {
         defer { PBIPOpener.discard(state.fileURL!) }
         let root = pbip.deletingLastPathComponent()
         let before = snapshot(root)
-        #expect(state.pbipTitle == "cvproj (dự án Power BI)" || state.pbipTitle == "cvproj (Power BI Project)")
+        // Desktop 2.160 (T067, 2026-12-08): tiêu đề cửa sổ dự án chỉ là tên dự án (`MainWindowTitle` = "cvproj").
+        #expect(state.pbipTitle == "cvproj")
         _ = state.layout.renamePage(Self.pageID, to: "Trang đổi tên")
         try state.saveToPBIPProject()
         #expect(!state.layout.isDirty)

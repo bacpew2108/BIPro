@@ -156,12 +156,12 @@ public enum VertiPaqWriter {
         /// reports "The 'H$…' system table is missing"). `nil` for RowNumber.
         public let hierarchy: EncodedHierarchy?
 
-        /// `DictionaryStorage.Type`: 1 dictionary, 2 value encoded.
-        public var dictionaryType: Int { dictionary == nil ? 2 : 1 }
+        /// `DictionaryStorage.Type`: 1 dictionary, 2 value encoded (RowNumber). Cột dữ liệu của bảng 0 dòng vẫn là 1 dù không có tệp.
+        public var dictionaryType: Int { kind == .rowNumber ? 2 : 1 }
         /// `DictionaryStorage.BaseId`: 2 (NULL id) for dictionary columns, -3 for RowNumber.
-        public var dictionaryBaseID: Int { dictionary == nil ? -3 : VertiPaqWriter.nullDataID }
+        public var dictionaryBaseID: Int { kind == .rowNumber ? -3 : VertiPaqWriter.nullDataID }
         /// `DictionaryStorage.Magnitude`: 0 for dictionary columns, 1 for value encoded.
-        public var magnitude: Double { dictionary == nil ? 1 : 0 }
+        public var magnitude: Double { kind == .rowNumber ? 1 : 0 }
     }
 
     /// The files of the `H$` system table of one column (`POS_TO_ID` and `ID_TO_POS`).
@@ -220,7 +220,6 @@ public enum VertiPaqWriter {
         guard !name.isEmpty, !name.contains("\0") else { throw WriteError.invalid(lt("tên bảng rỗng hoặc có ký tự NUL", "the table name is empty or contains a NUL character")) }
         guard let first = columns.first else { throw WriteError.invalid(lt("bảng «\(name)» không có cột nào", "table «\(name)» has no columns")) }
         let rowCount = first.values.count
-        guard rowCount > 0 else { throw WriteError.invalid(lt("bảng «\(name)» không có dòng nào, chưa lưu được bảng rỗng", "table «\(name)» has no rows; an empty table can't be saved yet")) }
 
         var ids = Set([tableID, partitionID, rowNumberID])
         guard ids.count == 3 else { throw WriteError.invalid(lt("ID của bảng, phân vùng và cột RowNumber phải khác nhau", "The IDs of the table, partition and RowNumber column must differ")) }
@@ -266,11 +265,15 @@ public enum VertiPaqWriter {
             let dictionary = try encodeDictionary(column.values)
             let segment = try encodeSegment(ids: dictionary.ids, dictionaryCount: dictionary.count, segmentSize: segmentSize, segmentRecords: segmentRecords)
             let (minText, maxText, maxLength) = textStatistics(column.values)
+            // Bảng 0 dòng (T066, golden Desktop `T_Empty`): không tệp từ điển, không bảng `H$`; `DictionaryStorage.Size` là cỡ Desktop ghi.
+            let empty = rowCount == 0
             encoded.append(EncodedColumn(
                 kind: .data, id: column.id, explicitName: column.name, storageName: storageName,
                 dataType: column.values.dataType, storagePosition: position + 1,
-                operatesOn32: dictionary.operatesOn32, dictionary: folders.file(.table, dictionaryName, dictionary.data),
-                dictionaryCount: dictionary.count, dictionaryByteCount: dictionary.data.count,
+                operatesOn32: empty ? Self.emptyOperatesOn32(column.values) : dictionary.operatesOn32,
+                dictionary: empty ? nil : folders.file(.table, dictionaryName, dictionary.data),
+                dictionaryCount: dictionary.count,
+                dictionaryByteCount: empty ? Self.emptyDictionarySize(column.values) : dictionary.data.count,
                 idf: folders.file(.partition, segmentBase + ".idf", segment.idf),
                 idfmeta: folders.file(.partition, segmentBase + ".idfmeta", segment.idfmeta),
                 rowCount: rowCount, distinctCount: dictionary.count,
@@ -278,8 +281,8 @@ public enum VertiPaqWriter {
                 originalMinDataID: segment.originalMinDataID, hasNulls: dictionary.hasNulls,
                 bitWidth: segment.bitWidth, rleRuns: segment.rleRuns, bitPackedRuns: segment.bitPackedRuns,
                 minValueText: minText, maxValueText: maxText, stringValueMaxLength: maxLength,
-                hierarchy: try encodeHierarchy(sortedIDs: dictionary.sortedIDs, dictionaryCount: dictionary.count,
-                                               hasNulls: dictionary.hasNulls)))
+                hierarchy: empty ? nil : try encodeHierarchy(sortedIDs: dictionary.sortedIDs, dictionaryCount: dictionary.count,
+                                                             hasNulls: dictionary.hasNulls)))
         }
 
         return EncodedTable(name: name, tableID: tableID, partitionID: partitionID, rowCount: rowCount,
@@ -287,6 +290,24 @@ public enum VertiPaqWriter {
     }
 
     // MARK: - Dictionary
+
+    /// `DictionaryStorage.Size` Desktop ghi cho từ điển rỗng (golden `T_Empty`): chuỗi 16904, số nguyên và logic 1296, số thực và
+    /// ngày 2280. `[SUY ĐOÁN]` tiền tệ như số nguyên (cùng từ điển số nguyên).
+    static func emptyDictionarySize(_ values: Values) -> Int {
+        switch values {
+        case .string: 16904
+        case .int64, .boolean, .currency: 1296
+        case .double, .dateTime: 2280
+        }
+    }
+
+    /// `DictionaryStorage.IsOperatingOn32` của từ điển rỗng (golden `T_Empty`): 1 cho số nguyên và logic.
+    static func emptyOperatesOn32(_ values: Values) -> Bool {
+        switch values {
+        case .int64, .boolean, .currency: true
+        case .double, .dateTime, .string: false
+        }
+    }
 
     struct DictionaryResult {
         let data: Data
@@ -458,7 +479,7 @@ public enum VertiPaqWriter {
         }
         guard segmentSize > 0 else { throw WriteError.invalid(lt("cỡ đoạn dữ liệu phải lớn hơn 0", "the segment size must be greater than 0")) }
         let sizes = segmentRecords ?? segmentLayout(rows: ids.count, segmentSize: segmentSize)
-        guard sizes.allSatisfy({ $0 > 0 }), sizes.reduce(0, +) == ids.count else {
+        guard sizes.allSatisfy({ $0 > 0 }) || sizes == [0], sizes.reduce(0, +) == ids.count else {
             throw WriteError.invalid(lt("bố cục đoạn dữ liệu không khớp tổng số dòng \(ids.count)", "the segment layout doesn't match the total row count \(ids.count)"))
         }
         var idf = VertiPaqByteWriter()
@@ -505,11 +526,11 @@ public enum VertiPaqWriter {
     static func encodeRowNumberSegment(rowCount: Int, segmentSize: Int = recordsPerSegment,
                                        segmentRecords: [Int]? = nil) throws -> SegmentResult {
         guard segmentSize > 0 else { throw WriteError.invalid(lt("cỡ đoạn dữ liệu phải lớn hơn 0", "the segment size must be greater than 0")) }
-        guard rowCount > 0, rowCount + firstDataID - 1 <= Int(UInt32.max) else {
+        guard rowCount >= 0, rowCount + firstDataID - 1 <= Int(UInt32.max) else {
             throw WriteError.invalid(lt("bảng \(rowCount) dòng vượt quá mã RowNumber 32 bit", "a table of \(rowCount) rows exceeds the 32-bit RowNumber code"))
         }
         let sizes = segmentRecords ?? segmentLayout(rows: rowCount, segmentSize: segmentSize)
-        guard sizes.allSatisfy({ $0 > 0 }), sizes.reduce(0, +) == rowCount else {
+        guard sizes.allSatisfy({ $0 > 0 }) || sizes == [0], sizes.reduce(0, +) == rowCount else {
             throw WriteError.invalid(lt("bố cục đoạn RowNumber không khớp tổng số dòng \(rowCount)", "the RowNumber segment layout doesn't match the total row count \(rowCount)"))
         }
         var idf = VertiPaqByteWriter()
@@ -535,7 +556,7 @@ public enum VertiPaqWriter {
             meta.u32(UInt32(firstVal))
             meta.tag("<1:SS")
             meta.u64(0)
-            meta.u32(UInt32(firstVal))
+            meta.u32(UInt32(records == 0 ? nullDataID : firstVal))   // đoạn rỗng: Desktop ghi mã NULL (golden `T_Empty`)
             meta.u32(UInt32(lastVal))
             meta.u32(UInt32(nullDataID))
             meta.u64(UInt64.max)
@@ -563,7 +584,8 @@ public enum VertiPaqWriter {
             meta.tag("CSDOs:1>")
         }
         meta.tag("SDOs:1>")
-        return SegmentResult(idf: idf.data, idfmeta: meta.data, minDataID: firstDataID, maxDataID: firstDataID + rowCount - 1,
+        return SegmentResult(idf: idf.data, idfmeta: meta.data, minDataID: rowCount == 0 ? nullDataID : firstDataID,
+                             maxDataID: firstDataID + rowCount - 1,
                              originalMinDataID: firstDataID, bitWidth: 0, rleRuns: 0, bitPackedRuns: 0, segmentRecords: sizes)
     }
 
@@ -609,10 +631,12 @@ public enum VertiPaqWriter {
             if id == Int64(nullDataID) { hasNulls = true } else { minNonNull = min(minNonNull, id) }
             maxID = max(maxID, id); minID = min(minID, id)
         }
-        let minDataID = minNonNull == .max ? firstDataID : Int(minNonNull)
-        let maxDataID = maxID == .min ? firstDataID : Int(maxID)
+        // Đoạn rỗng (bảng 0 dòng, golden Desktop `T_Empty`): min, max và gốc đều là mã NULL, một run bit-packing không có mục.
+        let empty = records == 0
+        let minDataID = empty ? nullDataID : (minNonNull == .max ? firstDataID : Int(minNonNull))
+        let maxDataID = empty ? nullDataID : (maxID == .min ? firstDataID : Int(maxID))
         // With NULLs the segment is based at the NULL id, otherwise at its own minimum (decoder rule).
-        let base = hasNulls ? nullDataID : minDataID
+        let base = hasNulls || empty ? nullDataID : minDataID
         // Desktop sizes the bit width on the whole segment range, RLE values included (Marketing `Nguồn traffic`: one packed value, 3 bits).
         let (width, compressionClass) = try bitWidthAndClass(for: UInt64(max(0, maxDataID - base)))
         let runs = runs(ids)
@@ -647,6 +671,7 @@ public enum VertiPaqWriter {
         for _ in used..<tableSize { idf.u32(0); idf.u32(0) }
         idf.u64(UInt64(words.count))
         for word in words { idf.u64(word) }
+        if empty { packedRuns = 1 }
 
         var meta = VertiPaqByteWriter()
         meta.tag("<1:CS")
@@ -654,7 +679,7 @@ public enum VertiPaqWriter {
         meta.u64(1)                      // base segment id, as observed
         meta.u32(0xABA5A)                // hybrid RLE facet
         meta.u32(UInt32(compressionClass))
-        meta.u64(UInt64(min(records, 13))); meta.u64(UInt64(2 * tableSize)); meta.u64(UInt64(2 * used + 2)); meta.u8(0)
+        meta.u64(UInt64(max(1, min(records, 13)))); meta.u64(UInt64(2 * tableSize)); meta.u64(UInt64(2 * used + 2)); meta.u8(0)
         meta.u32(UInt32(base))           // first run value
         meta.tag("<1:SS")
         meta.u64(0)                      // distinct states: 0 in Desktop's files

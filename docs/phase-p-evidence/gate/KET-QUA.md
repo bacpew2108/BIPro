@@ -5,8 +5,8 @@ Bộ tệp sinh bằng `BIPRO_P_GATE=1 swift test --filter PhasePGateTests` (`bu
 | Tệp | Kết quả | Ghi chú |
 |---|---|---|
 | `cv-bipro.pbix` | Đạt | Mở không lỗi; trang D1 có visual biproProbe vẽ "Total_Credit_Inflow by region", Update count 1 ([ảnh](cv-bipro-desktop.png)) |
-| `pbip/cvproj.pbip` | Đạt | Mở không lỗi; trang "BI Pro đã lưu", custom visual còn. So với dự án gốc chỉ `page.json` đổi. Hai dải "refresh / incomplete data" giống hệt khi mở dự án gốc của Desktop |
-| `pbip-nocache/cvproj.pbip` | Đạt | Mở không lỗi; trang "BI Pro không cache"; Desktop mở thư mục có `cache.abf` do BI Pro ghi (dựng từ TMDL rồi lưu) mà không báo lỗi. Dữ liệu Financials BLANK như dự án gốc |
+| `pbip/cvproj.pbip` | Đạt | Mở không lỗi; trang "BI Pro đã lưu", custom visual còn, Financials 480 dòng, không dải cảnh báo ([ảnh](pbip-desktop-reopen.png)). Lần đầu thấy dải "refresh / incomplete data" là do chép thiếu `/H` (bỏ `.pbi/`), xem QUAN-SAT §3b |
+| `pbip-nocache/cvproj.pbip` | Đạt (T065, T066) | Truy vấn Financials rỗng như Desktop, BI Pro dựng bảng 0 dòng và ghi `cache.abf`. Desktop dùng thẳng cache đó: không dải cảnh báo, `COUNTROWS` BLANK như bảng rỗng ([ảnh](pbip-nocache-desktop.png)). Trước khi sửa bộ đọc TMDL (giữ dấu cách trong M) và tên bảng ngày, Desktop bỏ cache BI Pro ghi |
 | `dot4-loaded.pbix` | Đạt | 3 bảng khớp golden; tham số `200 meta […]`, `"North" meta […]` giữ List/DefaultValue |
 | `dot4-bipro.pbit` | Đạt sau sửa | Lần đầu thiếu (i) mô tả tham số; sửa (`setQuery` mang `description`), mở lại thấy (i) ([ảnh](pbit-bipro-prompt.png)). Load 200/North ra đúng golden |
 | `Nhom6_work.pptx` | Đạt | PowerPoint Mac mở không hộp Repair, 3 slide, có ghi chú ([ảnh](pptx.png)) |

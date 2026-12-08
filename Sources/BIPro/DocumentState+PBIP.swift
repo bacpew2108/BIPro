@@ -21,10 +21,10 @@ struct PBIPAttachment {
 }
 
 extension DocumentState {
-    /// Tiêu đề cửa sổ cho tài liệu gắn dự án (FR-010) `[SUY ĐOÁN]`.
+    /// Tiêu đề cửa sổ cho tài liệu gắn dự án (FR-010): chỉ tên dự án, như Desktop 2.160 (`MainWindowTitle` "cvproj", T067).
     var pbipTitle: String? {
         guard let url = pbipProjectURL else { return nil }
-        return biN("\(url.deletingPathExtension().lastPathComponent) (dự án Power BI)", "\(url.deletingPathExtension().lastPathComponent) (Power BI Project)")
+        return url.deletingPathExtension().lastPathComponent
     }
 
     /// Gắn tài liệu (mở từ `opened.workingURL`) với dự án `pbipURL` và bắt đầu theo dõi thư mục.

@@ -1,6 +1,6 @@
 # BI Pro: trạng thái làm việc
 
-Cập nhật 2026-12-07.
+Cập nhật 2026-12-08.
 
 **Bản hiện tại: 0.5 Beta** (bundle `0.5.0`, build `150`; đợt 022 nâng lên `0.5.1` build `151`, chưa commit, `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`). Commit `2c40c77`, đã push.
 
@@ -56,5 +56,9 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - **Implement xong 64/64 task + T068** (2026-12-08, chưa commit, chờ người dùng quyết): `.pbiviz` (nhập, vẽ JS trong `WKWebView` cô lập, lưu như Desktop), `.pbip` (mở từ Finder, ⌘S về thư mục giữ byte Desktop, FSEvents + banner, Lưu thành `.pbix`/`.pbit`/`.pbip`), `.pbit` (đọc tham số mẫu Desktop, Load khớp golden 200/North, xuất lại giữ mô tả). Bản 0.5.1 build 151.
    - Cổng Desktop 2.160 + PowerPoint đạt cả 6 tệp: [phase-p-evidence/gate/KET-QUA.md](phase-p-evidence/gate/KET-QUA.md). Sửa sau cổng: mô tả tham số `.pbit` (`setQuery` mang `description`).
    - `/code-review` (2026-12-08) ra 10 lỗi, đã sửa hết kèm test: Lưu thành không mở/ghi vào thư mục tạm; vân tay `.pbip` chỉ gồm tệp dự án; giữ thư mục báo cáo/mô hình đã đọc khi tên `.pbip` khác; tham số DateTime/DateTimeZone; nhập `.pbiviz` đánh dấu chưa lưu; visual AppSource luôn là khung giữ chỗ; truy vấn dùng gói của chính tài liệu (sổ chung nạp lại khi cửa sổ thành key); tin cậy theo guid + SHA-256 gói; dòng sổ phủ Ribbon.
-   - Quyết định: lưu dự án **ghi** `cache.abf` từ mô hình đang có (research R10, đổi giả định của spec). Desktop đọc được; xoá cache thì mất dữ liệu nguồn Windows.
-   - Còn mở (Phase 8 Convergence, chờ người dùng): T065 Desktop không dùng `cache.abf` khi thiếu `.pbi/localSettings.json` `[SUY ĐOÁN]`, BI Pro vẫn dùng (khác Desktop, có lợi trên Mac); T066 bộ ghi VertiPaq chưa lưu bảng 0 dòng (cần quan sát byte Desktop); T067 ba điểm `[SUY ĐOÁN]` chưa kiểm trên Desktop; T069 bấm tay SC-001.
+   - Quyết định: lưu dự án **ghi** `cache.abf` từ mô hình đang có (research R10, đổi giả định của spec). Desktop dùng thẳng cache khi nó khớp TMDL; xoá cache thì mất dữ liệu nguồn Windows.
+   - Đã commit `2ae6981` (chưa push). Sau commit (chưa commit):
+     - T065 xong: Desktop bỏ dữ liệu bảng nào trong `cache.abf` lệch TMDL (truy vấn khác từng ký tự, tên bảng ngày tự động khác). BI Pro sửa bộ đọc TMDL giữ nguyên thụt lề dấu cách và dòng trống trong biểu thức; dựng lại mô hình dùng lại guid bảng ngày và quan hệ của TMDL. Desktop dùng cache BI Pro ghi, không dải cảnh báo. Giả thuyết `localSettings.json` sai: lỗi cổng đầu do `xcopy` thiếu `/H`.
+     - T066 xong: bộ ghi VertiPaq lưu bảng 0 dòng khớp từng byte golden Desktop (`docs/phase-p-evidence/vm/empty-table/`); Desktop mở `pbip-nocache` Financials 0 dòng không lỗi.
+     - T067 hai trên ba điểm: tiêu đề cửa sổ dự án Desktop chỉ là tên (`cvproj`), BI Pro đổi theo; Desktop giữ gói không còn visual dùng khi lưu, khớp BI Pro.
+   - Còn mở (Phase 8 Convergence): T067 điểm "nhập lại cùng guid" (cần bấm chuột hộp Import của Desktop); T069 bấm tay SC-001; chạy lại UI `--group phasep` khi người dùng rảnh.

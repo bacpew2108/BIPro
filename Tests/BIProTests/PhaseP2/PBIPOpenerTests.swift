@@ -44,18 +44,20 @@ struct PBIPOpenerTests {
         let pbip = try project()
         let root = pbip.deletingLastPathComponent()
         try FileManager.default.removeItem(at: root.appendingPathComponent("cvproj.SemanticModel/.pbi"))
-        // Truy vấn của Financials trong dự án Desktop là bảng rỗng (dữ liệu chỉ có trong cache); bộ ghi VertiPaq chưa lưu được bảng
-        // rỗng (giới hạn đã biết), nên bản chép thêm một dòng để kiểm đường dựng lại từ TMDL.
-        let table = root.appendingPathComponent("cvproj.SemanticModel/definition/tables/Financials.tmdl")
-        let text = try String(contentsOf: table, encoding: .utf8)
-        let row = #"{{"Government", "Canada", "Carretera", "None", 1618.5, 3, 20, 32370, 0, 32370, 16185, 16185, #date(2014, 1, 1), 1, "January", 2014}})"#
-        let filled = text.replacingOccurrences(of: "], {})", with: "], " + row)
-        try #require(filled != text)
-        try filled.write(to: table, atomically: true, encoding: .utf8)
+        // Truy vấn của Financials trong dự án Desktop là bảng rỗng (dữ liệu chỉ có trong cache): dựng lại thành bảng 0 dòng (T066).
         let opened = try await PBIPOpener.open(pbipURL: pbip)
         defer { PBIPOpener.discard(opened.workingURL) }
         #expect(opened.project.cacheABF == nil)
         try expectDesktopModel(opened.workspace)
+        let rows = try await opened.workspace.daxEngine().execute("EVALUATE ROW(\"n\", COUNTROWS('Financials'))")
+        #expect(rows.tables.first?.rows.first?.first.map { if case .integer(let n) = $0 { n == 0 } else { $0 == .blank } } == true)
+        // Cổng T065: bảng ngày tự động và quan hệ của chúng giữ đúng tên trong TMDL (không sinh guid mới), để Desktop nhận
+        // `cache.abf` BI Pro ghi (tên lệch thì Desktop coi là bảng mới, báo "calculated objects need to be manually refreshed").
+        let names = Set(opened.workspace.metadata?.tables.map(\.name) ?? [])
+        #expect(names.contains("LocalDateTable_795b45b6-a3db-4f0c-bd8f-e6a07959c454"))
+        #expect(names.contains("DateTableTemplate_016ee607-02fa-40e0-af78-17d05f1fb4c1"))
+        let relationships = (opened.workspace.metadata?.relationships ?? []) + (opened.workspace.metadata?.dateTableRelationships ?? [])
+        #expect(relationships.contains { $0.name == "e8e99fc4-eb78-4dfc-a2f3-bbe19f94fe8f" })
     }
 
     @Test("(c) measure sửa trong TMDL (có cache) → biểu thức mới được dùng")

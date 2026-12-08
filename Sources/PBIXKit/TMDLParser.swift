@@ -112,6 +112,26 @@ public enum TMDLParser {
         var number: Int
         var depth: Int
         var text: String        // đã bỏ thụt đầu dòng, giữ nguyên phần còn lại
+        var raw: String = ""    // nguyên dòng (đã bỏ khoảng trắng cuối): để giữ thụt lề trong biểu thức như Desktop
+    }
+
+    /// Văn bản biểu thức nhiều dòng như Desktop đọc (cổng T065): bỏ đúng `strip` tab đầu mỗi dòng, giữ thụt lề còn lại (kể cả dấu
+    /// cách), giữ dòng trống giữa các dòng của khối. Dòng không bắt đầu bằng đủ tab (tệp thụt bằng dấu cách) thì dựng lại theo cấp.
+    private static func expressionText(_ lines: [Line], indices: [Int], strip: Int) -> String {
+        var parts: [String] = []
+        var previous: Int?
+        for k in indices {
+            let line = lines[k]
+            if let previous, line.number - previous > 1 { parts += Array(repeating: "", count: line.number - previous - 1) }
+            previous = line.number
+            let tabs = line.raw.prefix(while: { $0 == "\t" }).count
+            if tabs >= strip {
+                parts.append(String(line.raw.dropFirst(strip)))
+            } else {
+                parts.append(String(repeating: "\t", count: max(0, line.depth - strip)) + line.text)
+            }
+        }
+        return parts.joined(separator: "\n")
     }
 
     public static func parse(documents: [(path: String, text: String)]) throws -> TMDLModel {
@@ -148,7 +168,7 @@ public enum TMDLParser {
                 else if rest.hasPrefix("    ") { depth += 1; rest = rest.dropFirst(4) }
                 else { break }
             }
-            result.append(Line(number: index + 1, depth: depth, text: String(rest)))
+            result.append(Line(number: index + 1, depth: depth, text: String(rest), raw: line))
         }
         return result
     }
@@ -239,7 +259,7 @@ public enum TMDLParser {
                 let block = children(of: k, in: lines).clamped(to: body)
                 if inline.isEmpty, !block.isEmpty {
                     let base = block.map { lines[$0].depth }.min() ?? 0
-                    partition.source = block.map { String(repeating: "\t", count: lines[$0].depth - base) + lines[$0].text }.joined(separator: "\n")
+                    partition.source = expressionText(lines, indices: Array(block), strip: base)
                 } else {
                     partition.source = inline
                 }
@@ -268,13 +288,9 @@ public enum TMDLParser {
 
     /// Biểu thức nhiều dòng: các dòng sâu hơn `depth + 1` (hai cấp dưới đối tượng); bỏ thụt lề chung.
     private static func multilineExpression(_ lines: [Line], body: Range<Int>, depth: Int) -> (text: String, consumed: Set<Int>) {
-        var consumed = Set<Int>()
-        var parts: [String] = []
-        for k in body where lines[k].depth >= depth + 2 {
-            consumed.insert(k)
-            parts.append(String(repeating: "\t", count: lines[k].depth - depth - 2) + lines[k].text)
-        }
-        return (parts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), consumed)
+        let indices = body.filter { lines[$0].depth >= depth + 2 }
+        let text = expressionText(lines, indices: indices, strip: depth + 2)
+        return (text.trimmingCharacters(in: .whitespacesAndNewlines), Set(indices))
     }
 
     private static func parseMeasure(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Measure {

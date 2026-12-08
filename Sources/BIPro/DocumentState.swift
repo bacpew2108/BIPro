@@ -339,7 +339,7 @@ final class DocumentState {
             let related = layout.autodetectRelationships
                 ? RelationshipDetector.expand(new, before: model, isUnique: { ref in Self.isUnique(ref, runtime: runtime, workspace: workspace) })
                 : new
-            return AutoDateTime.expand(related, model: model)
+            return AutoDateTime.expand(related, model: model, preset: layout.autoDatePreset)
         }
         layout.diagramSource = { [weak workspace] in
             guard let archive = workspace?.pbix.archive, let entry = archive.entry("DiagramLayout") else { return nil }

@@ -86,10 +86,17 @@ Mở `.pbit` ▸ Desktop mở báo cáo trống phía sau và hộp hỏi tham s
 Kết quả từng tệp ở [gate/KET-QUA.md](gate/KET-QUA.md). Hai điều mới thấy:
 
 - `.pbip` không gắn với Desktop trong Windows (`assoc .pbip` không có): mở bằng `PBIDesktop.exe "<đường dẫn>"`.
-- Mở dự án Desktop gốc (`pbip-desktop`, có `cache.abf`), Desktop báo "One or more calculated objects need to be manually refreshed" và "Some of the tables have incomplete or no data"; `COUNTROWS('Financials')` trả BLANK. BI Pro mở cùng dự án thì đọc được dữ liệu trong `cache.abf`. Đây là chỗ BI Pro khác Desktop.
-  - Đã kiểm (2026-12-08): `cache.abf` gốc có Financials 480 dòng; truy vấn phân vùng trong cache trùng TMDL (`#table(…, {})` rỗng), nên Desktop không bỏ dữ liệu vì lệch định nghĩa. Thông báo "calculated objects need to be manually refreshed" cho thấy Desktop không dùng cache chút nào, kể cả bảng ngày tự động.
-  - Giả thuyết `[SUY ĐOÁN]`: Desktop chỉ dùng `cache.abf` khi có `<X>.SemanticModel/.pbi/localSettings.json` đi kèm (tệp gắn máy, `.gitignore` của Desktop loại cả hai). Bản chép evidence và bản BI Pro ghi đều thiếu tệp này. Kiểm: Desktop "Save as .pbip", mở lại có/không `localSettings.json` (T065).
-  - BI Pro giữ cách dùng cache: Mac không nạp lại được nguồn Windows (tệp Excel), bỏ cache là mất dữ liệu. Chờ người dùng quyết.
+- Lần cổng đầu, Desktop mở dự án báo "One or more calculated objects need to be manually refreshed" và "Some of the tables have incomplete or no data", `COUNTROWS('Financials')` BLANK. Nguyên nhân là cách chép, không phải Desktop: `xcopy` không `/H` bỏ qua thư mục ẩn `.pbi/`, nên Desktop không thấy `cache.abf`. Chép bằng `xcopy /E /I /Y /H` thì dự án gốc mở có đủ 480 dòng, không dải cảnh báo; bỏ cả `localSettings.json` Desktop vẫn dùng cache (giả thuyết `localSettings` trước đó sai).
+- **Quy tắc dùng cache (T065, quan sát 2026-12-08):** Desktop áp TMDL lên `cache.abf`. Bảng nào trong cache lệch định nghĩa TMDL thì Desktop bỏ dữ liệu bảng đó và hiện hai dải trên. Hai chỗ lệch đã gặp với cache BI Pro ghi:
+  - Truy vấn phân vùng khác từng ký tự: Desktop đọc khối biểu thức nhiều dòng bằng cách chỉ bỏ đúng phần thụt lề của khối (tab) và giữ nguyên dấu cách bên trong (`    Source = …`). Bộ đọc TMDL của BI Pro trước đây đổi 4 dấu cách thành tab.
+  - Tên bảng ngày tự động (`LocalDateTable_<guid>`, `DateTableTemplate_<guid>`) và tên quan hệ của chúng khác TMDL: BI Pro dựng lại mô hình đã sinh guid mới.
+  - Sửa cả hai (BI Pro giữ đúng văn bản và tên của TMDL): Desktop mở `pbip-nocache` dùng thẳng cache BI Pro ghi, không dải cảnh báo ([ảnh](gate/pbip-nocache-desktop.png)); `pbip` (cache BI Pro ghi lại sau khi lưu) có đủ 480 dòng ([ảnh](gate/pbip-desktop-reopen.png)).
+- **Bảng 0 dòng (T066):** Desktop lưu bảng 0 dòng (`T_Empty` trong `cv-empty.pbix`) như sau. Mỗi cột chỉ có `.idf` (152 B; RowNumber 144 B) và `.idfmeta` (264 B), giống nhau cho mọi kiểu. Không có tệp từ điển và không có bảng `H$`. `DictionaryStorage` vẫn Type 1, `StorageFileID 0`, `Size` theo kiểu (chuỗi 16904, số nguyên và logic 1296, số thực và ngày 2280). `AttributeHierarchyStorage` có MaterializationType 2, -1/-1, `DistinctDataCount 0`. `SegmentMapStorage` là `3,0,1,0`. Tệp golden ở `vm/empty-table/`. BI Pro ghi khớp từng byte; Desktop mở `pbip-nocache` có Financials 0 dòng (truy vấn rỗng gốc) không báo lỗi.
+
+- **Ba điểm `[SUY ĐOÁN]` (T067, 2026-12-08):**
+  - Tiêu đề cửa sổ dự án: Desktop đặt `MainWindowTitle` = `cvproj`, chỉ tên dự án, không hậu tố. BI Pro đổi theo (trước đó là `cvproj (dự án Power BI)`).
+  - Gói không còn visual nào dùng: mở dự án đã bỏ thư mục visual biproProbe rồi Ctrl+S. Desktop ghi lại `.pbip`, `CustomVisuals/<guid>/` và mô hình (giờ sửa 19:50:10), nhưng giữ gói và mục `resourcePackages` trong `report.json` (các tệp `definition/` không đổi nên không ghi lại). Vậy Desktop không gỡ gói theo việc còn visual dùng hay không, khớp BI Pro. Chưa thử xoá visual bằng chuột trong phiên.
+  - Nhập lại cùng guid: chưa kiểm. Phải bấm chuột qua ribbon và hộp Import của Desktop.
 
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.

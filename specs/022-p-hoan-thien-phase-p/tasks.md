@@ -180,8 +180,8 @@ description: "Danh sách việc — Hoàn thiện Phase P → 0.5.1 Beta"
 
 ## Phase 8: Convergence
 
-- [ ] T065 Đối chiếu cách Desktop dùng `cache.abf` khi mở `pbip-desktop` (Desktop: Financials BLANK, dải "incomplete or no data"; BI Pro: đọc dữ liệu cache) và làm `PBIPOpener` theo quy tắc quan sát được, trong `Sources/BIPro/Shell/PBIPOpener.swift` per FR-010/SC-002 (contradicts)
-- [ ] T066 Cho `VertiPaqWriter` lưu được bảng 0 dòng (lấy mẫu Desktop trước) để `.pbip` không cache có truy vấn rỗng mở được, trong `Sources/PBIXKit/Writing/VertiPaqWriter.swift` per FR-010 (partial)
+- [X] T065 Đối chiếu cách Desktop dùng `cache.abf` khi mở `pbip-desktop` (Desktop: Financials BLANK, dải "incomplete or no data"; BI Pro: đọc dữ liệu cache) và làm `PBIPOpener` theo quy tắc quan sát được, trong `Sources/BIPro/Shell/PBIPOpener.swift` per FR-010/SC-002 (contradicts)
+- [X] T066 Cho `VertiPaqWriter` lưu được bảng 0 dòng (lấy mẫu Desktop trước) để `.pbip` không cache có truy vấn rỗng mở được, trong `Sources/PBIXKit/Writing/VertiPaqWriter.swift` per FR-010 (partial)
 - [ ] T067 Kiểm trên Desktop 2.160 ba điểm `[SUY ĐOÁN]`: nhập lại cùng guid, gỡ gói khi xoá visual cuối, tiêu đề cửa sổ dự án; ghi vào `docs/phase-p-evidence/QUAN-SAT.md` per T059/SC-002 (partial)
 - [X] T068 Ghi quyết định "lưu dự án ghi `cache.abf` mới từ `DataModel` thay vì xoá" (Desktop đọc được, cổng T059) vào `specs/022-p-hoan-thien-phase-p/research.md` hoặc quay về xoá cache per T042 (contradicts)
 - [ ] T069 Bấm tay SC-001 trong app (From my files → visual vẽ dữ liệu) và ghi thời gian vào `docs/phase-p-evidence/gate/KET-QUA.md` per SC-001/T057 (partial)

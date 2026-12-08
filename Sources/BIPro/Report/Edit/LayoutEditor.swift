@@ -136,6 +136,8 @@ final class LayoutEditor {
     private(set) var addedImages: [String: Data] = [:]
     /// Gói custom visual biết được trong phiên: gói nhúng lúc mở cộng gói nhập, theo guid (đợt 022, US1).
     var knownCustomVisuals: [String: PBIVizPackage] = [:]
+    /// Tên bảng ngày tự động định sẵn khi dựng mô hình từ định nghĩa (`ModelBuilder`); nil: guid mới như Desktop.
+    @ObservationIgnored var autoDatePreset: AutoDateTime.PresetNames?
     /// Gói nhập trong phiên: ghi vào `Report/CustomVisuals/<guid>/` và `resourcePackages` khi lưu. Nhập không vào lịch sử
     /// hoàn tác, như Desktop (gói ở lại pane Visualizations sau ⌘Z) `[SUY ĐOÁN]`.
     var importedCustomVisuals: [String: PBIVizPackage] = [:]

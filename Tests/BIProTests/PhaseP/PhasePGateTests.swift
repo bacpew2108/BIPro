@@ -92,10 +92,7 @@ struct PhasePGateTests {
         let pbip = try Self.gateProject("pbip-nocache")
         let root = pbip.deletingLastPathComponent()
         try FileManager.default.removeItem(at: root.appendingPathComponent("cvproj.SemanticModel/.pbi"))
-        // Truy vấn Financials của Desktop là bảng rỗng; BI Pro chưa lưu được bảng 0 dòng nên thêm một dòng (ghi trong CHECKLIST).
-        let table = root.appendingPathComponent("cvproj.SemanticModel/definition/tables/Financials.tmdl")
-        let row = #"{{"Government", "Canada", "Carretera", "None", 1618.5, 3, 20, 32370, 0, 32370, 16185, 16185, #date(2014, 1, 1), 1, "January", 2014}})"#
-        try (try String(contentsOf: table, encoding: .utf8)).replacingOccurrences(of: "], {})", with: "], " + row).write(to: table, atomically: true, encoding: .utf8)
+        // Truy vấn Financials của Desktop là bảng rỗng: BI Pro dựng thành bảng 0 dòng (T066) như Desktop.
         let opened = try await PBIPOpener.open(pbipURL: pbip)
         defer { PBIPOpener.discard(opened.workingURL) }
         let state = DocumentState(workspace: opened.workspace, fileName: pbip.lastPathComponent, fileURL: opened.workingURL)
@@ -126,7 +123,7 @@ struct PhasePGateTests {
     |---|---|---|---|
     | `cv-bipro.pbix` | Desktop: File ▸ Open | Không lỗi; trang đầu có visual biproProbe vẽ dữ liệu region × Total_Credit_Inflow; Visualizations có biểu tượng biproProbe; File ▸ Save không hỏi gì lạ | ☐ Đạt ☐ Lỗi |
     | `pbip/cvproj.pbip` | Desktop: File ▸ Open | Mở không lỗi; trang tên "BI Pro đã lưu"; custom visual còn; dữ liệu Financials có (từ `cache.abf` BI Pro ghi); Git diff chỉ `page.json` + `.pbi/cache.abf` nếu mô hình đổi | ☐ Đạt ☐ Lỗi |
-    | `pbip-nocache/cvproj.pbip` | Desktop: File ▸ Open | Mở không lỗi; trang "BI Pro không cache"; Financials có 1 dòng (đã thêm vào truy vấn vì BI Pro chưa lưu được bảng rỗng); kiểm Desktop đọc `cache.abf` do BI Pro ghi | ☐ Đạt ☐ Lỗi |
+    | `pbip-nocache/cvproj.pbip` | Desktop: File ▸ Open | Mở không lỗi; trang "BI Pro không cache"; Financials 0 dòng (truy vấn rỗng của Desktop), không dải "refresh"/"incomplete"; Desktop dùng `cache.abf` do BI Pro ghi | ☐ Đạt ☐ Lỗi |
     | `dot4-loaded.pbix` | Desktop: File ▸ Open | Mở không lỗi; 3 bảng T_ParamFiltered/T_EnteredData/T_ParamScaled có dữ liệu như khi Desktop Load 200/North; Transform data ▸ Edit parameters thấy 200 và North | ☐ Đạt ☐ Lỗi |
     | `dot4-bipro.pbit` | Desktop: File ▸ Open | Hộp tham số hiện (pMinAmount danh sách, pRegion trống); Load 200/North ra cùng dữ liệu | ☐ Đạt ☐ Lỗi |
     | `Nhom6_work.pptx` | PowerPoint Mac | Không hộp Repair; mỗi trang báo cáo là một slide; có ghi chú | ☐ Đạt ☐ Lỗi |
