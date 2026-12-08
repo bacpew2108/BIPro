@@ -473,10 +473,10 @@ struct VisualContentView: View {
 
     var body: some View {
         // Custom visual (gói nhúng, nhập trong phiên, hoặc chỉ tên AppSource) đi đường visual dữ liệu (đợt 022).
-        let isCustom = workspace.customVisuals[visual.type] != nil || CustomVisualRegistry.package(visual.type) != nil
-            || workspace.publicCustomVisualGUIDs.contains(visual.type)
-        if isCustom, !(interaction?.isAvailable ?? false),
-           let package = workspace.customVisuals[visual.type] ?? CustomVisualRegistry.package(visual.type) {
+        let package = interaction?.customPackage(visual.type)
+            ?? ReportInteraction.resolvePackage(visual.type, document: nil, embedded: workspace.customVisuals)
+        let isCustom = package != nil || workspace.publicCustomVisualGUIDs.contains(visual.type)
+        if isCustom, !(interaction?.isAvailable ?? false), let package {
             // Báo cáo chưa có mô hình (báo cáo trống): visual vẫn chạy, với `dataViews` rỗng.
             CustomVisualHostView(package: package, dataViewJSON: "null", palette: workspace.theme.dataColors)
         } else if let interaction, interaction.isAvailable, Self.liveTypes.contains(visual.type) || isCustom {

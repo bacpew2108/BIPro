@@ -81,7 +81,8 @@ struct PBIPRoundTripTests {
         var replaced: DocumentState?
         state.pbip.replace = { replaced = $0 }
         state.pageID = Self.pageID
-        let next = try #require(await state.applyExternalPBIPChanges(confirm: { Issue.record("không được hỏi"); return false }))
+        let next = try #require(await state.applyExternalPBIPChanges(confirm: { Issue.record("không được hỏi"); return false },
+                                                                    showWarnings: { if !$0.isEmpty { Issue.record("cảnh báo: \($0)") } }))
         defer { PBIPOpener.discard(next.fileURL!) }
         #expect(replaced === next)
         #expect(next.layout.pages.first { $0.id == Self.pageID }?.displayName == "Sửa ngoài")
@@ -90,13 +91,53 @@ struct PBIPRoundTripTests {
         #expect(state.pbipProjectURL == nil)
     }
 
+    /// Review 2026-12-08 #6: thư mục dự án đã đổi bên ngoài (banner đang hiện) thì ⌘S không lặng lẽ ghi đè; chỉ ghi khi người dùng
+    /// chọn ghi đè.
+    @Test("Thư mục đổi bên ngoài → lưu bị chặn, tệp ngoài giữ nguyên; chọn ghi đè thì ghi")
+    func saveRefusesToOverwriteExternalChanges() async throws {
+        let (state, pbip) = try await openProject()
+        defer { PBIPOpener.discard(state.fileURL!) }
+        let page = pbip.deletingLastPathComponent().appendingPathComponent("cvproj.Report/definition/pages/\(Self.pageID)/page.json")
+        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: page)) as? [String: Any])
+        object["displayName"] = "Sửa ngoài"
+        let external = try JSONSerialization.data(withJSONObject: object)
+        try external.write(to: page)
+        _ = state.layout.renamePage(Self.pageID, to: "Sửa trong BI Pro")
+        #expect(throws: PBIPSaveError.externalChanges) { try state.saveToPBIPProject() }
+        #expect(state.pbipHasExternalChanges)
+        #expect(try Data(contentsOf: page) == external)
+        try state.saveToPBIPProject(overwritingExternalChanges: true)
+        #expect(!state.pbipHasExternalChanges)
+        #expect(String(decoding: try Data(contentsOf: page), as: UTF8.self).contains("Sửa trong BI Pro"))
+    }
+
+    /// Review 2026-12-08 #9: Backstage ▸ Lưu bản sao ▸ .pbip ghi bản sao có thay đổi đang sửa, nhưng tài liệu vẫn gắn dự án cũ, vẫn
+    /// còn thay đổi chưa lưu, dự án cũ không bị ghi.
+    @Test("Lưu bản sao .pbip: bản sao có thay đổi; tài liệu giữ dự án cũ và trạng thái chưa lưu")
+    func exportCopyLeavesDocumentAlone() async throws {
+        let (state, pbip) = try await openProject()
+        defer { PBIPOpener.discard(state.fileURL!) }
+        let page = pbip.deletingLastPathComponent().appendingPathComponent("cvproj.Report/definition/pages/\(Self.pageID)/page.json")
+        let before = try Data(contentsOf: page)
+        let workingBefore = try Data(contentsOf: state.fileURL!)
+        _ = state.layout.renamePage(Self.pageID, to: "Bản sao")
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-pbip-copy-\(UUID().uuidString)/Copy.pbip")
+        try state.writePBIPCopy(to: copy)
+        let copied = copy.deletingLastPathComponent().appendingPathComponent("Copy.Report/definition/pages/\(Self.pageID)/page.json")
+        #expect(String(decoding: try Data(contentsOf: copied), as: UTF8.self).contains("Bản sao"))
+        #expect(state.pbipProjectURL == pbip)
+        #expect(state.layout.isDirty)
+        #expect(try Data(contentsOf: page) == before)
+        #expect(try Data(contentsOf: state.fileURL!) == workingBefore)
+    }
+
     @Test("Có thay đổi chưa lưu → hỏi; huỷ thì giữ tài liệu")
     func asksBeforeDiscardingEdits() async throws {
         let (state, _) = try await openProject()
         defer { PBIPOpener.discard(state.fileURL!) }
         _ = state.layout.renamePage(Self.pageID, to: "Chưa lưu")
         var asked = 0
-        let next = await state.applyExternalPBIPChanges(confirm: { asked += 1; return false })
+        let next = await state.applyExternalPBIPChanges(confirm: { asked += 1; return false }, showWarnings: { _ in })
         #expect(next == nil)
         #expect(asked == 1)
         #expect(state.layout.isDirty)

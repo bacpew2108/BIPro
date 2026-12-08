@@ -6,14 +6,19 @@ import UniformTypeIdentifiers
 // MARK: - Hộp thoại
 
 enum Alerts {
-    /// Hiện hộp thoại và trả về chỉ số nút bấm (0 là nút đầu).
+    /// Hiện hộp thoại và trả về chỉ số nút bấm (0 là nút đầu). `id`: mã cho UI test, cửa sổ là `id`, nút thứ i là `id.<buttonIDs[i]>`.
     @MainActor
-    static func ask(_ title: String, _ detail: String, buttons: [String], style: NSAlert.Style = .warning) -> Int {
+    static func ask(_ title: String, _ detail: String, buttons: [String], style: NSAlert.Style = .warning,
+                    id: String? = nil, buttonIDs: [String] = []) -> Int {
         let alert = NSAlert()
         alert.alertStyle = style
         alert.messageText = title
         alert.informativeText = detail
-        for button in buttons { alert.addButton(withTitle: button) }
+        for (i, button) in buttons.enumerated() {
+            let added = alert.addButton(withTitle: button)
+            if let id, i < buttonIDs.count { added.setAccessibilityIdentifier("\(id).\(buttonIDs[i])") }
+        }
+        if let id { alert.window.setAccessibilityIdentifier(id) }
         return alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
     }
 }
@@ -101,6 +106,27 @@ extension DocumentState {
         do {
             try saveToPBIPProject()
             return true
+        } catch PBIPSaveError.externalChanges {
+            // Thư mục dự án đã đổi bên ngoài: không ghi đè lặng lẽ (review 2026-12-08 #6).
+            switch Alerts.ask(bi("Dự án đã thay đổi bên ngoài BI Pro", "The project changed outside BI Pro"),
+                              bi("Lưu bây giờ sẽ ghi đè các thay đổi đó bằng nội dung đang mở trong BI Pro.",
+                                 "Saving now replaces those changes with what's open in BI Pro."),
+                              buttons: [bi("Ghi đè", "Overwrite"), bi("Áp dụng thay đổi bên ngoài", "Apply external changes"), bi("Huỷ", "Cancel")],
+                              style: .warning, id: AXID.pbipSaveConflict, buttonIDs: ["overwrite", "apply", "cancel"]) {
+            case 0:
+                do {
+                    try saveToPBIPProject(overwritingExternalChanges: true)
+                    return true
+                } catch {
+                    _ = Alerts.ask(bi("Không lưu được dự án", "Couldn't save the project"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
+                    return false
+                }
+            case 1:
+                Task { await applyExternalPBIPChanges() }
+                return false
+            default:
+                return false
+            }
         } catch {
             _ = Alerts.ask(bi("Không lưu được dự án", "Couldn't save the project"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
             return false

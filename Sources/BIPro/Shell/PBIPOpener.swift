@@ -15,6 +15,8 @@ enum PBIPOpener {
         /// Bản `.pbix` làm việc (nguồn cho `DocumentSaver`).
         let workingURL: URL
         let warnings: [String]
+        /// Tệp TMDL có phần BI Pro chưa áp dụng được: lưu giữ nguyên chữ của dự án (review 2026-12-08 #7).
+        var protectedTMDL: Set<String> = []
     }
 
     static var workRoot: URL { FileManager.default.temporaryDirectory.appendingPathComponent("BIPro-PBIP", isDirectory: true) }
@@ -24,9 +26,11 @@ enum PBIPOpener {
         let reportParts = Dictionary(uniqueKeysWithValues: project.reportFiles.map { ("Report/\($0.key)", $0.value) })
         let tmdl = project.tmdlFiles.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) }
         var warnings: [String] = []
+        var protected: Set<String> = []
         let data: Data
         if let cache = project.cacheABF, DataModelStream.detect(cache) != nil {
-            data = try applyTMDL(tmdl, to: try ModelBuilder.baseDocument(reportParts: reportParts, dataModel: cache), warnings: &warnings)
+            data = try applyTMDL(tmdl, to: try ModelBuilder.baseDocument(reportParts: reportParts, dataModel: cache), warnings: &warnings,
+                             protected: &protected)
         } else {
             let definition = try ModelDefinition(tmdl: try TMDLParser.parse(documents: tmdl))
             let built = try await ModelBuilder.build(definition, reportParts: reportParts, progress: progress)
@@ -37,7 +41,7 @@ enum PBIPOpener {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let working = dir.appendingPathComponent("\(project.name).pbix")
         try data.write(to: working, options: .atomic)
-        return Opened(workspace: try Workspace(data: data), project: project, workingURL: working, warnings: warnings)
+        return Opened(workspace: try Workspace(data: data), project: project, workingURL: working, warnings: warnings, protectedTMDL: protected)
     }
 
     /// Xoá bản làm việc khi đóng cửa sổ.
@@ -52,10 +56,19 @@ enum PBIPOpener {
     }
 
     /// Áp phần TMDL khác mô hình trong cache lên `pbix`; không có gì khác thì trả nguyên.
-    private static func applyTMDL(_ tmdl: [(path: String, text: String)], to pbix: Data, warnings: inout [String]) throws -> Data {
+    private static func applyTMDL(_ tmdl: [(path: String, text: String)], to pbix: Data, warnings: inout [String],
+                                  protected: inout Set<String>) throws -> Data {
         let workspace = try Workspace(data: pbix)
         let old = workspace.tmdlDocuments.map { (path: $0.path, text: $0.text) }
         let result = TMDLParser.edits(old: old, new: tmdl, lenient: true)
+        // Báo phần dự án BI Pro chưa áp dụng được (bảng/cột/quan hệ đổi ngoài); bỏ phần TMDL của BI Pro không mang (luôn khác TMDL
+        // của Desktop) và bảng ngày tự động (có trong cache, ẩn khỏi TMDL của BI Pro). Review 2026-12-08 #7.
+        let real = result.issues.filter { issue in
+            !issue.unrepresented && !issue.path.isEmpty
+                && !ModelDefinition.isAutoDateTableName(URL(fileURLWithPath: issue.path).deletingPathExtension().lastPathComponent)
+        }
+        warnings += real.map(\.description)
+        protected.formUnion(real.map(\.path))
         if result.edits.items.isEmpty { return pbix }
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("BIPro-PBIPApply-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)

@@ -152,9 +152,10 @@ struct PBIPDocumentRoot: View {
         do {
             let opened = try await PBIPOpener.open(pbipURL: fileURL)
             let next = DocumentState(workspace: opened.workspace, fileName: fileURL.lastPathComponent, fileURL: opened.workingURL)
-            next.attachPBIPProject(url: fileURL, project: opened.project)
+            next.attachPBIPProject(url: fileURL, project: opened.project, protectedTMDL: opened.protectedTMDL)
             next.pbip.replace = { replacement in state = replacement }
             state = next
+            DocumentState.showPBIPOpenWarnings(opened.warnings)
         } catch {
             openError = "\(error)"
         }

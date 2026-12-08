@@ -28,4 +28,17 @@ struct CustomVisualPerDocumentTests {
         #expect(try ReportInteraction.queryVisual(for: visual, package: v1).type == "clusteredColumnChart")
         #expect(try ReportInteraction.queryVisual(for: visual, package: v2).type == "tableEx")
     }
+
+    /// Review 2026-12-08 #4: nhập lại phiên bản mới của gói đã nhúng trong tệp thì vẽ cũng dùng gói mới (gói của tài liệu), như truy
+    /// vấn; gói nhúng lúc mở chỉ là dự phòng, sổ chung (các tài liệu khác) là cuối cùng.
+    @Test("Gói để vẽ: gói của tài liệu trước gói nhúng lúc mở, sổ chung cuối cùng")
+    func renderPackagePrefersDocument() throws {
+        let (v1, v2) = try packages()
+        CustomVisualRegistry.register(v1)
+        #expect(ReportInteraction.resolvePackage(v1.guid, document: [v1.guid: v2], embedded: [v1.guid: v1])?.capabilities == v2.capabilities)
+        #expect(ReportInteraction.resolvePackage(v1.guid, document: nil, embedded: [v1.guid: v2])?.capabilities == v2.capabilities)
+        #expect(ReportInteraction.resolvePackage(v1.guid, document: [:], embedded: [:])?.capabilities == v1.capabilities)
+        #expect(ReportInteraction.resolvePackage("khongCo", document: [:], embedded: [:]) == nil)
+    }
 }
+

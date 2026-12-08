@@ -99,6 +99,11 @@ Kết quả từng tệp ở [gate/KET-QUA.md](gate/KET-QUA.md). Hai điều m�
   - Nhập lại cùng guid (dự án đã có biproProbe): More visuals ▸ From my files ▸ Import ▸ chọn cùng `.pbiviz`. Desktop hỏi "Visual already exists — The report already contains a copy of this visual version 1.0.0.0. Do you want to update this visual to version 1.0.0.0?" (Update/Cancel; [ảnh](gate/pbiviz-reimport-desktop.png)). Update thì báo "Import successful". Lưu xong vẫn một thư mục `CustomVisuals/<guid>/`, `report.json` không đổi: không nhân đôi. BI Pro trước đây thay gói ngay, không hỏi; nay hỏi như Desktop (`bipro.cv.reimport`).
   - Lúc mở dự án, Desktop có thể tự bật hộp đăng nhập "Enter your email address": bấm Cancel, không nhập gì.
 
+- **Sửa sau `/code-review` lần 2 (2026-12-08), chưa quan sát trên Desktop, `[SUY ĐOÁN]`:**
+  - ⌘S khi thư mục dự án đã đổi bên ngoài (banner đang hiện hoặc đổi mà chưa báo): BI Pro không ghi đè lặng lẽ, hỏi Ghi đè / Áp dụng thay đổi bên ngoài / Huỷ (`bipro.pbip.saveConflict`). Chưa biết Desktop có hỏi hay ghi đè luôn.
+  - Mở dự án có TMDL BI Pro chưa áp dụng được (bảng mới không có dữ liệu, xoá bảng/cột, đổi quan hệ): BI Pro liệt kê trong một hộp (`bipro.pbip.openWarnings`) và khi lưu giữ nguyên chữ của các tệp đó. Không báo phần mà TMDL của BI Pro không mang (`annotation`, `lineageTag`, model/vai trò/ngôn ngữ), vì nó luôn khác TMDL của Desktop dù không ai sửa. Desktop áp TMDL lên cache (§3b) nên không có hộp tương ứng.
+  - Backstage ▸ Lưu bản sao ▸ `.pbip`: ghi bản sao có thay đổi đang sửa; tài liệu vẫn gắn dự án cũ và còn thay đổi chưa lưu. Khác với Lưu thành `.pbip`, vốn chuyển tài liệu sang dự án mới.
+
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.
 - **Lệch nguyên tắc IV (không tải từ mạng):** để có `.pbiviz` mẫu, agent đã `npm install powerbi-visuals-tools@7.2.2` (cùng phụ thuộc của mẫu `pbiviz new`) vào scratchpad tạm, ngoài dự án, chưa hỏi người dùng trước. Không có gì từ npm đi vào repo ngoài tệp `.pbiviz` kết quả (`pbiviz/biproProbe.pbiviz`, 5,4 KB, mã do công cụ sinh từ mẫu chính thức).

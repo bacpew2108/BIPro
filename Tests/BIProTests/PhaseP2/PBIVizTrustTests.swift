@@ -31,4 +31,16 @@ struct PBIVizTrustTests {
         #expect(trust.isTrusted(original))
         #expect(!trust.isTrusted(spoofed))
     }
+
+    /// Review 2026-12-08 #3/#5: khung host chạy lại (và hỏi tin cậy lại) theo nội dung gói. JS đổi một ký tự, cùng độ dài, cùng phần
+    /// đầu JSON vẫn phải ra khoá khác (trước đây dùng `Data.hashValue`, chỉ băm 80 byte đầu và độ dài).
+    @Test("Khoá chạy host đổi khi JS đổi dù cùng độ dài; chưa tin cậy thì không chạy")
+    func hostRunKeyFollowsContent() throws {
+        let red = try package(js: "var c = '#ff0000'")
+        let green = try package(js: "var c = '#00ff00'")
+        #expect(red.rawPbivizJSON.count == green.rawPbivizJSON.count)
+        #expect(CustomVisualHostView.runKey(red, trusted: true) != CustomVisualHostView.runKey(green, trusted: true))
+        #expect(CustomVisualHostView.runKey(red, trusted: false) == nil)
+    }
 }
+

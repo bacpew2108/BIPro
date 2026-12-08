@@ -149,8 +149,17 @@ struct CustomVisualHostView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AXID.cvHost())
-        .onAppear { trusted = PBIVizTrustStore.shared.isTrusted(package) }
-        .task(id: trusted ? package.rawPbivizJSON.hashValue : 0) { await start() }
+        // Gói đổi (nhập lại cùng guid, JS khác) thì hỏi tin cậy lại và khởi động lại host theo nội dung gói (review 2026-12-08 #3/#5).
+        .onChange(of: PBIVizTrustStore.identity(of: package), initial: true) { _, _ in
+            trusted = PBIVizTrustStore.shared.isTrusted(package)
+            if !trusted { host = nil }
+        }
+        .task(id: Self.runKey(package, trusted: trusted)) { await start() }
+    }
+
+    /// Khoá chạy host: định danh nội dung gói (guid + SHA-256) khi đã tin cậy, nil khi chưa (không chạy JS).
+    static func runKey(_ package: PBIVizPackage, trusted: Bool) -> String? {
+        trusted ? PBIVizTrustStore.identity(of: package) : nil
     }
 
     @ViewBuilder

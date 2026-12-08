@@ -36,7 +36,30 @@ struct PBIPOpenerTests {
         try expectDesktopModel(opened.workspace)
         let rows = try await opened.workspace.daxEngine().execute("EVALUATE ROW(\"n\", COUNTROWS('Financials'))")
         #expect(rows.tables.first?.rows.first?.first.map { if case .integer(let n) = $0 { n > 0 } else { false } } == true)
+        // Dự án Desktop không sửa gì: không có phần nào chưa áp dụng được.
+        #expect(opened.warnings.isEmpty, "\(opened.warnings)")
+        #expect(opened.protectedTMDL.isEmpty)
         #expect(elapsed < .seconds(3))
+    }
+
+    /// Review 2026-12-08 #7: phần TMDL BI Pro chưa áp dụng được khi mở dự án phải được báo, và tệp đó được giữ nguyên khi lưu (không
+    /// bị bản BI Pro dựng, thiếu phần đó, ghi đè).
+    @Test("TMDL chưa áp dụng được: báo cảnh báo, đánh dấu giữ tệp; lưu giữ chữ của dự án")
+    func reportsAndProtectsUnappliedTMDL() async throws {
+        let pbip = try project()
+        let tables = pbip.deletingLastPathComponent().appendingPathComponent("cvproj.SemanticModel/definition/tables")
+        let extra = "table Extra\n\n\tcolumn A\n\t\tdataType: string\n\t\tsourceColumn: A\n"
+        try extra.write(to: tables.appendingPathComponent("Extra.tmdl"), atomically: true, encoding: .utf8)
+        let opened = try await PBIPOpener.open(pbipURL: pbip)
+        defer { PBIPOpener.discard(opened.workingURL) }
+        #expect(opened.warnings.count == 1)
+        #expect(opened.warnings.first?.contains("tables/Extra.tmdl") == true)
+        #expect(opened.protectedTMDL == ["tables/Extra.tmdl"])
+        // Tệp được giữ: lưu ra đúng chữ của dự án, kể cả khi BI Pro dựng bản khác; tệp bị xoá ngoài thì không dựng lại.
+        let merged = DocumentState.mergedTMDL(project: ["tables/Extra.tmdl": extra], baseline: ["tables/Gone.tmdl": "g"],
+                                              generated: ["tables/Extra.tmdl": "BI Pro dựng", "tables/Gone.tmdl": "g"],
+                                              protected: ["tables/Extra.tmdl", "tables/Gone.tmdl"])
+        #expect(merged == ["tables/Extra.tmdl": extra])
     }
 
     @Test("(b) không có .pbi/: dựng lại từ TMDL vẫn đủ mô hình")

@@ -49,6 +49,9 @@ public struct PBIPProject: Equatable, Sendable {
     /// Thư mục báo cáo/mô hình đã đọc (tương đối với thư mục gốc). nil = dự án mới: thư mục theo tên tệp `.pbip`.
     public var reportPath: String?
     public var modelPath: String?
+    /// `byPath` của `definition.pbir` khi mô hình nằm ngoài thư mục dự án (mô hình dùng chung; tương đối với thư mục báo cáo).
+    /// Lưu tại chỗ ghi về mô hình đó; dự án mới (`asNewProject`) thì chép mô hình vào dự án (review 2026-12-08 #8).
+    public var externalModelReference: String?
 
     public init(name: String, reportFiles: [String: Data], tmdlFiles: [String: String], cacheABF: Data? = nil,
                 reportPlatform: PBIPPlatform? = nil, modelPlatform: PBIPPlatform? = nil, unmanaged: [String] = [],
@@ -71,6 +74,7 @@ public struct PBIPProject: Equatable, Sendable {
         var copy = self
         copy.reportPath = nil
         copy.modelPath = nil
+        copy.externalModelReference = nil
         copy.unmanaged = []
         return copy
     }
@@ -135,7 +139,11 @@ public enum PBIPReader {
         let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
         let modelFull = modelDir.standardizedFileURL.resolvingSymlinksInPath().path
         project.reportPath = reportPath
-        project.modelPath = modelFull.hasPrefix(rootPath) ? String(modelFull.dropFirst(rootPath.count)) : nil
+        if modelFull.hasPrefix(rootPath) {
+            project.modelPath = String(modelFull.dropFirst(rootPath.count))
+        } else {
+            project.externalModelReference = modelRef
+        }
         return project
     }
 
@@ -171,7 +179,9 @@ public enum PBIPWriter {
         let root = pbipFileURL.deletingLastPathComponent()
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let reportDir = root.appendingPathComponent(project.reportFolder, isDirectory: true)
-        let modelDir = root.appendingPathComponent(project.modelFolder, isDirectory: true)
+        let modelReference = project.modelPath == nil ? project.externalModelReference : nil
+        let modelDir = modelReference.map { reportDir.appendingPathComponent($0, isDirectory: true).standardizedFileURL }
+            ?? root.appendingPathComponent(project.modelFolder, isDirectory: true)
 
         let ignore = root.appendingPathComponent(".gitignore")
         if !fm.fileExists(atPath: ignore.path) { try put(Data(gitignore.utf8), at: ignore) }
@@ -186,8 +196,8 @@ public enum PBIPWriter {
         try put(platform(project.reportPlatform, type: "Report", name: project.name, existing: reportDir), at: reportDir.appendingPathComponent(".platform"))
         try put(json(.object([
             ("version", .string("4.0")),
-            ("datasetReference", .object([("byPath", .object([("path", .string(
-                String(repeating: "../", count: project.reportFolder.split(separator: "/").count) + project.modelFolder))]))])),
+            ("datasetReference", .object([("byPath", .object([("path", .string(modelReference
+                ?? String(repeating: "../", count: project.reportFolder.split(separator: "/").count) + project.modelFolder))]))])),
         ])), at: reportDir.appendingPathComponent("definition.pbir"))
         for (rel, data) in project.reportFiles.sorted(by: { $0.key < $1.key }) {
             try check(rel)

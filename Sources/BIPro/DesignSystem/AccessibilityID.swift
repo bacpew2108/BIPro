@@ -143,6 +143,10 @@ enum AXID {
     static func cvHost(_ part: String? = nil) -> String { part.map { "bipro.cv.host.\($0)" } ?? "bipro.cv.host" }
     static let pbipReloadBannerApply = "bipro.pbip.reloadBanner.apply"
     static let pbipReloadBannerDismiss = "bipro.pbip.reloadBanner.dismiss"
+    /// Hộp ⌘S khi thư mục dự án đã đổi bên ngoài (nút `.overwrite`, `.apply`, `.cancel`); review 2026-12-08 #6.
+    static let pbipSaveConflict = "bipro.pbip.saveConflict"
+    /// Hộp báo phần dự án chưa áp dụng được khi mở (nút `.close`); review 2026-12-08 #7.
+    static let pbipOpenWarnings = "bipro.pbip.openWarnings"
     static let pbipOpenError = "bipro.pbip.openError"
     static let pbitParameterLoad = "bipro.pbit.parameterPrompt.load"
     static let pbitParameterCancel = "bipro.pbit.parameterPrompt.cancel"
@@ -173,7 +177,7 @@ enum AXID {
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
          daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
          moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
-         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
+         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, pbipOpenWarnings, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }
 

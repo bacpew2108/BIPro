@@ -668,11 +668,22 @@ final class ReportInteraction {
         if legendValues[id] != literals { legendValues[id] = literals }
     }
 
+    /// Gói custom visual của kiểu `type` theo thứ tự: gói của tài liệu (nhúng lúc mở cộng nhập trong phiên, kể cả nhập lại bản mới),
+    /// gói nhúng lúc mở, rồi sổ chung của các tài liệu đang mở (review 2026-12-08 #4: vẽ và truy vấn cùng một gói).
+    static func resolvePackage(_ type: String, document: [String: PBIVizPackage]?, embedded: [String: PBIVizPackage]) -> PBIVizPackage? {
+        document?[type] ?? embedded[type] ?? CustomVisualRegistry.package(type)
+    }
+
+    /// Gói custom visual dùng để vẽ và truy vấn visual kiểu `type` trong tài liệu này.
+    func customPackage(_ type: String) -> PBIVizPackage? {
+        Self.resolvePackage(type, document: customVisualsProvider?(), embedded: workspace.customVisuals)
+    }
+
     /// Nạp dữ liệu của visual theo trạng thái lọc hiện tại của trang. Ném `DAXError` (kể cả `.cancelled`).
     func load(page: ReportPage, visual: ReportVisual, state: FilterState) async throws -> LiveVisualData {
         let loadStart = ContinuousClock.now
         let (reader, loader) = try await services()
-        let package = customVisualsProvider?()[visual.type] ?? workspace.customVisuals[visual.type]
+        let package = customPackage(visual.type)
         var spec = try reader.spec(for: try Self.queryVisual(for: visual, package: package), filters: [])
         let statics = staticFilters(page: page, visual: visual)
         var effectiveState = state

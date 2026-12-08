@@ -69,15 +69,27 @@ enum DocumentSaver {
     }
 
     /// Lưu bố cục đã sửa của `editor`. `source` là file đang mở, `destination` có thể là chính nó hoặc một file mới.
-    /// Không có thay đổi thì không ghi gì. Mỗi bước lỗi đều dừng và để file đích nguyên vẹn.
+    /// Không có thay đổi thì không ghi gì vào chính file đang mở; sang file khác thì chép nguyên. Mỗi bước lỗi đều dừng và để file
+    /// đích nguyên vẹn.
     @discardableResult
     static func save(editor: LayoutEditor, source: URL, to destination: URL, expectedStamp: FileStamp?,
                      readOnlyRoots: [URL] = defaultReadOnlyRoots(),
                      backupDirectory: URL = defaultBackupDirectory()) throws -> SaveOutcome {
-        guard editor.isDirty else { return SaveOutcome(didWrite: false, newStamp: expectedStamp) }
+        let sameFile = normalized(destination) == normalized(source)
+        guard editor.isDirty || !sameFile else { return SaveOutcome(didWrite: false, newStamp: expectedStamp) }
 
         // 1. Chặn ghi vào bản gốc chỉ đọc.
         if isReadOnlyOriginal(destination, roots: readOnlyRoots) { throw SaveError.readOnlyOriginal(destination) }
+
+        // Không có thay đổi mà lưu sang tệp khác (Lưu thành): chép nguyên tệp đang mở (review 2026-12-08 #1).
+        if !editor.isDirty {
+            do {
+                try PBIXWriter.write(try Data(contentsOf: source), to: destination, backup: .directory(backupDirectory))
+            } catch {
+                throw SaveError.writeFailed("\(error)")
+            }
+            return SaveOutcome(didWrite: true, newStamp: try? FileStamp.of(destination))
+        }
 
         // 2. File nguồn không được đổi ngoài app (dùng nó làm nền cho phần giữ nguyên).
         if let expectedStamp, (try? FileStamp.of(source)) != expectedStamp { throw SaveError.modifiedExternally }

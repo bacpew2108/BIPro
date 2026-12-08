@@ -128,5 +128,35 @@ struct PBIPProjectTests {
         #expect(fm.fileExists(atPath: other.deletingLastPathComponent().appendingPathComponent("New.Report/definition.pbir").path))
         #expect(try PBIPReader.read(pbipFileURL: other).modelFolder == "New.SemanticModel")
     }
+
+    /// Review 2026-12-08 #8: `definition.pbir` trỏ tới mô hình ngoài thư mục dự án (mô hình dùng chung). Lưu tại chỗ ghi về đúng mô
+    /// hình đó, giữ `byPath`, không tạo `<X>.SemanticModel` mới.
+    @Test("Mô hình ngoài thư mục dự án: lưu tại chỗ ghi về mô hình đó, giữ byPath")
+    func keepsExternalModelReference() throws {
+        let original = try desktopProject()
+        let fm = FileManager.default
+        let root = original.deletingLastPathComponent()
+        let shared = root.deletingLastPathComponent().appendingPathComponent("shared-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: shared, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: shared) }
+        try fm.moveItem(at: root.appendingPathComponent("cvproj.SemanticModel"), to: shared.appendingPathComponent("Shared.SemanticModel"))
+        let byPath = "../../\(shared.lastPathComponent)/Shared.SemanticModel"
+        let pbir = root.appendingPathComponent("cvproj.Report/definition.pbir")
+        try Data(#"{"version":"4.0","datasetReference":{"byPath":{"path":"\#(byPath)"}}}"#.utf8).write(to: pbir)
+
+        var project = try PBIPReader.read(pbipFileURL: original)
+        project.tmdlFiles["expressions.tmdl"] = "expression P = 1\n"
+        try PBIPWriter.write(project, to: original)
+        #expect(!fm.fileExists(atPath: root.appendingPathComponent("cvproj.SemanticModel").path))
+        #expect(fm.fileExists(atPath: shared.appendingPathComponent("Shared.SemanticModel/definition/expressions.tmdl").path))
+        let written = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: pbir)) as? [String: Any])
+        #expect(((written["datasetReference"] as? [String: Any])?["byPath"] as? [String: Any])?["path"] as? String == byPath)
+        #expect(try PBIPReader.read(pbipFileURL: original).tmdlFiles["expressions.tmdl"] == "expression P = 1\n")
+
+        // Lưu thành dự án mới: mô hình chép vào dự án mới.
+        let other = fm.temporaryDirectory.appendingPathComponent("bipro-pbip-ext-\(UUID().uuidString)/New.pbip")
+        try PBIPWriter.write(project.asNewProject(), to: other)
+        #expect(fm.fileExists(atPath: other.deletingLastPathComponent().appendingPathComponent("New.SemanticModel/definition/expressions.tmdl").path))
+    }
 }
 

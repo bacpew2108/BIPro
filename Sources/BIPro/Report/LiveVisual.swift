@@ -74,7 +74,7 @@ struct LiveVisualView: View {
     }
 
     /// Gói custom visual của visual này (nhúng trong tệp hoặc nhập trong phiên), đợt 022.
-    private var customPackage: PBIVizPackage? { workspace.customVisuals[visual.type] ?? CustomVisualRegistry.package(visual.type) }
+    private var customPackage: PBIVizPackage? { interaction.customPackage(visual.type) }
     /// Visual AppSource chỉ có tên (không nhúng gói): luôn hiện khung "chưa hỗ trợ", không truy vấn, không vẽ thay bằng biểu đồ thường (FR-009).
     private var isAppSourceOnly: Bool { customPackage == nil && workspace.publicCustomVisualGUIDs.contains(visual.type) }
 

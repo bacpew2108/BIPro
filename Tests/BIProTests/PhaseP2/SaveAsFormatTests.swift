@@ -39,6 +39,8 @@ struct SaveAsFormatTests {
         let reopened = try Workspace(data: Data(contentsOf: out))
         #expect(reopened.report.pages.contains { $0.displayName == "Đổi tên P2" })
         #expect(try Data(contentsOf: source) == before)
+        // Review 2026-12-08 #10: tệp của tài liệu chưa được ghi nên tài liệu vẫn còn thay đổi chưa lưu.
+        #expect(state.layout.isDirty)
     }
 
     @Test("Lưu thành .pbit → đọc được bằng PBITReader, không có DataModel; nguồn không đổi, tài liệu còn bẩn")
@@ -72,4 +74,38 @@ struct SaveAsFormatTests {
         #expect(opened.workspace.metadata?.userTables.count == (try Workspace(data: before)).metadata?.userTables.count)
         #expect(try Data(contentsOf: source) == before)
     }
+
+    /// Review 2026-12-08 #1: Lưu thành `.pbix` khi tài liệu không có thay đổi (dự án `.pbip` vừa mở hay vừa ⌘S) vẫn phải ghi tệp đích
+    /// (chép nguyên bản đang mở); trước đây không ghi gì rồi mở tệp không tồn tại.
+    @Test func luuThanhKhiKhongCoThayDoiVanGhiTepDich() throws {
+        let source = try nhom6Copy()
+        let state = DocumentState(workspace: try Workspace(data: Data(contentsOf: source)), fileName: source.lastPathComponent, fileURL: source)
+        #expect(!state.layout.isDirty)
+        let destination = source.deletingLastPathComponent().appendingPathComponent("BanSao.pbix")
+        let outcome = try DocumentSaver.save(editor: state.layout, source: source, to: destination, expectedStamp: nil, readOnlyRoots: [])
+        #expect(outcome.didWrite)
+        #expect(try Data(contentsOf: destination) == Data(contentsOf: source))
+        // Lưu vào chính tệp đang mở khi không có thay đổi: vẫn không ghi.
+        #expect(try !DocumentSaver.save(editor: state.layout, source: source, to: source, expectedStamp: nil, readOnlyRoots: []).didWrite)
+    }
+
+    /// Review 2026-12-08 #2: báo cáo định dạng cũ (`Report/Layout`) lưu thành dự án: không mang `definition.pbir` của bộ chuyển đổi
+    /// (trỏ `../SemanticModel`, đè bản đúng) và giữ các tệp `Report/` khác (chủ đề, ảnh).
+    @Test func baoCaoDinhDangCuGiuTaiNguyenVaKhongMangDefinitionPbir() throws {
+        let layout: [String: Any] = ["id": 0, "sections": [["name": "ReportSection1", "displayName": "Overview", "width": 1280,
+                                                           "height": 720, "displayOption": 1, "visualContainers": []]]]
+        var utf16 = Data([0xFF, 0xFE])
+        utf16.append(String(decoding: try JSONSerialization.data(withJSONObject: layout), as: UTF8.self).data(using: .utf16LittleEndian)!)
+        let theme = Data(#"{"name":"T"}"#.utf8)
+        let zip = try ZipWriter.write([
+            ("Report/Layout", .bytes(utf16, method: 8)),
+            ("Report/StaticResources/SharedResources/BaseThemes/T.json", .bytes(theme, method: 8)),
+        ])
+        let files = try DocumentState.reportFiles(of: try ZipArchive(data: zip), format: .legacyLayout)
+        #expect(files["definition.pbir"] == nil)
+        #expect(files["Layout"] == nil)
+        #expect(files["StaticResources/SharedResources/BaseThemes/T.json"] == theme)
+        #expect(files["definition/version.json"] != nil)
+    }
 }
+

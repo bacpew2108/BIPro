@@ -499,3 +499,5 @@ area	cvHost	report	covered	manual	UI-P2-001	state:khung custom visual vẽ bằn
 area	pbipReloadBanner	report	covered	manual	UI-P2-002	state:banner thay đổi ngoài, Áp dụng tải lại (FR-013/014)	
 dialog	pbitParameterPrompt	app	covered	manual	UI-P2-003	opens:hộp tham số .pbit, Load/Cancel (FR-016/017)	
 area	pbipOpenError	report	covered	manual	UI-P2-004	state:dự án .pbip hỏng → lỗi trong cửa sổ (FR-010)	
+dialog	pbipSaveConflict	app	covered	manual	UI-P2-002	opens:⌘S khi thư mục dự án đổi ngoài → Ghi đè/Áp dụng/Huỷ (FR-011, review #6)	
+dialog	pbipOpenWarnings	app	covered	manual	UI-P2-004	opens:mở .pbip có TMDL chưa áp dụng được → hộp liệt kê, Đóng (FR-010, review #7)	

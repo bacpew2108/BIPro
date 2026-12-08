@@ -16,10 +16,14 @@ public struct TMDLIssue: Sendable, Hashable, CustomStringConvertible {
     public let path: String
     public let line: Int?
     public let message: String
-    public init(path: String, line: Int?, message: String) {
+    /// Phần mà TMDL do BI Pro dựng không mang (thuộc tính `other`, tài liệu model/vai trò/ngôn ngữ): so với TMDL của Desktop thì
+    /// luôn khác dù không ai sửa, nên không coi là thay đổi bị bỏ (review 2026-12-08 #7).
+    public let unrepresented: Bool
+    public init(path: String, line: Int?, message: String, unrepresented: Bool = false) {
         self.path = path
         self.line = line
         self.message = message
+        self.unrepresented = unrepresented
     }
     public var description: String { line.map { lt("\(path) dòng \($0): \(message)", "\(path) line \($0): \(message)") } ?? "\(path): \(message)" }
 }
@@ -417,10 +421,13 @@ public enum TMDLParser {
         guard issues.isEmpty, let newModel = try? parse(documents: newDocs) else { return TMDLApplyResult(edits: ModelEdits(), issues: issues) }
 
         var edits = ModelEdits()
-        func issue(_ path: String, _ line: Int?, _ message: String) { issues.append(TMDLIssue(path: path, line: line, message: message)) }
+        func issue(_ path: String, _ line: Int?, _ message: String, unrepresented: Bool = false) {
+            issues.append(TMDLIssue(path: path, line: line, message: message, unrepresented: unrepresented))
+        }
 
         for (path, text) in newModel.otherDocuments where oldModel.otherDocuments[path] != text {
-            issue(path, nil, lt("tài liệu này (model, vai trò, ngôn ngữ) chưa áp dụng được", "this document (model, roles, cultures) can't be applied yet"))
+            issue(path, nil, lt("tài liệu này (model, vai trò, ngôn ngữ) chưa áp dụng được", "this document (model, roles, cultures) can't be applied yet"),
+                  unrepresented: true)
         }
         let oldTables = Dictionary(oldModel.tables.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         let newTableNames = Set(newModel.tables.map(\.name))
@@ -430,7 +437,7 @@ public enum TMDLParser {
                 issue(table.path, table.line, lt("bảng mới \(table.name) cần nguồn dữ liệu, hãy tạo qua Get Data hoặc Bảng mới", "the new table \(table.name) needs a data source; create it through Get Data or New table"))
                 continue
             }
-            diffTable(before, table, edits: &edits, issue: issue)
+            diffTable(before, table, edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
         }
 
         // Quan hệ
@@ -455,7 +462,7 @@ public enum TMDLParser {
             if before.fromCardinality != r.fromCardinality || before.toCardinality != r.toCardinality {
                 issue(r.path, r.line, lt("đổi bản số quan hệ \(r.name) chưa được hỗ trợ", "changing the cardinality of relationship \(r.name) isn't supported yet"))
             }
-            if before.other != r.other { issue(r.path, r.line, lt("thuộc tính khác của quan hệ \(r.name) chưa được hỗ trợ", "other properties of relationship \(r.name) aren't supported yet")) }
+            if before.other != r.other { issue(r.path, r.line, lt("thuộc tính khác của quan hệ \(r.name) chưa được hỗ trợ", "other properties of relationship \(r.name) aren't supported yet"), unrepresented: true) }
             var patch = RelationshipPatch()
             if before.isActive != r.isActive { patch.isActive = r.isActive }
             if before.crossFilteringBehavior != r.crossFilteringBehavior { patch.crossFilteringBehavior = r.crossFilteringBehavior }
@@ -469,9 +476,10 @@ public enum TMDLParser {
     }
 
     private static func diffTable(_ old: TMDLModel.Table, _ new: TMDLModel.Table, edits: inout ModelEdits,
-                                  issue: (String, Int?, String) -> Void) {
+                                  report: (String, Int?, String, Bool) -> Void) {
+        func issue(_ path: String, _ line: Int?, _ message: String, unrepresented: Bool = false) { report(path, line, message, unrepresented) }
         if old.isHidden != new.isHidden { edits.append(.updateTable(name: new.name, patch: TablePatch(isHidden: new.isHidden))) }
-        if old.other != new.other { issue(new.path, new.line, lt("thuộc tính của bảng \(new.name) (ví dụ lineageTag) chưa sửa được", "properties of table \(new.name) (for example lineageTag) can't be edited yet")) }
+        if old.other != new.other { issue(new.path, new.line, lt("thuộc tính của bảng \(new.name) (ví dụ lineageTag) chưa sửa được", "properties of table \(new.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
         if old.description != new.description { issue(new.path, new.line, lt("mô tả bảng \(new.name) chưa sửa được", "the description of table \(new.name) can't be edited yet")) }
         if old.opaque != new.opaque {
             let kind = new.opaque.first(where: { !old.opaque.contains($0) }) ?? old.opaque.first(where: { !new.opaque.contains($0) }) ?? ""
@@ -489,7 +497,7 @@ public enum TMDLParser {
                                                     displayFolder: m.displayFolder, description: m.description, isHidden: m.isHidden)))
                 continue
             }
-            if before.other != m.other { issue(new.path, m.line, lt("thuộc tính khác của measure \(m.name) (ví dụ lineageTag) chưa sửa được", "other properties of measure \(m.name) (for example lineageTag) can't be edited yet")) }
+            if before.other != m.other { issue(new.path, m.line, lt("thuộc tính khác của measure \(m.name) (ví dụ lineageTag) chưa sửa được", "other properties of measure \(m.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
             var patch = MeasurePatch()
             if before.expression != m.expression { patch.expression = m.expression }
             patch.formatString = assign(before.formatString, m.formatString)
@@ -507,7 +515,7 @@ public enum TMDLParser {
             if before.dataType != c.dataType { issue(new.path, c.line, lt("đổi kiểu dữ liệu của cột \(c.name) chưa được hỗ trợ", "changing the data type of column \(c.name) isn't supported yet")) }
             if before.expression != c.expression { issue(new.path, c.line, lt("cột tính toán \(c.name) chỉ xem, chưa sửa được công thức", "calculated column \(c.name) is read-only; its formula can't be edited yet")) }
             if before.isKey != c.isKey || before.sourceColumn != c.sourceColumn { issue(new.path, c.line, lt("isKey và sourceColumn của cột \(c.name) chưa sửa được", "isKey and sourceColumn of column \(c.name) can't be edited yet")) }
-            if before.other != c.other { issue(new.path, c.line, lt("thuộc tính khác của cột \(c.name) (ví dụ lineageTag) chưa sửa được", "other properties of column \(c.name) (for example lineageTag) can't be edited yet")) }
+            if before.other != c.other { issue(new.path, c.line, lt("thuộc tính khác của cột \(c.name) (ví dụ lineageTag) chưa sửa được", "other properties of column \(c.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
             var patch = ColumnPatch()
             if before.isHidden != c.isHidden { patch.isHidden = c.isHidden }
             patch.formatString = assign(before.formatString, c.formatString)

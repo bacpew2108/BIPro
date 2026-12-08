@@ -185,3 +185,8 @@ description: "Danh sách việc — Hoàn thiện Phase P → 0.5.1 Beta"
 - [X] T067 Kiểm trên Desktop 2.160 ba điểm `[SUY ĐOÁN]`: nhập lại cùng guid, gỡ gói khi xoá visual cuối, tiêu đề cửa sổ dự án; ghi vào `docs/phase-p-evidence/QUAN-SAT.md` per T059/SC-002 (partial)
 - [X] T068 Ghi quyết định "lưu dự án ghi `cache.abf` mới từ `DataModel` thay vì xoá" (Desktop đọc được, cổng T059) vào `specs/022-p-hoan-thien-phase-p/research.md` hoặc quay về xoá cache per T042 (contradicts)
 - [X] T069 Bấm tay SC-001 trong app (From my files → visual vẽ dữ liệu) và ghi thời gian vào `docs/phase-p-evidence/gate/KET-QUA.md` per SC-001/T057 (partial)
+
+## Phase 9: Convergence
+
+- [X] T070 Gắn mã `bipro.*` cho hộp "Dự án đã thay đổi bên ngoài BI Pro" (⌘S, `Sources/BIPro/Report/Edit/DocumentActions.swift`) và hộp cảnh báo phần dự án chưa áp dụng được (`Sources/BIPro/DocumentState+PBIP.swift`), thêm dòng vào `docs/ui-test/COVERAGE.tsv` và hợp đồng mã per FR-020 (partial)
+- [X] T071 Ghi ba hành vi chưa quan sát trên Desktop ([SUY ĐOÁN]: ⌘S khi thư mục dự án đổi ngoài, cảnh báo TMDL chưa áp dụng khi mở, Lưu bản sao `.pbip` không gắn tài liệu) vào `docs/phase-p-evidence/QUAN-SAT.md` per Constitution (Power BI Desktop là golden) (partial)
