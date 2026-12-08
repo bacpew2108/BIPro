@@ -64,7 +64,7 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - T069: bấm SC-001 trong app, 11 thao tác, visual vẽ dữ liệu (KET-QUA). Đồng hồ agent 83 s gồm cả thời gian chụp/đọc ảnh; người dùng nên bấm thử một lần để chốt < 1 phút.
      - UI `--group phasep` 6/6 (gồm nhập lại cùng guid). Sổ phủ 500 mục, 0 pending.
    - Phase 8 Convergence xong 5/5.
-   - `/code-review` lần 2 (2026-12-08, chưa commit) ra 10 lỗi, đã sửa hết, mỗi lỗi có test:
+   - `/code-review` lần 2 (2026-12-08, commit `263ca70`, chưa push) ra 10 lỗi, đã sửa hết, mỗi lỗi có test:
      - Lưu thành `.pbix` khi không sửa gì vẫn ghi tệp đích.
      - `.pbix` định dạng cũ lưu thành `.pbip`: không mang `definition.pbir` của bộ chuyển đổi, giữ `StaticResources`.
      - Custom visual: hỏi tin cậy lại khi gói đổi; khoá chạy theo SHA-256. Vẽ và truy vấn dùng chung một gói (của tài liệu trước, sổ chung sau).
