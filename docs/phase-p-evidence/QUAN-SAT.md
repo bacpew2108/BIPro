@@ -96,7 +96,8 @@ Kết quả từng tệp ở [gate/KET-QUA.md](gate/KET-QUA.md). Hai điều m�
 - **Ba điểm `[SUY ĐOÁN]` (T067, 2026-12-08):**
   - Tiêu đề cửa sổ dự án: Desktop đặt `MainWindowTitle` = `cvproj`, chỉ tên dự án, không hậu tố. BI Pro đổi theo (trước đó là `cvproj (dự án Power BI)`).
   - Gói không còn visual nào dùng: mở dự án đã bỏ thư mục visual biproProbe rồi Ctrl+S. Desktop ghi lại `.pbip`, `CustomVisuals/<guid>/` và mô hình (giờ sửa 19:50:10), nhưng giữ gói và mục `resourcePackages` trong `report.json` (các tệp `definition/` không đổi nên không ghi lại). Vậy Desktop không gỡ gói theo việc còn visual dùng hay không, khớp BI Pro. Chưa thử xoá visual bằng chuột trong phiên.
-  - Nhập lại cùng guid: chưa kiểm. Phải bấm chuột qua ribbon và hộp Import của Desktop.
+  - Nhập lại cùng guid (dự án đã có biproProbe): More visuals ▸ From my files ▸ Import ▸ chọn cùng `.pbiviz`. Desktop hỏi "Visual already exists — The report already contains a copy of this visual version 1.0.0.0. Do you want to update this visual to version 1.0.0.0?" (Update/Cancel; [ảnh](gate/pbiviz-reimport-desktop.png)). Update thì báo "Import successful". Lưu xong vẫn một thư mục `CustomVisuals/<guid>/`, `report.json` không đổi: không nhân đôi. BI Pro trước đây thay gói ngay, không hỏi; nay hỏi như Desktop (`bipro.cv.reimport`).
+  - Lúc mở dự án, Desktop có thể tự bật hộp đăng nhập "Enter your email address": bấm Cancel, không nhập gì.
 
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.

@@ -49,6 +49,20 @@ struct CustomVisualPersistenceTests {
         #expect(!editor.isDirty)
     }
 
+    /// Desktop 2.160 (T067, 2026-12-08): nhập lại gói cùng guid thì hỏi "Visual already exists … version 1.0.0.0. Do you want to
+    /// update this visual to version 1.0.0.0?" (Update/Cancel) trước khi thay; gói nhúng sẵn trong tệp cũng tính.
+    @Test("Gói cùng guid đã có (nhập trong phiên hoặc nhúng trong tệp): biết phiên bản để hỏi cập nhật như Desktop")
+    func reimportKnowsExistingVersion() throws {
+        let pkg = try PBIVizReader.read(data: try PhaseP2Fixtures.data(PhaseP2Fixtures.probePBIViz))
+        let editor = LayoutEditor(report: ReportDefinition(pages: []))
+        #expect(editor.existingCustomVisualVersion(guid: pkg.guid) == nil)
+        editor.importCustomVisual(pkg)
+        #expect(editor.existingCustomVisualVersion(guid: pkg.guid) == "1.0.0.0")
+        let (opened, _) = try open(PhaseP2Fixtures.cvFilePBIX)
+        #expect(opened.existingCustomVisualVersion(guid: pkg.guid) == "1.0.0.0")
+        #expect(opened.existingCustomVisualVersion(guid: "khongCo") == nil)
+    }
+
     @Test("Nhom6: nhập biproProbe, chèn, gán trường, lưu → 2 phần gói đúng byte, resourcePackages, visualType = guid; mở lại nhận gói")
     func importInsertSaveReopen() throws {
         let source = try #require(nhom6, "Nhom6 không có trên máy")

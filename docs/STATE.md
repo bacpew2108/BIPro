@@ -60,5 +60,7 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Đã commit `2ae6981` (chưa push). Sau commit (chưa commit):
      - T065 xong: Desktop bỏ dữ liệu bảng nào trong `cache.abf` lệch TMDL (truy vấn khác từng ký tự, tên bảng ngày tự động khác). BI Pro sửa bộ đọc TMDL giữ nguyên thụt lề dấu cách và dòng trống trong biểu thức; dựng lại mô hình dùng lại guid bảng ngày và quan hệ của TMDL. Desktop dùng cache BI Pro ghi, không dải cảnh báo. Giả thuyết `localSettings.json` sai: lỗi cổng đầu do `xcopy` thiếu `/H`.
      - T066 xong: bộ ghi VertiPaq lưu bảng 0 dòng khớp từng byte golden Desktop (`docs/phase-p-evidence/vm/empty-table/`); Desktop mở `pbip-nocache` Financials 0 dòng không lỗi.
-     - T067 hai trên ba điểm: tiêu đề cửa sổ dự án Desktop chỉ là tên (`cvproj`), BI Pro đổi theo; Desktop giữ gói không còn visual dùng khi lưu, khớp BI Pro.
-   - Còn mở (Phase 8 Convergence): T067 điểm "nhập lại cùng guid" (cần bấm chuột hộp Import của Desktop); T069 bấm tay SC-001; chạy lại UI `--group phasep` khi người dùng rảnh.
+     - Commit `9cf5719` (T065, T066, tiêu đề dự án). Sau đó (chưa commit): T067 xong cả ba điểm. Tiêu đề dự án chỉ là tên (`cvproj`). Desktop giữ gói không còn visual dùng. Nhập lại cùng guid thì Desktop hỏi "Visual already exists" (Update/Cancel); BI Pro thêm hộp này (`bipro.cv.reimport`, UI-P2-001).
+     - T069: bấm SC-001 trong app, 11 thao tác, visual vẽ dữ liệu (KET-QUA). Đồng hồ agent 83 s gồm cả thời gian chụp/đọc ảnh; người dùng nên bấm thử một lần để chốt < 1 phút.
+     - UI `--group phasep` 6/6 (gồm nhập lại cùng guid). Sổ phủ 500 mục, 0 pending.
+   - Phase 8 Convergence xong 5/5. Việc tiếp: người dùng bấm thử SC-001; push khi người dùng muốn.

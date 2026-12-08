@@ -48,7 +48,7 @@ final class PhasePCompletionTests: BIProTestCase {
     }
 
     /// UI-P2-001: More visuals ▸ From my files → cảnh báo; Cancel không đổi gì; Import → "Import successful" → hàng visual tuỳ biến
-    /// → bấm → khung custom visual trên trang.
+    /// → bấm → khung custom visual trên trang; nhập lại cùng gói → "Visual already exists" (Cancel/Update).
     func testImportCustomVisualFromFile() throws {
         let pbiviz = try Fixtures.phaseP("pbiviz/biproProbe.pbiviz", in: launcher.workDir)
         var options = LaunchOptions()
@@ -71,6 +71,16 @@ final class PhasePCompletionTests: BIProTestCase {
         let deadline = Date().addingTimeInterval(Timeouts.load)
         while !host.exists && !trust.exists && Date() < deadline { _ = trust.waitUntilExists(1) }
         XCTAssertTrue(host.exists || trust.exists, "Thiếu khung custom visual trên trang")
+
+        // Nhập lại cùng gói (T067, như Desktop 2.160): hộp "Visual already exists"; Cancel không nhập, Update thì báo thành công.
+        openMoreVisualsFromFile()
+        require(IDs.cvCaution("import")).click()
+        require(IDs.cvReimport("cancel"), timeout: Timeouts.load).click()
+        XCTAssertFalse(element(IDs.cvImportSuccess).waitUntilExists(Timeouts.quick), "Cancel không được nhập lại gói")
+        openMoreVisualsFromFile()
+        require(IDs.cvCaution("import")).click()
+        require(IDs.cvReimport("update"), timeout: Timeouts.load).click()
+        require(IDs.cvImportSuccess, timeout: Timeouts.load).buttons["OK"].firstMatch.click()
     }
 
     // MARK: Đợt 022 — dự án .pbip (T046)

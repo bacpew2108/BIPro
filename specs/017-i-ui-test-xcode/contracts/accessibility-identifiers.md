@@ -82,6 +82,7 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.ribbon.cmd.moreVisuals.fromFile` | Mục "From my files" trong menu More visuals (hoàn thiện Phase P, specs/022) | PHASE-P2 |
 | `bipro.cv.caution` / `bipro.cv.caution.<import\|cancel\|dontShow>` | Hộp cảnh báo trước khi nhập custom visual | PHASE-P2 |
 | `bipro.cv.importSuccess` | Thông báo nhập custom visual thành công | PHASE-P2 |
+| `bipro.cv.reimport` / `bipro.cv.reimport.<update\|cancel>` | Hộp "Visual already exists" khi nhập lại gói cùng guid | PHASE-P2 |
 | `bipro.vis.custom.<guid>` | Biểu tượng custom visual đã nhập, hàng dưới thư viện visual | PHASE-P2 |
 | `bipro.cv.host` / `bipro.cv.host.<trust\|error>` | Khung custom visual, nút tin cậy, thông báo lỗi | PHASE-P2 |
 | `bipro.pbip.reloadBanner.<apply\|dismiss>` | Nút Áp dụng thay đổi bên ngoài / đóng banner `.pbip` | PHASE-P2 |

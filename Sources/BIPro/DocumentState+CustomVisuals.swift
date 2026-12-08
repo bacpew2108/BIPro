@@ -1,6 +1,8 @@
 // Đợt 022 (T027, QUAN-SAT §1.1–1.3): nhập custom visual từ tệp `.pbiviz` như Power BI Desktop 2.160.
 // - "More visuals ▸ From my files": hộp "Caution: Import custom visual" (ô "Don't show this dialog again", Import/Cancel),
 //   rồi hộp chọn tệp `.pbiviz` (`vm/01-caution-import-custom-visual.png`).
+// - Gói cùng guid đã có: hộp "Visual already exists — The report already contains a copy of this visual version <cũ>. Do you want
+//   to update this visual to version <mới>?" (Update/Cancel) rồi mới thay (T067, `gate/pbiviz-reimport-desktop.png`).
 // - Thành công: "Import successful — The visual was successfully imported into this report." (`vm/02-import-successful.png`).
 // - Visual mới 300×300, `visualType = guid`; gói vào tệp ở lần lưu tới.
 import AppKit
@@ -42,7 +44,19 @@ extension DocumentState {
             url = chosen
         }
         do {
-            _ = try importCustomVisual(from: url)
+            let package = try PBIVizReader.read(url: url)
+            if let current = layout.existingCustomVisualVersion(guid: package.guid) {
+                let ask = NSAlert()
+                ask.messageText = bi("Visual đã có", "Visual already exists")
+                ask.informativeText = bi(
+                    "Báo cáo đã có một bản của visual này, phiên bản \(current). Bạn có muốn cập nhật visual này lên phiên bản \(package.version)?",
+                    "The report already contains a copy of this visual version \(current). Do you want to update this visual to version \(package.version)?")
+                ask.addButton(withTitle: bi("Cập nhật", "Update")).setAccessibilityIdentifier(AXID.cvReimport("update"))
+                ask.addButton(withTitle: bi("Huỷ", "Cancel")).setAccessibilityIdentifier(AXID.cvReimport("cancel"))
+                ask.window.setAccessibilityIdentifier(AXID.cvReimport())
+                guard ask.runModal() == .alertFirstButtonReturn else { return }
+            }
+            applyImportedCustomVisual(package)
             let done = NSAlert()
             done.messageText = bi("Nhập thành công", "Import successful")
             done.informativeText = bi("Visual đã được nhập vào báo cáo này.", "The visual was successfully imported into this report.")
@@ -55,14 +69,18 @@ extension DocumentState {
         }
     }
 
-    /// Đọc gói, đưa vào phiên (để chèn, và ghi vào tệp ở lần lưu tới). Nhập lại cùng guid thì gói mới thay gói cũ và mọi visual
-    /// đang dùng nó tạo lại host với JS mới (khung host khởi động lại khi byte gói đổi) `[SUY ĐOÁN]`.
+    /// Đọc gói, đưa vào phiên (để chèn, và ghi vào tệp ở lần lưu tới). Nhập lại cùng guid thì gói mới thay gói cũ (Desktop: sau khi người dùng
+    /// chọn Update) và mọi visual đang dùng nó tạo lại host với JS mới (khung host khởi động lại khi byte gói đổi).
     @discardableResult
     func importCustomVisual(from url: URL) throws -> PBIVizPackage {
         let package = try PBIVizReader.read(url: url)
+        applyImportedCustomVisual(package)
+        return package
+    }
+
+    private func applyImportedCustomVisual(_ package: PBIVizPackage) {
         layout.importCustomVisual(package)
         customVisuals[package.guid] = package
-        return package
     }
 
     /// Chèn visual của gói `guid` vào trang đang mở và chọn nó.

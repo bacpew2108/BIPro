@@ -11,6 +11,8 @@ Bộ tệp sinh bằng `BIPRO_P_GATE=1 swift test --filter PhasePGateTests` (`bu
 | `dot4-bipro.pbit` | Đạt sau sửa | Lần đầu thiếu (i) mô tả tham số; sửa (`setQuery` mang `description`), mở lại thấy (i) ([ảnh](pbit-bipro-prompt.png)). Load 200/North ra đúng golden |
 | `Nhom6_work.pptx` | Đạt | PowerPoint Mac mở không hộp Repair, 3 slide, có ghi chú ([ảnh](pptx.png)) |
 
-Chưa kiểm trên Desktop (cần thêm thao tác tay): nhập lại cùng guid không nhân đôi gói, gỡ gói khi xoá visual cuối, tiêu đề cửa sổ dự án.
+Ba điểm `[SUY ĐOÁN]` đã kiểm trên Desktop (T067, 2026-12-08), chi tiết ở QUAN-SAT §3b. Nhập lại cùng guid thì Desktop hỏi "Visual already exists" ([ảnh](pbiviz-reimport-desktop.png)), không nhân đôi gói. Gói không còn visual dùng vẫn được giữ. Tiêu đề cửa sổ dự án là `cvproj`.
+
+**SC-001 bấm tay (T069, 2026-12-08):** app release 0.5.1, bản chép `tuan6.2.pbix`. Các bước: More visuals ▸ From my files… ▸ Import ▸ chọn `biproProbe.pbiviz` ▸ OK ▸ bấm biểu tượng visual mới ▸ Trust and run ▸ tích "Sản phẩm" và "Ngân sách". Visual vẽ "Sản phẩm and Sum of Ngân sách", Update count 1 ([ảnh](sc001-bipro.png)). Tổng cộng 11 thao tác, app phản hồi mỗi bước dưới 2 s. Đồng hồ ghi 83 s khi agent tự bấm, nhưng con số này gồm cả thời gian chụp và đọc ảnh giữa các bước. Người bấm thẳng ước dưới 1 phút `[ƯỚC TÍNH]`; cần người dùng bấm thử một lần để chốt.
 
 Build release: `zsh scripts/build-app.sh release` sạch, `codesign --verify --deep --strict` đạt. UI test nhóm `phasep` 5/5.

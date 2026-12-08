@@ -1393,6 +1393,10 @@ final class LayoutEditor {
         return appendNewVisual(id: id, json: json, on: pageID)
     }
 
+    /// Phiên bản của gói cùng guid đã có trong báo cáo (nhúng sẵn hoặc nhập trong phiên); nil khi chưa có. Desktop dùng để hỏi
+    /// "Visual already exists" trước khi thay (T067).
+    func existingCustomVisualVersion(guid: String) -> String? { knownCustomVisuals[guid]?.version }
+
     /// Nhận gói nhập trong phiên (đợt 022): biết ngay để chèn, ghi vào tệp ở lần lưu tới.
     func importCustomVisual(_ package: PBIVizPackage) {
         knownCustomVisuals[package.guid] = package

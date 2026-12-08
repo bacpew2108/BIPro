@@ -136,6 +136,8 @@ enum AXID {
     /// `part`: nil (hộp), `import`, `cancel`, `dontShow`.
     static func cvCaution(_ part: String? = nil) -> String { part.map { "bipro.cv.caution.\($0)" } ?? "bipro.cv.caution" }
     static let cvImportSuccess = "bipro.cv.importSuccess"
+    /// Hộp "Visual already exists" khi nhập lại gói cùng guid (T067).
+    static func cvReimport(_ part: String? = nil) -> String { part.map { "bipro.cv.reimport.\($0)" } ?? "bipro.cv.reimport" }
     static func visCustom(_ guid: String) -> String { "bipro.vis.custom.\(guid)" }
     /// `part`: nil (khung), `trust`, `error`.
     static func cvHost(_ part: String? = nil) -> String { part.map { "bipro.cv.host.\($0)" } ?? "bipro.cv.host" }
@@ -170,7 +172,7 @@ enum AXID {
          tmdlPreviewDiff, tmdlDiffApply, tmdlNewScript, upgradeLegacyPBIR, azureMapBaseStyle("vector"),
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
          daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
-         moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
+         moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
          pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }

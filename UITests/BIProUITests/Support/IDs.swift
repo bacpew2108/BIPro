@@ -126,6 +126,7 @@ enum IDs {
     static let moreVisualsFromFile = "bipro.ribbon.cmd.moreVisuals.fromFile"
     static func cvCaution(_ part: String? = nil) -> String { part.map { "bipro.cv.caution.\($0)" } ?? "bipro.cv.caution" }
     static let cvImportSuccess = "bipro.cv.importSuccess"
+    static func cvReimport(_ part: String? = nil) -> String { part.map { "bipro.cv.reimport.\($0)" } ?? "bipro.cv.reimport" }
     static func visCustom(_ guid: String) -> String { "bipro.vis.custom.\(guid)" }
     static func cvHost(_ part: String? = nil) -> String { part.map { "bipro.cv.host.\($0)" } ?? "bipro.cv.host" }
     static let pbipReloadBannerApply = "bipro.pbip.reloadBanner.apply"

@@ -494,6 +494,7 @@ area	window-resize-cursor	app	covered	manual	UI-J-042, UI-J-043	state:kéo và h
 area	hover	app	covered	manual	UI-J-050, UI-J-051, UI-J-052, UI-J-053	content:rê chuột lên nút Ribbon, tab, Rail, ô visual, visual trên canvas thì hình đổi; nút vô hiệu không đổi; sáng và tối	
 dialog	cvCaution	app	covered	manual	UI-P2-001	opens:hộp cảnh báo nhập custom visual; Cancel không đổi gì (FR-002)	
 dialog	cvImportSuccess	app	covered	manual	UI-P2-001	opens:thông báo nhập custom visual thành công (FR-003)	
+dialog	cvReimport	app	covered	manual	UI-P2-001	opens:hộp "Visual already exists" khi nhập lại gói cùng guid (T067)	
 area	cvHost	report	covered	manual	UI-P2-001	state:khung custom visual vẽ bằng JS của gói (FR-005)	
 area	pbipReloadBanner	report	covered	manual	UI-P2-002	state:banner thay đổi ngoài, Áp dụng tải lại (FR-013/014)	
 dialog	pbitParameterPrompt	app	covered	manual	UI-P2-003	opens:hộp tham số .pbit, Load/Cancel (FR-016/017)	
