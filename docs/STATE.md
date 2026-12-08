@@ -2,7 +2,7 @@
 
 Cập nhật 2026-12-08.
 
-**Bản hiện tại: 0.5 Beta** (bundle `0.5.0`, build `150`; đợt 022 nâng lên `0.5.1` build `151` (commit `0ba5bdb`, chưa push), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`). Commit `2c40c77`, đã push.
+**Bản hiện tại: 0.5 Beta** (bundle `0.5.0`, build `150`; đợt 022 nâng lên `0.5.1` build `151` (nhánh `022-p-hoan-thien-phase-p` đã push 2026-12-08, chưa merge vào `main`), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`). Commit `2c40c77`, đã push.
 
 Nhật ký chi tiết từng phase (A → P) ở [HISTORY.md](HISTORY.md).
 
@@ -57,14 +57,14 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Cổng Desktop 2.160 + PowerPoint đạt cả 6 tệp: [phase-p-evidence/gate/KET-QUA.md](phase-p-evidence/gate/KET-QUA.md). Sửa sau cổng: mô tả tham số `.pbit` (`setQuery` mang `description`).
    - `/code-review` (2026-12-08) ra 10 lỗi, đã sửa hết kèm test: Lưu thành không mở/ghi vào thư mục tạm; vân tay `.pbip` chỉ gồm tệp dự án; giữ thư mục báo cáo/mô hình đã đọc khi tên `.pbip` khác; tham số DateTime/DateTimeZone; nhập `.pbiviz` đánh dấu chưa lưu; visual AppSource luôn là khung giữ chỗ; truy vấn dùng gói của chính tài liệu (sổ chung nạp lại khi cửa sổ thành key); tin cậy theo guid + SHA-256 gói; dòng sổ phủ Ribbon.
    - Quyết định: lưu dự án **ghi** `cache.abf` từ mô hình đang có (research R10, đổi giả định của spec). Desktop dùng thẳng cache khi nó khớp TMDL; xoá cache thì mất dữ liệu nguồn Windows.
-   - Phase 8 Convergence (commit `9cf5719`, `0ba5bdb`; chưa push):
+   - Phase 8 Convergence (commit `9cf5719`, `0ba5bdb`):
      - T065 xong: Desktop bỏ dữ liệu bảng nào trong `cache.abf` lệch TMDL (truy vấn khác từng ký tự, tên bảng ngày tự động khác). BI Pro sửa bộ đọc TMDL giữ nguyên thụt lề dấu cách và dòng trống trong biểu thức; dựng lại mô hình dùng lại guid bảng ngày và quan hệ của TMDL. Desktop dùng cache BI Pro ghi, không dải cảnh báo. Giả thuyết `localSettings.json` sai: lỗi cổng đầu do `xcopy` thiếu `/H`.
      - T066 xong: bộ ghi VertiPaq lưu bảng 0 dòng khớp từng byte golden Desktop (`docs/phase-p-evidence/vm/empty-table/`); Desktop mở `pbip-nocache` Financials 0 dòng không lỗi.
      - T067 xong cả ba điểm. Tiêu đề dự án chỉ là tên (`cvproj`). Desktop giữ gói không còn visual dùng. Nhập lại cùng guid thì Desktop hỏi "Visual already exists" (Update/Cancel); BI Pro thêm hộp này (`bipro.cv.reimport`, UI-P2-001).
      - T069: bấm SC-001 trong app, 11 thao tác, visual vẽ dữ liệu (KET-QUA). Đồng hồ agent 83 s gồm cả thời gian chụp/đọc ảnh; người dùng nên bấm thử một lần để chốt < 1 phút.
      - UI `--group phasep` 6/6 (gồm nhập lại cùng guid). Sổ phủ 500 mục, 0 pending.
    - Phase 8 Convergence xong 5/5.
-   - `/code-review` lần 2 (2026-12-08, commit `263ca70`, chưa push) ra 10 lỗi, đã sửa hết, mỗi lỗi có test:
+   - `/code-review` lần 2 (2026-12-08, commit `263ca70`) ra 10 lỗi, đã sửa hết, mỗi lỗi có test:
      - Lưu thành `.pbix` khi không sửa gì vẫn ghi tệp đích.
      - `.pbix` định dạng cũ lưu thành `.pbip`: không mang `definition.pbir` của bộ chuyển đổi, giữ `StaticResources`.
      - Custom visual: hỏi tin cậy lại khi gói đổi; khoá chạy theo SHA-256. Vẽ và truy vấn dùng chung một gói (của tài liệu trước, sổ chung sau).
@@ -77,4 +77,4 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - Hai hộp mới có mã `bipro.pbip.saveConflict` và `bipro.pbip.openWarnings`, có trong sổ phủ.
      - Ba hành vi chưa quan sát được ghi `[SUY ĐOÁN]` ở QUAN-SAT §3b.
    - Số đo: `swift test --no-parallel` 3091/3091; build 0 cảnh báo; sổ phủ 502 mục, 0 pending. Chưa chạy UI test cho hai hộp mới (ca manual). Golden nặng (release) 120/120. Đã đóng gói lại `build/BI Pro.app` 0.5.1 (151): release 0 cảnh báo, `codesign --verify --deep --strict` đạt.
-   - Việc tiếp: người dùng bấm thử SC-001; commit/push khi người dùng muốn.
+   - Việc tiếp: người dùng bấm thử SC-001; mở PR hoặc merge vào `main` khi người dùng muốn.
