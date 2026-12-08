@@ -24,6 +24,13 @@ enum Fixtures {
         return try copy(source, to: workDir)
     }
 
+    /// Bằng chứng Phase P trong repo (`docs/phase-p-evidence/<rel>`), chép vào thư mục làm việc (đợt 022).
+    static func phaseP(_ rel: String, in workDir: URL) throws -> URL {
+        let source = AppLauncher.repoRoot.appendingPathComponent("docs/phase-p-evidence/\(rel)")
+        guard FileManager.default.fileExists(atPath: source.path) else { throw XCTSkip("Thiếu docs/phase-p-evidence/\(rel)") }
+        return try copy(source, to: workDir)
+    }
+
     private static func copy(_ source: URL, to dir: URL) throws -> URL {
         let target = dir.appendingPathComponent(source.lastPathComponent)
         if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }

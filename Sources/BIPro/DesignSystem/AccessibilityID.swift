@@ -131,6 +131,21 @@ enum AXID {
     static let pbipReloadBanner = "bipro.pbip.reloadBanner"
     static let pbitParameterPrompt = "bipro.pbit.parameterPrompt"
 
+    // MARK: Hoàn thiện Phase P (specs/022-p-hoan-thien-phase-p/contracts/phase-p2-contracts.md §5)
+    static let moreVisualsFromFile = "bipro.ribbon.cmd.moreVisuals.fromFile"
+    /// `part`: nil (hộp), `import`, `cancel`, `dontShow`.
+    static func cvCaution(_ part: String? = nil) -> String { part.map { "bipro.cv.caution.\($0)" } ?? "bipro.cv.caution" }
+    static let cvImportSuccess = "bipro.cv.importSuccess"
+    static func visCustom(_ guid: String) -> String { "bipro.vis.custom.\(guid)" }
+    /// `part`: nil (khung), `trust`, `error`.
+    static func cvHost(_ part: String? = nil) -> String { part.map { "bipro.cv.host.\($0)" } ?? "bipro.cv.host" }
+    static let pbipReloadBannerApply = "bipro.pbip.reloadBanner.apply"
+    static let pbipReloadBannerDismiss = "bipro.pbip.reloadBanner.dismiss"
+    static let pbipOpenError = "bipro.pbip.openError"
+    static let pbitParameterLoad = "bipro.pbit.parameterPrompt.load"
+    static let pbitParameterCancel = "bipro.pbit.parameterPrompt.cancel"
+    static func pbitParameter(_ name: String) -> String { "bipro.pbit.parameterPrompt.param.\(name)" }
+
     // MARK: Thẻ trạng thái trống, hộp thoại
     static func emptyCard(_ kind: String) -> String { "bipro.empty.card.\(kind)" }
     /// `kind`: `default`, `cancel` hoặc `close`.
@@ -154,7 +169,9 @@ enum AXID {
          pageTabsDesktopLayout, pageTabsMobileLayout, qnaConvertToVisual, pqRunScript("ok"),
          tmdlPreviewDiff, tmdlDiffApply, tmdlNewScript, upgradeLegacyPBIR, azureMapBaseStyle("vector"),
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
-         daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt]
+         daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
+         moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
+         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }
 

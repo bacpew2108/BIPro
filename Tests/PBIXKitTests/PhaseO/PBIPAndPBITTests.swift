@@ -16,15 +16,15 @@ struct PBIPAndPBITTests {
         let modelTMDL = "model Model\n\tculture: en-US\n"
         let tableTMDL = "table Sales\n\tcolumn Amount\n\t\tdataType: double\n"
 
-        let doc = PBIPDocument(
+        let doc = PBIPProject(
             name: "Sales",
             reportFiles: [
-                "Report/definition/report.json": reportJSON,
-                "Report/definition/pages/p1/page.json": pageJSON,
+                "definition/report.json": reportJSON,
+                "definition/pages/p1/page.json": pageJSON,
             ],
             tmdlFiles: [
-                "definition/model.tmdl": modelTMDL,
-                "definition/tables/Sales.tmdl": tableTMDL,
+                "model.tmdl": modelTMDL,
+                "tables/Sales.tmdl": tableTMDL,
             ]
         )
 
@@ -37,7 +37,6 @@ struct PBIPAndPBITTests {
 
         let loaded = try PBIPReader.read(pbipFileURL: pbipURL)
         #expect(loaded.name == "Sales")
-        #expect(loaded.manifest.version == "1.0")
         #expect(loaded.reportFiles["definition/report.json"] == reportJSON)
         #expect(loaded.reportFiles["definition/pages/p1/page.json"] == pageJSON)
         #expect(loaded.tmdlFiles["model.tmdl"] == modelTMDL)

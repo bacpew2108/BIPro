@@ -101,6 +101,13 @@ enum VisualCatalog {
 
     static func wells(for visual: ReportVisual) -> [Well] {
         let t = visual.type
+        // Custom visual (đợt 022, T029): một ô cho mỗi `dataRoles` của gói, nhãn theo `displayName`; không thêm ô Tooltips
+        // (gói không khai báo thì Desktop không có ô đó) `[SUY ĐOÁN]`.
+        if let package = CustomVisualRegistry.package(t) {
+            var wells = package.dataRoles.map { Well(role: $0.name, label: $0.displayName) }
+            for role in visual.fields.map(\.role) where !wells.contains(where: { $0.role == role }) { wells.append(Well(role: role, label: role)) }
+            return wells
+        }
         var wells: [Well]
         switch t {
         case "decompositionTreeVisual":

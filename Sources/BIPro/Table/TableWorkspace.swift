@@ -271,7 +271,7 @@ final class GridTableView: NSTableView {
     }
 
     private func rawAccessibilityAttribute(_ attribute: NSAccessibility.Attribute) -> AnyObject? {
-        let sel = Selector(("accessibilityAttributeValue:"))
+        let sel = NSSelectorFromString("accessibilityAttributeValue:")
         guard responds(to: sel) else { return nil }
         return perform(sel, with: attribute.rawValue)?.takeUnretainedValue()
     }

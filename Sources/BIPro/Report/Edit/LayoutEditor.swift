@@ -134,6 +134,13 @@ final class LayoutEditor {
     private(set) var savedModelEdits = ModelEdits()
     /// Ảnh nhúng mới thêm trong phiên (US4): tên trong `RegisteredResources` → dữ liệu ảnh (hoàn tác cùng visual).
     private(set) var addedImages: [String: Data] = [:]
+    /// Gói custom visual biết được trong phiên: gói nhúng lúc mở cộng gói nhập, theo guid (đợt 022, US1).
+    var knownCustomVisuals: [String: PBIVizPackage] = [:]
+    /// Gói nhập trong phiên: ghi vào `Report/CustomVisuals/<guid>/` và `resourcePackages` khi lưu. Nhập không vào lịch sử
+    /// hoàn tác, như Desktop (gói ở lại pane Visualizations sau ⌘Z) `[SUY ĐOÁN]`.
+    var importedCustomVisuals: [String: PBIVizPackage] = [:]
+    /// Byte `.pbiviz.json` của các gói nhập đã lưu vào tệp (để `isDirty` biết gói nào chưa lưu).
+    private var savedImportedCustomVisuals: [String: Data] = [:]
     /// Chủ đề tuỳ chỉnh áp dụng trong phiên (Wave 3B, hoàn tác cùng lịch sử tài liệu).
     private(set) var customTheme: CustomThemeEdit? = nil
     /// Gọi khi đổi hoặc hoàn tác chủ đề để `DocumentState`/`Workspace` cập nhật bảng màu ngay.
@@ -281,7 +288,8 @@ final class LayoutEditor {
     var undoDepth: Int { undoStack.count }
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
-    var isDirty: Bool { undoStack.count != cleanMark }
+    /// Gói custom visual nhập trong phiên cũng là thay đổi cần lưu (nhập không đi qua ngăn hoàn tác): so với lần lưu gần nhất.
+    var isDirty: Bool { undoStack.count != cleanMark || importedCustomVisuals.mapValues(\.rawPbivizJSON) != savedImportedCustomVisuals }
 
     func visuals(of pageID: String) -> [ReportVisual] {
         edited[pageID]?.visuals ?? basePage(pageID)?.visuals ?? []
@@ -1343,7 +1351,56 @@ final class LayoutEditor {
             fieldRefusal = VisualTypes.refusal(for: type)
             return nil
         }
-        let width = min(info.defaultSize.width, bounds.width), height = min(info.defaultSize.height, bounds.height)
+        let frame = placement(on: pageID, bounds: bounds, size: info.defaultSize, visibleRect: visibleRect)
+        let id = PBIRLayoutPatch.makeVisualName(avoiding: usedIDs)
+        let z = (visuals(of: pageID).map(\.z).max() ?? 0) + Double(LayoutGeometry.zStep)
+        let siblings = basePage(pageID)?.visuals.prefix(5).compactMap { sourceJSON(pageID, $0.id) } ?? []
+        guard let json = try? PBIRNewVisual.makeJSON(name: id, type: type, x: frame.x, y: frame.y, width: frame.width, height: frame.height,
+                                                    z: Int(z), schema: PBIRNewVisual.schemaURL(from: Array(siblings)),
+                                                    shapeKind: shapeKind ?? "rectangle", buttonPreset: buttonPreset,
+                                                    imageItemName: imageItemName, imageCaption: imageCaption) else {
+            fieldRefusal = bi("Không dựng được visual mới.", "Couldn't build the new visual.")
+            return nil
+        }
+        return appendNewVisual(id: id, json: json, on: pageID)
+    }
+
+    /// Chèn visual của gói custom visual `guid` (đợt 022, US1): 300×300 giữa vùng đang thấy, `visualType = guid`, chưa có trường.
+    @discardableResult
+    func insertCustomVisual(guid: String, visibleRect: CGRect?) -> String? {
+        fieldRefusal = nil
+        notice = nil
+        if isLegacy { fieldRefusal = Self.legacyMessage; return nil }
+        guard let pageID = currentPageID, let bounds = pageBounds(pageID) else {
+            fieldRefusal = bi("Chưa mở trang nào.", "No page is open.")
+            return nil
+        }
+        guard knownCustomVisuals[guid] != nil else {
+            fieldRefusal = bi("Chưa nhập gói visual này.", "This visual's package hasn't been imported.")
+            return nil
+        }
+        let frame = placement(on: pageID, bounds: bounds, size: PBIRNewVisual.customVisualDefaultSize, visibleRect: visibleRect)
+        let id = PBIRLayoutPatch.makeVisualName(avoiding: usedIDs)
+        let z = (visuals(of: pageID).map(\.z).max() ?? 0) + Double(LayoutGeometry.zStep)
+        let siblings = basePage(pageID)?.visuals.prefix(5).compactMap { sourceJSON(pageID, $0.id) } ?? []
+        guard let json = try? PBIRNewVisual.makeCustomVisualJSON(name: id, guid: guid, x: frame.x, y: frame.y, width: frame.width,
+                                                                height: frame.height, z: Int(z), schema: PBIRNewVisual.schemaURL(from: Array(siblings))) else {
+            fieldRefusal = bi("Không dựng được visual mới.", "Couldn't build the new visual.")
+            return nil
+        }
+        return appendNewVisual(id: id, json: json, on: pageID)
+    }
+
+    /// Nhận gói nhập trong phiên (đợt 022): biết ngay để chèn, ghi vào tệp ở lần lưu tới.
+    func importCustomVisual(_ package: PBIVizPackage) {
+        knownCustomVisuals[package.guid] = package
+        importedCustomVisuals[package.guid] = package
+        CustomVisualRegistry.register(package)
+    }
+
+    /// Khung cho visual mới cỡ `size`: giữa vùng đang thấy, bắt lưới; bị visual có sẵn che ≥ 90% thì lệch một bậc, tối đa 10 lần.
+    private func placement(on pageID: String, bounds: PageBounds, size: (width: Int, height: Int), visibleRect: CGRect?) -> Frame {
+        let width = min(size.width, bounds.width), height = min(size.height, bounds.height)
         let area = visibleRect ?? CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
         var frame = Frame(x: Int((area.midX - Double(width) / 2).rounded()), y: Int((area.midY - Double(height) / 2).rounded()),
                           width: width, height: height)
@@ -1357,21 +1414,20 @@ final class LayoutEditor {
             frame = next
             steps += 1
         }
+        return frame
+    }
 
-        let id = PBIRLayoutPatch.makeVisualName(avoiding: usedIDs)
-        let z = (visuals(of: pageID).map(\.z).max() ?? 0) + Double(LayoutGeometry.zStep)
-        let siblings = basePage(pageID)?.visuals.prefix(5).compactMap { sourceJSON(pageID, $0.id) } ?? []
-        guard let json = try? PBIRNewVisual.makeJSON(name: id, type: type, x: frame.x, y: frame.y, width: frame.width, height: frame.height,
-                                                    z: Int(z), schema: PBIRNewVisual.schemaURL(from: Array(siblings)),
-                                                    shapeKind: shapeKind ?? "rectangle", buttonPreset: buttonPreset,
-                                                    imageItemName: imageItemName, imageCaption: imageCaption),
-              let raw = try? JSONValue.parse(json) else {
+    /// Thêm visual vừa dựng (`json`) vào trang trong một bước hoàn tác và chọn nó.
+    private func appendNewVisual(id: String, json: Data, on pageID: String) -> String? {
+        guard let raw = try? JSONValue.parse(json), let type = raw["visual"]?["visualType"]?.string,
+              let x = raw["position"]?["x"]?.number, let y = raw["position"]?["y"]?.number, let z = raw["position"]?["z"]?.number,
+              let width = raw["position"]?["width"]?.number, let height = raw["position"]?["height"]?.number else {
             fieldRefusal = bi("Không dựng được visual mới.", "Couldn't build the new visual.")
             return nil
         }
         usedIDs.insert(id)
-        let visual = ReportVisual(id: id, type: type, x: Double(frame.x), y: Double(frame.y), z: z,
-                                  width: Double(frame.width), height: Double(frame.height),
+        let visual = ReportVisual(id: id, type: type, x: x, y: y, z: z,
+                                  width: width, height: height,
                                   objects: ObjectProperties(raw["visual"]?["objects"]),
                                   containerObjects: ObjectProperties(raw["visual"]?["visualContainerObjects"]),
                                   fields: [], raw: raw)
@@ -1602,6 +1658,7 @@ final class LayoutEditor {
         savedModelEdits = modelEdits
         if !diagramEdits.isEmpty || !savedDiagramEdits.isEmpty { savedDiagramEdits = mergedDiagramBaseline() }
         cleanMark = undoStack.count
+        savedImportedCustomVisuals = importedCustomVisuals.mapValues(\.rawPbivizJSON)
         lastCoalesce = nil
     }
 

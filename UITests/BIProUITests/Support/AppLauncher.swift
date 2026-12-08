@@ -14,6 +14,8 @@ struct LaunchOptions {
     var seedSettings = true
     /// Tham số dòng lệnh thêm (ví dụ `-bipro.onboarding.seen NO`).
     var extraArguments: [String] = []
+    /// Biến môi trường thêm cho app (ví dụ `BIPRO_UITEST_PBIVIZ` thay hộp chọn tệp).
+    var environment: [String: String] = [:]
 }
 
 /// Mở và đóng app đã đóng gói cho một ca test, trên kho cài đặt cô lập (Phase I, D1, D3, D5).
@@ -60,6 +62,7 @@ final class AppLauncher {
     func launch(_ options: LaunchOptions = LaunchOptions()) -> XCUIApplication {
         let app = XCUIApplication(url: Self.appURL)
         app.launchEnvironment[AppLauncherKeys.suiteEnv] = suiteName
+        for (key, value) in options.environment { app.launchEnvironment[key] = value }
         // Bản app cũ (chạy bằng `BIPRO_APP_PATH`, ví dụ `94fb75b`) chưa biết tiền tố gieo: dùng tham số thẳng (`BIPRO_LEGACY_ARGS=1`).
         let legacy = ProcessInfo.processInfo.environment["BIPRO_LEGACY_ARGS"] == "1"
         let seed = legacy ? "-" : "-bipro.uitest.seed."

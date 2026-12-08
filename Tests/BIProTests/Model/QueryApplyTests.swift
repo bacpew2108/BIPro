@@ -153,7 +153,7 @@ import Testing
         #expect(state.hasUnappliedQueries)
         #expect(await state.closeAndApply(to: modelEditor(env), existingTableNames: []) == nil)
         #expect(tableEdits(env).isEmpty)
-        let saved = env.editor.modelEdits.items.compactMap { edit -> String? in if case .setQuery(let name, _) = edit { name } else { nil } }
+        let saved = env.editor.modelEdits.items.compactMap { edit -> String? in if case .setQuery(let name, _, _) = edit { name } else { nil } }
         #expect(saved == [query.name])
         #expect(!state.hasUnappliedQueries)
         #expect(state.selectedQuery?.savedQueryName == query.name)

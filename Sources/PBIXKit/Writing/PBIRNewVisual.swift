@@ -98,6 +98,22 @@ public enum PBIRNewVisual {
         return data
     }
 
+    /// Visual custom visual mới như Desktop 2.160 ghi (`vm/cv_file.pbix`, đợt 022): `visualType` là guid của gói, không viền,
+    /// `drillFilterOtherVisuals`. Cỡ mặc định 300×300 (QUAN-SAT §1.3).
+    public static func makeCustomVisualJSON(name: String, guid: String, x: Int, y: Int, width: Int, height: Int, z: Int,
+                                            schema: String? = nil) throws -> Data {
+        guard PBIRLayoutPatch.isValidVisualName(name) else { throw WriteError.invalid("visual name must be 20 lowercase hex characters") }
+        guard !guid.isEmpty, guid.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw WriteError.invalid("invalid custom visual guid") }
+        guard width >= 1, height >= 1, x >= 0, y >= 0 else { throw WriteError.invalid("invalid position") }
+        func token(_ text: String) -> String { String(decoding: PBIRPatch.jsonStringToken(text), as: UTF8.self) }
+        let text = #"{"$schema":\#(token(schema ?? defaultSchema)),"name":\#(token(name)),"position":{"x":\#(x),"y":\#(y),"z":\#(z),"height":\#(height),"width":\#(width),"tabOrder":\#(z)},"visual":{"visualType":\#(token(guid)),"drillFilterOtherVisuals":true}}"#
+        let data = Data(text.utf8)
+        guard (try? JSONSerialization.jsonObject(with: data)) != nil else { throw WriteError.verificationFailed("new visual JSON is not valid") }
+        return data
+    }
+
+    public static let customVisualDefaultSize = (width: 300, height: 300)
+
     /// Dựng phần `visual` cho 9 preset `actionButton` chuẩn PBIR (Phase L Đợt 3 — REA `visualConfiguration_2.10.0`).
     private static func actionButtonBody(preset: String, token: (String) -> String) -> String {
         let iconLiteral = token("'\(preset)'")

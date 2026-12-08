@@ -460,7 +460,8 @@ public struct MetadataWriter {
 
     /// Ghi hoặc cập nhật truy vấn không nạp thành dòng `Expression` (M nguyên văn, `Kind` 0) như Desktop 2.159: chú thích `PBI_NavigationStepName`
     /// và `PBI_ResultType` (ObjectType 41) và tên truy vấn ở cuối `PBI_QueryOrder`. Tên không được trùng bảng đang nạp.
-    public mutating func setQuery(name: String, expression: String) throws {
+    /// `description`: mô tả (`Expression.Description`, Desktop hiện thành (i) trong hộp tham số); nil giữ mô tả đang có.
+    public mutating func setQuery(name: String, expression: String, description: String? = nil) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw WriteError.invalid(lt("tên truy vấn trống", "the query name is empty")) }
         guard !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !expression.contains("\0") else {
@@ -475,6 +476,9 @@ public struct MetadataWriter {
             }
             if let existing = try db.int("SELECT ID FROM Expression WHERE Name = ? COLLATE NOCASE", [.text(name)]) {
                 try db.run("UPDATE Expression SET Expression = ?, ModifiedTime = ? WHERE ID = ?", [.text(expression), .int(now), .int(existing)])
+                if let description {
+                    try db.run("UPDATE Expression SET Description = ? WHERE ID = ?", [description.isEmpty ? .null : .text(description), .int(existing)])
+                }
             } else {
                 let stored = try db.storedMaxID(), actual = try db.actualMaxID()
                 guard stored >= actual else { throw WriteError.verificationFailed("DBPROPERTIES.MAXID is \(stored) but the largest ID is \(actual)") }
@@ -482,8 +486,9 @@ public struct MetadataWriter {
                 try db.run("""
                     INSERT INTO Expression (ID, ModelID, Name, Description, Kind, Expression, ModifiedTime, QueryGroupID, ParameterValuesColumnID,
                         MAttributes, LineageTag, SourceLineageTag, RemoteParameterName, ExpressionSourceID)
-                    VALUES (?, 1, ?, NULL, 0, ?, ?, 0, 0, NULL, ?, NULL, NULL, 0)
-                    """, [.int(id), .text(name), .text(expression), .int(now), .text(UUID().uuidString.lowercased())])
+                    VALUES (?, 1, ?, ?, 0, ?, ?, 0, 0, NULL, ?, NULL, NULL, 0)
+                    """, [.int(id), .text(name), (description?.isEmpty == false ? .text(description!) : .null), .text(expression), .int(now),
+                          .text(UUID().uuidString.lowercased())])
                 var next = id + 1
                 let resultType = Self.inferredExpressionResultType(expression)
                 for (key, value) in [("PBI_NavigationStepName", "Navigation"), ("PBI_ResultType", resultType)] {
@@ -974,8 +979,8 @@ extension MetadataWriter {
             try replaceTable(name, with: table)
         case .dropTable(let name):
             try dropTable(name)
-        case .setQuery(let name, let expression):
-            try setQuery(name: name, expression: expression)
+        case .setQuery(let name, let expression, let description):
+            try setQuery(name: name, expression: expression, description: description)
         case .dropQuery(let name):
             try dropQuery(name: name)
         case .addCalculatedColumn(let table, let name, let expression, _):

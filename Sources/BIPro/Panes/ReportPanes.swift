@@ -456,6 +456,7 @@ struct VisualizationsPane: View {
                         }
                     }
                 }
+                customVisualRows
             }
             .padding(.horizontal, 8)
             .padding(.top, 8)
@@ -475,6 +476,52 @@ struct VisualizationsPane: View {
             drillThroughSection
         }
         .padding(.bottom, 12)
+    }
+
+    /// Custom visual đã nhập hoặc nhúng trong tệp: hàng riêng dưới thư viện như Desktop (đợt 022, T029).
+    @ViewBuilder private var customVisualRows: some View {
+        let packages = state.customVisuals.values.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        if !packages.isEmpty {
+            Rectangle().fill(DS.Palette.separator).frame(height: 0.5).padding(.vertical, 3)
+            ForEach(0..<((packages.count + 5) / 6), id: \.self) { row in
+                HStack(spacing: 3) {
+                    ForEach(0..<6, id: \.self) { col in
+                        let idx = row * 6 + col
+                        if idx < packages.count { customVisualButton(packages[idx]) } else { Color.clear.frame(width: 24, height: 24) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func customVisualButton(_ package: PBIVizPackage) -> some View {
+        let blocker = state.visualEditingBlocker
+        let selected = state.visual?.type == package.guid
+        return Button { state.insertCustomVisual(guid: package.guid) } label: {
+            Group {
+                if let icon = Self.icon(package) {
+                    Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().padding(3)
+                } else {
+                    Image(systemName: "puzzlepiece.extension").font(.system(size: 11.5)).foregroundStyle(DS.Palette.label)
+                }
+            }
+            .frame(width: 24, height: 24)
+            .background(RoundedRectangle(cornerRadius: 4).fill(selected ? DS.Palette.accentBrand.opacity(0.25) : DS.Palette.canvas))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? DS.Palette.accentBrand : DS.Palette.separator.opacity(0.8), lineWidth: 0.75))
+            .opacity(blocker == nil ? 1 : 0.7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).biHover(.outline)
+        .help(blocker ?? package.displayName)
+        .accessibilityLabel(package.displayName)
+        .axID(AXID.visCustom(package.guid))
+    }
+
+    /// `content.iconBase64` của gói (dạng `data:image/png;base64,…` hoặc base64 trơn).
+    static func icon(_ package: PBIVizPackage) -> NSImage? {
+        guard var text = package.iconBase64, !text.isEmpty else { return nil }
+        if let comma = text.firstIndex(of: ","), text.hasPrefix("data:") { text = String(text[text.index(after: comma)...]) }
+        return Data(base64Encoded: text, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:))
     }
 
     private var drillThroughSection: some View {

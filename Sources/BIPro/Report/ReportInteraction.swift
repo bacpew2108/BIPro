@@ -46,6 +46,8 @@ final class ReportInteraction {
     let workspace: Workspace
     /// Trang của báo cáo đang sửa (D5: thêm, xoá, đổi tên). `DocumentState` đặt; không đặt thì là trang của file.
     @ObservationIgnored var pagesProvider: (() -> [ReportPage])?
+    /// Gói custom visual của tài liệu (nhúng + nhập trong phiên), ưu tiên hơn sổ chung của tiến trình.
+    @ObservationIgnored var customVisualsProvider: (@MainActor () -> [String: PBIVizPackage])?
     /// Bookmark của file mà thao tác xoá trang đã gỡ trong phiên (ẩn khỏi danh sách).
     @ObservationIgnored var removedBookmarksProvider: (() -> Set<String>)?
     /// `page.json` của trang tạo trong phiên (nhân bản): để đọc bộ lọc cấp trang của chúng.
@@ -270,6 +272,36 @@ final class ReportInteraction {
             $0.selection.select(point, additive: additive,
                                 from: InteractionTarget(visualID: visual.id, visualType: visual.type), columns: columns)
         }
+    }
+
+    /// Custom visual (đợt 022, FR-006): `selectionManager.select` gửi chỉ số danh mục; đổi thành điểm dữ liệu của DataView đã nạp
+    /// rồi chọn như bấm điểm trên biểu đồ cột (chọn lại cùng tập là bỏ chọn, do host JS xử lý). Rỗng là bỏ chọn.
+    func selectCustomVisualPoints(page: ReportPage, visual: ReportVisual, indices: [Int]) {
+        guard let spec = loadedSpecs[visual.id], case .categorical(let data)? = loadedDataViews[visual.id] else { return }
+        let columns = (spec.primary + spec.secondary).map { CrossColumn(queryRef: $0.field.queryRef, column: $0.column) }
+        let target = InteractionTarget(visualID: visual.id, visualType: visual.type)
+        let points: [DataPointID] = indices.filter { data.categories.indices.contains($0) }.map { c in
+            var values: [String: Value] = [:]
+            for (level, field) in data.categoryLevels.enumerated() where level < data.categories[c].values.count {
+                values[field.queryRef] = data.categories[c].values[level]
+            }
+            return DataPointID(values)
+        }
+        update(page: page) { state in
+            state.selection.select(points.first, additive: false, from: target, columns: columns)
+            for point in points.dropFirst() { state.selection.select(point, additive: true, from: target, columns: columns) }
+        }
+    }
+
+    /// Visual dùng để dựng truy vấn: custom visual đổi sang visual chuẩn theo mapping của gói (đợt 022, research R5).
+    /// `package`: gói của chính tài liệu (hai báo cáo có thể nhúng hai phiên bản cùng guid); nil thì tra sổ chung.
+    nonisolated static func queryVisual(for visual: ReportVisual, package documentPackage: PBIVizPackage? = nil) throws -> ReportVisual {
+        guard let package = documentPackage ?? CustomVisualRegistry.package(visual.type) else { return visual }
+        guard let adapted = CustomVisualQueryAdapter.standardVisual(for: visual, package: package) else {
+            throw VisualQuerySpecReader.ReadError.unsupported(lt("Kiểu ánh xạ dữ liệu của visual này chưa được hỗ trợ.",
+                                                                 "This visual's data mapping isn't supported yet."))
+        }
+        return adapted
     }
 
     /// Bấm ra ngoài mọi visual: bỏ lựa chọn điểm dữ liệu (lọc chéo, tô sáng) của trang, như Power BI.
@@ -640,7 +672,8 @@ final class ReportInteraction {
     func load(page: ReportPage, visual: ReportVisual, state: FilterState) async throws -> LiveVisualData {
         let loadStart = ContinuousClock.now
         let (reader, loader) = try await services()
-        var spec = try reader.spec(for: visual, filters: [])
+        let package = customVisualsProvider?()[visual.type] ?? workspace.customVisuals[visual.type]
+        var spec = try reader.spec(for: try Self.queryVisual(for: visual, package: package), filters: [])
         let statics = staticFilters(page: page, visual: visual)
         var effectiveState = state
         if !page.visualInteractions.isEmpty {

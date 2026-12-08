@@ -472,7 +472,14 @@ struct VisualContentView: View {
     ]
 
     var body: some View {
-        if let interaction, interaction.isAvailable, Self.liveTypes.contains(visual.type) {
+        // Custom visual (gói nhúng, nhập trong phiên, hoặc chỉ tên AppSource) đi đường visual dữ liệu (đợt 022).
+        let isCustom = workspace.customVisuals[visual.type] != nil || CustomVisualRegistry.package(visual.type) != nil
+            || workspace.publicCustomVisualGUIDs.contains(visual.type)
+        if isCustom, !(interaction?.isAvailable ?? false),
+           let package = workspace.customVisuals[visual.type] ?? CustomVisualRegistry.package(visual.type) {
+            // Báo cáo chưa có mô hình (báo cáo trống): visual vẫn chạy, với `dataViews` rỗng.
+            CustomVisualHostView(package: package, dataViewJSON: "null", palette: workspace.theme.dataColors)
+        } else if let interaction, interaction.isAvailable, Self.liveTypes.contains(visual.type) || isCustom {
             LiveVisualView(workspace: workspace, page: page, visual: visual, interaction: interaction,
                            navigate: navigate, preloaded: preloaded, isExporting: isExporting,
                            onExportCSV: onExportCSV, onSaveAnnotation: onSaveAnnotation)

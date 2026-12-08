@@ -5,8 +5,8 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 CONFIG="${1:-release}"
 APP="$ROOT/build/BI Pro.app"
-APP_BUNDLE_VERSION="0.5.0"
-APP_BUILD_NUMBER="150"
+APP_BUNDLE_VERSION="0.5.1"
+APP_BUILD_NUMBER="151"
 APP_DISPLAY_VERSION="${APP_BUNDLE_VERSION%.0} Beta"
 
 cd "$ROOT"
@@ -47,6 +47,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
             <key>LSHandlerRank</key><string>Default</string>
             <key>LSItemContentTypes</key><array><string>com.microsoft.powerbi.pbix</string></array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Power BI Template</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Default</string>
+            <key>LSItemContentTypes</key><array><string>com.microsoft.powerbi.pbit</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Power BI Project</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Default</string>
+            <key>LSItemContentTypes</key><array><string>com.microsoft.powerbi.pbip</string></array>
+        </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
     <array>
@@ -57,6 +69,24 @@ cat > "$APP/Contents/Info.plist" <<PLIST
             <key>UTTypeTagSpecification</key>
             <dict>
                 <key>public.filename-extension</key><array><string>pbix</string></array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.microsoft.powerbi.pbit</string>
+            <key>UTTypeDescription</key><string>Power BI Template</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>pbit</string></array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>com.microsoft.powerbi.pbip</string>
+            <key>UTTypeDescription</key><string>Power BI Project</string>
+            <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>pbip</string></array>
             </dict>
         </dict>
     </array>

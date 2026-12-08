@@ -74,7 +74,17 @@ public struct TMDLModel: Sendable, Equatable {
         public var columns: [Column] = []
         /// Hierarchy, partition và các khối khác chưa áp dụng được: văn bản chuẩn hoá để so sánh.
         public var opaque: [String] = []
+        /// Phân vùng đọc được (đợt 022: dựng mô hình từ TMDL khi dự án `.pbip` không có `cache.abf`). Vẫn nằm trong `opaque` để so sửa đổi.
+        public var partitions: [Partition] = []
         public var line = 0
+    }
+
+    /// `partition <tên> = <m|calculated|…>` với `source` một dòng hoặc nhiều dòng (khối thụt sâu hơn).
+    public struct Partition: Sendable, Equatable {
+        public var name: String
+        public var kind: String
+        public var mode: String?
+        public var source: String
     }
 
     public struct Relationship: Sendable, Equatable {
@@ -116,7 +126,7 @@ public enum TMDLParser {
             case "relationship":
                 model.relationships += try parseRelationships(lines, path: doc.path)
             default:
-                guard ["model", "role", "cultureInfo", "ref", "expression", "perspective", "dataSource", "function"].contains(keyword) else {
+                guard ["model", "database", "role", "cultureInfo", "ref", "expression", "perspective", "dataSource", "function"].contains(keyword) else {
                     throw TMDLParseError(path: doc.path, line: first.number, message: lt("không nhận ra khối '\(first.text.prefix(30))' (cần table hoặc relationship)", "unrecognized block '\(first.text.prefix(30))' (expected table or relationship)"))
                 }
                 model.otherDocuments[doc.path] = lines.map { String(repeating: "\t", count: $0.depth) + $0.text }.joined(separator: "\n")
@@ -201,6 +211,7 @@ public enum TMDLParser {
                 table.columns.append(try parseColumn(lines, at: i, body: body, path: path))
             case "hierarchy", "partition", "annotation", "calculationGroup", "changedProperty", "extendedProperty", "refreshPolicy":
                 table.opaque.append(normalized(lines[i..<body.upperBound]))
+                if keyword == "partition" { table.partitions.append(try parsePartition(lines, at: i, body: body, path: path)) }
             default:
                 let (key, value) = parseProperty(line.text)
                 if body.count > 0 { table.opaque.append(normalized(lines[i..<body.upperBound])) }
@@ -210,6 +221,35 @@ public enum TMDLParser {
             i = body.upperBound
         }
         return table
+    }
+
+    private static func parsePartition(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Partition {
+        let line = lines[index]
+        let (name, rest) = try readName(String(line.text.dropFirst("partition".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+        guard rest.hasPrefix("=") else {
+            throw TMDLParseError(path: path, line: line.number, message: lt("thiếu '= <kiểu>' sau tên phân vùng \(name)", "missing '= <kind>' after partition name \(name)"))
+        }
+        var partition = TMDLModel.Partition(name: name, kind: String(rest.dropFirst()).trimmingCharacters(in: .whitespaces), mode: nil, source: "")
+        var k = body.lowerBound
+        while k < body.upperBound {
+            let prop = lines[k]
+            let (key, value) = parseProperty(prop.text)
+            if prop.text.hasPrefix("source") && prop.text.dropFirst("source".count).trimmingCharacters(in: .whitespaces).hasPrefix("=") {
+                let inline = String(prop.text.drop(while: { $0 != "=" }).dropFirst()).trimmingCharacters(in: .whitespaces)
+                let block = children(of: k, in: lines).clamped(to: body)
+                if inline.isEmpty, !block.isEmpty {
+                    let base = block.map { lines[$0].depth }.min() ?? 0
+                    partition.source = block.map { String(repeating: "\t", count: lines[$0].depth - base) + lines[$0].text }.joined(separator: "\n")
+                } else {
+                    partition.source = inline
+                }
+                k = max(block.upperBound, k + 1)
+                continue
+            }
+            if prop.depth == line.depth + 1, key == "mode" { partition.mode = value }
+            k += 1
+        }
+        return partition
     }
 
     private static func normalized(_ lines: ArraySlice<Line>) -> String {
@@ -343,7 +383,9 @@ public enum TMDLParser {
 
     /// Thao tác đưa mô hình viết bằng `old` thành mô hình viết bằng `new`. Có lỗi cú pháp hoặc mục ngoài phạm vi thì `edits` rỗng
     /// và `issues` liệt kê từng mục (áp nguyên khối).
-    public static func edits(old: [(path: String, text: String)], new: [(path: String, text: String)]) -> TMDLApplyResult {
+    /// `lenient`: vẫn trả thao tác làm được khi có mục chưa áp dụng được (dùng khi mở dự án `.pbip`: TMDL là nguồn, `cache.abf`
+    /// là dữ liệu; phần ngoài phạm vi thành cảnh báo). Lỗi cú pháp vẫn chặn.
+    public static func edits(old: [(path: String, text: String)], new: [(path: String, text: String)], lenient: Bool = false) -> TMDLApplyResult {
         var issues: [TMDLIssue] = []
         let oldModel: TMDLModel
         do { oldModel = try parse(documents: old) } catch let error as TMDLParseError {
@@ -403,7 +445,7 @@ public enum TMDLParser {
             if before.crossFilteringBehavior != r.crossFilteringBehavior { patch.crossFilteringBehavior = r.crossFilteringBehavior }
             if patch != RelationshipPatch() { edits.append(.updateRelationship(name: r.name, patch: patch)) }
         }
-        return TMDLApplyResult(edits: issues.isEmpty ? edits : ModelEdits(), issues: issues)
+        return TMDLApplyResult(edits: issues.isEmpty || lenient ? edits : ModelEdits(), issues: issues)
     }
 
     private static func assign(_ old: String?, _ new: String?) -> Assignment<String>? {

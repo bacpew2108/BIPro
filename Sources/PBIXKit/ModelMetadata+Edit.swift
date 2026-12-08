@@ -219,7 +219,7 @@ extension ModelMetadata {
         case .addTable(let new): return try addingTable(new)
         case .replaceTable(let name, let new): return try replacingTable(name, with: new)
         case .dropTable(let name): return try droppingTable(name)
-        case .setQuery(let name, let expression):
+        case .setQuery(let name, let expression, let description):
             let key = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty, !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ModelEditError(lt("Truy vấn không nạp cần tên và biểu thức M", "A non-loaded query needs a name and an M expression")) }
             if tables.contains(where: { $0.isUserTable && $0.name.caseInsensitiveCompare(key) == .orderedSame }) {
@@ -227,7 +227,10 @@ extension ModelMetadata {
             }
             var bodies = expressionBodies
             bodies[key] = expression
-            return ModelMetadata(copying: self, expressions: expressions.contains(key) ? expressions : expressions + [key], expressionBodies: bodies)
+            var descriptions = expressionDescriptions
+            if let description { descriptions[key] = description.isEmpty ? nil : description }
+            return ModelMetadata(copying: self, expressions: expressions.contains(key) ? expressions : expressions + [key], expressionBodies: bodies,
+                                 expressionDescriptions: descriptions)
         case .dropQuery(let name):
             let key = name.trimmingCharacters(in: .whitespacesAndNewlines)
             var bodies = expressionBodies

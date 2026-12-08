@@ -29,8 +29,9 @@ struct PBITParameterPromptTests {
         let utf8 = try JSONSerialization.data(withJSONObject: schemaObj, options: [.sortedKeys])
         let utf16 = String(decoding: utf8, as: UTF8.self).data(using: .utf16LittleEndian)!
 
-        let updated = PBITParameterInjector.inject(values: ["Region": "Vietnam", "MinSales": "2500"], into: utf16)
-        let decodedStr = try #require(String(data: updated, encoding: .utf16LittleEndian))
+        let specs = [PBITParameterSpec(name: "Region", type: .text), PBITParameterSpec(name: "MinSales", type: .number)]
+        let updated = try PBITParameterInjector.inject(values: ["Region": "Vietnam", "MinSales": "2500"], specs: specs, into: utf16)
+        let decodedStr = String(decoding: updated, as: UTF8.self)
         #expect(decodedStr.contains(#"\"Vietnam\" meta"#))
         #expect(decodedStr.contains("2500 meta"))
     }

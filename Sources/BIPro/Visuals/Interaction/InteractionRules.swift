@@ -34,7 +34,8 @@ enum InteractionRules {
              "pivotTable", "tableEx":
             return true
         default:
-            return false
+            // Custom visual phát lựa chọn qua `selectionManager` (đợt 022, FR-006).
+            return CustomVisualRegistry.package(visualType) != nil
         }
     }
 

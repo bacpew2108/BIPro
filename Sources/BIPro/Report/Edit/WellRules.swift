@@ -105,7 +105,20 @@ enum WellRules {
 
     /// Các ô của visual, theo thứ tự hiện trong Build pane, mỗi ô kèm luật.
     static func rules(for visual: ReportVisual) -> [WellRule] {
-        VisualCatalog.wells(for: visual).map { well in
+        if let package = CustomVisualRegistry.package(visual.type) {
+            let limits = package.primaryMapping?.maxPerRole ?? [:]
+            return VisualCatalog.wells(for: visual).map { well in
+                let role = package.dataRoles.first { $0.name == well.role }
+                let accepts: Set<WellKind> = switch role?.kind {
+                case "Grouping": [.column]
+                case "Measure": [.measure]
+                default: [.column, .measure]
+                }
+                return WellRule(role: well.role, label: well.label, accepts: accepts, isSingle: limits[well.role] == 1,
+                                status: role == nil ? .unverified : .observed)
+            }
+        }
+        return VisualCatalog.wells(for: visual).map { well in
             if let hit = observed[visual.type]?[well.role] {
                 return WellRule(role: well.role, label: well.label, accepts: hit.accepts, isSingle: hit.single, status: .observed)
             }
@@ -153,6 +166,11 @@ enum WellRules {
         guard rule.accepts.contains(kind) else {
             if kind == .column, rule.accepts == [.measure] { return aggregationReason }
             return biN("Ô \"\(rule.label)\" chỉ nhận \(rule.accepts.map(\.label).sorted().joined(separator: " hoặc ")).", "The well \"\(rule.label)\" only accepts \(rule.accepts.map(\.label).sorted().joined(separator: " or ")).")
+        }
+        // Custom visual: không vượt `conditions.max` của vai trò (T029).
+        if !rule.isSingle, let max = CustomVisualRegistry.package(visual.type)?.primaryMapping?.maxPerRole[role],
+           visual.fields.filter({ $0.role == role }).count >= max {
+            return biN("Ô \"\(rule.label)\" nhận tối đa \(max) trường.", "The well \"\(rule.label)\" takes at most \(max) fields.")
         }
         // Desktop cho thêm cùng một measure hai lần vào một ô (VM-D2 `R-D2-h-dup`); cột trùng thì chưa quan sát nên từ chối.
         if kind == .column, visual.fields.contains(where: { $0.role == role && $0.queryRef == field.queryRef }) {
