@@ -31,6 +31,58 @@ struct PPTXExporterTests {
         #expect(try zip.read(try #require(zip.entry("ppt/media/image1.png"))) == fakePNG)
     }
 
+    /// PresentationML (ECMA-376 Part 1 §13.3.5): mỗi `notesSlide` bắt buộc có quan hệ tới một `notesMaster`,
+    /// và `presentation.xml` khai báo master đó trong `notesMasterIdLst`. Thiếu thì PowerPoint đòi Repair.
+    @Test func notesSlidesAreBackedByADeclaredNotesMaster() throws {
+        let zip = try ZipArchive(data: try PPTXExporter.export(slides: Self.twoSlides))
+        let notesRels = try Self.xml(zip, "ppt/notesSlides/_rels/notesSlide1.xml.rels")
+        let masterTarget = try #require(
+            try notesRels.nodes(forXPath: "//*[local-name()='Relationship'][contains(@Type,'/notesMaster')]/@Target").first?.stringValue
+        )
+        #expect(zip.entry(Self.resolve(masterTarget, from: "ppt/notesSlides/")) != nil)
+
+        let presentation = try Self.xml(zip, "ppt/presentation.xml")
+        let masterRId = try #require(
+            try presentation.nodes(forXPath: "//*[local-name()='notesMasterId']/@*[local-name()='id']").first?.stringValue
+        )
+        let presRels = try Self.xml(zip, "ppt/_rels/presentation.xml.rels")
+        let presTarget = try presRels.nodes(forXPath: "//*[local-name()='Relationship'][@Id='\(masterRId)']/@Target").first?.stringValue
+        #expect(presTarget.map { Self.resolve($0, from: "ppt/") } == Self.resolve(masterTarget, from: "ppt/notesSlides/"))
+    }
+
+    /// DrawingML (ECMA-376 Part 1 §20.1.4.1.x, `CT_FillStyleList`… `minOccurs="3"`): mỗi danh sách kiểu của
+    /// `fmtScheme` phải có ít nhất 3 mục, ở mọi theme trong gói.
+    @Test func everyThemeFormatSchemeListHasAtLeastThreeStyles() throws {
+        let zip = try ZipArchive(data: try PPTXExporter.export(slides: Self.twoSlides))
+        let themes = zip.entries.map(\.path).filter { $0.hasPrefix("ppt/theme/") && $0.hasSuffix(".xml") }
+        #expect(!themes.isEmpty)
+        for path in themes {
+            let doc = try Self.xml(zip, path)
+            for list in ["fillStyleLst", "lnStyleLst", "effectStyleLst", "bgFillStyleLst"] {
+                let count = try doc.nodes(forXPath: "//*[local-name()='\(list)']/*").count
+                #expect(count >= 3, "\(path) \(list) có \(count) mục")
+            }
+        }
+    }
+
+    private static let twoSlides = [
+        PPTXSlideSpec(title: "A", notes: "ghi chú", pngData: Data([0x89, 0x50, 0x4E, 0x47])),
+        PPTXSlideSpec(title: "B", pngData: Data([0x89, 0x50, 0x4E, 0x47])),
+    ]
+
+    private static func xml(_ zip: ZipArchive, _ path: String) throws -> XMLDocument {
+        try XMLDocument(data: try zip.read(try #require(zip.entry(path))))
+    }
+
+    /// Đổi đích tương đối của quan hệ (`../x/y.xml`) thành đường dẫn trong gói, tính từ thư mục `base`.
+    private static func resolve(_ target: String, from base: String) -> String {
+        var parts = base.split(separator: "/").map(String.init)
+        for seg in target.split(separator: "/").map(String.init) {
+            if seg == ".." { _ = parts.popLast() } else if seg != "." { parts.append(seg) }
+        }
+        return parts.joined(separator: "/")
+    }
+
     @Test func rejectsEmptySlideList() {
         #expect(throws: ExportError.noVisiblePages) {
             _ = try PPTXExporter.export(slides: [])

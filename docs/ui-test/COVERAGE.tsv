@@ -20,6 +20,7 @@ ribbon	quickMeasure	report/home	covered	code	UI-RIB-report-home	opens:sheet
 ribbon	newPage	report/insert	covered	code	UI-RIB-report-insert	opens:menu	
 ribbon	newVisual	report/insert	covered	code	UI-RIB-EFF-report	state:thêm một visual rỗng	
 ribbon	moreVisuals	report/insert	covered	code	UI-RIB-report-insert	opens:popover	
+ribbon	moreVisuals.fromFile	report/home	covered	manual	UI-P2-001	opens:hộp cảnh báo rồi hộp chọn tệp .pbiviz (FR-001)	
 ribbon	keyInfluencers	report/insert	covered	code	UI-L-005	state:inserts Key influencers visual	
 ribbon	decompositionTree	report/insert	covered	code	UI-L-005	state:inserts Decomposition tree visual	
 ribbon	narrative	report/insert	covered	code	UI-L-005	state:inserts Narrative visual	
@@ -491,3 +492,12 @@ area	model-diagram	app	covered	manual	UI-J-030, UI-J-031, UI-J-032, UI-J-033, UI
 area	window-layout-sizes	app	covered	manual	UI-J-040, UI-J-041	state:1100×680, 1440×900, toàn màn hình × 5 không gian × en/vi: nút Ribbon không đè, không tràn; thanh tiêu đề không chồng	
 area	window-resize-cursor	app	covered	manual	UI-J-042, UI-J-043	state:kéo và hình con trỏ trong dải 5 pt phía trong 4 viền, 4 góc	
 area	hover	app	covered	manual	UI-J-050, UI-J-051, UI-J-052, UI-J-053	content:rê chuột lên nút Ribbon, tab, Rail, ô visual, visual trên canvas thì hình đổi; nút vô hiệu không đổi; sáng và tối	
+dialog	cvCaution	app	covered	manual	UI-P2-001	opens:hộp cảnh báo nhập custom visual; Cancel không đổi gì (FR-002)	
+dialog	cvImportSuccess	app	covered	manual	UI-P2-001	opens:thông báo nhập custom visual thành công (FR-003)	
+dialog	cvReimport	app	covered	manual	UI-P2-001	opens:hộp "Visual already exists" khi nhập lại gói cùng guid (T067)	
+area	cvHost	report	covered	manual	UI-P2-001	state:khung custom visual vẽ bằng JS của gói (FR-005)	
+area	pbipReloadBanner	report	covered	manual	UI-P2-002	state:banner thay đổi ngoài, Áp dụng tải lại (FR-013/014)	
+dialog	pbitParameterPrompt	app	covered	manual	UI-P2-003	opens:hộp tham số .pbit, Load/Cancel (FR-016/017)	
+area	pbipOpenError	report	covered	manual	UI-P2-004	state:dự án .pbip hỏng → lỗi trong cửa sổ (FR-010)	
+dialog	pbipSaveConflict	app	covered	manual	UI-P2-002	opens:⌘S khi thư mục dự án đổi ngoài → Ghi đè/Áp dụng/Huỷ (FR-011, review #6)	
+dialog	pbipOpenWarnings	app	covered	manual	UI-P2-004	opens:mở .pbip có TMDL chưa áp dụng được → hộp liệt kê, Đóng (FR-010, review #7)	

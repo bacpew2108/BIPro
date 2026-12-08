@@ -26,6 +26,21 @@ extension LayoutEditor {
                 store(reportData, at: Self.reportJSONPath, changes: &changes, archive: archive)
             }
         }
+        // 0b. Gói custom visual nhập trong phiên (đợt 022, QUAN-SAT §1.3): hai phần `Report/CustomVisuals/<guid>/` đúng byte gói
+        // và mục `CustomVisual` trong `resourcePackages`. Gói đã có trong tệp thì không ghi lại (nhập lại cùng guid: thay byte).
+        if !importedCustomVisuals.isEmpty, var reportData = current(Self.reportJSONPath, in: changes, archive: archive) {
+            for (guid, package) in importedCustomVisuals.sorted(by: { $0.key < $1.key }) {
+                for (path, data) in PBIVizEmbedding.parts(for: package) {
+                    if archive.entry(path) == nil {
+                        changes.addedParts[path] = data
+                    } else if (try? archive.read(path)) != data {
+                        changes.reportParts[path] = data
+                    }
+                }
+                reportData = try PBIVizEmbedding.addingResourcePackage(guid: guid, to: reportData)
+            }
+            store(reportData, at: Self.reportJSONPath, changes: &changes, archive: archive)
+        }
         // 1. Ảnh mới chèn trong phiên (US4 + Phase L nền trang / hình nền): ghi tệp vào RegisteredResources và đăng ký vào report.json nếu còn nhắc tới.
         if !addedImages.isEmpty, var reportData = current(Self.reportJSONPath, in: changes, archive: archive) {
             var allRefText = ""

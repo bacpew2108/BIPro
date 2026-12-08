@@ -6,14 +6,19 @@ import UniformTypeIdentifiers
 // MARK: - Hộp thoại
 
 enum Alerts {
-    /// Hiện hộp thoại và trả về chỉ số nút bấm (0 là nút đầu).
+    /// Hiện hộp thoại và trả về chỉ số nút bấm (0 là nút đầu). `id`: mã cho UI test, cửa sổ là `id`, nút thứ i là `id.<buttonIDs[i]>`.
     @MainActor
-    static func ask(_ title: String, _ detail: String, buttons: [String], style: NSAlert.Style = .warning) -> Int {
+    static func ask(_ title: String, _ detail: String, buttons: [String], style: NSAlert.Style = .warning,
+                    id: String? = nil, buttonIDs: [String] = []) -> Int {
         let alert = NSAlert()
         alert.alertStyle = style
         alert.messageText = title
         alert.informativeText = detail
-        for button in buttons { alert.addButton(withTitle: button) }
+        for (i, button) in buttons.enumerated() {
+            let added = alert.addButton(withTitle: button)
+            if let id, i < buttonIDs.count { added.setAccessibilityIdentifier("\(id).\(buttonIDs[i])") }
+        }
+        if let id { alert.window.setAccessibilityIdentifier(id) }
         return alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
     }
 }
@@ -27,6 +32,7 @@ extension DocumentState {
     func save() -> Bool {
         // Tài liệu mới (T077): lần lưu đầu luôn hỏi nơi lưu, kể cả khi chưa sửa gì; không ghi vào bản tạm.
         if isUntitled { return saveAs() }
+        if pbipProjectURL != nil { return saveAttachedProject() }
         guard layout.isDirty else { return true }
         guard let url = fileURL else { return saveAs() }
         if DocumentSaver.isReadOnlyOriginal(url, roots: DocumentSaver.defaultReadOnlyRoots()) {
@@ -48,13 +54,20 @@ extension DocumentState {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pbix]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = source.lastPathComponent
-        let readOnly = DocumentSaver.isReadOnlyOriginal(source, roots: DocumentSaver.defaultReadOnlyRoots())
-        panel.directoryURL = readOnly || isUntitled
-            ? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
-            : source.deletingLastPathComponent()
+        let defaults = saveAsDefaults
+        panel.nameFieldStringValue = defaults.name
+        // FR-011: chọn kiểu tệp (.pbix / .pbit / .pbip) như hộp "Save as type" của Desktop. Tài liệu mới chỉ lưu được .pbix.
+        let formatPicker = isUntitled ? nil : SaveFormatAccessory(panel: panel)
+        panel.accessoryView = formatPicker?.view
+        panel.directoryURL = defaults.directory
         panel.message = isUntitled ? bi("Lưu báo cáo mới", "Save new report") : bi("Lưu bản sao đã sửa của báo cáo", "Save the edited copy of the report")
         guard panel.runModal() == .OK, let destination = panel.url else { return false }
+        // Bản làm việc của dự án `.pbip` nằm trong thư mục tạm, bị xoá khi đóng cửa sổ: không bao giờ lưu vào đó.
+        guard !Self.isWorkingFolder(destination) else {
+            _ = Alerts.ask(bi("Không lưu được", "Couldn't save"), bi("Hãy chọn một thư mục khác thư mục tạm của dự án đang mở.", "Choose a folder other than the temporary folder of the open project."), buttons: [bi("Đóng", "Close")], style: .critical)
+            return false
+        }
+        if let format = formatPicker?.format, format != .pbix { return saveAs(format, to: destination) }
         if isUntitled {
             // Hộp thoại hệ thống đã hỏi khi trùng tên file có sẵn; không bao giờ ghi vào chính bản tạm.
             guard !UntitledDocuments.isUntitled(destination) else {
@@ -80,6 +93,79 @@ extension DocumentState {
         }
         return true
     }
+
+    /// ⌘S khi gắn dự án `.pbip`: ghi về thư mục dự án (FR-011). Dự án trong thư mục chỉ đọc thì chuyển sang Lưu thành.
+    private func saveAttachedProject() -> Bool {
+        guard let url = pbipProjectURL else { return false }
+        if DocumentSaver.isReadOnlyOriginal(url, roots: DocumentSaver.defaultReadOnlyRoots()) {
+            let choice = Alerts.ask(bi("Dự án trong Downloads là bản gốc, chỉ đọc", "The project in Downloads is the original and read-only"),
+                                    bi("BI Pro không ghi vào bản gốc ở Downloads. Hãy lưu thành bản mới ở nơi khác.", "BI Pro doesn't write to the original in Downloads. Save a new copy elsewhere."),
+                                    buttons: [bi("Lưu thành…", "Save as…"), bi("Huỷ", "Cancel")], style: .informational)
+            return choice == 0 ? saveAs() : false
+        }
+        do {
+            try saveToPBIPProject()
+            return true
+        } catch PBIPSaveError.externalChanges {
+            // Thư mục dự án đã đổi bên ngoài: không ghi đè lặng lẽ (review 2026-12-08 #6).
+            switch Alerts.ask(bi("Dự án đã thay đổi bên ngoài BI Pro", "The project changed outside BI Pro"),
+                              bi("Lưu bây giờ sẽ ghi đè các thay đổi đó bằng nội dung đang mở trong BI Pro.",
+                                 "Saving now replaces those changes with what's open in BI Pro."),
+                              buttons: [bi("Ghi đè", "Overwrite"), bi("Áp dụng thay đổi bên ngoài", "Apply external changes"), bi("Huỷ", "Cancel")],
+                              style: .warning, id: AXID.pbipSaveConflict, buttonIDs: ["overwrite", "apply", "cancel"]) {
+            case 0:
+                do {
+                    try saveToPBIPProject(overwritingExternalChanges: true)
+                    return true
+                } catch {
+                    _ = Alerts.ask(bi("Không lưu được dự án", "Couldn't save the project"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
+                    return false
+                }
+            case 1:
+                Task { await applyExternalPBIPChanges() }
+                return false
+            default:
+                return false
+            }
+        } catch {
+            _ = Alerts.ask(bi("Không lưu được dự án", "Couldn't save the project"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
+            return false
+        }
+    }
+
+    /// Lưu thành `.pbit` hoặc `.pbip`. `.pbip` từ tài liệu thường: ghi dự án rồi mở dự án trong cửa sổ mới (tài liệu chuyển sang
+    /// gắn dự án) và đóng cửa sổ này, như Lưu thành `.pbix`.
+    private func saveAs(_ format: SaveFormat, to destination: URL) -> Bool {
+        let wasAttached = pbipProjectURL != nil
+        do {
+            try write(as: format, to: destination)
+        } catch {
+            _ = Alerts.ask(bi("Không lưu được", "Couldn't save"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
+            return false
+        }
+        if format == .pbip, !wasAttached {
+            layout.markSaved()
+            NSDocumentController.shared.openDocument(withContentsOf: destination, display: true) { _, _, _ in }
+            window?.close()
+        }
+        AccessibilityAnnouncer.announce(trf(.a11yAnnouncementExportedFormat, destination.lastPathComponent))
+        return true
+    }
+
+    /// Thư mục và tên gợi ý cho Lưu thành. Tài liệu gắn dự án: thư mục chứa `.pbip` (không phải thư mục tạm của bản làm việc).
+    var saveAsDefaults: (directory: URL, name: String) {
+        let desktop = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
+        if let project = pbipProjectURL {
+            let readOnly = DocumentSaver.isReadOnlyOriginal(project, roots: DocumentSaver.defaultReadOnlyRoots())
+            return (readOnly ? desktop : project.deletingLastPathComponent(), project.deletingPathExtension().lastPathComponent + ".pbix")
+        }
+        guard let source = fileURL else { return (desktop, "Untitled.pbix") }
+        let readOnly = DocumentSaver.isReadOnlyOriginal(source, roots: DocumentSaver.defaultReadOnlyRoots())
+        return (readOnly || isUntitled || Self.isWorkingFolder(source) ? desktop : source.deletingLastPathComponent(), source.lastPathComponent)
+    }
+
+    /// Đường dẫn nằm trong thư mục tạm chứa bản làm việc của dự án `.pbip`.
+    static func isWorkingFolder(_ url: URL) -> Bool { PBIPOpener.isWorkingCopy(url) }
 
     /// Tài liệu tạo bằng "File → Mới" chưa lưu lần nào.
     var isUntitled: Bool { UntitledDocuments.isUntitled(fileURL) }
@@ -130,6 +216,44 @@ extension DocumentState {
         case 1: return true
         default: return false
         }
+    }
+}
+
+// MARK: - Chọn kiểu tệp trong hộp Lưu thành
+
+/// Ô chọn kiểu tệp gắn vào `NSSavePanel`; đổi kiểu thì đổi đuôi tên tệp và kiểu cho phép.
+@MainActor
+final class SaveFormatAccessory: NSObject {
+    let view: NSView
+    private let popup: NSPopUpButton
+    private weak var panel: NSSavePanel?
+    private(set) var format: SaveFormat = .pbix
+
+    init(panel: NSSavePanel) {
+        self.panel = panel
+        popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.addItems(withTitles: SaveFormat.allCases.map(\.label))
+        popup.setAccessibilityIdentifier("bipro.saveAs.format")
+        let label = NSTextField(labelWithString: bi("Kiểu tệp:", "Save as type:"))
+        let stack = NSStackView(views: [label, popup])
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        view = stack
+        super.init()
+        popup.target = self
+        popup.action = #selector(changed)
+    }
+
+    @objc private func changed() {
+        format = SaveFormat.allCases[max(0, popup.indexOfSelectedItem)]
+        guard let panel else { return }
+        let type: UTType = switch format {
+        case .pbix: .pbix
+        case .pbit: .pbit
+        case .pbip: .pbip
+        }
+        panel.allowedContentTypes = [type]
+        let base = (panel.nameFieldStringValue as NSString).deletingPathExtension
+        panel.nameFieldStringValue = "\(base).\(format.rawValue)"
     }
 }
 
@@ -293,6 +417,13 @@ final class WindowCloseGuard: NSObject, NSWindowDelegate {
             return original?.windowShouldClose?(sender) ?? true
         }
         return false
+    }
+
+    /// Ô Build pane, luật ô và tương tác đọc sổ gói chung: cửa sổ nào được dùng thì nạp lại gói của tài liệu đó (hai báo cáo
+    /// có thể nhúng hai phiên bản cùng guid).
+    func windowDidBecomeKey(_ notification: Notification) {
+        if let state { MainActor.assumeIsolated { CustomVisualRegistry.register(state.layout.knownCustomVisuals.values) } }
+        original?.windowDidBecomeKey?(notification)
     }
 
     override func responds(to aSelector: Selector!) -> Bool {

@@ -44,8 +44,9 @@ import Testing
         #expect(message { try encode([.init(id: 1004, name: "A", values: .double([1, .nan]))]) }.contains("NaN"))
     }
 
-    @Test func bangRongVaCotLechDongBiTuChoiTiengViet() {
-        #expect(message { try encode([.init(id: 1004, name: "A", values: .int64([]))]) }.contains("không có dòng nào"))
+    /// Bảng 0 dòng lưu được như Desktop (T066, `EmptyTableWriteTests`); bảng không cột và cột lệch số dòng vẫn bị từ chối.
+    @Test func bangKhongCotVaCotLechDongBiTuChoiTiengViet() {
+        #expect(message { try encode([.init(id: 1004, name: "A", values: .int64([]))]) } == "")
         #expect(message { try encode([]) }.contains("không có cột nào"))
         #expect(message { try encode([.init(id: 1004, name: "A", values: .int64([1, 2])), .init(id: 1005, name: "B", values: .int64([1]))]) }.contains("cần 2"))
     }

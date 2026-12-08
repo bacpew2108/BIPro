@@ -16,10 +16,14 @@ public struct TMDLIssue: Sendable, Hashable, CustomStringConvertible {
     public let path: String
     public let line: Int?
     public let message: String
-    public init(path: String, line: Int?, message: String) {
+    /// Phần mà TMDL do BI Pro dựng không mang (thuộc tính `other`, tài liệu model/vai trò/ngôn ngữ): so với TMDL của Desktop thì
+    /// luôn khác dù không ai sửa, nên không coi là thay đổi bị bỏ (review 2026-12-08 #7).
+    public let unrepresented: Bool
+    public init(path: String, line: Int?, message: String, unrepresented: Bool = false) {
         self.path = path
         self.line = line
         self.message = message
+        self.unrepresented = unrepresented
     }
     public var description: String { line.map { lt("\(path) dòng \($0): \(message)", "\(path) line \($0): \(message)") } ?? "\(path): \(message)" }
 }
@@ -74,7 +78,17 @@ public struct TMDLModel: Sendable, Equatable {
         public var columns: [Column] = []
         /// Hierarchy, partition và các khối khác chưa áp dụng được: văn bản chuẩn hoá để so sánh.
         public var opaque: [String] = []
+        /// Phân vùng đọc được (đợt 022: dựng mô hình từ TMDL khi dự án `.pbip` không có `cache.abf`). Vẫn nằm trong `opaque` để so sửa đổi.
+        public var partitions: [Partition] = []
         public var line = 0
+    }
+
+    /// `partition <tên> = <m|calculated|…>` với `source` một dòng hoặc nhiều dòng (khối thụt sâu hơn).
+    public struct Partition: Sendable, Equatable {
+        public var name: String
+        public var kind: String
+        public var mode: String?
+        public var source: String
     }
 
     public struct Relationship: Sendable, Equatable {
@@ -102,6 +116,26 @@ public enum TMDLParser {
         var number: Int
         var depth: Int
         var text: String        // đã bỏ thụt đầu dòng, giữ nguyên phần còn lại
+        var raw: String = ""    // nguyên dòng (đã bỏ khoảng trắng cuối): để giữ thụt lề trong biểu thức như Desktop
+    }
+
+    /// Văn bản biểu thức nhiều dòng như Desktop đọc (cổng T065): bỏ đúng `strip` tab đầu mỗi dòng, giữ thụt lề còn lại (kể cả dấu
+    /// cách), giữ dòng trống giữa các dòng của khối. Dòng không bắt đầu bằng đủ tab (tệp thụt bằng dấu cách) thì dựng lại theo cấp.
+    private static func expressionText(_ lines: [Line], indices: [Int], strip: Int) -> String {
+        var parts: [String] = []
+        var previous: Int?
+        for k in indices {
+            let line = lines[k]
+            if let previous, line.number - previous > 1 { parts += Array(repeating: "", count: line.number - previous - 1) }
+            previous = line.number
+            let tabs = line.raw.prefix(while: { $0 == "\t" }).count
+            if tabs >= strip {
+                parts.append(String(line.raw.dropFirst(strip)))
+            } else {
+                parts.append(String(repeating: "\t", count: max(0, line.depth - strip)) + line.text)
+            }
+        }
+        return parts.joined(separator: "\n")
     }
 
     public static func parse(documents: [(path: String, text: String)]) throws -> TMDLModel {
@@ -116,7 +150,7 @@ public enum TMDLParser {
             case "relationship":
                 model.relationships += try parseRelationships(lines, path: doc.path)
             default:
-                guard ["model", "role", "cultureInfo", "ref", "expression", "perspective", "dataSource", "function"].contains(keyword) else {
+                guard ["model", "database", "role", "cultureInfo", "ref", "expression", "perspective", "dataSource", "function"].contains(keyword) else {
                     throw TMDLParseError(path: doc.path, line: first.number, message: lt("không nhận ra khối '\(first.text.prefix(30))' (cần table hoặc relationship)", "unrecognized block '\(first.text.prefix(30))' (expected table or relationship)"))
                 }
                 model.otherDocuments[doc.path] = lines.map { String(repeating: "\t", count: $0.depth) + $0.text }.joined(separator: "\n")
@@ -138,7 +172,7 @@ public enum TMDLParser {
                 else if rest.hasPrefix("    ") { depth += 1; rest = rest.dropFirst(4) }
                 else { break }
             }
-            result.append(Line(number: index + 1, depth: depth, text: String(rest)))
+            result.append(Line(number: index + 1, depth: depth, text: String(rest), raw: line))
         }
         return result
     }
@@ -201,6 +235,7 @@ public enum TMDLParser {
                 table.columns.append(try parseColumn(lines, at: i, body: body, path: path))
             case "hierarchy", "partition", "annotation", "calculationGroup", "changedProperty", "extendedProperty", "refreshPolicy":
                 table.opaque.append(normalized(lines[i..<body.upperBound]))
+                if keyword == "partition" { table.partitions.append(try parsePartition(lines, at: i, body: body, path: path)) }
             default:
                 let (key, value) = parseProperty(line.text)
                 if body.count > 0 { table.opaque.append(normalized(lines[i..<body.upperBound])) }
@@ -210,6 +245,35 @@ public enum TMDLParser {
             i = body.upperBound
         }
         return table
+    }
+
+    private static func parsePartition(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Partition {
+        let line = lines[index]
+        let (name, rest) = try readName(String(line.text.dropFirst("partition".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+        guard rest.hasPrefix("=") else {
+            throw TMDLParseError(path: path, line: line.number, message: lt("thiếu '= <kiểu>' sau tên phân vùng \(name)", "missing '= <kind>' after partition name \(name)"))
+        }
+        var partition = TMDLModel.Partition(name: name, kind: String(rest.dropFirst()).trimmingCharacters(in: .whitespaces), mode: nil, source: "")
+        var k = body.lowerBound
+        while k < body.upperBound {
+            let prop = lines[k]
+            let (key, value) = parseProperty(prop.text)
+            if prop.text.hasPrefix("source") && prop.text.dropFirst("source".count).trimmingCharacters(in: .whitespaces).hasPrefix("=") {
+                let inline = String(prop.text.drop(while: { $0 != "=" }).dropFirst()).trimmingCharacters(in: .whitespaces)
+                let block = children(of: k, in: lines).clamped(to: body)
+                if inline.isEmpty, !block.isEmpty {
+                    let base = block.map { lines[$0].depth }.min() ?? 0
+                    partition.source = expressionText(lines, indices: Array(block), strip: base)
+                } else {
+                    partition.source = inline
+                }
+                k = max(block.upperBound, k + 1)
+                continue
+            }
+            if prop.depth == line.depth + 1, key == "mode" { partition.mode = value }
+            k += 1
+        }
+        return partition
     }
 
     private static func normalized(_ lines: ArraySlice<Line>) -> String {
@@ -228,13 +292,9 @@ public enum TMDLParser {
 
     /// Biểu thức nhiều dòng: các dòng sâu hơn `depth + 1` (hai cấp dưới đối tượng); bỏ thụt lề chung.
     private static func multilineExpression(_ lines: [Line], body: Range<Int>, depth: Int) -> (text: String, consumed: Set<Int>) {
-        var consumed = Set<Int>()
-        var parts: [String] = []
-        for k in body where lines[k].depth >= depth + 2 {
-            consumed.insert(k)
-            parts.append(String(repeating: "\t", count: lines[k].depth - depth - 2) + lines[k].text)
-        }
-        return (parts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), consumed)
+        let indices = body.filter { lines[$0].depth >= depth + 2 }
+        let text = expressionText(lines, indices: indices, strip: depth + 2)
+        return (text.trimmingCharacters(in: .whitespacesAndNewlines), Set(indices))
     }
 
     private static func parseMeasure(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Measure {
@@ -343,7 +403,9 @@ public enum TMDLParser {
 
     /// Thao tác đưa mô hình viết bằng `old` thành mô hình viết bằng `new`. Có lỗi cú pháp hoặc mục ngoài phạm vi thì `edits` rỗng
     /// và `issues` liệt kê từng mục (áp nguyên khối).
-    public static func edits(old: [(path: String, text: String)], new: [(path: String, text: String)]) -> TMDLApplyResult {
+    /// `lenient`: vẫn trả thao tác làm được khi có mục chưa áp dụng được (dùng khi mở dự án `.pbip`: TMDL là nguồn, `cache.abf`
+    /// là dữ liệu; phần ngoài phạm vi thành cảnh báo). Lỗi cú pháp vẫn chặn.
+    public static func edits(old: [(path: String, text: String)], new: [(path: String, text: String)], lenient: Bool = false) -> TMDLApplyResult {
         var issues: [TMDLIssue] = []
         let oldModel: TMDLModel
         do { oldModel = try parse(documents: old) } catch let error as TMDLParseError {
@@ -359,10 +421,13 @@ public enum TMDLParser {
         guard issues.isEmpty, let newModel = try? parse(documents: newDocs) else { return TMDLApplyResult(edits: ModelEdits(), issues: issues) }
 
         var edits = ModelEdits()
-        func issue(_ path: String, _ line: Int?, _ message: String) { issues.append(TMDLIssue(path: path, line: line, message: message)) }
+        func issue(_ path: String, _ line: Int?, _ message: String, unrepresented: Bool = false) {
+            issues.append(TMDLIssue(path: path, line: line, message: message, unrepresented: unrepresented))
+        }
 
         for (path, text) in newModel.otherDocuments where oldModel.otherDocuments[path] != text {
-            issue(path, nil, lt("tài liệu này (model, vai trò, ngôn ngữ) chưa áp dụng được", "this document (model, roles, cultures) can't be applied yet"))
+            issue(path, nil, lt("tài liệu này (model, vai trò, ngôn ngữ) chưa áp dụng được", "this document (model, roles, cultures) can't be applied yet"),
+                  unrepresented: true)
         }
         let oldTables = Dictionary(oldModel.tables.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         let newTableNames = Set(newModel.tables.map(\.name))
@@ -372,7 +437,7 @@ public enum TMDLParser {
                 issue(table.path, table.line, lt("bảng mới \(table.name) cần nguồn dữ liệu, hãy tạo qua Get Data hoặc Bảng mới", "the new table \(table.name) needs a data source; create it through Get Data or New table"))
                 continue
             }
-            diffTable(before, table, edits: &edits, issue: issue)
+            diffTable(before, table, edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
         }
 
         // Quan hệ
@@ -397,13 +462,13 @@ public enum TMDLParser {
             if before.fromCardinality != r.fromCardinality || before.toCardinality != r.toCardinality {
                 issue(r.path, r.line, lt("đổi bản số quan hệ \(r.name) chưa được hỗ trợ", "changing the cardinality of relationship \(r.name) isn't supported yet"))
             }
-            if before.other != r.other { issue(r.path, r.line, lt("thuộc tính khác của quan hệ \(r.name) chưa được hỗ trợ", "other properties of relationship \(r.name) aren't supported yet")) }
+            if before.other != r.other { issue(r.path, r.line, lt("thuộc tính khác của quan hệ \(r.name) chưa được hỗ trợ", "other properties of relationship \(r.name) aren't supported yet"), unrepresented: true) }
             var patch = RelationshipPatch()
             if before.isActive != r.isActive { patch.isActive = r.isActive }
             if before.crossFilteringBehavior != r.crossFilteringBehavior { patch.crossFilteringBehavior = r.crossFilteringBehavior }
             if patch != RelationshipPatch() { edits.append(.updateRelationship(name: r.name, patch: patch)) }
         }
-        return TMDLApplyResult(edits: issues.isEmpty ? edits : ModelEdits(), issues: issues)
+        return TMDLApplyResult(edits: issues.isEmpty || lenient ? edits : ModelEdits(), issues: issues)
     }
 
     private static func assign(_ old: String?, _ new: String?) -> Assignment<String>? {
@@ -411,9 +476,10 @@ public enum TMDLParser {
     }
 
     private static func diffTable(_ old: TMDLModel.Table, _ new: TMDLModel.Table, edits: inout ModelEdits,
-                                  issue: (String, Int?, String) -> Void) {
+                                  report: (String, Int?, String, Bool) -> Void) {
+        func issue(_ path: String, _ line: Int?, _ message: String, unrepresented: Bool = false) { report(path, line, message, unrepresented) }
         if old.isHidden != new.isHidden { edits.append(.updateTable(name: new.name, patch: TablePatch(isHidden: new.isHidden))) }
-        if old.other != new.other { issue(new.path, new.line, lt("thuộc tính của bảng \(new.name) (ví dụ lineageTag) chưa sửa được", "properties of table \(new.name) (for example lineageTag) can't be edited yet")) }
+        if old.other != new.other { issue(new.path, new.line, lt("thuộc tính của bảng \(new.name) (ví dụ lineageTag) chưa sửa được", "properties of table \(new.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
         if old.description != new.description { issue(new.path, new.line, lt("mô tả bảng \(new.name) chưa sửa được", "the description of table \(new.name) can't be edited yet")) }
         if old.opaque != new.opaque {
             let kind = new.opaque.first(where: { !old.opaque.contains($0) }) ?? old.opaque.first(where: { !new.opaque.contains($0) }) ?? ""
@@ -431,7 +497,7 @@ public enum TMDLParser {
                                                     displayFolder: m.displayFolder, description: m.description, isHidden: m.isHidden)))
                 continue
             }
-            if before.other != m.other { issue(new.path, m.line, lt("thuộc tính khác của measure \(m.name) (ví dụ lineageTag) chưa sửa được", "other properties of measure \(m.name) (for example lineageTag) can't be edited yet")) }
+            if before.other != m.other { issue(new.path, m.line, lt("thuộc tính khác của measure \(m.name) (ví dụ lineageTag) chưa sửa được", "other properties of measure \(m.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
             var patch = MeasurePatch()
             if before.expression != m.expression { patch.expression = m.expression }
             patch.formatString = assign(before.formatString, m.formatString)
@@ -449,7 +515,7 @@ public enum TMDLParser {
             if before.dataType != c.dataType { issue(new.path, c.line, lt("đổi kiểu dữ liệu của cột \(c.name) chưa được hỗ trợ", "changing the data type of column \(c.name) isn't supported yet")) }
             if before.expression != c.expression { issue(new.path, c.line, lt("cột tính toán \(c.name) chỉ xem, chưa sửa được công thức", "calculated column \(c.name) is read-only; its formula can't be edited yet")) }
             if before.isKey != c.isKey || before.sourceColumn != c.sourceColumn { issue(new.path, c.line, lt("isKey và sourceColumn của cột \(c.name) chưa sửa được", "isKey and sourceColumn of column \(c.name) can't be edited yet")) }
-            if before.other != c.other { issue(new.path, c.line, lt("thuộc tính khác của cột \(c.name) (ví dụ lineageTag) chưa sửa được", "other properties of column \(c.name) (for example lineageTag) can't be edited yet")) }
+            if before.other != c.other { issue(new.path, c.line, lt("thuộc tính khác của cột \(c.name) (ví dụ lineageTag) chưa sửa được", "other properties of column \(c.name) (for example lineageTag) can't be edited yet"), unrepresented: true) }
             var patch = ColumnPatch()
             if before.isHidden != c.isHidden { patch.isHidden = c.isHidden }
             patch.formatString = assign(before.formatString, c.formatString)

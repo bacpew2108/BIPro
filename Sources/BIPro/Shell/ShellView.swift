@@ -110,17 +110,6 @@ struct ShellView: View {
                 .preferredColorScheme(preferences.preferredColorScheme)
             }
         }
-        .sheet(isPresented: Binding(get: { state.pendingPBITImport != nil }, set: { if !$0 { state.pendingPBITImport = nil } })) {
-            if let pending = state.pendingPBITImport {
-                PBITParameterSheet(
-                    templateName: pending.url.lastPathComponent,
-                    parameters: pending.package.parameters,
-                    onApply: { vals in _ = state.completePBITImport(parameterValues: vals) },
-                    onCancel: { state.pendingPBITImport = nil }
-                )
-                .preferredColorScheme(preferences.preferredColorScheme)
-            }
-        }
         .sheet(isPresented: Binding(get: { state.refreshProgress != nil }, set: { if !$0 { state.closeRefreshSheet() } })) {
             if let progress = state.refreshProgress {
                 RefreshProgressSheet(

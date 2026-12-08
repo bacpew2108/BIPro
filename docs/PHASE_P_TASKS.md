@@ -30,11 +30,11 @@ Kế hoạch tổng thể ở [PHASE_P_PLAN.md](PHASE_P_PLAN.md). Đặc tả & 
 - [x] **P2-03:** Gắn nút *Format DAX* (`⇧⌥F`, `AXID.daxFormat`) trên `DAXCodeActionBar` + test idempotence.
 
 ## Hướng C (P3) — Custom Visuals (`.pbiviz`), `.pptx` & `.pbip` Live Sync
-- [x] **P3-01:** `PBIVizPackage` + `PBIVizBridge` + `CustomVisualHostView` (CSP chặn mạng ngoài + opt-in trust + selection bridge).
-- [x] **P3-02:** `PPTXExporter` (OOXML 16:9 thuần Swift tái dùng `ZipWriter` + PNG 2x) + `ExportSheet` + `BackstageView` (`AXID.export("pptx")`).
-- [x] **P3-03:** `.pbip` Native Document (`pbipProjectURL` + ghi trực tiếp `saveToPBIPProject`) + `PBIPFileWatcher` (`DispatchSource`) + banner tải lại (`AXID.pbipReloadBanner`).
+- [x] **P3-01** *(làm lại xong ở `specs/022` 2026-12-08: nhập từ More visuals ▸ From my files, vẽ JS trong `WKWebView` cô lập, lưu như Desktop; cổng Desktop đạt; chưa commit)*: `PBIVizPackage` + `PBIVizBridge` + `CustomVisualHostView` (CSP chặn mạng ngoài + opt-in trust + selection bridge).
+- [x] **P3-02** *(lỗi PowerPoint đòi Repair đã sửa 2026-12-07)*: `PPTXExporter` (OOXML 16:9 thuần Swift tái dùng `ZipWriter` + PNG 2x) + `ExportSheet` + `BackstageView` (`AXID.export("pptx")`).
+- [x] **P3-03** *(làm lại xong ở `specs/022` 2026-12-08: mở `.pbip` từ Finder, ⌘S ghi về thư mục theo định dạng Desktop, FSEvents + banner; cổng Desktop đạt; chưa commit)*: `.pbip` Native Document (`pbipProjectURL` + ghi trực tiếp `saveToPBIPProject`) + `PBIPFileWatcher` (`DispatchSource`) + banner tải lại (`AXID.pbipReloadBanner`).
 
 ## Hướng D (P4) — PBIT Parameter Prompt, Quy mô lớn & Cổng `0.5 Beta`
-- [x] **P4-01:** `PBITParameterSheet` + `PBITParameterInjector` (hỏi tham số khi mở `.pbit`, tiêm UTF-16LE `DataModelSchema`).
+- [x] **P4-01** *(làm lại xong ở `specs/022` 2026-12-08: đọc tham số mẫu Desktop, Load nạp dữ liệu khớp golden 200/North, xuất lại giữ mô tả; cổng Desktop đạt; chưa commit)*: `PBITParameterSheet` + `PBITParameterInjector` (hỏi tham số khi mở `.pbit`, tiêm UTF-16LE `DataModelSchema`).
 - [x] **P4-02:** Tối ưu đa nhân `ColumnParallelAgg` (ngưỡng 250k dòng) + `DAXScalePerformanceTests` (`BIPRO_HEAVY=1`, 1M dòng đạt **122 ms**).
 - [x] **P4-03:** Dọn 3 warning deprecated `TableWorkspace.swift` (0 warning), soạn XCUITest `PhasePCompletionTests` (`--group phasep`), nâng bản **`0.5 Beta`** (`0.5.0`, build `150`, không `.dmg`), full `swift test` **3.018/3.018 PASS** + `COVERAGE.tsv` **492/0 pending** + `build-app.sh release` + `codesign --verify` + cập nhật `docs/STATE.md`.

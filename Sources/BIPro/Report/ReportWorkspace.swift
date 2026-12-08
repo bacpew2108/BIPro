@@ -30,28 +30,34 @@ struct ReportWorkspace: View {
                     .hairline(.bottom)
                 }
                 if state.pbipHasExternalChanges {
+                    // Như Desktop 2.160 (QUAN-SAT §2.4): dải cảnh báo vàng, câu báo, nút "Apply external changes" và ✕.
                     HStack(spacing: 10) {
-                        Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                            .foregroundStyle(DS.Palette.accentBrand)
-                        Text(bi("Dự án .pbip vừa thay đổi từ bên ngoài (Git hoặc trình soạn thảo khác).",
-                                "The .pbip project changed externally (Git or another editor)."))
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color(red: 0.6, green: 0.4, blue: 0.0))
+                        Text(bi("Các tệp của dự án này vừa được thay đổi bên ngoài. Áp dụng để xem thay đổi mới nhất.",
+                                "This project's files were changed externally. Apply to view the latest changes."))
                             .font(DS.Typeface.bodySmall.weight(.medium))
                             .foregroundStyle(DS.Palette.label)
                         Spacer()
-                        Button(bi("Tải lại", "Reload")) {
-                            state.reloadFromPBIPProject()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        Button(bi("Bỏ qua", "Dismiss")) {
-                            state.pbipHasExternalChanges = false
+                        Button(bi("Áp dụng thay đổi bên ngoài", "Apply external changes")) {
+                            Task { await state.applyExternalPBIPChanges() }
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .axID(AXID.pbipReloadBannerApply)
+                        Button {
+                            state.pbipHasExternalChanges = false
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .buttonStyle(.biPlain)
+                        .controlSize(.small)
+                        .help(bi("Đóng", "Close"))
+                        .axID(AXID.pbipReloadBannerDismiss)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
-                    .background(DS.Palette.accentBrand.opacity(0.14))
+                    .background(Color(red: 1.0, green: 0.96, blue: 0.81))
                     .hairline(.bottom)
                     .axContainerID(AXID.pbipReloadBanner)
                 }

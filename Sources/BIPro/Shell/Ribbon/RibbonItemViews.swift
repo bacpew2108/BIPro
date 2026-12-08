@@ -704,6 +704,20 @@ struct MoreVisualsPopoverView: View {
             Text(bi("Thêm visual", "More visuals"))
                 .font(DS.Typeface.headlineSmall)
                 .foregroundStyle(DS.Palette.label)
+            // Desktop 2.160: More visuals ▸ From AppSource / From my files (đợt 022). BI Pro chỉ có "From my files".
+            Button {
+                dismiss()
+                DispatchQueue.main.async { state.beginImportCustomVisual() }
+            } label: {
+                Label(bi("Từ tệp của tôi…", "From my files…"), systemImage: "folder")
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4).padding(.horizontal, 6)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(DS.Palette.chrome))
+            }
+            .buttonStyle(.plain).biHover(.outline)
+            .help(bi("Nhập custom visual từ tệp .pbiviz", "Import a custom visual from a .pbiviz file"))
+            .axID(AXID.moreVisualsFromFile)
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 6) {
                     ForEach(VisualCatalog.gallery, id: \.type) { entry in

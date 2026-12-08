@@ -343,6 +343,9 @@ public struct TableMetadataWriter {
         let columnID = Int64(column.id)
         let dataType = Int64(column.dataType.rawValue)
         let systemTableID: Int64? = column.hierarchy == nil ? nil : allocate()
+        // Bảng 0 dòng (T066, golden Desktop `T_Empty`): một trạng thái (NULL), từ điển không tệp và không nullable, thuộc tính chưa
+        // vật chất hoá (MaterializationType 2, không bảng `H$`).
+        let empty = table.rowCount == 0
 
         let dbType: Int64 = isRowNumber ? 20 : (column.dataType == .string ? 130 : (column.dataType == .double ? 5 : (column.dataType == .dateTime ? 7 : (column.dataType == .boolean ? 11 : (column.dataType == .decimal ? 6 : 20)))))
         try db.run("""
@@ -358,7 +361,7 @@ public struct TableMetadataWriter {
             """, [
                 .int(columnStorageID), .int(columnID), .text(column.storageName), .int(Int64(column.storagePosition)),
                 .int(dictionaryStorageID), .int(isRowNumber ? 31 : 8),
-                .int(Int64(column.distinctCount)), .int(Int64(column.minDataID)), .int(Int64(column.maxDataID)),
+                .int(empty ? 1 : Int64(column.distinctCount)), .int(Int64(column.minDataID)), .int(Int64(column.maxDataID)),
                 .int(Int64(VertiPaqWriter.nullDataID)), .int(Int64(column.rowCount)),
                 .int(column.hasNulls ? 1 : 0), .int(isRowNumber ? 0 : Int64(column.rleRuns)), .int(isRowNumber ? 0 : Int64(column.bitPackedRuns)), .int(dbType),
                 .int(column.dataType == .string ? 2 : (column.dataType == .double || column.dataType == .dateTime ? 1 : 0)), .int(isRowNumber ? 1 : 0),
@@ -374,10 +377,10 @@ public struct TableMetadataWriter {
                 .int(column.dataType == .dateTime ? 8 : (column.dataType == .boolean || column.dataType == .decimal ? 6 : dataType)),
                 .int(Int64(column.dictionaryBaseID)), .double(column.magnitude),
                 // Value-encoded columns have no dictionary file: Desktop writes LastId 2 and Size 144 for all of them.
-                .int(column.dictionary == nil ? 2 : Int64(column.maxDataID)),
-                .int(column.dataType == .string ? (column.hasNulls ? 1 : 0) : 1), .int(column.operatesOn32 ? 1 : 0),
+                .int(isRowNumber ? 2 : Int64(column.maxDataID)),
+                .int(isRowNumber ? 1 : (column.dataType == .string || empty ? (column.hasNulls ? 1 : 0) : 1)), .int(column.operatesOn32 ? 1 : 0),
                 .int(column.dataType == .string ? 3 : 0),
-                .int(dictionaryFileID ?? 0), .int(column.dictionary == nil ? 144 : Int64(column.dictionaryByteCount)),
+                .int(dictionaryFileID ?? 0), .int(isRowNumber ? 144 : Int64(column.dictionaryByteCount)),
             ])
         if let dictionary = column.dictionary, let dictionaryFileID {
             try insertStorageFile(id: dictionaryFileID, owner: dictionaryStorageID, ownerType: 22,
@@ -388,9 +391,9 @@ public struct TableMetadataWriter {
             INSERT INTO AttributeHierarchy (ID, ColumnID, State, AttributeHierarchyStorageID, ModifiedTime, RefreshedTime)
             VALUES (?, ?, 1, ?, ?, ?)
             """, [.int(attributeID), .int(columnID), .int(attributeStorageID), .int(now), .int(now)])
-        let materialization: Int64 = isRowNumber ? 3 : 0
-        let positionToData: Int64 = isRowNumber ? -1 : 0
-        let dataToPosition: Int64 = isRowNumber ? -1 : 1
+        let materialization: Int64 = empty ? 2 : (isRowNumber ? 3 : 0)
+        let positionToData: Int64 = isRowNumber || empty ? -1 : 0
+        let dataToPosition: Int64 = isRowNumber || empty ? -1 : 1
         let maxLength = Int64(column.stringValueMaxLength)
         try db.run("""
             INSERT INTO AttributeHierarchyStorage (ID, AttributeHierarchyID, SortOrder, OptimizationLevel,
@@ -399,9 +402,9 @@ public struct TableMetadataWriter {
             VALUES (?, ?, 0, 0, ?, ?, ?, ?, 1, 0, ?, 1, ?, ?, ?)
             """, [
                 .int(attributeStorageID), .int(attributeID), .int(materialization), .int(positionToData),
-                .int(dataToPosition), .int(Int64(column.hierarchy?.cardinality ?? column.distinctCount)),
+                .int(dataToPosition), .int(empty ? 0 : Int64(column.hierarchy?.cardinality ?? column.distinctCount)),
                 .int(systemTableID ?? 0),
-                Self.optionalText(column.minValueText), Self.optionalText(column.maxValueText), .int(maxLength),
+                Self.optionalText(empty ? nil : column.minValueText), Self.optionalText(empty ? nil : column.maxValueText), .int(maxLength),
             ])
 
         try db.run("""

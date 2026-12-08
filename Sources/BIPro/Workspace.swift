@@ -24,6 +24,10 @@ final class Workspace: @unchecked Sendable {
     let diagramLayout: DiagramLayout?
     /// Page that was active when the file was saved (Power BI reopens on it).
     let activePageID: String?
+    /// Gói custom visual nhúng trong báo cáo (`Report/CustomVisuals/<guid>/`), theo guid (đợt 022, QUAN-SAT §1.3).
+    let customVisuals: [String: PBIVizPackage]
+    /// Visual AppSource chỉ có tên trong `report.json` ▸ `publicCustomVisuals` (không có gói, FR-009).
+    let publicCustomVisualGUIDs: [String]
 
     private let lock = NSLock()
     private var tableCache: [String: [DecodedColumn]] = [:]
@@ -41,6 +45,14 @@ final class Workspace: @unchecked Sendable {
         bookmarks = pbix.loadBookmarks()
         diagramLayout = pbix.loadDiagramLayout()
         activePageID = pbix.activePageID
+        var reportFiles: [String: Data] = [:]
+        for entry in pbix.archive.entries where entry.path.hasPrefix("Report/CustomVisuals/") {
+            reportFiles[entry.path] = try? pbix.archive.read(entry)
+        }
+        let embedded = PBIVizEmbedding.packages(in: reportFiles)
+        customVisuals = Dictionary(embedded.map { ($0.guid, $0) }, uniquingKeysWith: { a, _ in a })
+        CustomVisualRegistry.register(embedded)
+        publicCustomVisualGUIDs = (try? pbix.archive.read("Report/definition/report.json")).map(PBIVizEmbedding.publicCustomVisuals(in:)) ?? []
         if pbix.hasDataModel {
             do {
                 let (abf, _) = try pbix.loadDataModel()

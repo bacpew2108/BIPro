@@ -58,14 +58,14 @@ struct PhaseOGateRoundTripTests {
         var reportFiles: [String: Data] = [:]
         for entry in reopened.pbix.archive.entries where entry.path.hasPrefix("Report/") {
             if let bytes = try? reopened.pbix.archive.read(entry) {
-                reportFiles[entry.path] = bytes
+                reportFiles[String(entry.path.dropFirst("Report/".count))] = bytes
             }
         }
         var tmdlFiles: [String: String] = [:]
         for doc in reopened.tmdlDocuments {
             tmdlFiles[doc.path] = doc.text
         }
-        let pbipDoc = PBIPDocument(name: "PhaseO_Project", reportFiles: reportFiles, tmdlFiles: tmdlFiles)
+        let pbipDoc = PBIPProject(name: "PhaseO_Project", reportFiles: reportFiles, tmdlFiles: tmdlFiles)
         try PBIPWriter.write(pbipDoc, to: pbipURL)
         let readPBIP = try PBIPReader.read(pbipFileURL: pbipURL)
         #expect(readPBIP.name == "PhaseO_Project")

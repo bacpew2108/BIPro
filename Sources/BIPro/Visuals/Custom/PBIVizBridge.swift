@@ -1,212 +1,224 @@
-// Phase P Hướng C (P3-01): Cầu nối dữ liệu Power BI Custom Visuals API & WebView cô lập (CSP chặn mạng ngoài + opt-in trust).
+// Đợt 022 (T022, T024, research R5): trang host cho custom visual `.pbiviz` chạy trong WKWebView cô lập.
+// - Dựng `window.powerbi.visuals.plugins` trước JS của gói (gói tự đăng ký `plugins[guid]` khi `window.powerbi` có sẵn);
+//   `plugins[guid].create({element, host})` rồi `update({dataViews, viewport, type, operationKind})`.
+// - Host stub: chọn điểm (`createSelectionManager`, `createSelectionIdBuilder`), bảng màu theo theme, tooltip tắt, `eventService`,
+//   `locale`; `persistProperties`/`applyJsonFilter` không làm gì `[SUY ĐOÁN]`; `fetchMoreData` → false.
+// - CSP chặn mọi tải ngoài (`default-src 'none'`), cộng `WKContentRuleList` chặn http/https/file ở `CustomVisualHost`.
+// - Tin cậy theo guid + SHA-256 nội dung gói, lưu theo máy trong `UserDefaults`, không ghi vào tệp báo cáo.
+import CryptoKit
 import Foundation
 import PBIXKit
-import SwiftUI
 import Synchronization
-import WebKit
 
-/// Kho xác nhận tin cậy theo phiên cho từng `guid` của Custom Visual `.pbiviz` (không bao giờ chạy JS khi chưa đồng ý).
-public final class PBIVizTrustStore: Sendable {
-    public static let shared = PBIVizTrustStore()
-    private let trustedGUIDs = Mutex<Set<String>>([])
+/// Gói đã được người dùng cho chạy trên máy này. Khoá = guid + SHA-256 của `.pbiviz.json` (chứa JS): tệp khác mang cùng guid mà mã khác
+/// thì phải hỏi lại, guid không đủ để chứng minh là cùng gói.
+final class PBIVizTrustStore: Sendable {
+    static let shared = PBIVizTrustStore(defaults: AppDefaults.store)
+    static let key = "bipro.customVisuals.trustedPackages"
 
-    public init() {}
+    nonisolated(unsafe) private let defaults: UserDefaults
+    private let lock = Mutex(())
 
-    public func isTrusted(guid: String) -> Bool {
-        trustedGUIDs.withLock { $0.contains(guid) }
+    init(defaults: UserDefaults) { self.defaults = defaults }
+
+    static func identity(of package: PBIVizPackage) -> String {
+        package.guid + ":" + SHA256.hash(data: package.rawPbivizJSON).map { String(format: "%02x", $0) }.joined()
     }
 
-    public func trust(guid: String) {
-        trustedGUIDs.withLock { _ = $0.insert(guid) }
+    func isTrusted(_ package: PBIVizPackage) -> Bool {
+        let id = Self.identity(of: package)
+        return lock.withLock { _ in (defaults.stringArray(forKey: Self.key) ?? []).contains(id) }
     }
 
-    public func revokeAll() {
-        trustedGUIDs.withLock { $0.removeAll() }
+    func trust(_ package: PBIVizPackage) {
+        let id = Self.identity(of: package)
+        lock.withLock { _ in
+            var set = Set(defaults.stringArray(forKey: Self.key) ?? [])
+            set.insert(id)
+            defaults.set(set.sorted(), forKey: Self.key)
+        }
+    }
+
+    func revokeAll() {
+        lock.withLock { _ in defaults.removeObject(forKey: Self.key) }
     }
 }
 
-/// Ánh xạ `DataView` của BI Pro sang cấu trúc JSON chuẩn Power BI Custom Visuals API (`VisualUpdateOptions`).
 enum PBIVizBridge {
-    static let strictCSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:;"
+    static let csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:"
 
-    static func buildUpdateOptionsJSON(dataView: DataView, width: Double, height: Double) -> String {
-        var dvObj: [String: Any] = [:]
-        switch dataView {
-        case .single(let s):
-            dvObj["single"] = ["value": s.cell.value.asText()]
-            dvObj["metadata"] = ["columns": [["displayName": s.measure.displayName]]]
-        case .categorical(let cat):
-            let catValues = cat.categories.map { c in
-                c.values.map { $0.asText() }.joined(separator: " / ")
-            }
-            let valuesArr: [[String: Any]] = cat.measures.enumerated().map { mIdx, m in
-                let nums: [Any] = (0..<cat.categories.count).map { cIdx in
-                    let cell = cat.cell(measure: mIdx, series: 0, category: cIdx)
-                    switch cell.value {
-                    case .integer(let i): return Double(i)
-                    case .double(let d): return d
-                    case .currency(let c): return Double(c) / 10_000.0
-                    default: return NSNull()
-                    }
-                }
-                return [
-                    "source": ["displayName": m.displayName],
-                    "values": nums,
-                ]
-            }
-            dvObj["categorical"] = [
-                "categories": [["source": ["displayName": cat.categoryLevels.first?.displayName ?? "Category"], "values": catValues]],
-                "values": valuesArr,
-            ]
-        case .table(let tbl):
-            let cols = tbl.columns.map { ["displayName": $0.displayName] }
-            let rows = tbl.rows.map { r in r.map { $0.value.asText() } }
-            dvObj["table"] = ["columns": cols, "rows": rows]
-        default:
-            dvObj["metadata"] = ["columns": []]
+    /// `WKContentRuleList` chặn mọi yêu cầu http/https/file từ trang (lớp chặn thứ hai sau CSP).
+    static let blockRules = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^file:"},"action":{"type":"block"}}]"#
+
+    /// `VisualUpdateType` của Visuals API.
+    enum UpdateType: Int { case data = 2, resize = 4, all = 62 }
+
+    static func hostHTML(package: PBIVizPackage, palette: [String], locale: String) -> String {
+        func literal(_ value: Any) -> String {
+            let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data("null".utf8)
+            return String(decoding: data, as: UTF8.self).replacingOccurrences(of: "</", with: "<\\/")
         }
-
-        let options: [String: Any] = [
-            "viewport": ["width": max(1, width), "height": max(1, height)],
-            "dataViews": [dvObj],
-        ]
-        guard let bytes = try? JSONSerialization.data(withJSONObject: options, options: [.sortedKeys]),
-              let str = String(data: bytes, encoding: .utf8) else {
-            return #"{"viewport":{"width":400,"height":300},"dataViews":[]}"#
-        }
-        return str
-    }
-
-    /// Dựng trang HTML cô lập có CSP nghiêm ngặt, cung cấp host stub `window.powerbi` và chuyển sự kiện chọn về Swift.
-    static func buildSandboxedHTML(package: PBIVizPackage, optionsJSON: String) -> String {
-        let escapedCSS = package.css.replacingOccurrences(of: "</style>", with: "<\\/style>")
-        let escapedJS = package.javascript.replacingOccurrences(of: "</script>", with: "<\\/script>")
+        let css = package.css.replacingOccurrences(of: "</style", with: "<\\/style")
+        let js = package.javascript.replacingOccurrences(of: "</script", with: "<\\/script")
         return """
         <!DOCTYPE html>
         <html>
         <head>
-        <meta charset="utf-8" />
-        <meta http-equiv="Content-Security-Policy" content="\(strictCSP)" />
+        <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="\(csp)">
         <style>
-        html, body, #root { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-        \(escapedCSS)
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+                     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; }
+        #root { position: absolute; inset: 0; overflow: hidden; }
         </style>
+        <style>\(css)</style>
         </head>
         <body>
         <div id="root"></div>
         <script>
-        window.__biproOptions = \(optionsJSON);
-        window.biproHost = {
-          element: document.getElementById('root'),
-          host: {
-            createSelectionManager: function() {
-              return {
-                select: function(id) {
-                  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.biproSelect) {
-                    window.webkit.messageHandlers.biproSelect.postMessage(String(id || ''));
-                  }
-                  return Promise.resolve([]);
-                },
-                clear: function() { return Promise.resolve(); }
-              };
-            },
-            colorPalette: { getColor: function() { return { value: '#118DFF' }; } }
-          }
-        };
-        \(escapedJS)
-        if (typeof window.renderBIProVisual === 'function') {
-          window.renderBIProVisual(window.biproHost.element, window.__biproOptions, window.biproHost.host);
-        }
+        \(hostScript(guid: literal(package.guid), palette: literal(palette.isEmpty ? ["#118DFF"] : palette), locale: literal(locale)))
+        </script>
+        <script>
+        \(js)
         </script>
         </body>
         </html>
         """
     }
-}
 
-/// Khung hiển thị Custom Visual `.pbiviz` chạy trong `WKWebView` cô lập có xác nhận tin cậy opt-in.
-struct CustomVisualHostView: View {
-    let package: PBIVizPackage
-    let dataView: DataView
-    var onSelectCategory: ((String) -> Void)? = nil
+    private static func hostScript(guid: String, palette: String, locale: String) -> String {
+        """
+        (function () {
+          "use strict";
+          var GUID = \(guid), PALETTE = \(palette);
+          function post(name, body) { try { window.webkit.messageHandlers[name].postMessage(body); } catch (e) {} }
+          window.onerror = function (message, source, line, column, error) {
+            post("biproError", String((error && error.message) || message)); return true;
+          };
+          function SelectionId(index) { this.index = index; }
+          SelectionId.prototype.equals = function (o) { return !!o && o.index === this.index; };
+          SelectionId.prototype.includes = function (o) { return this.equals(o); };
+          SelectionId.prototype.getKey = function () { return String(this.index); };
+          SelectionId.prototype.getSelector = function () { return { index: this.index }; };
+          SelectionId.prototype.getSelectorsByColumn = function () { return {}; };
+          SelectionId.prototype.hasIdentity = function () { return this.index !== null; };
+          var selected = [];
+          function report() { post("biproSelect", { indices: selected.map(function (s) { return s.index; }) }); }
+          var colors = {}, nextColor = 0;
+          var noop = function () {}, reject = function () { return Promise.reject(new Error("not supported")); };
+          var host = {
+            createSelectionManager: function () {
+              return {
+                select: function (id, multi) {
+                  var ids = Array.isArray(id) ? id : [id];
+                  if (multi) {
+                    ids.forEach(function (s) {
+                      var at = selected.findIndex(function (x) { return x.equals(s); });
+                      if (at >= 0) { selected.splice(at, 1); } else { selected.push(s); }
+                    });
+                  } else {
+                    var same = selected.length === ids.length && ids.every(function (s) { return selected.some(function (x) { return x.equals(s); }); });
+                    selected = same ? [] : ids.slice();
+                  }
+                  report();
+                  return Promise.resolve(selected.slice());
+                },
+                clear: function () { selected = []; report(); return Promise.resolve({}); },
+                getSelectionIds: function () { return selected.slice(); },
+                hasSelection: function () { return selected.length > 0; },
+                registerOnSelectCallback: noop,
+                showContextMenu: function () { return Promise.resolve({}); },
+                toggleExpandCollapse: function () { return Promise.resolve({}); }
+              };
+            },
+            createSelectionIdBuilder: function () {
+              var index = null, b = {
+                withCategory: function (category, i) { index = i; return b; },
+                withTable: function (table, i) { index = i; return b; },
+                withSeries: function () { return b; }, withMeasure: function () { return b; }, withMatrixNode: function () { return b; },
+                createSelectionId: function () { return new SelectionId(index); }
+              };
+              return b;
+            },
+            colorPalette: {
+              getColor: function (key) {
+                if (!Object.prototype.hasOwnProperty.call(colors, key)) { colors[key] = PALETTE[nextColor % PALETTE.length]; nextColor++; }
+                return { value: colors[key] };
+              },
+              reset: function () { colors = {}; nextColor = 0; return this; },
+              isHighContrast: false,
+              foreground: { value: "#252423" }, foregroundLight: { value: "#605E5C" }, foregroundDark: { value: "#252423" },
+              foregroundNeutralSecondary: { value: "#605E5C" }, background: { value: "#FFFFFF" }, backgroundLight: { value: "#F3F2F1" },
+              foregroundSelected: { value: "#252423" }, hyperlink: { value: "#0078D4" }
+            },
+            tooltipService: { enabled: function () { return false; }, show: noop, move: noop, hide: noop },
+            eventService: {
+              renderingStarted: function () { window.__bipro.started = true; },
+              renderingFinished: function () { window.__bipro.finished = true; post("biproRendered", {}); },
+              renderingFailed: function (options, reason) { window.__bipro.finished = true; post("biproError", String(reason || "renderingFailed")); }
+            },
+            locale: \(locale),
+            hostCapabilities: { allowInteractions: true, allowModalDialog: false },
+            instanceId: GUID,
+            persistProperties: noop, applyJsonFilter: noop, applyCustomSort: noop, refreshHostData: noop, launchUrl: noop,
+            displayWarningIcon: noop, setCanDrill: noop, switchFocusModeState: noop,
+            fetchMoreData: function () { return false; },
+            createLocalizationManager: function () { return { getDisplayName: function (key) { return key; } }; },
+            storageService: { get: reject, set: reject, remove: noop },
+            storageV2Service: { get: reject, set: reject, remove: reject, status: function () { return Promise.resolve(0); } },
+            downloadService: { exportVisualsContent: reject, exportVisualsContentExtended: reject, exportStatus: function () { return Promise.resolve(0); } },
+            authenticationService: { getAADToken: reject, getResourceUrl: reject },
+            licenseManager: {
+              getAvailableServicePlans: function () { return Promise.resolve({ plans: [], isLicenseUnsupportedEnv: true, isLicenseInfoAvailable: false }); },
+              notifyLicenseRequired: function () { return Promise.resolve(false); },
+              notifyFeatureBlocked: function () { return Promise.resolve(false); }
+            },
+            webAccessService: { webAccessStatus: function () { return Promise.resolve(2); } },
+            acquireAADTokenService: { acquireAADToken: reject, acquireAADTokenstatus: function () { return Promise.resolve(0); } },
+            telemetry: { trace: noop }
+          };
+          window.powerbi = { visuals: { plugins: {} }, extensibility: {} };
+          window.__bipro = { host: host, visual: null, started: false, finished: false };
 
-    @State private var trusted: Bool
-
-    init(package: PBIVizPackage, dataView: DataView, onSelectCategory: ((String) -> Void)? = nil) {
-        self.package = package
-        self.dataView = dataView
-        self.onSelectCategory = onSelectCategory
-        _trusted = State(initialValue: PBIVizTrustStore.shared.isTrusted(guid: package.guid))
-    }
-
-    var body: some View {
-        if !trusted {
-            VStack(spacing: 10) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 24))
-                    .foregroundStyle(DS.Palette.warning)
-                Text(bi("Visual tuỳ biến: \(package.displayName)", "Custom visual: \(package.displayName)"))
-                    .font(DS.Typeface.headlineSmall)
-                Text(bi("Chạy trong WebView cô lập (chặn mạng ngoài). Xác nhận tin cậy trước khi thực thi JavaScript.",
-                        "Runs inside an isolated WebView (external network blocked). Confirm trust before executing JavaScript."))
-                    .font(DS.Typeface.bodySmall)
-                    .foregroundStyle(DS.Palette.secondaryLabel)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-                Button(bi("Tin cậy và hiển thị", "Trust and render")) {
-                    PBIVizTrustStore.shared.trust(guid: package.guid)
-                    trusted = true
+          function revive(view) {
+            if (!view) { return view; }
+            var isDate = function (c) { return !!(c && c.type && c.type.dateTime); };
+            var toDate = function (v) { return typeof v === "string" ? new Date(v) : v; };
+            (view.categorical && view.categorical.categories || []).forEach(function (c) { if (isDate(c.source)) { c.values = c.values.map(toDate); } });
+            if (view.table && view.table.columns) {
+              view.table.columns.forEach(function (c, i) {
+                if (isDate(c)) { view.table.rows.forEach(function (r) { r[i] = toDate(r[i]); }); }
+              });
+            }
+            (view.metadata && view.metadata.columns || []).forEach(function (c) {
+              (view.categorical && view.categorical.categories || []).forEach(function (cat) { if (cat.source && cat.source.queryName === c.queryName) { cat.source = c; } });
+              (view.categorical && view.categorical.values || []).forEach(function (val) {
+                if (val.source && val.source.queryName === c.queryName) {
+                  var group = val.source.groupName; val.source = Object.assign({}, c); if (group !== undefined) { val.source.groupName = group; }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+              });
+            });
+            return view;
+          }
+
+          window.biproUpdate = function (dataView, width, height, type) {
+            try {
+              var plugin = window.powerbi.visuals.plugins[GUID];
+              if (!plugin) { post("biproError", "Visual " + GUID + " did not register a plugin."); return; }
+              if (!window.__bipro.visual) {
+                window.__bipro.visual = plugin.create({ element: document.getElementById("root"), host: host, module: {} });
+              }
+              window.__bipro.started = false; window.__bipro.finished = false;
+              window.__bipro.visual.update({
+                dataViews: dataView ? [revive(dataView)] : [], viewport: { width: width, height: height },
+                type: type, operationKind: 0, viewMode: 1, editMode: 0, isInFocus: false
+              });
+              if (!window.__bipro.started && !window.__bipro.finished) { post("biproRendered", { implicit: true }); }
+            } catch (e) {
+              post("biproError", String((e && e.message) || e));
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(12)
-        } else {
-            GeometryReader { geo in
-                let opts = PBIVizBridge.buildUpdateOptionsJSON(dataView: dataView, width: geo.size.width, height: geo.size.height)
-                let html = PBIVizBridge.buildSandboxedHTML(package: package, optionsJSON: opts)
-                SandboxedPBIVizWebView(html: html, onSelect: onSelectCategory)
-            }
-        }
-    }
-}
-
-private struct SandboxedPBIVizWebView: NSViewRepresentable {
-    let html: String
-    let onSelect: ((String) -> Void)?
-
-    func makeCoordinator() -> Coordinator { Coordinator(onSelect: onSelect) }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let controller = WKUserContentController()
-        controller.add(context.coordinator, name: "biproSelect")
-        let config = WKWebViewConfiguration()
-        config.userContentController = controller
-        config.websiteDataStore = .nonPersistent()
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.setValue(false, forKey: "drawsBackground")
-        webView.loadHTMLString(html, baseURL: nil)
-        return webView
-    }
-
-    func updateNSView(_ nsView: WKWebView, context: Context) {
-        context.coordinator.onSelect = onSelect
-        if context.coordinator.lastHTML != html {
-            context.coordinator.lastHTML = html
-            nsView.loadHTMLString(html, baseURL: nil)
-        }
-    }
-
-    final class Coordinator: NSObject, WKScriptMessageHandler {
-        var onSelect: ((String) -> Void)?
-        var lastHTML: String = ""
-
-        init(onSelect: ((String) -> Void)?) { self.onSelect = onSelect }
-
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            if message.name == "biproSelect", let text = message.body as? String {
-                Task { @MainActor in onSelect?(text) }
-            }
-        }
+          };
+        })();
+        """
     }
 }

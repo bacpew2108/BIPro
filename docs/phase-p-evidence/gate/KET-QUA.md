@@ -1,0 +1,18 @@
+# Kết quả cổng đợt 022 (T057–T059, 2026-12-08)
+
+Bộ tệp sinh bằng `BIPRO_P_GATE=1 swift test --filter PhasePGateTests` (`build/p-out/gate/`). Desktop 2.160 trên VM Windows 11; PowerPoint Mac 16.115.3.
+
+| Tệp | Kết quả | Ghi chú |
+|---|---|---|
+| `cv-bipro.pbix` | Đạt | Mở không lỗi; trang D1 có visual biproProbe vẽ "Total_Credit_Inflow by region", Update count 1 ([ảnh](cv-bipro-desktop.png)) |
+| `pbip/cvproj.pbip` | Đạt | Mở không lỗi; trang "BI Pro đã lưu", custom visual còn, Financials 480 dòng, không dải cảnh báo ([ảnh](pbip-desktop-reopen.png)). Lần đầu thấy dải "refresh / incomplete data" là do chép thiếu `/H` (bỏ `.pbi/`), xem QUAN-SAT §3b |
+| `pbip-nocache/cvproj.pbip` | Đạt (T065, T066) | Truy vấn Financials rỗng như Desktop, BI Pro dựng bảng 0 dòng và ghi `cache.abf`. Desktop dùng thẳng cache đó: không dải cảnh báo, `COUNTROWS` BLANK như bảng rỗng ([ảnh](pbip-nocache-desktop.png)). Trước khi sửa bộ đọc TMDL (giữ dấu cách trong M) và tên bảng ngày, Desktop bỏ cache BI Pro ghi |
+| `dot4-loaded.pbix` | Đạt | 3 bảng khớp golden; tham số `200 meta […]`, `"North" meta […]` giữ List/DefaultValue |
+| `dot4-bipro.pbit` | Đạt sau sửa | Lần đầu thiếu (i) mô tả tham số; sửa (`setQuery` mang `description`), mở lại thấy (i) ([ảnh](pbit-bipro-prompt.png)). Load 200/North ra đúng golden |
+| `Nhom6_work.pptx` | Đạt | PowerPoint Mac mở không hộp Repair, 3 slide, có ghi chú ([ảnh](pptx.png)) |
+
+Ba điểm `[SUY ĐOÁN]` đã kiểm trên Desktop (T067, 2026-12-08), chi tiết ở QUAN-SAT §3b. Nhập lại cùng guid thì Desktop hỏi "Visual already exists" ([ảnh](pbiviz-reimport-desktop.png)), không nhân đôi gói. Gói không còn visual dùng vẫn được giữ. Tiêu đề cửa sổ dự án là `cvproj`.
+
+**SC-001 bấm tay (T069, 2026-12-08):** app release 0.5.1, bản chép `tuan6.2.pbix`. Các bước: More visuals ▸ From my files… ▸ Import ▸ chọn `biproProbe.pbiviz` ▸ OK ▸ bấm biểu tượng visual mới ▸ Trust and run ▸ tích "Sản phẩm" và "Ngân sách". Visual vẽ "Sản phẩm and Sum of Ngân sách", Update count 1 ([ảnh](sc001-bipro.png)). Tổng cộng 11 thao tác, app phản hồi mỗi bước dưới 2 s. Đồng hồ ghi 83 s khi agent tự bấm, nhưng con số này gồm cả thời gian chụp và đọc ảnh giữa các bước. Người bấm thẳng ước dưới 1 phút `[ƯỚC TÍNH]`; cần người dùng bấm thử một lần để chốt.
+
+Build release: `zsh scripts/build-app.sh release` sạch, `codesign --verify --deep --strict` đạt. UI test nhóm `phasep` 5/5.

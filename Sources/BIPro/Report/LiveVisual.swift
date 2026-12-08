@@ -39,7 +39,9 @@ struct LiveVisualView: View {
 
     var body: some View {
         let state = interaction.state(for: page)
-        if let preloaded {
+        if isAppSourceOnly {
+            placeholder
+        } else if let preloaded {
             rendered(preloaded, state: state)
         } else {
             let key = LoadKey(visualType: visual.type, query: visual.raw["visual"]?["query"], state: state, depth: interaction.depth(of: visual), expansion: interaction.slicerExpansion[visual.id] ?? [], matrixExpansion: interaction.matrixExpansion[visual.id] ?? [], userFilters: interaction.effectiveUserFilters.filter { ["", page.id, visual.id].contains($0.key.scope) },
@@ -71,9 +73,30 @@ struct LiveVisualView: View {
             && !visual.fields.contains { $0.role != "Tooltips" }
     }
 
+    /// Gói custom visual của visual này (nhúng trong tệp hoặc nhập trong phiên), đợt 022.
+    private var customPackage: PBIVizPackage? { interaction.customPackage(visual.type) }
+    /// Visual AppSource chỉ có tên (không nhúng gói): luôn hiện khung "chưa hỗ trợ", không truy vấn, không vẽ thay bằng biểu đồ thường (FR-009).
+    private var isAppSourceOnly: Bool { customPackage == nil && workspace.publicCustomVisualGUIDs.contains(visual.type) }
+
+    /// Khung custom visual: chưa có trường thì vẫn chạy visual với `dataViews` rỗng (như Desktop vẽ visual vừa thêm).
+    private func customHost(_ package: PBIVizPackage, json: String?) -> some View {
+        CustomVisualHostView(package: package, dataViewJSON: json, palette: workspace.theme.dataColors) { indices in
+            guard !isExporting else { return }
+            interaction.selectCustomVisualPoints(page: page, visual: visual, indices: indices)
+        }
+    }
+
     @ViewBuilder
     private var placeholder: some View {
-        if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
+        if let package = customPackage {
+            customHost(package, json: needsFields ? "null" : nil)
+        } else if workspace.publicCustomVisualGUIDs.contains(visual.type) {
+            ZStack {
+                Rectangle().fill(Color.white)
+                Text(bi("Visual từ AppSource chưa hỗ trợ", "AppSource visuals aren't supported yet"))
+                    .font(.system(size: 12)).foregroundStyle(DS.Palette.paperTertiaryLabel).multilineTextAlignment(.center).padding(8)
+            }
+        } else if visual.type == "pythonVisual" || visual.type == "scriptVisual" {
             ScriptVisualView(visual: visual, tableData: nil, theme: workspace.theme, interactive: !isExporting,
                              onSaveSpec: onSaveAnnotation.map { save in { spec in save(ScriptVisualSpec.annotationName, spec.encodedJSON()) } })
         } else if needsFields {
@@ -104,6 +127,15 @@ struct LiveVisualView: View {
 
     @ViewBuilder
     private func rendered(_ data: LiveVisualData, state: FilterState) -> some View {
+        if let package = customPackage, let mapping = package.primaryMapping {
+            customHost(package, json: PBIVizDataViewEncoder.encode(data.view, roles: CustomVisualQueryAdapter.roles(for: visual), mapping: mapping))
+        } else {
+            standardRendered(data, state: state)
+        }
+    }
+
+    @ViewBuilder
+    private func standardRendered(_ data: LiveVisualData, state: FilterState) -> some View {
         let context = renderContext(data, state: state)
         ZStack(alignment: .topLeading) {
             renderedBody(data.view, context: context)
@@ -389,7 +421,7 @@ struct LiveVisualView: View {
         } else {
             lastAppliedOneShotToken = interaction.oneShotRefreshToken
         }
-        if needsFields { phase = .loading; return }
+        if needsFields || isAppSourceOnly { phase = .loading; return }
         do {
             let data = try await interaction.load(page: page, visual: visual, state: state)
             phase = .loaded(data)
@@ -398,8 +430,9 @@ struct LiveVisualView: View {
         } catch let error as DAXError where error.kind == .cancelled {
             return
         } catch let error as VisualQuerySpecReader.ReadError {
-            // Không phải visual dữ liệu (không có queryState): giữ bản giữ chỗ, không báo lỗi.
-            _ = error
+            // Không phải visual dữ liệu (không có queryState): giữ bản giữ chỗ, không báo lỗi. Custom visual có mapping chưa hỗ trợ
+            // thì báo trong khung (đợt 022).
+            if customPackage != nil, case .unsupported(let reason) = error { phase = .failed(reason); return }
             phase = .loading
         } catch {
             phase = .failed(String(describing: error))

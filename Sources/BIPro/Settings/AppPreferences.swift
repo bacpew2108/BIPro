@@ -55,6 +55,7 @@ final class AppPreferences {
         static let pqPreviewRowLimit = "bipro.pq.previewRowLimit"
         static let scriptTrustPolicy = "bipro.security.scriptTrustPolicy"
         static let allowSelfSignedTLS = "bipro.security.allowSelfSignedTLS"
+        static let skipCustomVisualCaution = "bipro.customVisuals.skipCaution"
         static let autoRecoveryEnabled = "bipro.recovery.enabled"
         static let autoRecoveryIntervalMinutes = "bipro.recovery.intervalMinutes"
         static let fileLocaleIdentifier = "bipro.regional.fileLocale"
@@ -197,6 +198,10 @@ final class AppPreferences {
     var allowSelfSignedDatabaseTLS: Bool {
         didSet { defaults.set(allowSelfSignedDatabaseTLS, forKey: Keys.allowSelfSignedTLS) }
     }
+    /// Hộp "Caution: Import custom visual" có ô "Don't show this dialog again" (đợt 022, ảnh `vm/01-caution-import-custom-visual.png`).
+    var skipCustomVisualCaution: Bool {
+        didSet { defaults.set(skipCustomVisualCaution, forKey: Keys.skipCustomVisualCaution) }
+    }
 
     var autoRecoveryEnabled: Bool {
         didSet { defaults.set(autoRecoveryEnabled, forKey: Keys.autoRecoveryEnabled) }
@@ -293,6 +298,7 @@ final class AppPreferences {
             self.scriptTrustPolicy = .promptPerSession
         }
         self.allowSelfSignedDatabaseTLS = defaults.bool(forKey: Keys.allowSelfSignedTLS)
+        self.skipCustomVisualCaution = defaults.bool(forKey: Keys.skipCustomVisualCaution)
         self.autoRecoveryEnabled = defaults.object(forKey: Keys.autoRecoveryEnabled) != nil ? defaults.bool(forKey: Keys.autoRecoveryEnabled) : true
         let storedRecInt = defaults.integer(forKey: Keys.autoRecoveryIntervalMinutes)
         self.autoRecoveryIntervalMinutes = [1, 5, 10].contains(storedRecInt) ? storedRecInt : 5

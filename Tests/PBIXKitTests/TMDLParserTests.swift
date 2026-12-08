@@ -156,4 +156,23 @@ import Testing
         let removed = apply([("relationships.tmdl", new)], [("relationships.tmdl", Self.relationships)])
         #expect(removed.edits.items == [.deleteRelationship(name: "r3")])
     }
+
+    /// Cổng T065 (2026-12-08): Desktop chỉ bỏ đúng phần thụt lề của khối biểu thức (cấp thuộc tính + 1, bằng tab) và giữ nguyên
+    /// thụt lề bằng dấu cách bên trong M/DAX. Golden: truy vấn phân vùng Desktop lưu trong `cache.abf` của chính dự án đó
+    /// (`vm/pbip-desktop`). Lệch một ký tự là Desktop bỏ dữ liệu cache khi mở dự án.
+    @Test func bieuThucNhieuDongGiuThutLeNhuDesktop() throws {
+        let url = PhaseP2Fixtures.pbipDesktop.deletingLastPathComponent()
+            .appendingPathComponent("cvproj.SemanticModel/definition/tables/Financials.tmdl")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let model = try TMDLParser.parse(documents: [("tables/Financials.tmdl", text)])
+        let source = try #require(model.tables.first?.partitions.first?.source)
+        let desktop = #"let\#n    Source = #table(type table [#"Segment" = text, #"Country" = text, #"Product" = text, #"Discount Band" = text, #"Units Sold" = number, #"Manufacturing Price" = number, #"Sale Price" = number, #"Gross Sales" = number, #"Discounts" = number, #"Sales" = number, #"COGS" = number, #"Profit" = number, #"Date" = date, #"Month Number" = Int64.Type, #"Month Name" = text, #"Year" = Int64.Type], {})\#nin\#n    Source"#
+        #expect(source == desktop)
+
+        // Dòng trống và thụt lề dấu cách trong DAX nhiều dòng cũng giữ nguyên.
+        let dax = "table T\n\tmeasure M =\n\t\t\tVAR x = 1\n\n\t\t\tRETURN\n\t\t\t    x\n\t\tlineageTag: t1\n"
+        let m = try TMDLParser.parse(documents: [("tables/T.tmdl", dax)])
+        #expect(m.tables.first?.measures.first?.expression == "VAR x = 1\n\nRETURN\n    x")
+    }
 }
+

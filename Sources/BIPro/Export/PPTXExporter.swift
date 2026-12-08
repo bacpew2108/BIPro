@@ -33,6 +33,8 @@ public enum PPTXExporter {
             #"<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>"#,
             #"<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>"#,
             #"<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>"#,
+            #"<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/>"#,
+            #"<Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>"#,
         ]
         for idx in 1...slides.count {
             ctOverrides.append(#"<Override PartName="/ppt/slides/slide\#(idx).xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>"#)
@@ -68,12 +70,16 @@ public enum PPTXExporter {
             sldIdEntries.append(#"<p:sldId id="\#(255 + idx)" r:id="\#(rId)"/>"#)
             presRelsEntries.append(#"<Relationship Id="\#(rId)" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide\#(idx).xml"/>"#)
         }
+        // Mỗi notesSlide bắt buộc dựa trên một notesMaster (ECMA-376 §13.3.5); thiếu thì PowerPoint đòi Repair.
+        let notesMasterRId = "rId\(slides.count + 2)"
+        presRelsEntries.append(#"<Relationship Id="\#(notesMasterRId)" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="notesMasters/notesMaster1.xml"/>"#)
         let presentationXML = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
                         xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
                         xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
           <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+          <p:notesMasterIdLst><p:notesMasterId r:id="\(notesMasterRId)"/></p:notesMasterIdLst>
           <p:sldIdLst>\(sldIdEntries.joined())</p:sldIdLst>
           <p:sldSz cx="\(slideWidthEMU)" cy="\(slideHeightEMU)"/>
           <p:notesSz cx="6858000" cy="9144000"/>
@@ -137,10 +143,10 @@ public enum PPTXExporter {
               <a:minorFont><a:latin typeface="Helvetica Neue"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
             </a:fontScheme>
             <a:fmtScheme name="BI Pro">
-              <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
-              <a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
-              <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
-              <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
+              <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
+              <a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
+              <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+              <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
             </a:fmtScheme>
           </a:themeElements>
         </a:theme>
@@ -150,6 +156,39 @@ public enum PPTXExporter {
         members.append(("ppt/slideLayouts/slideLayout1.xml", .bytes(Data(slideLayoutXML.utf8), method: 8)))
         members.append(("ppt/slideLayouts/_rels/slideLayout1.xml.rels", .bytes(Data(slideLayoutRels.utf8), method: 8)))
         members.append(("ppt/theme/theme1.xml", .bytes(Data(themeXML.utf8), method: 8)))
+
+        let notesMasterXML = """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <p:notesMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                       xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+          <p:cSld>
+            <p:spTree>
+              <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+              <p:grpSpPr/>
+              <p:sp>
+                <p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg" idx="2"/></p:nvPr></p:nvSpPr>
+                <p:spPr><a:xfrm><a:off x="381000" y="685800"/><a:ext cx="6096000" cy="3429000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+              </p:sp>
+              <p:sp>
+                <p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" sz="quarter" idx="3"/></p:nvPr></p:nvSpPr>
+                <p:spPr><a:xfrm><a:off x="685800" y="4343400"/><a:ext cx="5486400" cy="4114800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody>
+              </p:sp>
+            </p:spTree>
+          </p:cSld>
+          <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+        </p:notesMaster>
+        """
+        let notesMasterRels = """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme2.xml"/>
+        </Relationships>
+        """
+        members.append(("ppt/notesMasters/notesMaster1.xml", .bytes(Data(notesMasterXML.utf8), method: 8)))
+        members.append(("ppt/notesMasters/_rels/notesMaster1.xml.rels", .bytes(Data(notesMasterRels.utf8), method: 8)))
+        members.append(("ppt/theme/theme2.xml", .bytes(Data(themeXML.utf8), method: 8)))
 
         // 5. Slides + PNG media + Speaker notes
         for (zeroIdx, slide) in slides.enumerated() {
@@ -202,7 +241,7 @@ public enum PPTXExporter {
                   <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
                   <p:grpSpPr/>
                   <p:sp>
-                    <p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+                    <p:nvSpPr><p:cNvPr id="2" name="Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="3"/></p:nvPr></p:nvSpPr>
                     <p:spPr/>
                     <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>\(noteText)</a:t></a:r></a:p></p:txBody>
                   </p:sp>
@@ -213,7 +252,8 @@ public enum PPTXExporter {
             let notesRels = """
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide\(idx).xml"/>
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster" Target="../notesMasters/notesMaster1.xml"/>
+              <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide\(idx).xml"/>
             </Relationships>
             """
             members.append(("ppt/slides/slide\(idx).xml", .bytes(Data(slideXML.utf8), method: 8)))

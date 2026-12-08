@@ -136,9 +136,21 @@ extension AutoDateTime {
         return edits
     }
 
+    /// Guid định sẵn khi dựng lại mô hình từ định nghĩa (TMDL, `.pbit`): dùng lại tên bảng ngày và quan hệ đã có thay vì tạo mới,
+    /// để `cache.abf` BI Pro ghi khớp định nghĩa (cổng T065: tên lệch thì Desktop coi là bảng mới và bắt làm mới).
+    struct PresetNames: Sendable, Equatable {
+        struct Local: Sendable, Equatable { var table: UUID; var relationship: UUID }
+        var template: UUID?
+        var local: [String: Local] = [:]   // "bảng\0cột" của cột ngày
+
+        static func key(_ table: String, _ column: String) -> String { "\(table)\u{0}\(column)" }
+    }
+
     /// Bộ bảng ngày cục bộ cho `table[column]`: bảng, quan hệ chỉ so phần ngày, variation.
-    static func addEdits(table: String, column: String, id: () -> UUID = UUID.init) -> [ModelEdit] {
-        let local = tableName(prefix: localTablePrefix, id: id()), relationship = relationshipName(id: id())
+    static func addEdits(table: String, column: String, id: () -> UUID = UUID.init, preset: PresetNames? = nil) -> [ModelEdit] {
+        let given = preset?.local[PresetNames.key(table, column)]
+        let local = tableName(prefix: localTablePrefix, id: given?.table ?? id())
+        let relationship = relationshipName(id: given?.relationship ?? id())
         return tableEdits(name: local, expression: localExpression(table: table, column: column), template: false) + [
             .addRelationship(NewRelationship(name: relationship, fromTable: table, fromColumn: column, toTable: local, toColumn: "Date",
                                              crossFilteringBehavior: crossFilteringBehavior, joinOnDateBehavior: joinOnDateBehavior)),
@@ -146,8 +158,8 @@ extension AutoDateTime {
         ]
     }
 
-    static func templateEdits(id: () -> UUID = UUID.init) -> [ModelEdit] {
-        tableEdits(name: tableName(prefix: templateTablePrefix, id: id()), expression: templateExpression, template: true)
+    static func templateEdits(id: () -> UUID = UUID.init, preset: PresetNames? = nil) -> [ModelEdit] {
+        tableEdits(name: tableName(prefix: templateTablePrefix, id: preset?.template ?? id()), expression: templateExpression, template: true)
     }
 
     /// Bỏ bộ bảng ngày của một variation: variation, quan hệ, phân cấp, bảng cục bộ (thứ tự bộ ghi cần).
@@ -183,7 +195,7 @@ extension AutoDateTime {
     ///   không còn bảng cục bộ nào.
     /// Bảng thay dữ liệu thì bộ bảng dựng lại (GUID mới) vì khoảng năm theo dữ liệu mới. Mô hình không áp được thì trả nguyên `edits`
     /// để bước kiểm báo lý do.
-    static func expand(_ edits: [ModelEdit], model: ModelMetadata, id: () -> UUID = UUID.init) -> [ModelEdit] {
+    static func expand(_ edits: [ModelEdit], model: ModelMetadata, id: () -> UUID = UUID.init, preset: PresetNames? = nil) -> [ModelEdit] {
         guard isEnabled(model), !edits.isEmpty else { return edits }
         // Đổi tuỳ chọn ngay trong lô: để `toggle` lo.
         if edits.contains(where: { if case .setModelAnnotation(modelAnnotation, _) = $0 { true } else { false } }) { return edits }
@@ -226,8 +238,8 @@ extension AutoDateTime {
         }
         var trailing: [ModelEdit] = []
         let hasTemplate = after.tables.contains { isTemplateTable($0.name) }
-        if !added.isEmpty, !hasTemplate { trailing += templateEdits(id: id) }
-        for column in added { trailing += addEdits(table: column.tableName, column: column.name, id: id) }
+        if !added.isEmpty, !hasTemplate { trailing += templateEdits(id: id, preset: preset) }
+        for column in added { trailing += addEdits(table: column.tableName, column: column.name, id: id, preset: preset) }
         if added.isEmpty, after.variations.isEmpty, hasTemplate { trailing += templateDropEdits(after) }
         return before + edits + trailing
     }

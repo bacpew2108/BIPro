@@ -1,8 +1,8 @@
 # Phase W: plan chi tiết
 
-## Trạng thái (cập nhật 2026-10-31)
+## Trạng thái (cập nhật 2026-12-07)
 
-**Kết luận của người dùng:** Phase W ổn. Chi tiết gate W2–W4 chưa có báo cáo riêng trong phiên này (xem bảng).
+**Kết luận của người dùng:** Phase W ổn. W2–W4 đạt qua cổng của Phase D, E, F (cập nhật 2026-12-07, xem bảng).
 
 | Mục | Kết quả | Ghi chú |
 |---|---|---|
@@ -13,8 +13,8 @@
 | WP5 VertiPaq (timebox) | ✅ offline, ⏳ Power BI | BiProTest 100/100 dòng giải mã đúng; chờ test VM |
 | Lắp ghép `PBIXWriter` + CLI | ✅ | `roundtrip`, `set-title`, `add-measure`; ghi tạm → đọc lại → thay file |
 | Gate W1 (ghi lại không đổi) | ✅ người dùng xác nhận: mở được, dữ liệu nạp đủ | `tuan6.2` không có visual nên dashboard trống là đúng như file gốc |
-| Gate W2 (sửa tiêu đề, T1) | ⏳ test tay trên VM | `build/w-out/W2/` |
-| Gate W3 (thêm measure, T2) | ⏳ test tay trên VM | `build/w-out/W3/` |
+| Gate W2 (sửa tiêu đề, T1) | ✅ thay bằng cổng Phase D | Desktop mở `Nhom6_d1..d7.pbix` do BI Pro lưu T1 (xem `BIPRO_BUILD_PLAN.md`) |
+| Gate W3 (thêm measure, T2) | ✅ thay bằng cổng Phase E | `docs/phase-e-evidence/vm-e2`, `vm-e3` và `bipro-v12-gate.pbix` |
 | Gate W4 (bảng mới, T3) | ✅ thay bằng gate F-T3 của Phase F | Desktop mở bảng mới do BI Pro lưu, mọi ô khớp (SC-006, `FGateTests`, `docs/phase-f-evidence/vm-f3/`); gate tổng M3 đạt 2026-11-17 (`CHECKLIST-M3.md`) |
 
 Tổng test: **62/62 pass**, build không lỗi.

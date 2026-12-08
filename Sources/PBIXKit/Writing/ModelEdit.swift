@@ -257,7 +257,8 @@ public enum ModelEdit: Sendable, Hashable {
     case replaceTable(name: String, NewTable)
     case dropTable(name: String)
     /// Truy vấn không nạp (Enable load tắt, VM-F8): dòng `Expression` có M nguyên văn. `setQuery` thêm hoặc sửa, `dropQuery` bỏ.
-    case setQuery(name: String, expression: String)
+    /// `description`: mô tả của truy vấn/tham số (nil = giữ mô tả đang có).
+    case setQuery(name: String, expression: String, description: String? = nil)
     case dropQuery(name: String)
     /// Cột tính toán (T082): `dataType` do ứng dụng suy ra khi tạo (đánh giá biểu thức). Giá trị không nằm trong thao tác: engine của phiên
     /// tính lại theo thứ tự thao tác, và khi lưu ứng dụng đưa giá trị đã tính qua `PBIXChanges.calculatedData`.

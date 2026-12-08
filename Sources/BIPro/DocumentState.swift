@@ -164,13 +164,13 @@ final class DocumentState {
     var hasSidePane: Bool { showSelection || showBookmarks || showPerformanceAnalyzer || showSyncSlicers }
     let perf = PerformanceRecorder()
     /// Phase P3-03: Đường dẫn dự án `.pbip` gốc khi mở trực tiếp & bộ theo dõi thay đổi bên ngoài (Git/editor).
+    /// Dự án `.pbip` gắn với tài liệu (đợt 022, `DocumentState+PBIP`).
     var pbipProjectURL: URL? = nil
     var pbipHasExternalChanges = false
-    @ObservationIgnored var pbipWatcher: PBIPFileWatcher? = nil
-    /// Phase P3-01: Danh sách Custom Visual `.pbiviz` đã nhập cục bộ trong phiên (khóa = `guid`).
-    var importedCustomVisuals: [String: PBIVizPackage] = [:]
-    /// Phase P4-01: Gói `.pbit` đang chờ người dùng nhập giá trị tham số trước khi mở & làm mới.
-    var pendingPBITImport: (url: URL, package: PBITPackage)? = nil
+    @ObservationIgnored var pbip = PBIPAttachment()
+    /// Gói custom visual biết được trong tài liệu (nhúng lúc mở cộng nhập trong phiên), theo guid; hàng visual tuỳ biến ở thư viện
+    /// đọc từ đây (đợt 022). Nguồn chính là `layout.knownCustomVisuals`; giữ ở đây để SwiftUI theo dõi.
+    var customVisuals: [String: PBIVizPackage] = [:]
     /// Trạng thái thu gọn pane theo cửa sổ (Phase H / US5, không lưu). Filters thu gọn mặc định như Desktop.
     var filtersCollapsed = true
     /// Phase J (FR-001a): người dùng đã đóng dải "Cần dữ liệu để dựng visual"; chỉ trong phiên của tài liệu này, không lưu tệp.
@@ -294,6 +294,9 @@ final class DocumentState {
             : LayoutEditor.reading(archive: archive, report: workspace.report)
         self.interaction = ReportInteraction(workspace: workspace)
         let layout = self.layout
+        layout.knownCustomVisuals = workspace.customVisuals
+        self.customVisuals = workspace.customVisuals
+        interaction.customVisualsProvider = { [weak layout] in layout?.knownCustomVisuals ?? [:] }
         Self.applyColumnKinds(to: layout, metadata: workspace.metadata)
         let interaction = self.interaction
         layout.legendValuesProvider = { [weak interaction] id in interaction?.legendValues[id] ?? [] }
@@ -336,7 +339,7 @@ final class DocumentState {
             let related = layout.autodetectRelationships
                 ? RelationshipDetector.expand(new, before: model, isUnique: { ref in Self.isUnique(ref, runtime: runtime, workspace: workspace) })
                 : new
-            return AutoDateTime.expand(related, model: model)
+            return AutoDateTime.expand(related, model: model, preset: layout.autoDatePreset)
         }
         layout.diagramSource = { [weak workspace] in
             guard let archive = workspace?.pbix.archive, let entry = archive.entry("DiagramLayout") else { return nil }

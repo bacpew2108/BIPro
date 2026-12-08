@@ -13,15 +13,16 @@ enum UntitledDocuments {
         FileManager.default.temporaryDirectory.appendingPathComponent("BIPro-TaiLieuMoi", isDirectory: true)
     }
 
-    /// Ghi tài liệu trống vào một thư mục con mới của `root`, trả đường dẫn. Bản tạm cũ hơn một ngày bị dọn.
-    static func create(root: URL = root) throws -> URL {
+    /// Ghi tài liệu trống (hoặc `data`: tài liệu dựng từ mẫu `.pbit`, research R12) vào một thư mục con mới của `root`, trả đường dẫn.
+    /// Bản tạm cũ hơn một ngày bị dọn.
+    static func create(data: Data? = nil, root: URL = root) throws -> URL {
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         purgeStale(root: root)
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
         let url = folder.appendingPathComponent(fileName)
-        try NewDocument.blank().write(to: url, options: .withoutOverwriting)
+        try (data ?? NewDocument.blank()).write(to: url, options: .withoutOverwriting)
         return url
     }
 

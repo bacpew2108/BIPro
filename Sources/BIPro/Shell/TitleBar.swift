@@ -161,6 +161,7 @@ struct TitleBar: View {
 
     private var displayFileName: String {
         if isUntitledDocument { return bi("Không tên", "Untitled") }
+        if let title = state.pbipTitle { return title }
         return state.fileName.hasSuffix(".pbix") ? String(state.fileName.dropLast(5)) : state.fileName
     }
 
