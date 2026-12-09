@@ -73,7 +73,7 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - Mở `.pbip`: báo phần TMDL chưa áp dụng được (bảng, cột, quan hệ đổi ngoài) và giữ nguyên tệp đó khi lưu. Bỏ qua phần BI Pro không mang (`other`, model/vai trò/ngôn ngữ) vì nó luôn khác TMDL của Desktop.
      - Mô hình ngoài thư mục dự án: lưu tại chỗ ghi về mô hình đó, giữ `byPath`.
      - Backstage ▸ Lưu bản sao ▸ `.pbip` không lưu bản làm việc và không gắn tài liệu sang bản sao. `write(as: .pbix)` là bản sao, không đánh dấu đã lưu.
-   - Giới hạn biết: tệp TMDL mà BI Pro sửa được ghi bằng bản BI Pro dựng, nên mất `annotation`/`lineageTag` Desktop có trong tệp đó. Mô hình dùng chung ngoài dự án không được theo dõi thay đổi.
+   - Giới hạn của 0.5.1 (mất `annotation`/`lineageTag` khi BI Pro sửa tệp TMDL; mô hình dùng chung không được theo dõi): đợt 023 đã sửa cả hai.
    - `/speckit-converge` lần 2 → Phase 9 (T070, T071) xong:
      - Hai hộp mới có mã `bipro.pbip.saveConflict` và `bipro.pbip.openWarnings`, có trong sổ phủ.
      - Ba hành vi chưa quan sát được ghi `[SUY ĐOÁN]` ở QUAN-SAT §3b.
@@ -87,4 +87,5 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Giới hạn đã biết: `TMDLWriter` chưa ghi truy vấn/tham số (`expression`) và annotation mô hình vào TMDL (có từ 0.5.1), nên sửa chúng chỉ tới `cache.abf`.
    - Cổng SC-003 (2026-12-09) đạt: Desktop 2.160 mở không lỗi, cùng số, còn bảng ngày tự động; Desktop lưu lại thì mọi tệp TMDL trùng từng byte bản BI Pro (`phase-p-evidence/gate/KET-QUA.md`).
    - Review 2026-12-09: `/code-review` ra 6 lỗi, đã sửa cả 6 (có test): ghép tên sau khi bỏ nháy (Desktop không nháy tên có `-`); tệp giữ chữ dự án thì mốc giữ bản cũ để lần sau vẫn báo; Lưu thành/Lưu bản sao `.pbip` cũng báo; kiểm ngữ nghĩa không đạt khi chữ không đọc được; đổi tên bảng chỉ khác hoa thường không mất tệp; mô hình dùng chung giữ `.platform` và `definition.pbism`. `/speckit-converge`: đã hội tụ. 3138/3138 test, 0 cảnh báo.
-   - Tiếp: mở PR khi người dùng bảo.
+   - SC-001 chốt bằng UI test (commit `237b40f`): khung custom visual có nhãn trợ năng `bipro.cv.host.status`.
+   - Đóng gói `build/BI Pro.app` **0.5.2 (152)** (2026-12-09): `codesign --verify --deep --strict` đạt, app và hai extension cùng 0.5.2.
