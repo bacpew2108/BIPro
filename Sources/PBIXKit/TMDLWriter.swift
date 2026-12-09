@@ -13,6 +13,9 @@ public enum TMDLWriter {
     public static func documents(for model: ModelMetadata) -> [Document] {
         var docs: [Document] = []
         docs.append(Document(path: "model.tmdl", text: modelDocument(model)))
+        if !model.expressions.isEmpty {
+            docs.append(Document(path: "expressions.tmdl", text: expressionsDocument(model)))
+        }
         if !model.relationships.isEmpty {
             docs.append(Document(path: "relationships.tmdl", text: relationshipsDocument(model)))
         }
@@ -34,9 +37,37 @@ public enum TMDLWriter {
         var out = "model Model\n"
         if let culture = model.cultures.first { out += "\tculture: \(culture)\n" }
         out += "\tdefaultPowerBIDataSourceVersion: powerBI_V3\n\n"
+        // Thư mục truy vấn (specs/024, QUAN-SAT §6): sau thuộc tính `model`, trước annotation mô hình; thư mục rỗng vẫn ghi.
+        for group in model.queryGroups {
+            out += docComment(group.description, depth: 0) + "queryGroup \(name(group.folder))\n\n"
+            out += "\tannotation PBI_QueryGroupOrder = \(group.order)\n\n"
+        }
+        // Chú thích mô hình (specs/024 W4): theo `ID`, chú thích mới sau cùng; chú thích riêng BI Pro không ra tệp (R3).
+        let known = model.modelAnnotationOrder.filter { model.modelAnnotations[$0] != nil }
+        let added = model.modelAnnotations.keys.filter { !model.modelAnnotationOrder.contains($0) }.sorted()
+        for key in known + added where isWritableAnnotation(key, model.modelAnnotations[key] ?? "") {
+            out += "annotation \(name(key)) = \(model.modelAnnotations[key] ?? "")\n\n"
+        }
         for table in model.userTables { out += "ref table \(name(table.name))\n" }
         for culture in model.cultures { out += "\nref cultureInfo \(culture)" }
         return out + "\n"
+    }
+
+    /// `expressions.tmdl` (specs/024 hợp đồng W2, W3): mỗi truy vấn dùng chung hay tham số một khối theo thứ tự `ID`; mục con
+    /// `lineageTag`, `queryGroup`, rồi từng annotation, cách nhau một dòng trống; khối kết thúc bằng một dòng trống.
+    static func expressionsDocument(_ model: ModelMetadata) -> String {
+        var out = ""
+        for query in model.expressions {
+            out += docComment(model.expressionDescriptions[query], depth: 0)
+            out += expressionHeader("expression", query, model.expressionBodies[query] ?? "", depth: 0)
+            if let tag = model.expressionLineageTags[query] { out += "\tlineageTag: \(tag)\n" }
+            if let folder = model.queryGroupFolders[query] { out += "\tqueryGroup: \(name(folder))\n" }
+            out += "\n"
+            for annotation in model.expressionAnnotations[query] ?? [] where isWritableAnnotation(annotation.name, annotation.value) {
+                out += "\tannotation \(name(annotation.name)) = \(annotation.value)\n\n"
+            }
+        }
+        return out
     }
 
     static func relationshipsDocument(_ model: ModelMetadata) -> String {
@@ -114,6 +145,15 @@ public enum TMDLWriter {
     }
 
     // MARK: Helpers
+
+    /// Chú thích chỉ BI Pro dùng (`BIPro_…`, ví dụ `CalculationGroupDefinition.annotationKey`): giữ trong cache, không ghi ra TMDL
+    /// (specs/024 R3). T019 không thấy chú thích Desktop nào bị bỏ khỏi `model.tmdl`.
+    static func isBIProAnnotation(_ key: String) -> Bool { key.hasPrefix("BIPro_") }
+    /// Chú thích ghi ra TMDL: không phải `BIPro_`, giá trị một dòng. Giá trị nhiều dòng (công cụ ngoài) chưa quan sát cách Desktop
+    /// ghi nên chỉ giữ trong cache; ghi thẳng sẽ ra dòng lạc ở cấp 0 (review 024).
+    static func isWritableAnnotation(_ key: String, _ value: String) -> Bool {
+        !isBIProAnnotation(key) && !value.contains(where: \.isNewline)
+    }
 
     /// Mô tả đối tượng: mỗi dòng một `///` ngay trước khai báo (cú pháp TMDL).
     static func docComment(_ description: String?, depth: Int) -> String {

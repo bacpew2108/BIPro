@@ -1,6 +1,6 @@
 # BI Pro: trạng thái làm việc
 
-Cập nhật 2026-12-08.
+Cập nhật 2026-12-09.
 
 **Bản hiện tại: 0.5.1 Beta** (bundle `0.5.1`, build `151`; đợt 022 merge vào `main` qua PR #1, `b438209`, 2026-12-08), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`.
 
@@ -90,3 +90,16 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - SC-001 chốt bằng UI test (commit `237b40f`): khung custom visual có nhãn trợ năng `bipro.cv.host.status`.
    - Đóng gói `build/BI Pro.app` **0.5.2 (152)** (2026-12-09): `codesign --verify --deep --strict` đạt, app và hai extension cùng 0.5.2.
    - PR #2 (nhánh 023 → `main`) đã mở 2026-12-09, chờ người dùng merge.
+5. **Đợt 024: `.pbip` ghi truy vấn, tham số, chú thích mô hình vào TMDL** (`specs/024-pbip-tmdl-truy-van/`, nhánh cùng tên, tách từ nhánh 023, chưa commit). Spec, plan, tasks duyệt 2026-12-09; implement xong 30/30.
+   - Quan sát Desktop (T001, QUAN-SAT §6): 11 thao tác Power Query nối tiếp, golden `docs/phase-p-evidence/vm/pbip-params-steps/NN-…` (cặp liền nhau là một mẫu; `03-query-add` = `pbip-params`).
+   - `TMDLWriter` ghi `expressions.tmdl` (khối theo thứ tự tạo, `///` mô tả, M nhiều dòng thêm hai tab, `lineageTag`, `queryGroup`, annotation), khối `queryGroup` và chú thích mô hình trong `model.tmdl` (bỏ `BIPro_…`). Không có truy vấn thì không có tệp.
+   - Đổi tên truy vấn: `setQuery(previousName:)` sửa dòng `Expression` tại chỗ, giữ `lineageTag` (QueryApply dùng nó thay `dropQuery` + `setQuery`).
+   - `TMDLParser` đọc `expression`, `queryGroup`, chú thích mô hình; `edits` ra `setQuery`/`dropQuery`/`setModelAnnotation`.
+   - Quyết định: tệp `expressions.tmdl` vắng hẳn không coi là xoá (dự án 0.5.x). Đổi thư mục truy vấn từ TMDL khi có cache chỉ báo, chưa áp (`syncQueryMetadata` ghi đè trạng thái bảng). Chú thích mô hình mất chỉ là `unrepresented`.
+   - Số đo: lưu từ BI Pro trùng Desktop cả 11 bước (che GUID mới); mở rồi lưu không đổi byte (có/không cache). `swift test --no-parallel` 3178/3178 (sau khi xoá `.build`: lần đầu SIGBUS do đổi `ModelMetadata`), build 0 cảnh báo. Golden nặng (release) 120/120 sau khi xoá `.build-1a-rel` (lần đầu sập `__EmptySetSingleton lock`, cùng nguyên nhân). Sổ phủ 503 mục, 0 pending.
+   - Cổng SC-004 (T029) đạt: Desktop 2.160 mở không lỗi, Manage Parameters/Power Query đúng, Desktop lưu lại trùng từng byte bản BI Pro (`phase-p-evidence/gate/KET-QUA.md`).
+   - Giới hạn còn lại: nhóm tính toán của BI Pro là bảng nạp thường kèm chú thích `BIPro_CalculationGroups`, nên vào `PBI_QueryOrder` và ra TMDL như bảng thường. Desktop (quan sát 2026-12-09, QUAN-SAT §6, `vm/pbip-calcgroup/`) ghi khối `calculationGroup`, partition `= calculationGroup`, `discourageImplicitMeasures`, không vào `PBI_QueryOrder`. Đề xuất đợt riêng: nhóm tính toán thật.
+   - `/code-review` (2026-12-09) ra 8 lỗi, đã sửa cả 8 (có test): đổi tên tại chỗ va tên trong cùng lần Apply (đổi chéo, đổi nối, tạo mới lấy lại tên cũ) thì quay về xoá + thêm; `expressions.tmdl` vắng mà `PBI_QueryOrder` không còn tên là Desktop xoá hết, ra `dropQuery`; sửa mô tả/`PBI_QueryGroupOrder` của `queryGroup` có issue, mô tả thư mục dựng được khi không cache; chú thích giá trị nhiều dòng không ra TMDL; `dropQuery` trong bộ nhớ bỏ cả `lineageTag`/annotation/thư mục/`PBI_QueryOrder`; chỗ doc comment.
+   - **Lỗi có từ đợt 022:** `.gitignore` dòng `build/` (git không phân biệt hoa thường) bỏ cả `Sources/BIPro/Model/Build/`, nên `ModelBuilder.swift`, `ModelDefinition.swift` chưa từng được commit: `main` và nhánh 023 clone sạch không build được. Đã đổi thành `/build/`; hai tệp vào commit đợt 024.
+   - `/speckit-converge` → Phase 7 (T031, T032) xong: sửa thư mục truy vấn từ TMDL (thư mục của truy vấn, thêm/xoá/đổi tên/mô tả/thứ tự `queryGroup`) áp dụng bằng `syncQueryMetadata(expressionsOnly:)` giữ trạng thái bảng; chú thích mô hình mất khỏi `model.tmdl` ra `removeModelAnnotation` (thao tác mới). Dự án 0.5.x (không `PBI_QueryOrder`) vẫn chỉ báo.
+   - Việc tiếp: commit khi người dùng bảo; sau khi PR #2 merge thì mở PR cho 024.

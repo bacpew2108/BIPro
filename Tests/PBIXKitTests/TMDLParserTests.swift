@@ -174,5 +174,200 @@ import Testing
         let m = try TMDLParser.parse(documents: [("tables/T.tmdl", dax)])
         #expect(m.tables.first?.measures.first?.expression == "VAR x = 1\n\nRETURN\n    x")
     }
-}
 
+    // MARK: specs/024 T006 — truy vấn dùng chung, tham số, thư mục truy vấn, annotation mô hình (hợp đồng P2)
+
+    static func paramsModel(_ step: String) throws -> TMDLModel {
+        let files = try ParamsSteps.files(step)
+        return try TMDLParser.parse(documents: files.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) })
+    }
+
+    @Test("pbip-params: expressions.tmdl đọc ra tên, M một dòng và nhiều dòng, mô tả ///, queryGroup, lineageTag và annotation")
+    func expressionsFromDesktop() throws {
+        let model = try Self.paramsModel("03-query-add")
+        #expect(model.expressions.map(\.name) == ["Threshold", "Region", "Countries"])
+        let threshold = try #require(model.expressions.first)
+        #expect(threshold.expression == #"10 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]"#)
+        #expect(threshold.description == "Sales threshold")
+        #expect(threshold.queryGroup == nil)
+        #expect(threshold.isParameter)
+        #expect(threshold.other["lineageTag"] == "24d2f291-672d-4552-871a-69fa166445ac")
+        #expect(threshold.other["annotation PBI_ResultType"] == "Number")
+        #expect(threshold.path == "expressions.tmdl")
+        let region = model.expressions[1]
+        #expect(region.expression == #""North" meta [IsParameterQuery=true, List={"North", "South"}, DefaultValue="North", Type="Text", IsParameterQueryRequired=true]"#)
+        #expect(region.isParameter)
+        let countries = model.expressions[2]
+        #expect(countries.expression == "let\n    Source = Financials,\n    Countries = Table.Distinct(Table.SelectColumns(Source, {\"Country\"}))\nin\n    Countries")
+        #expect(countries.description == nil)
+        #expect(countries.queryGroup == "Helpers")
+        #expect(!countries.isParameter)
+        #expect(countries.other["annotation PBI_ResultType"] == "Table")
+    }
+
+    @Test("pbip-params: model.tmdl đọc ra queryGroup và annotation mô hình theo thứ tự tệp")
+    func modelAnnotationsAndQueryGroups() throws {
+        let model = try Self.paramsModel("03-query-add")
+        #expect(model.queryGroups == ["Helpers"])
+        #expect(model.modelAnnotations.map(\.name) == ["__PBI_TimeIntelligenceEnabled", "PBI_QueryOrder", "PBI_ProTooling"])
+        #expect(model.modelAnnotations.map(\.value) == ["1", #"["Financials","Threshold","Region","Countries"]"#, #"["DevMode"]"#])
+    }
+
+    @Test("Mọi bước pbip-params-steps đọc được; bước 11 không còn truy vấn dùng chung nhưng thư mục Helpers còn")
+    func everyStepParses() throws {
+        for step in ParamsSteps.steps { _ = try Self.paramsModel(step) }
+        let last = try Self.paramsModel("11-all-delete")
+        #expect(last.expressions.isEmpty)
+        #expect(last.queryGroups == ["Helpers"])
+        #expect(try Self.paramsModel("09-query-rename").expressions.map(\.name) == ["Threshold", "Region", "CountryList"])
+    }
+
+    @Test("Phần đã đọc thành trường riêng không còn trong otherDocuments: sửa M hay annotation mô hình không đổi chữ so sánh")
+    func readPartsLeaveOtherDocuments() throws {
+        let before = try Self.paramsModel("03-query-add"), after = try Self.paramsModel("09-query-rename")
+        #expect(before.otherDocuments["expressions.tmdl"] == nil)
+        #expect(before.otherDocuments["model.tmdl"] == after.otherDocuments["model.tmdl"])
+        #expect(before.otherDocuments["model.tmdl"]?.contains("annotation") == false)
+        #expect(before.otherDocuments["model.tmdl"]?.contains("queryGroup") == false)
+    }
+
+    @Test("Tên trong nháy có '' và chữ Việt; M nhiều dòng giữ dòng trống và thụt lề")
+    func quotedNamesAndBlankLines() throws {
+        let text = "expression 'Doanh thu ''Bắc''' =\r\n\t\tlet\r\n\t\t    A = 1,\r\n\r\n\t\t    B = A\r\n\t\tin\r\n\t\t    B\r\n\tlineageTag: x\r\n\r\n"
+        let model = try TMDLParser.parse(documents: [(path: "expressions.tmdl", text: text)])
+        #expect(model.expressions.map(\.name) == ["Doanh thu 'Bắc'"])
+        #expect(model.expressions.first?.expression == "let\n    A = 1,\n\n    B = A\nin\n    B")
+    }
+
+    // MARK: specs/024 T022 — edits(old:new:) cho truy vấn dùng chung và chú thích mô hình (hợp đồng P3)
+
+    static func stepEdits(_ old: String, _ new: String, lenient: Bool = true) throws -> TMDLApplyResult {
+        let a = try ParamsSteps.files(old), b = try ParamsSteps.files(new)
+        return TMDLParser.edits(old: a.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) },
+                                new: b.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) }, lenient: lenient)
+    }
+
+    static func queryOrder(_ names: [String]) -> ModelEdit {
+        .setModelAnnotation(name: "PBI_QueryOrder", value: "[" + names.map { "\"\($0)\"" }.joined(separator: ",") + "]")
+    }
+
+    static let sortedM = "let\n    Source = Financials,\n    Countries = Table.Distinct(Table.SelectColumns(Source, {\"Country\"})),\n"
+        + "    Sorted = Table.Sort(Countries, {{\"Country\", Order.Ascending}})\nin\n    Sorted"
+
+    @Test("P3: giá trị tham số khác thì setQuery, không issue")
+    func editsParamValue() throws {
+        let r = try Self.stepEdits("03-query-add", "04-param-value", lenient: false)
+        #expect(r.issues.isEmpty, "\(r.issues)")
+        #expect(r.edits.items == [.setQuery(name: "Threshold", expression: #"20 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]"#)])
+    }
+
+    @Test("P3: truy vấn mới (có mô tả) thì setQuery kèm mô tả; PBI_QueryOrder khác thì setModelAnnotation")
+    func editsNewQuery() throws {
+        let r = try Self.stepEdits("01-first-param", "02-param-add")
+        #expect(r.issues.filter { !$0.unrepresented }.isEmpty, "\(r.issues)")
+        #expect(Set(r.edits.items) == [
+            .setQuery(name: "Region", expression: #""North" meta [IsParameterQuery=true, List={"North", "South"}, DefaultValue="North", Type="Text", IsParameterQueryRequired=true]"#,
+                      description: "Sales region"),
+            Self.queryOrder(["Financials", "Threshold", "Region"]),
+        ])
+    }
+
+    @Test("P3: cùng lineageTag khác tên thì setQuery(previousName:); truy vấn mất thì dropQuery")
+    func editsRenameAndDrop() throws {
+        let rename = try Self.stepEdits("08-query-reorder", "09-query-rename")
+        #expect(rename.issues.filter { !$0.unrepresented }.isEmpty, "\(rename.issues)")
+        #expect(Set(rename.edits.items) == [.setQuery(name: "CountryList", expression: Self.sortedM, previousName: "Countries"),
+                                            Self.queryOrder(["Financials", "CountryList", "Threshold", "Region"])])
+        let drop = try Self.stepEdits("09-query-rename", "10-query-delete")
+        #expect(Set(drop.edits.items) == [.dropQuery(name: "CountryList"), Self.queryOrder(["Financials", "Threshold", "Region"])])
+    }
+
+    @Test("T031: thư mục truy vấn khác thì syncQueryMetadata chỉ cho truy vấn dùng chung, không issue")
+    func editsQueryGroupSync() throws {
+        let r = try Self.stepEdits("06-query-edit", "07-group-move", lenient: false)
+        #expect(r.issues.isEmpty, "\(r.issues)")
+        #expect(r.edits.items == [.syncQueryMetadata(ModelEdit.QueryMetadataSync(
+            groups: [ModelMetadata.QueryGroupDefinition(folder: "Helpers", order: 0)],
+            queryGroupFolders: ["Countries": "Helpers", "Threshold": "Helpers"], tableDescriptions: [:], expressionDescriptions: [:],
+            excludedFromRefresh: [], expressionsOnly: true))])
+    }
+
+    @Test("Desktop xoá truy vấn cuối thì xoá expressions.tmdl: PBI_QueryOrder không còn tên nên ra dropQuery (review 024)")
+    func desktopDeletesLastQuery() throws {
+        let r = try Self.stepEdits("10-query-delete", "11-all-delete")
+        #expect(Set(r.edits.items) == [.dropQuery(name: "Threshold"), .dropQuery(name: "Region"), Self.queryOrder(["Financials"])])
+    }
+
+    @Test("Dự án 0.5.x (không expressions.tmdl, không PBI_QueryOrder) thì không ra dropQuery")
+    func legacyAbsentExpressionsFileIsNotDeletion() throws {
+        let a = try ParamsSteps.files("10-query-delete")
+        var b = a
+        b["expressions.tmdl"] = nil
+        b["model.tmdl"] = b["model.tmdl"]!.components(separatedBy: "\r\n")
+            .filter { !$0.hasPrefix("annotation PBI_QueryOrder") }.joined(separator: "\r\n")
+        let r = TMDLParser.edits(old: a.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) },
+                                 new: b.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) }, lenient: true)
+        #expect(!r.edits.items.contains { if case .dropQuery = $0 { true } else { false } })
+    }
+
+    @Test("Sửa mô tả hoặc PBI_QueryGroupOrder của khối queryGroup thì syncQueryMetadata mang giá trị mới (review 024, T031)")
+    func queryGroupBlockEditsReported() throws {
+        let a = try ParamsSteps.files("03-query-add")
+        func run(_ change: (String) -> String) -> TMDLApplyResult {
+            var b = a
+            b["model.tmdl"] = change(a["model.tmdl"]!)
+            return TMDLParser.edits(old: a.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) },
+                                    new: b.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) }, lenient: true)
+        }
+        let order = run { $0.replacingOccurrences(of: "PBI_QueryGroupOrder = 0", with: "PBI_QueryGroupOrder = 1") }
+        func groups(_ r: TMDLApplyResult) -> [ModelMetadata.QueryGroupDefinition]? {
+            r.edits.items.compactMap { if case .syncQueryMetadata(let sync) = $0 { sync.groups } else { nil } }.first
+        }
+        #expect(order.issues.isEmpty, "\(order.issues)")
+        #expect(groups(order) == [ModelMetadata.QueryGroupDefinition(folder: "Helpers", order: 1)])
+        let described = run { $0.replacingOccurrences(of: "queryGroup Helpers", with: "/// Helper queries\r\nqueryGroup Helpers") }
+        #expect(groups(described) == [ModelMetadata.QueryGroupDefinition(folder: "Helpers", description: "Helper queries", order: 0)])
+        let other = run { $0.replacingOccurrences(of: "\tannotation PBI_QueryGroupOrder = 0", with: "\tannotation PBI_QueryGroupOrder = 0\r\n\r\n\tannotation Custom = 1") }
+        #expect(other.issues.contains { $0.unrepresented && $0.message.contains("queryGroup") }, "\(other.issues)")
+        let model = try TMDLParser.parse(documents: [(path: "model.tmdl", text: "model Model\r\n\r\n/// Helper queries\r\nqueryGroup Helpers\r\n")])
+        #expect(model.queryGroupDescriptions["Helpers"] == "Helper queries")
+    }
+
+    @Test("T032: chú thích mô hình mất khỏi model.tmdl (có PBI_QueryOrder) thì removeModelAnnotation; dự án 0.5.x thì không")
+    func editsModelAnnotationRemoved() throws {
+        let a = try ParamsSteps.files("03-query-add")
+        func run(_ change: (String) -> String) -> TMDLApplyResult {
+            var b = a
+            b["model.tmdl"] = change(a["model.tmdl"]!)
+            return TMDLParser.edits(old: a.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) },
+                                    new: b.sorted { $0.key < $1.key }.map { (path: $0.key, text: $0.value) }, lenient: true)
+        }
+        func without(_ prefixes: [String]) -> (String) -> String {
+            { text in text.components(separatedBy: "\r\n").filter { line in !prefixes.contains { line.hasPrefix($0) } }.joined(separator: "\r\n") }
+        }
+        let removed = run(without(["annotation PBI_ProTooling"]))
+        #expect(removed.edits.items == [.removeModelAnnotation(name: "PBI_ProTooling")])
+        #expect(removed.issues.isEmpty, "\(removed.issues)")
+        let legacy = run(without(["annotation "]))
+        #expect(legacy.edits.items.isEmpty)
+    }
+
+    @Test("P3: other khác (lineageTag, annotation khối) thì unrepresented; mô tả khác thì setQuery")
+    func editsOtherAndDescription() throws {
+        let old = "/// Mô tả cũ\nexpression A = 1\n\tlineageTag: t1\n\n\tannotation PBI_ResultType = Number\n\n"
+        let new = "/// Mô tả mới\nexpression A = 1\n\tlineageTag: t2\n\n\tannotation PBI_ResultType = Number\n\n"
+        let r = TMDLParser.edits(old: [(path: "expressions.tmdl", text: old)], new: [(path: "expressions.tmdl", text: new)])
+        #expect(r.issues.allSatisfy(\.unrepresented) && !r.issues.isEmpty, "\(r.issues)")
+        let lenient = TMDLParser.edits(old: [(path: "expressions.tmdl", text: old)], new: [(path: "expressions.tmdl", text: new)], lenient: true)
+        #expect(lenient.edits.items == [.setQuery(name: "A", expression: "1", description: "Mô tả mới")])
+    }
+
+    @Test("Chú thích mô hình: mới hay khác thì setModelAnnotation; BIPro_ bỏ qua; mất thì issue unrepresented")
+    func editsModelAnnotations() throws {
+        let old = "model Model\n\tculture: en-US\n\nannotation A = 1\n\nannotation B = [\"x\"]\n\nref table T\n"
+        let new = "model Model\n\tculture: en-US\n\nannotation A = 2\n\nannotation C = {\"k\": 1}\n\nannotation BIPro_X = 1\n\nref table T\n"
+        let r = TMDLParser.edits(old: [(path: "model.tmdl", text: old)], new: [(path: "model.tmdl", text: new)], lenient: true)
+        #expect(Set(r.edits.items) == [.setModelAnnotation(name: "A", value: "2"), .setModelAnnotation(name: "C", value: "{\"k\": 1}")])
+        #expect(r.issues.count == 1 && r.issues.allSatisfy(\.unrepresented), "\(r.issues)")
+    }
+}

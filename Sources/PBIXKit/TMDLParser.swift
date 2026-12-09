@@ -103,9 +103,40 @@ public struct TMDLModel: Sendable, Equatable {
         public var line = 0
     }
 
+    /// `expression <tên> = <M>` (specs/024): truy vấn dùng chung hoặc tham số, thường ở `expressions.tmdl`.
+    public struct Expression: Sendable, Equatable {
+        public var path: String
+        public var name: String
+        /// M nguyên văn; nhiều dòng thì bỏ hai cấp thụt của khối, giữ thụt lề bên trong.
+        public var expression: String
+        public var description: String?
+        public var queryGroup: String?
+        /// `lineageTag`, annotation của khối (khoá `annotation <tên>`) và thuộc tính khác.
+        public var other: [String: String] = [:]
+        public var line = 0
+        public var isParameter: Bool {
+            expression.range(of: #"IsParameterQuery\s*=\s*true"#, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
+
+    public typealias Annotation = ModelMetadata.Annotation
+
     public var tables: [Table] = []
     public var relationships: [Relationship] = []
-    /// Tài liệu không phải bảng hay quan hệ (model.tmdl, vai trò, ngôn ngữ): văn bản chuẩn hoá theo đường dẫn.
+    /// Truy vấn dùng chung và tham số theo thứ tự trong tệp (specs/024).
+    public var expressions: [Expression] = []
+    /// Annotation cấp 0 của tài liệu `model`, theo thứ tự tệp (specs/024).
+    public var modelAnnotations: [Annotation] = []
+    /// Khối `queryGroup <tên>` của tài liệu `model`, theo thứ tự tệp (specs/024).
+    public var queryGroups: [String] = []
+    /// Mô tả (`///`) của khối `queryGroup` theo tên; thư mục không mô tả thì không có mục.
+    public var queryGroupDescriptions: [String: String] = [:]
+    /// `PBI_QueryGroupOrder` của khối `queryGroup` theo tên.
+    public var queryGroupOrders: [String: Int] = [:]
+    /// Dòng con khác của khối `queryGroup` (ngoài mô tả và `PBI_QueryGroupOrder`), chuẩn hoá, theo tên: BI Pro chưa mang được.
+    public var queryGroupBlocks: [String: String] = [:]
+    /// Tài liệu không phải bảng hay quan hệ (model.tmdl, vai trò, ngôn ngữ): văn bản chuẩn hoá theo đường dẫn, bỏ các khối đã đọc
+    /// thành trường riêng (`expression`, `queryGroup`, annotation mô hình). Tài liệu chỉ có các khối đó thì không có mục.
     public var otherDocuments: [String: String] = [:]
 }
 
@@ -153,7 +184,8 @@ public enum TMDLParser {
                 guard ["model", "database", "role", "cultureInfo", "ref", "expression", "perspective", "dataSource", "function"].contains(keyword) else {
                     throw TMDLParseError(path: doc.path, line: first.number, message: lt("không nhận ra khối '\(first.text.prefix(30))' (cần table hoặc relationship)", "unrecognized block '\(first.text.prefix(30))' (expected table or relationship)"))
                 }
-                model.otherDocuments[doc.path] = lines.map { String(repeating: "\t", count: $0.depth) + $0.text }.joined(separator: "\n")
+                let rest = try parseOtherDocument(lines, path: doc.path, isModel: keyword == "model", into: &model)
+                if !rest.isEmpty { model.otherDocuments[doc.path] = normalized(rest[...]) }
             }
         }
         return model
@@ -245,6 +277,93 @@ public enum TMDLParser {
             i = body.upperBound
         }
         return table
+    }
+
+    /// Đọc khối `expression`, `queryGroup` và annotation mô hình cấp 0 của một tài liệu khác (specs/024); trả các dòng còn lại.
+    private static func parseOtherDocument(_ lines: [Line], path: String, isModel: Bool, into model: inout TMDLModel) throws -> [Line] {
+        var rest: [Line] = []
+        var pendingComments: [Line] = []
+        var i = 0
+        while i < lines.count {
+            let line = lines[i]
+            if line.depth == 0, line.text.hasPrefix("///") { pendingComments.append(line); i += 1; continue }
+            let body = children(of: i, in: lines)
+            let keyword = line.depth == 0 ? (line.text.split(separator: " ", maxSplits: 1).first.map(String.init) ?? "") : ""
+            switch keyword {
+            case "expression":
+                model.expressions.append(try parseExpression(lines, at: i, body: body, path: path))
+                pendingComments = []
+            case "queryGroup" where isModel:
+                let (name, _) = try readName(String(line.text.dropFirst("queryGroup".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+                model.queryGroups.append(name)
+                model.queryGroupDescriptions[name] = docComment(before: i, in: lines)
+                var rest: [String] = []
+                for child in lines[(i + 1)..<body.upperBound] {
+                    if child.depth == 1, child.text.hasPrefix("annotation PBI_QueryGroupOrder"),
+                       let order = Int(try annotation(child, path: path).value) {
+                        model.queryGroupOrders[name] = order
+                    } else {
+                        rest.append("\(child.depth) \(child.text)")
+                    }
+                }
+                model.queryGroupBlocks[name] = rest.joined(separator: "\n")
+                pendingComments = []
+            case "annotation" where isModel && body.isEmpty:
+                let (name, value) = try annotation(line, path: path)
+                model.modelAnnotations.append(TMDLModel.Annotation(name: name, value: value))
+                pendingComments = []
+            default:
+                rest += pendingComments
+                pendingComments = []
+                rest += lines[i..<body.upperBound]
+            }
+            i = body.upperBound
+        }
+        return rest + pendingComments
+    }
+
+    /// `annotation <tên> = <giá trị>`: giá trị là phần sau ` = ` đầu tiên sau tên, giữ nguyên.
+    private static func annotation(_ line: Line, path: String) throws -> (name: String, value: String) {
+        let (name, rest) = try readName(String(line.text.dropFirst("annotation".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+        guard rest.hasPrefix("=") else {
+            throw TMDLParseError(path: path, line: line.number, message: lt("thiếu '=' sau tên annotation \(name)", "missing '=' after annotation name \(name)"))
+        }
+        return (name, String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func parseExpression(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Expression {
+        let line = lines[index]
+        let (name, rest) = try readName(String(line.text.dropFirst("expression".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+        guard !name.isEmpty else { throw TMDLParseError(path: path, line: line.number, message: lt("expression thiếu tên", "expression has no name")) }
+        guard rest.hasPrefix("=") else {
+            throw TMDLParseError(path: path, line: line.number, message: lt("thiếu dấu '=' và M sau tên expression \(name)", "missing '=' and M after expression name \(name)"))
+        }
+        var expression = TMDLModel.Expression(path: path, name: name, expression: String(rest.dropFirst()).trimmingCharacters(in: .whitespaces),
+                                              line: line.number)
+        expression.description = docComment(before: index, in: lines)
+        let multi = multilineExpression(lines, body: body, depth: line.depth)
+        if expression.expression.isEmpty { expression.expression = multi.text }
+        var k = body.lowerBound
+        while k < body.upperBound {
+            let prop = lines[k]
+            let block = children(of: k, in: lines).clamped(to: body)
+            defer { k = max(block.upperBound, k + 1) }
+            if multi.consumed.contains(k) || prop.text.hasPrefix("///") { continue }
+            if prop.text.hasPrefix("annotation "), block.isEmpty {
+                let (key, value) = try annotation(prop, path: path)
+                expression.other["annotation \(key)"] = value
+                continue
+            }
+            let (key, value) = parseProperty(prop.text)
+            if key == "queryGroup", block.isEmpty {
+                expression.queryGroup = try value.map { try readName($0, path: path, line: prop.number).name }
+            } else if block.isEmpty {
+                expression.other[key] = value ?? ""
+            } else {
+                expression.other[key] = normalized(lines[k..<block.upperBound])
+            }
+        }
+        return expression
     }
 
     private static func parsePartition(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Partition {
@@ -429,6 +548,8 @@ public enum TMDLParser {
             issue(path, nil, lt("tài liệu này (model, vai trò, ngôn ngữ) chưa áp dụng được", "this document (model, roles, cultures) can't be applied yet"),
                   unrepresented: true)
         }
+        diffExpressions(oldModel, newModel, newPaths: Set(newDocs.map(\.path)), edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
+        diffModelAnnotations(oldModel, newModel, edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
         let oldTables = Dictionary(oldModel.tables.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         let newTableNames = Set(newModel.tables.map(\.name))
         for t in oldModel.tables where !newTableNames.contains(t.name) { issue(t.path, nil, lt("xoá bảng \(t.name) chưa được hỗ trợ", "deleting table \(t.name) isn't supported yet")) }
@@ -469,6 +590,86 @@ public enum TMDLParser {
             if patch != RelationshipPatch() { edits.append(.updateRelationship(name: r.name, patch: patch)) }
         }
         return TMDLApplyResult(edits: issues.isEmpty || lenient ? edits : ModelEdits(), issues: issues)
+    }
+
+    /// Truy vấn dùng chung và tham số (specs/024 hợp đồng P3). Truy vấn mà tài liệu chứa nó không có trong `new` thì không coi là
+    /// bị xoá: tệp `expressions.tmdl` vắng hẳn là chưa ghi (dự án 0.5.x), không phải xoá hết (rủi ro ở plan).
+    private static func diffExpressions(_ old: TMDLModel, _ new: TMDLModel, newPaths: Set<String>, edits: inout ModelEdits,
+                                        report: (String, Int?, String, Bool) -> Void) {
+        let oldByName = Dictionary(old.expressions.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        let newNames = Set(new.expressions.map(\.name))
+        var renamedFrom: [String: TMDLModel.Expression] = [:]
+        var renamedOld = Set<String>()
+        var foldersChanged = false
+        for e in new.expressions where oldByName[e.name] == nil {
+            guard let tag = e.other["lineageTag"],
+                  let before = old.expressions.first(where: { !newNames.contains($0.name) && !renamedOld.contains($0.name) && $0.other["lineageTag"] == tag })
+            else { continue }
+            renamedFrom[e.name] = before
+            renamedOld.insert(before.name)
+        }
+        // Tệp vắng hẳn: Desktop xoá `expressions.tmdl` khi xoá truy vấn cuối (QUAN-SAT §6 bước 11) và luôn ghi `PBI_QueryOrder`; dự án
+        // 0.5.x chưa từng có tệp lẫn chú thích này. Nên chỉ coi là xoá khi `PBI_QueryOrder` có mà không còn tên.
+        let queryOrder = new.modelAnnotations.first { $0.name == "PBI_QueryOrder" }
+            .flatMap { try? JSONDecoder().decode([String].self, from: Data($0.value.utf8)) }.map(Set.init)
+        for e in old.expressions where !newNames.contains(e.name) && !renamedOld.contains(e.name)
+            && (newPaths.contains(e.path) || queryOrder.map { !$0.contains(e.name) } == true) {
+            edits.append(.dropQuery(name: e.name))
+        }
+        for e in new.expressions {
+            let before = oldByName[e.name] ?? renamedFrom[e.name]
+            guard let before else {
+                edits.append(.setQuery(name: e.name, expression: e.expression, description: e.description))
+                if e.queryGroup != nil { foldersChanged = true }
+                continue
+            }
+            let renamed = before.name != e.name
+            if renamed || before.expression != e.expression || before.description != e.description {
+                let description = before.description == e.description ? nil : (e.description ?? "")
+                edits.append(.setQuery(name: e.name, expression: e.expression, description: description,
+                                       previousName: renamed ? before.name : nil))
+            }
+            if before.queryGroup != e.queryGroup { foldersChanged = true }
+            if before.other != e.other {
+                report(e.path, e.line, lt("thuộc tính khác của truy vấn \(e.name) (ví dụ lineageTag) chưa sửa được", "other properties of query \(e.name) (for example lineageTag) can't be edited yet"), true)
+            }
+        }
+        if old.queryGroupBlocks != new.queryGroupBlocks {
+            report("model.tmdl", nil, lt("thuộc tính khác của thư mục truy vấn (queryGroup) chưa sửa được", "other properties of a query folder (queryGroup) can't be edited yet"), true)
+        }
+        // Thư mục (T031): một gói `syncQueryMetadata` chỉ cho truy vấn dùng chung, sau mọi `setQuery`/`dropQuery`. Dự án 0.5.x (không
+        // `PBI_QueryOrder`) chưa ghi thư mục ra TMDL nên vắng thư mục không phải là xoá: chỉ báo.
+        let groupsChanged = old.queryGroups != new.queryGroups || old.queryGroupDescriptions != new.queryGroupDescriptions
+            || old.queryGroupOrders != new.queryGroupOrders
+        guard foldersChanged || groupsChanged else { return }
+        guard queryOrder != nil else {
+            report("model.tmdl", nil, lt("thư mục truy vấn (queryGroup) đổi chưa áp dụng được", "query folder (queryGroup) changes can't be applied yet"), false)
+            return
+        }
+        edits.append(.syncQueryMetadata(ModelEdit.QueryMetadataSync(
+            groups: new.queryGroups.enumerated().map {
+                ModelMetadata.QueryGroupDefinition(folder: $0.element, description: new.queryGroupDescriptions[$0.element],
+                                                   order: new.queryGroupOrders[$0.element] ?? $0.offset)
+            },
+            queryGroupFolders: Dictionary(new.expressions.compactMap { e in e.queryGroup.map { (e.name, $0) } }, uniquingKeysWith: { a, _ in a }),
+            tableDescriptions: [:], expressionDescriptions: [:], excludedFromRefresh: [], expressionsOnly: true)))
+    }
+
+    /// Chú thích mô hình (specs/024 hợp đồng P3): mới hoặc khác thì `setModelAnnotation`; chú thích riêng BI Pro (`BIPro_`) bỏ qua;
+    /// chú thích mất thì `removeModelAnnotation` khi `model.tmdl` mới có `PBI_QueryOrder` (Desktop luôn ghi; T032), không có thì là dự án
+    /// 0.5.x chưa ghi chú thích nào: chỉ `unrepresented`.
+    private static func diffModelAnnotations(_ old: TMDLModel, _ new: TMDLModel, edits: inout ModelEdits,
+                                             report: (String, Int?, String, Bool) -> Void) {
+        let oldValues = Dictionary(old.modelAnnotations.map { ($0.name, $0.value) }, uniquingKeysWith: { a, _ in a })
+        let newNames = Set(new.modelAnnotations.map(\.name))
+        for a in new.modelAnnotations where !TMDLWriter.isBIProAnnotation(a.name) && oldValues[a.name] != a.value {
+            edits.append(.setModelAnnotation(name: a.name, value: a.value))
+        }
+        let desktopWritten = newNames.contains("PBI_QueryOrder")
+        for a in old.modelAnnotations where !newNames.contains(a.name) && !TMDLWriter.isBIProAnnotation(a.name) {
+            if desktopWritten { edits.append(.removeModelAnnotation(name: a.name)); continue }
+            report("model.tmdl", nil, lt("xoá chú thích mô hình \(a.name) chưa được hỗ trợ", "deleting model annotation \(a.name) isn't supported yet"), true)
+        }
     }
 
     private static func assign(_ old: String?, _ new: String?) -> Assignment<String>? {

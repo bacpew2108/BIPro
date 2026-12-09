@@ -65,23 +65,25 @@ extension QueryEditorState {
             drops.append(.dropQuery(name: droppedParam))
         }
         // Tham số thêm mới / sửa / đổi tên (K6-01): tham số chưa sửa không phát `setQuery` để giữ nguyên byte trong PBIX.
+        // Đổi tên sửa dòng `Expression` tại chỗ (specs/024 R4): giữ `lineageTag` như Desktop.
         for param in self.parameters {
             guard let entry = parameterEntries[param.id] else { continue }
             if let oldSaved = entry.savedName, oldSaved != param.name {
-                drops.append(.dropQuery(name: oldSaved))
-                queryEdits.append(.setQuery(name: param.name, expression: entry.currentSource))
+                queryEdits.append(.setQuery(name: param.name, expression: entry.currentSource, previousName: oldSaved))
             } else if entry.savedName == nil || entry.isModified {
                 queryEdits.append(.setQuery(name: param.name, expression: entry.currentSource))
             }
         }
 
         for query in pendingQueries {
-            // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại hoặc đổi tên (tắt nạp thì ghi lại bên dưới).
-            if let saved = query.savedQueryName, query.enableLoad || saved != query.name { drops.append(.dropQuery(name: saved)) }
+            // Truy vấn từng lưu không nạp (dòng `Expression`): bỏ dòng cũ khi bật nạp lại. Đổi tên mà vẫn tắt nạp thì sửa dòng tại chỗ
+            // (specs/024 R4).
+            if let saved = query.savedQueryName, query.enableLoad { drops.append(.dropQuery(name: saved)) }
             if !query.enableLoad {
                 if let name = query.loadedTableName { drops.append(.dropTable(name: name)) }
                 if query.loadedTableName != nil || query.isModified || query.savedQueryName != query.name {
-                    queryEdits.append(.setQuery(name: query.name, expression: query.source))
+                    let previous = query.savedQueryName.flatMap { $0 != query.name ? $0 : nil }
+                    queryEdits.append(.setQuery(name: query.name, expression: query.source, previousName: previous))
                     updates[query.id] = (nil, query.source, query.name)
                 }
                 continue
@@ -156,10 +158,38 @@ extension QueryEditorState {
             }
         }
 
-        let edits = drops + tableRenameEdits + TableLoader.edits(for: loadedTables) + queryEdits + metadataSyncEdits
+        let unchained = Self.unchainRenames(queryEdits)
+        let edits = drops + unchained.drops + tableRenameEdits + TableLoader.edits(for: loadedTables) + unchained.edits + metadataSyncEdits
         if !edits.isEmpty, let reason = editor.apply(edits) { return reason }
         markApplied(updates, results: results)
         return nil
+    }
+
+    /// Đổi tên tại chỗ (`setQuery(previousName:)`) chỉ an toàn khi không lệnh nào khác trong lần Apply dùng tên cũ hoặc tên mới của
+    /// nó: đổi chéo, đổi nối, tạo mới lấy lại tên vừa đổi đi đều va tên còn đang có (review 024). Có va chạm thì mọi lệnh đổi tên quay
+    /// về xoá dòng cũ rồi ghi dòng mới như trước specs/024 (mất `lineageTag` cũ).
+    static func unchainRenames(_ edits: [ModelEdit]) -> (drops: [ModelEdit], edits: [ModelEdit]) {
+        var released: [String: Int] = [:]
+        var claimed: [String: Int] = [:]
+        for (index, edit) in edits.enumerated() {
+            guard case .setQuery(let name, _, _, let previous) = edit else { continue }
+            claimed[name.lowercased()] = index
+            if let previous { released[previous.lowercased()] = index }
+        }
+        let clash = edits.indices.contains { index in
+            guard case .setQuery(let name, _, _, let previous?) = edits[index] else { return false }
+            if let other = released[name.lowercased()], other != index { return true }
+            if let other = claimed[previous.lowercased()], other != index { return true }
+            return false
+        }
+        guard clash else { return ([], edits) }
+        var drops: [ModelEdit] = []
+        let rewritten = edits.map { edit -> ModelEdit in
+            guard case .setQuery(let name, let expression, let description, let previous?) = edit else { return edit }
+            drops.append(.dropQuery(name: previous))
+            return .setQuery(name: name, expression: expression, description: description)
+        }
+        return (drops, rewritten)
     }
 
     private func buildQueryMetadataSync(using pendingQueries: [QueryModel],

@@ -474,6 +474,9 @@ public enum PBIXWriter {
             for case .setModelAnnotation(let name, _) in changes.allModelEdits.items where model.modelAnnotations[name] != expected.modelAnnotations[name] {
                 throw WriteError.verificationFailed("model annotation \(name) does not read back")
             }
+            for case .removeModelAnnotation(let name) in changes.allModelEdits.items where model.modelAnnotations[name] != expected.modelAnnotations[name] {
+                throw WriteError.verificationFailed("model annotation \(name) is still there")
+            }
             guard model.roleDefinitions.sorted(by: { $0.name < $1.name }) == expected.roleDefinitions.sorted(by: { $0.name < $1.name }) else {
                 throw WriteError.verificationFailed("roles read back differ from the edited model")
             }

@@ -258,7 +258,9 @@ public enum ModelEdit: Sendable, Hashable {
     case dropTable(name: String)
     /// Truy vấn không nạp (Enable load tắt, VM-F8): dòng `Expression` có M nguyên văn. `setQuery` thêm hoặc sửa, `dropQuery` bỏ.
     /// `description`: mô tả của truy vấn/tham số (nil = giữ mô tả đang có).
-    case setQuery(name: String, expression: String, description: String? = nil)
+    /// `previousName` (specs/024 R4): đổi tên dòng `previousName` tại chỗ, giữ `ID`, `LineageTag`, annotation, thư mục; tên trong
+    /// `PBI_QueryOrder` sửa tại chỗ. Không còn dòng đó thì lỗi.
+    case setQuery(name: String, expression: String, description: String? = nil, previousName: String? = nil)
     case dropQuery(name: String)
     /// Cột tính toán (T082): `dataType` do ứng dụng suy ra khi tạo (đánh giá biểu thức). Giá trị không nằm trong thao tác: engine của phiên
     /// tính lại theo thứ tự thao tác, và khi lưu ứng dụng đưa giá trị đã tính qua `PBIXChanges.calculatedData`.
@@ -280,6 +282,8 @@ public enum ModelEdit: Sendable, Hashable {
     case dropVariation(table: String, column: String)
     /// Chú thích của mô hình (ObjectType 1), ví dụ `__PBI_TimeIntelligenceEnabled`.
     case setModelAnnotation(name: String, value: String)
+    /// Xoá chú thích của mô hình theo tên (specs/024 T032: chú thích mất khỏi `model.tmdl`). Không có thì lỗi.
+    case removeModelAnnotation(name: String)
     /// Thêm mới hoặc cập nhật vai trò bảo mật cấp dòng RLS (`[Role]` + `[TablePermission]`, v1.2).
     case upsertRole(previousName: String?, role: ModelMetadata.RoleDefinition)
     /// Xoá vai trò bảo mật cấp dòng RLS theo tên (v1.2).
@@ -299,19 +303,24 @@ public enum ModelEdit: Sendable, Hashable {
         public var expressionDescriptions: [String: String]
         public var excludedFromRefresh: Set<String>
         public var queryOrder: [String]?
+        /// Chỉ đồng bộ nhóm thư mục và truy vấn dùng chung (specs/024 T031, sửa từ TMDL): giữ nguyên thư mục, mô tả, cờ refresh của
+        /// bảng (TMDL của truy vấn không mang chúng); bảng ở nhóm bị xoá thì về không thư mục. Mô tả truy vấn chỉ đổi mục có trong gói.
+        public var expressionsOnly: Bool
 
         public init(groups: [ModelMetadata.QueryGroupDefinition],
                     queryGroupFolders: [String: String],
                     tableDescriptions: [String: String],
                     expressionDescriptions: [String: String],
                     excludedFromRefresh: Set<String>,
-                    queryOrder: [String]? = nil) {
+                    queryOrder: [String]? = nil,
+                    expressionsOnly: Bool = false) {
             self.groups = groups
             self.queryGroupFolders = queryGroupFolders
             self.tableDescriptions = tableDescriptions
             self.expressionDescriptions = expressionDescriptions
             self.excludedFromRefresh = excludedFromRefresh
             self.queryOrder = queryOrder
+            self.expressionsOnly = expressionsOnly
         }
     }
 

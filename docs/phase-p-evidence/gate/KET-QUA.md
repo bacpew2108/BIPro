@@ -32,3 +32,16 @@ Bộ tệp sinh bằng `BIPRO_P3_GATE=1 swift test --filter PhaseP3GateTests` (`
 | Desktop lưu lại (Ctrl+S) | Đạt: Desktop ghi lại mọi tệp (giờ sửa mới) và mọi tệp TMDL, `cache.abf`, báo cáo trùng từng byte bản BI Pro; chỉ thêm `.pbi/localSettings.json` |
 
 Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p23g`, kiểm `if exist` → đã xoá.
+
+# Kết quả cổng SC-004 đợt 024 (T029, 2026-12-09)
+
+Bộ tệp sinh bằng `BIPRO_P3_GATE=1 swift test --filter PhaseP3GateTests` (`build/p3-out/gate/pbip-params`, `CHECKLIST-024.md`): bản chép `vm/pbip-params-steps/03-query-add`. BI Pro đổi `Threshold` 10 → 20, thêm tham số `Limit` = 100 (Decimal Number, bắt buộc, mô tả "Row limit"), thêm bước `Sorted` vào `Countries`, rồi lưu. So với bản Desktop gốc chỉ `expressions.tmdl` (khối `Threshold`, `Countries`, khối mới `Limit`) và dòng `PBI_QueryOrder` của `model.tmdl` đổi. Desktop 2.160 trên VM Windows 11, agent lái VM (chuột Mac, được phép đợt 024).
+
+| Mục kiểm | Kết quả |
+|---|---|
+| Mở `cvproj.pbip` | Đạt: không hộp lỗi, không dải "cần làm mới"; biểu đồ Financials có dữ liệu ([ảnh](024-01-desktop-mo.png)) |
+| Power Query Editor | Đạt: 5 truy vấn; `Countries` trong thư mục `Helpers`, bước Source, Countries, Sorted; Other Queries theo thứ tự Financials, Threshold (20), Region (North), Limit (100) ([ảnh](024-02-power-query.png)) |
+| Manage Parameters | Đạt: `Limit` mô tả "Row limit", Required, Decimal Number, Any value, 100 ([ảnh](024-03-manage-parameters.png)); `Threshold` "Sales threshold", Decimal Number, 20; `Region` "Sales region", Text, List of values North/South, mặc định North, hiện tại North |
+| Desktop lưu lại (Ctrl+S) | Đạt: Desktop ghi lại dự án; mọi tệp (TMDL, `cache.abf`, báo cáo) trùng từng byte bản BI Pro, trừ `.pbi/localSettings.json` Desktop thêm (đã xoá khỏi bản chép) |
+
+Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p24g` và `C:\Users\bacpew\p24`, kiểm `if exist` → đã xoá. Ảnh chỉ khung cửa sổ Desktop, không có tài khoản; ảnh tạm đã xoá.

@@ -1,0 +1,8 @@
+/// Sales threshold
+expression Threshold = 10 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]
+	lineageTag: 24d2f291-672d-4552-871a-69fa166445ac
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Number
+

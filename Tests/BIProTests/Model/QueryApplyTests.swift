@@ -153,7 +153,7 @@ import Testing
         #expect(state.hasUnappliedQueries)
         #expect(await state.closeAndApply(to: modelEditor(env), existingTableNames: []) == nil)
         #expect(tableEdits(env).isEmpty)
-        let saved = env.editor.modelEdits.items.compactMap { edit -> String? in if case .setQuery(let name, _, _) = edit { name } else { nil } }
+        let saved = env.editor.modelEdits.items.compactMap { edit -> String? in if case .setQuery(let name, _, _, _) = edit { name } else { nil } }
         #expect(saved == [query.name])
         #expect(!state.hasUnappliedQueries)
         #expect(state.selectedQuery?.savedQueryName == query.name)
@@ -196,4 +196,85 @@ import Testing
         #expect(env.editor.undoDepth == depth)
         #expect(state.hasPendingChanges && state.selectedQuery?.isModified == true)
     }
+
+    // MARK: specs/024 T014 — đổi tên dùng setQuery(previousName:) để giữ lineageTag (research R4)
+
+    static func paramsMetadata() throws -> ModelMetadata {
+        let url = PhaseP2Fixtures.evidence.appendingPathComponent("vm/pbip-params-steps/08-query-reorder/cvproj.SemanticModel/.pbi/cache.abf")
+        let (abf, _) = try DataModelStream.decompress(try PhaseP2Fixtures.data(url))
+        return try ModelMetadata(sqlite: try ABFBackup(data: abf).contents(named: "metadata.sqlitedb"))
+    }
+
+    @Test("Đổi tên tham số và truy vấn tắt nạp: mỗi cái đúng một setQuery(previousName:), không dropQuery; lineageTag giữ")
+    func renameUsesPreviousName() async throws {
+        let env = try Env(); defer { env.cleanUp() }
+        let meta = try Self.paramsMetadata()
+        let editor = ModelEditor(layout: env.editor) { edits in _ = try meta.applying(edits) }
+        let state = QueryEditorState()
+        state.addQueries(from: meta, tableData: { _ in nil })
+        var threshold = try #require(state.parameters.first { $0.name == "Threshold" })
+        threshold.name = "Ngưỡng"
+        if case .failure(let error) = state.updateParameter(threshold) { Issue.record("\(error)") }
+        let countries = try #require(state.queries.first { $0.name == "Countries" })
+        #expect(state.renameQuery(countries.id, to: "CountryList") == nil)
+
+        #expect(await state.closeAndApply(to: editor, existingTableNames: Set(meta.tables.map(\.name))) == nil)
+        let items = env.editor.modelEdits.items
+        #expect(!items.contains { if case .dropQuery = $0 { true } else { false } })
+        let renames = items.compactMap { edit -> String? in
+            guard case .setQuery(let name, _, _, let previous?) = edit else { return nil }
+            return "\(previous)→\(name)"
+        }
+        #expect(renames.sorted() == ["Countries→CountryList", "Threshold→Ngưỡng"])
+        let effective = try meta.applying(env.editor.modelEdits)
+        #expect(effective.expressionLineageTags["Ngưỡng"] == meta.expressionLineageTags["Threshold"])
+        #expect(effective.expressionLineageTags["CountryList"] == meta.expressionLineageTags["Countries"])
+        #expect(effective.expressions.count == 3)
+    }
+
+    /// Review 024: đổi chéo tên hai tham số trong một lần Apply. Sửa tại chỗ sẽ va tên đang còn; phải ra đúng như trước (Desktop đổi tên
+    /// qua tên tạm cũng ra cùng kết quả).
+    @Test("Đổi chéo tên hai tham số trong một lần Apply không bị từ chối")
+    func swapParameterNames() async throws {
+        let env = try Env(); defer { env.cleanUp() }
+        let meta = try Self.paramsMetadata()
+        let editor = ModelEditor(layout: env.editor) { edits in _ = try meta.applying(edits) }
+        let state = QueryEditorState()
+        state.addQueries(from: meta, tableData: { _ in nil })
+        var threshold = try #require(state.parameters.first { $0.name == "Threshold" })
+        var region = try #require(state.parameters.first { $0.name == "Region" })
+        threshold.name = "Tmp"
+        if case .failure(let error) = state.updateParameter(threshold) { Issue.record("\(error)") }
+        region.name = "Threshold"
+        if case .failure(let error) = state.updateParameter(region) { Issue.record("\(error)") }
+        threshold.name = "Region"
+        if case .failure(let error) = state.updateParameter(threshold) { Issue.record("\(error)") }
+
+        #expect(await state.closeAndApply(to: editor, existingTableNames: Set(meta.tables.map(\.name))) == nil)
+        let effective = try meta.applying(env.editor.modelEdits)
+        #expect(effective.expressionBodies["Threshold"] == meta.expressionBodies["Region"])
+        #expect(effective.expressionBodies["Region"] == meta.expressionBodies["Threshold"])
+        #expect(effective.expressions.count == meta.expressions.count)
+    }
+
+    /// Review 024: đổi tên truy vấn `Countries` rồi tạo tham số mới tên `Countries` trong cùng lần Apply: không được mất tham số mới.
+    @Test("Tạo tham số lấy lại tên vừa đổi đi trong cùng lần Apply giữ cả hai")
+    func newParameterReusesRenamedName() async throws {
+        let env = try Env(); defer { env.cleanUp() }
+        let meta = try Self.paramsMetadata()
+        let editor = ModelEditor(layout: env.editor) { edits in _ = try meta.applying(edits) }
+        let state = QueryEditorState()
+        state.addQueries(from: meta, tableData: { _ in nil })
+        let countries = try #require(state.queries.first { $0.name == "Countries" })
+        #expect(state.renameQuery(countries.id, to: "CountryList") == nil)
+        if case .failure(let error) = state.addParameter(QueryParameter(name: "Countries", type: .column(.decimal), currentValue: "5")) {
+            Issue.record("\(error)")
+        }
+
+        #expect(await state.closeAndApply(to: editor, existingTableNames: Set(meta.tables.map(\.name))) == nil)
+        let effective = try meta.applying(env.editor.modelEdits)
+        #expect(effective.expressionBodies["CountryList"] == meta.expressionBodies["Countries"])
+        #expect(effective.expressionBodies["Countries"]?.hasPrefix("5 meta") == true)
+    }
 }
+

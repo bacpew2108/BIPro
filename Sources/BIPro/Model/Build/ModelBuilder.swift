@@ -58,7 +58,14 @@ enum ModelBuilder {
             guard case .m(let source) = table.partition, let data = evaluated.tables[table.name] else { continue }
             loaded.append(LoadedTable(name: table.name, data: renamed(data, table: table), status: .new, queryText: source))
         }
-        let queryEdits = def.expressions.map { ModelEdit.setQuery(name: $0.name, expression: $0.expression, description: $0.description) }
+        var queryEdits = def.expressions.map { ModelEdit.setQuery(name: $0.name, expression: $0.expression, description: $0.description) }
+        // Thư mục truy vấn của truy vấn dùng chung và tham số (specs/024 US3).
+        if !def.queryGroups.isEmpty {
+            let folders = Dictionary(def.expressions.compactMap { e in e.queryGroup.map { (e.name, $0) } }, uniquingKeysWith: { a, _ in a })
+            queryEdits.append(.syncQueryMetadata(ModelEdit.QueryMetadataSync(
+                groups: def.queryGroups.enumerated().map { ModelMetadata.QueryGroupDefinition(folder: $0.element, description: def.queryGroupDescriptions[$0.element], order: def.queryGroupOrders[$0.element] ?? $0.offset) },
+                queryGroupFolders: folders, tableDescriptions: [:], expressionDescriptions: [:], excludedFromRefresh: [])))
+        }
         try apply(state, TableLoader.edits(for: loaded) + queryEdits, what: biN("nạp bảng", "loading tables"))
 
         // 2. Bảng và cột tính toán DAX (cần dữ liệu đã nạp).

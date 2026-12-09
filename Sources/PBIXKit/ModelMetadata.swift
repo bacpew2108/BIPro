@@ -184,6 +184,16 @@ public struct ModelMetadata: Sendable {
         }
     }
 
+    /// Một annotation (tên, giá trị) của đối tượng mô hình.
+    public struct Annotation: Sendable, Hashable {
+        public let name: String
+        public let value: String
+        public init(name: String, value: String) {
+            self.name = name
+            self.value = value
+        }
+    }
+
     /// Nhóm thư mục truy vấn trong Power Query (`[QueryGroup]`, Phase K1-02).
     /// Đường dẫn nhóm con phân cách bởi `\` trong `folder` (ví dụ `Staging\Raw`).
     public struct QueryGroupDefinition: Sendable, Hashable {
@@ -259,6 +269,8 @@ public struct ModelMetadata: Sendable {
     public let culture: String?
     /// Chú thích của mô hình (`Annotation`, ObjectType 1), ví dụ `__PBI_TimeIntelligenceEnabled`, `PBI_QueryOrder`.
     public let modelAnnotations: [String: String]
+    /// Tên chú thích mô hình theo `ID` (thứ tự Desktop ghi trong `model.tmdl`, specs/024). Chú thích thêm trong bộ nhớ chưa có ở đây.
+    public let modelAnnotationOrder: [String]
     /// `Model.DiscourageImplicitMeasures`: bật thì ô giá trị của visual chỉ nhận measure (Nhom6), tắt thì cột tự gộp (US1).
     public let discourageImplicitMeasures: Bool
     /// Quan hệ có một đầu là bảng ngày cục bộ hay bảng mẫu của Auto date/time. Tách khỏi `relationships` vì các bảng đó ẩn với người dùng.
@@ -270,6 +282,10 @@ public struct ModelMetadata: Sendable {
     public let queryGroupFolders: [String: String]
     /// Mô tả của các truy vấn tắt Enable load (`[Expression].Description`).
     public let expressionDescriptions: [String: String]
+    /// `Expression.LineageTag` theo tên truy vấn (specs/024). Thiếu cột hoặc ô rỗng thì không có khoá.
+    public let expressionLineageTags: [String: String]
+    /// Annotation (ObjectType 41) của từng `Expression` theo `ID`, ví dụ `PBI_NavigationStepName`, `PBI_ResultType` (specs/024).
+    public let expressionAnnotations: [String: [Annotation]]
     /// Tên bảng tắt "Include in report refresh" (`[Table].ExcludeFromModelRefresh != 0`).
     public let excludedFromRefreshTables: Set<String>
 
@@ -479,9 +495,11 @@ public struct ModelMetadata: Sendable {
             ((try? db.rows("SELECT Name, Expression FROM [Expression] ORDER BY ID")) ?? []).map { ($0.string(0) ?? "", $0.string(1) ?? "") },
             uniquingKeysWith: { first, _ in first })
         functions = names("Function")
-        modelAnnotations = Dictionary(
-            ((try? db.rows("SELECT Name, Value FROM Annotation WHERE ObjectType = 1 ORDER BY ID")) ?? []).map { ($0.string(0) ?? "", $0.string(1) ?? "") },
-            uniquingKeysWith: { first, _ in first })
+        let modelAnnotationRows = ((try? db.rows("SELECT Name, Value FROM Annotation WHERE ObjectType = 1 ORDER BY ID")) ?? [])
+            .map { ($0.string(0) ?? "", $0.string(1) ?? "") }
+        modelAnnotations = Dictionary(modelAnnotationRows, uniquingKeysWith: { first, _ in first })
+        var seenAnnotations = Set<String>()
+        modelAnnotationOrder = modelAnnotationRows.map(\.0).filter { seenAnnotations.insert($0).inserted }
         // Đọc CalculationGroup gốc trong SQLite (Desktop TOM) rồi ghép với chú thích `BIPro_CalculationGroups` (Phase L4-03).
         var parsedCalcGroups: [CalculationGroupDefinition] = []
         let cgRows = (try? db.rows("SELECT c.ID, t.Name, c.Precedence FROM CalculationGroup c JOIN [Table] t ON t.ID = c.TableID ORDER BY c.ID")) ?? []
@@ -559,6 +577,24 @@ public struct ModelMetadata: Sendable {
                     return (name, desc)
                 },
             uniquingKeysWith: { first, _ in first })
+
+        expressionLineageTags = Dictionary(
+            ((try? db.rows("SELECT e.Name, \(col("Expression", "e", "LineageTag")) FROM [Expression] e ORDER BY e.ID")) ?? [])
+                .compactMap { row -> (String, String)? in
+                    guard let name = row.nonEmpty(0), let tag = row.nonEmpty(1) else { return nil }
+                    return (name, tag)
+                },
+            uniquingKeysWith: { first, _ in first })
+        var exprAnnotations: [String: [Annotation]] = [:]
+        let exprAnnotationRows = (try? db.rows("""
+            SELECT e.Name, a.Name, a.Value FROM Annotation a JOIN [Expression] e ON e.ID = a.ObjectID
+            WHERE a.ObjectType = 41 ORDER BY a.ID
+            """)) ?? []
+        for row in exprAnnotationRows {
+            guard let name = row.nonEmpty(0), let key = row.nonEmpty(1) else { continue }
+            exprAnnotations[name, default: []].append(Annotation(name: key, value: row.string(2) ?? ""))
+        }
+        expressionAnnotations = exprAnnotations
 
         if db.hasColumn("Table", "ExcludeFromModelRefresh") {
             excludedFromRefreshTables = Set(

@@ -461,8 +461,9 @@ public struct MetadataWriter {
     /// Ghi hoặc cập nhật truy vấn không nạp thành dòng `Expression` (M nguyên văn, `Kind` 0) như Desktop 2.159: chú thích `PBI_NavigationStepName`
     /// và `PBI_ResultType` (ObjectType 41) và tên truy vấn ở cuối `PBI_QueryOrder`. Tên không được trùng bảng đang nạp.
     /// `description`: mô tả (`Expression.Description`, Desktop hiện thành (i) trong hộp tham số); nil giữ mô tả đang có.
-    public mutating func setQuery(name: String, expression: String, description: String? = nil) throws {
+    public mutating func setQuery(name: String, expression: String, description: String? = nil, previousName: String? = nil) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previousName = previousName?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw WriteError.invalid(lt("tên truy vấn trống", "the query name is empty")) }
         guard !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !expression.contains("\0") else {
             throw WriteError.invalid(lt("biểu thức M của truy vấn «\(name)» trống hoặc chứa NUL", "the M expression of query «\(name)» is empty or contains NUL"))
@@ -473,6 +474,19 @@ public struct MetadataWriter {
             }
             if (try db.int("SELECT COUNT(*) FROM [Table] WHERE Name = ? COLLATE NOCASE", [.text(name)]) ?? 0) > 0 {
                 throw WriteError.invalid(lt("không thể lưu truy vấn «\(name)» không nạp: trùng tên một bảng trong mô hình", "can't save the non-loaded query «\(name)»: it has the same name as a table in the model"))
+            }
+            // Đổi tên tại chỗ (specs/024 R4): giữ ID, LineageTag, annotation, QueryGroupID như Desktop.
+            if let previousName, previousName != name {
+                guard let renamed = try db.int("SELECT ID FROM Expression WHERE Name = ? COLLATE NOCASE", [.text(previousName)]) else {
+                    throw WriteError.invalid(lt("không còn truy vấn «\(previousName)» để đổi tên", "there is no query «\(previousName)» to rename"))
+                }
+                if let other = try db.int("SELECT ID FROM Expression WHERE Name = ? COLLATE NOCASE", [.text(name)]), other != renamed {
+                    throw WriteError.invalid(lt("không đổi tên được: đã có truy vấn «\(name)»", "can't rename: a query named «\(name)» already exists"))
+                }
+                try db.run("UPDATE Expression SET Name = ?, ModifiedTime = ? WHERE ID = ?", [.text(name), .int(now), .int(renamed)])
+                try Self.editQueryOrder(db, now: now) { order in
+                    order = order.map { $0.caseInsensitiveCompare(previousName) == .orderedSame ? name : $0 }
+                }
             }
             if let existing = try db.int("SELECT ID FROM Expression WHERE Name = ? COLLATE NOCASE", [.text(name)]) {
                 try db.run("UPDATE Expression SET Expression = ?, ModifiedTime = ? WHERE ID = ?", [.text(expression), .int(now), .int(existing)])
@@ -560,6 +574,7 @@ public struct MetadataWriter {
     public mutating func syncQueryMetadata(_ sync: ModelEdit.QueryMetadataSync) throws {
         try transaction { db, now in
             var folderToID: [String: Int64] = [:]
+            var removedGroupIDs: [Int64] = []
             if db.tableExists("QueryGroup") {
                 let modelID = try db.int("SELECT ID FROM Model ORDER BY ID LIMIT 1") ?? 1
                 let existingRows = (try? db.idTextPairs("SELECT ID, Folder FROM [QueryGroup] ORDER BY ID")) ?? []
@@ -574,6 +589,7 @@ public struct MetadataWriter {
                         try db.run("DELETE FROM Annotation WHERE ObjectType = 51 AND ObjectID = ?", [.int(gid)])
                     }
                     try db.run("DELETE FROM [QueryGroup] WHERE ID = ?", [.int(gid)])
+                    removedGroupIDs.append(gid)
                 }
                 var maxID = Int64(max(try db.storedMaxID(), try db.actualMaxID()))
                 for (index, group) in sync.groups.enumerated() {
@@ -607,7 +623,12 @@ public struct MetadataWriter {
             // Cập nhật Partition.QueryGroupID, Table.Description, Table.ExcludeFromModelRefresh.
             let hasPartQG = db.hasColumn("Partition", "QueryGroupID")
             let hasExclude = db.hasColumn("Table", "ExcludeFromModelRefresh")
-            let tableRows = (try? db.idTextPairs("SELECT ID, Name FROM [Table] WHERE SystemFlags = 0")) ?? []
+            let tableRows = sync.expressionsOnly ? [] : ((try? db.idTextPairs("SELECT ID, Name FROM [Table] WHERE SystemFlags = 0")) ?? [])
+            if sync.expressionsOnly, hasPartQG {
+                for gid in removedGroupIDs {
+                    try db.run("UPDATE Partition SET QueryGroupID = 0, ModifiedTime = ? WHERE QueryGroupID = ?", [.int(now), .int(gid)])
+                }
+            }
             for (tid, name) in tableRows where !name.isEmpty {
                 if hasPartQG {
                     let qgid = sync.queryGroupFolders[name].flatMap { folderToID[$0] } ?? 0
@@ -979,8 +1000,8 @@ extension MetadataWriter {
             try replaceTable(name, with: table)
         case .dropTable(let name):
             try dropTable(name)
-        case .setQuery(let name, let expression, let description):
-            try setQuery(name: name, expression: expression, description: description)
+        case .setQuery(let name, let expression, let description, let previousName):
+            try setQuery(name: name, expression: expression, description: description, previousName: previousName)
         case .dropQuery(let name):
             try dropQuery(name: name)
         case .addCalculatedColumn(let table, let name, let expression, _):
@@ -1012,6 +1033,14 @@ extension MetadataWriter {
             try transaction { db, now in try Self.dropVariation(db, table: table, column: column, now: now) }
         case .setModelAnnotation(let name, let value):
             try setModelAnnotation(name: name, value: value)
+        case .removeModelAnnotation(let name):
+            try transaction { db, now in
+                guard (try db.int("SELECT COUNT(*) FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ?", [.text(name)]) ?? 0) > 0 else {
+                    throw WriteError.verificationFailed("model annotation \(name) does not exist")
+                }
+                try db.run("DELETE FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ?", [.text(name)])
+                try Self.bumpProperties(db, now)
+            }
         case .upsertRole(let previousName, let role):
             try transaction { db, now in try Self.upsertRole(db, previousName: previousName, role: role, now: now) }
         case .deleteRole(let name):

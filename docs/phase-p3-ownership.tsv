@@ -15,3 +15,22 @@ docs/phase-p-evidence/QUAN-SAT.md	lead	US1,US2
 docs/phase-p-evidence/gate/KET-QUA.md	lead	US1
 docs/ui-test/COVERAGE.tsv	lead	US1
 specs/017-i-ui-test-xcode/contracts/accessibility-identifiers.md	lead	US1
+# Đợt 024 (specs/024-pbip-tmdl-truy-van). Một người làm, tuần tự theo câu chuyện.
+Sources/PBIXKit/TMDLWriter.swift	lead	US1,US2
+Sources/PBIXKit/TMDLParser.swift	lead	US1,US3
+Sources/PBIXKit/ModelMetadata.swift	lead	US1
+Sources/PBIXKit/ModelMetadata+Edit.swift	lead	US1
+Sources/PBIXKit/Writing/ModelEdit.swift	lead	US1
+Sources/PBIXKit/Writing/MetadataWriter.swift	lead	US1
+Sources/BIPro/Model/Edit/QueryApply.swift	lead	US1
+Sources/BIPro/Model/Build/ModelDefinition.swift	lead	US3
+Sources/BIPro/Shell/PBIPOpener.swift	lead	US3
+Tests/PBIXKitTests/TMDLWriterExpressionsTests.swift	lead	US1,US2
+Tests/PBIXKitTests/ModelMetadataExpressionTests.swift	lead	US1
+Tests/PBIXKitTests/ModelEditQueryRenameTests.swift	lead	US1
+Tests/PBIXKitTests/TMDLParserTests.swift	lead	US3
+Tests/BIProTests/Model/QueryApplyTests.swift	lead	US1
+Tests/BIProTests/PhaseP3/PBIPQueryTMDLTests.swift	lead	US1,US2,US3
+Tests/BIProTests/PhaseP3/PBIPKeepTMDLTests.swift	lead	US1
+Tests/BIProTests/PhaseP3/PhaseP3GateTests.swift	lead	US1
+docs/phase-p-evidence/QUAN-SAT.md	lead	US1,US2

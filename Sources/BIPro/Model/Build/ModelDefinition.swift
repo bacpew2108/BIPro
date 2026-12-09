@@ -68,12 +68,20 @@ struct ModelDefinition: Sendable, Equatable {
         var description: String?
         /// `meta [IsParameterQuery=true, …]`: tham số Power Query.
         var isParameter: Bool
+        /// Thư mục truy vấn (`queryGroup:` của khối `expression`, specs/024).
+        var queryGroup: String?
     }
 
     var tables: [Table] = []
     var relationships: [Relationship] = []
     var expressions: [Expression] = []
     var annotations: [String: String] = [:]
+    /// Thư mục truy vấn (`queryGroup` của `model.tmdl`) theo thứ tự tệp (specs/024).
+    var queryGroups: [String] = []
+    /// Mô tả thư mục truy vấn theo tên (`///` trước `queryGroup`).
+    var queryGroupDescriptions: [String: String] = [:]
+    /// `PBI_QueryGroupOrder` theo tên thư mục.
+    var queryGroupOrders: [String: Int] = [:]
 
     struct DefinitionError: Error, CustomStringConvertible {
         var description: String
@@ -210,65 +218,18 @@ extension ModelDefinition {
                          isActive: $0.isActive, crossFilteringBehavior: $0.crossFilteringBehavior,
                          joinOnDateBehavior: $0.other["joinOnDateBehavior"])
         }
-        for (path, text) in model.otherDocuments.sorted(by: { $0.key < $1.key }) {
-            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-            if path.hasSuffix("model.tmdl") { annotations.merge(Self.tmdlAnnotations(lines, depth: 0)) { $1 } }
-            expressions += Self.tmdlExpressions(lines)
+        expressions = model.expressions.map {
+            Expression(name: $0.name, expression: $0.expression, description: $0.description, isParameter: $0.isParameter,
+                       queryGroup: $0.queryGroup)
         }
+        queryGroups = model.queryGroups
+        queryGroupDescriptions = model.queryGroupDescriptions
+        queryGroupOrders = model.queryGroupOrders
+        for annotation in model.modelAnnotations { annotations[annotation.name] = annotation.value }
     }
 
     /// Cột nguồn TMDL của bảng tính toán có dạng `[Date]`.
     private static func unbracketed(_ name: String) -> String {
         name.hasPrefix("[") && name.hasSuffix("]") ? String(name.dropFirst().dropLast()) : name
-    }
-
-    private static func depth(_ line: String) -> Int { line.prefix { $0 == "\t" }.count }
-
-    /// `annotation <tên> = <giá trị>` ở cấp `depth`.
-    private static func tmdlAnnotations(_ lines: [String], depth wanted: Int) -> [String: String] {
-        var result: [String: String] = [:]
-        for line in lines where depth(line) == wanted {
-            let text = line.trimmingCharacters(in: .whitespaces)
-            guard text.hasPrefix("annotation "), let eq = text.firstIndex(of: "=") else { continue }
-            let name = text[text.index(text.startIndex, offsetBy: "annotation ".count)..<eq].trimmingCharacters(in: .whitespaces)
-            result[name] = text[text.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-        }
-        return result
-    }
-
-    /// `expression <tên> = <biểu thức>` (một dòng, hoặc `=` rồi khối thụt sâu hơn hai cấp); `/// mô tả` ngay trên.
-    private static func tmdlExpressions(_ lines: [String]) -> [Expression] {
-        var result: [Expression] = []
-        var i = 0
-        while i < lines.count {
-            let line = lines[i]
-            let text = line.trimmingCharacters(in: .whitespaces)
-            guard depth(line) == 0, text.hasPrefix("expression "), let eq = text.firstIndex(of: "=") else { i += 1; continue }
-            var name = text[text.index(text.startIndex, offsetBy: "expression ".count)..<eq].trimmingCharacters(in: .whitespaces)
-            if name.hasPrefix("'"), name.hasSuffix("'"), name.count >= 2 {
-                name = String(name.dropFirst().dropLast()).replacingOccurrences(of: "''", with: "'")
-            }
-            var body = text[text.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-            var j = i + 1
-            if body.isEmpty {
-                var block: [String] = []
-                while j < lines.count, depth(lines[j]) >= 2 || lines[j].trimmingCharacters(in: .whitespaces).isEmpty {
-                    if depth(lines[j]) >= 2 { block.append(String(lines[j].dropFirst(2))) }
-                    j += 1
-                }
-                body = block.joined(separator: "\n")
-            }
-            while j < lines.count, depth(lines[j]) >= 1 { j += 1 }
-            var description: [String] = []
-            var k = i - 1
-            while k >= 0, lines[k].hasPrefix("///") {
-                description.insert(String(lines[k].dropFirst(3)).trimmingCharacters(in: .whitespaces), at: 0)
-                k -= 1
-            }
-            result.append(Expression(name: name, expression: body, description: description.isEmpty ? nil : description.joined(separator: "\n"),
-                                     isParameter: isParameterExpression(body)))
-            i = j
-        }
-        return result
     }
 }
