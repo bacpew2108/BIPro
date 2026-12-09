@@ -147,6 +147,8 @@ enum AXID {
     static let pbipSaveConflict = "bipro.pbip.saveConflict"
     /// Hộp báo phần dự án chưa áp dụng được khi mở (nút `.close`); review 2026-12-08 #7.
     static let pbipOpenWarnings = "bipro.pbip.openWarnings"
+    /// Hộp báo tệp TMDL không gộp được vào chữ dự án sau ⌘S (nút `.close`); specs/023 FR-005.
+    static let pbipRewrittenFiles = "bipro.pbip.rewrittenFiles"
     static let pbipOpenError = "bipro.pbip.openError"
     static let pbitParameterLoad = "bipro.pbit.parameterPrompt.load"
     static let pbitParameterCancel = "bipro.pbit.parameterPrompt.cancel"
@@ -177,7 +179,7 @@ enum AXID {
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
          daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
          moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
-         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, pbipOpenWarnings, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
+         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, pbipOpenWarnings, pbipRewrittenFiles, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }
 

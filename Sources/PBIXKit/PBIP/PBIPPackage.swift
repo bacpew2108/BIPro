@@ -204,21 +204,33 @@ public enum PBIPWriter {
             try put(data, at: reportDir.appendingPathComponent(rel))
         }
         let managedReport = ["definition/", "CustomVisuals/", "StaticResources/"]
-        for rel in existingReport where managedReport.contains(where: rel.hasPrefix) && project.reportFiles[rel] == nil {
+        // So không phân biệt hoa thường: đĩa macOS mặc định coi `a` và `A` là một tệp, đổi tên chỉ khác hoa thường không được xoá
+        // mất tệp vừa ghi (review 2026-12-09 #5).
+        let reportKeep = Set(project.reportFiles.keys.map { $0.lowercased() })
+        for rel in existingReport where managedReport.contains(where: rel.hasPrefix) && !reportKeep.contains(rel.lowercased()) {
             try fm.removeItem(at: reportDir.appendingPathComponent(rel))
         }
         for folder in managedReport { removeEmptyFolders(in: reportDir.appendingPathComponent(folder)) }
 
         // Mô hình.
         let existingModel = Set(PBIPReader.files(under: modelDir))
-        try put(platform(project.modelPlatform, type: "SemanticModel", name: project.name, existing: modelDir), at: modelDir.appendingPathComponent(".platform"))
-        try put(json(.object([("version", .string("4.2")), ("settings", .object([]))])), at: modelDir.appendingPathComponent("definition.pbism"))
+        // Mô hình dùng chung ngoài dự án: `.platform` (tên hiển thị) và `definition.pbism` là của mô hình, các báo cáo khác cũng dùng,
+        // nên không ghi đè (review 2026-12-09 #6).
+        let shared = modelReference != nil
+        let modelPlatformURL = modelDir.appendingPathComponent(".platform"), pbismURL = modelDir.appendingPathComponent("definition.pbism")
+        if !shared || !fm.fileExists(atPath: modelPlatformURL.path) {
+            try put(platform(project.modelPlatform, type: "SemanticModel", name: project.name, existing: modelDir), at: modelPlatformURL)
+        }
+        if !shared || !fm.fileExists(atPath: pbismURL.path) {
+            try put(json(.object([("version", .string("4.2")), ("settings", .object([]))])), at: pbismURL)
+        }
         for (rel, text) in project.tmdlFiles.sorted(by: { $0.key < $1.key }) {
             try check(rel)
             try put(Data(text.utf8), at: modelDir.appendingPathComponent("definition/\(rel)"))
         }
+        let modelKeep = Set(project.tmdlFiles.keys.map { $0.lowercased() })
         for rel in existingModel where rel.hasPrefix("definition/") && rel.hasSuffix(".tmdl")
-            && project.tmdlFiles[String(rel.dropFirst("definition/".count))] == nil {
+            && !modelKeep.contains(String(rel.dropFirst("definition/".count)).lowercased()) {
             try fm.removeItem(at: modelDir.appendingPathComponent(rel))
         }
         removeEmptyFolders(in: modelDir.appendingPathComponent("definition"))

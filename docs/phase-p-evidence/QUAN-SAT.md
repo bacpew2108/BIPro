@@ -100,9 +100,29 @@ Kết quả từng tệp ở [gate/KET-QUA.md](gate/KET-QUA.md). Hai điều m�
   - Lúc mở dự án, Desktop có thể tự bật hộp đăng nhập "Enter your email address": bấm Cancel, không nhập gì.
 
 - **Sửa sau `/code-review` lần 2 (2026-12-08), chưa quan sát trên Desktop, `[SUY ĐOÁN]`:**
-  - ⌘S khi thư mục dự án đã đổi bên ngoài (banner đang hiện hoặc đổi mà chưa báo): BI Pro không ghi đè lặng lẽ, hỏi Ghi đè / Áp dụng thay đổi bên ngoài / Huỷ (`bipro.pbip.saveConflict`). Chưa biết Desktop có hỏi hay ghi đè luôn.
+  - ⌘S khi thư mục dự án đã đổi bên ngoài (banner đang hiện hoặc đổi mà chưa báo): BI Pro không ghi đè lặng lẽ, hỏi Ghi đè / Áp dụng thay đổi bên ngoài / Huỷ (`bipro.pbip.saveConflict`). Đã quan sát (§5): Desktop ghi đè lặng lẽ; BI Pro cố ý giữ hộp hỏi.
   - Mở dự án có TMDL BI Pro chưa áp dụng được (bảng mới không có dữ liệu, xoá bảng/cột, đổi quan hệ): BI Pro liệt kê trong một hộp (`bipro.pbip.openWarnings`) và khi lưu giữ nguyên chữ của các tệp đó. Không báo phần mà TMDL của BI Pro không mang (`annotation`, `lineageTag`, model/vai trò/ngôn ngữ), vì nó luôn khác TMDL của Desktop dù không ai sửa. Desktop áp TMDL lên cache (§3b) nên không có hộp tương ứng.
   - Backstage ▸ Lưu bản sao ▸ `.pbip`: ghi bản sao có thay đổi đang sửa; tài liệu vẫn gắn dự án cũ và còn thay đổi chưa lưu. Khác với Lưu thành `.pbip`, vốn chuyển tài liệu sang dự án mới.
+
+## 5. Đợt 023: TMDL khi lưu, mô hình dùng chung (T001, 2026-12-08)
+
+Desktop `2.160.1151.0` trên VM. Agent lái VM, không cần bấm chuột: mở bằng `openpbi.ps1`, sửa mô hình qua TOM, lưu bằng Ctrl+S (`ck.sh 39`). Dự án thử chép từ `pbip-desktop`. Tệp và ảnh ở `vm/pbip-023/`.
+
+- **Mô hình ngoài thư mục dự án:**
+  - Dời `cvproj.SemanticModel` sang `../Shared/`, `definition.pbir` đặt `byPath` = `../../Shared/cvproj.SemanticModel`.
+  - Desktop mở bình thường: tiêu đề "cvproj • Last saved… (Power BI Project)", Financials 480 dòng lấy từ `cache.abf` của mô hình ngoài (`01-…png`).
+  - Ctrl+S ghi mô hình về đúng thư mục ngoài, giữ nguyên `byPath`, không tạo mô hình trong dự án.
+- **Thay đổi ngoài trên mô hình dùng chung:** sửa `Shared/…/tables/Financials.tmdl` bằng tiến trình khác. Trong ~15 s Desktop hiện cùng banner "This project's files were changed externally…" như với tệp trong dự án (`02-…png`).
+- **Ctrl+S khi banner đang hiện:** Desktop **không hỏi**. Nó ghi đè thay đổi ngoài bằng mô hình đang mở (`formatString` của `Total Sales` sửa bên ngoài thành `$#,0.00` quay về `$#,0`), và banner biến mất. BI Pro (đợt 022) hỏi Ghi đè / Áp dụng / Huỷ. Người dùng chốt giữ hộp hỏi, cố ý khác Desktop (spec 023 Clarifications).
+- **Desktop lưu TMDL tối thiểu:**
+  - Đổi `formatString` của `Total Profit` qua TOM rồi lưu: Desktop ghi lại mọi tệp (giờ sửa mới), nhưng nội dung chỉ đổi **một dòng** (`Financials.tmdl` dòng 9). Mọi tệp TMDL khác trùng từng byte, vẫn CRLF (`Financials.sau-doi-formatString.tmdl`).
+  - Đây là mức BI Pro cần đạt (SC-001).
+- **Measure mới:**
+  - Thêm `Test M` qua TOM (không đặt `LineageTag`) rồi lưu: khối mới `measure 'Test M' = …` nằm ngay sau measure cuối cùng, trước cột đầu tiên, cách một dòng trống, CRLF (`Financials.sau-them-measure.tmdl`).
+  - Desktop **không tự cấp** `lineageTag` khi lưu đối tượng thiếu nó, và mở lại tệp đó không lỗi, measure tính đúng (`03-…png`).
+  - Measure tạo bằng giao diện Desktop luôn có `lineageTag` (golden `pbip-desktop`). BI Pro cấp `LineageTag` khi ghi metadata, như giao diện Desktop.
+- Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p23`, kiểm `if exist` → đã xoá.
+- **Cổng SC-003 (T024, 2026-12-09):** Desktop mở dự án BI Pro đã sửa (thêm measure, đổi `formatString`) không lỗi, cùng số, còn bảng ngày tự động và `variation`; Desktop lưu lại thì mọi tệp TMDL trùng từng byte bản BI Pro. Tức là bản BI Pro ghi ra đúng như Desktop sẽ ghi. Chi tiết: `gate/KET-QUA.md`.
 
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.

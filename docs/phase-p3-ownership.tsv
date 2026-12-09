@@ -1,0 +1,17 @@
+# Đợt 023 (specs/023-pbip-giu-tmdl-desktop). Một người làm, tuần tự theo câu chuyện.
+file	owner	story
+Sources/PBIXKit/PBIP/TMDLTextMerge.swift	lead	US1
+Sources/PBIXKit/Writing/MetadataWriter.swift	lead	US1
+Sources/BIPro/DocumentState+PBIP.swift	lead	US1,US2
+Sources/BIPro/Report/Edit/DocumentActions.swift	lead	US1
+Sources/BIPro/Shell/PBIPFileWatcher.swift	lead	US2
+Sources/BIPro/DesignSystem/AccessibilityID.swift	lead	US1
+UITests/BIProUITests/Support/IDs.swift	lead	US1
+Tests/PBIXKitTests/TMDLTextMergeTests.swift	lead	US1
+Tests/BIProTests/PhaseP3/PBIPKeepTMDLTests.swift	lead	US1
+Tests/BIProTests/PhaseP3/PBIPExternalModelWatchTests.swift	lead	US2
+Tests/BIProTests/PhaseP3/PhaseP3GateTests.swift	lead	US1
+docs/phase-p-evidence/QUAN-SAT.md	lead	US1,US2
+docs/phase-p-evidence/gate/KET-QUA.md	lead	US1
+docs/ui-test/COVERAGE.tsv	lead	US1
+specs/017-i-ui-test-xcode/contracts/accessibility-identifiers.md	lead	US1

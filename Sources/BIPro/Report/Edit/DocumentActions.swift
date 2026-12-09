@@ -105,6 +105,7 @@ extension DocumentState {
         }
         do {
             try saveToPBIPProject()
+            Self.showPBIPRewrittenFiles(pbip.lastRewritten)
             return true
         } catch PBIPSaveError.externalChanges {
             // Thư mục dự án đã đổi bên ngoài: không ghi đè lặng lẽ (review 2026-12-08 #6).
@@ -116,6 +117,7 @@ extension DocumentState {
             case 0:
                 do {
                     try saveToPBIPProject(overwritingExternalChanges: true)
+                    Self.showPBIPRewrittenFiles(pbip.lastRewritten)
                     return true
                 } catch {
                     _ = Alerts.ask(bi("Không lưu được dự án", "Couldn't save the project"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
@@ -143,6 +145,7 @@ extension DocumentState {
             _ = Alerts.ask(bi("Không lưu được", "Couldn't save"), "\(error)", buttons: [bi("Đóng", "Close")], style: .critical)
             return false
         }
+        if format == .pbip { Self.showPBIPRewrittenFiles(pbip.lastRewritten) }
         if format == .pbip, !wasAttached {
             layout.markSaved()
             NSDocumentController.shared.openDocument(withContentsOf: destination, display: true) { _, _, _ in }
