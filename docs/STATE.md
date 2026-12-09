@@ -89,3 +89,4 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Review 2026-12-09: `/code-review` ra 6 lỗi, đã sửa cả 6 (có test): ghép tên sau khi bỏ nháy (Desktop không nháy tên có `-`); tệp giữ chữ dự án thì mốc giữ bản cũ để lần sau vẫn báo; Lưu thành/Lưu bản sao `.pbip` cũng báo; kiểm ngữ nghĩa không đạt khi chữ không đọc được; đổi tên bảng chỉ khác hoa thường không mất tệp; mô hình dùng chung giữ `.platform` và `definition.pbism`. `/speckit-converge`: đã hội tụ. 3138/3138 test, 0 cảnh báo.
    - SC-001 chốt bằng UI test (commit `237b40f`): khung custom visual có nhãn trợ năng `bipro.cv.host.status`.
    - Đóng gói `build/BI Pro.app` **0.5.2 (152)** (2026-12-09): `codesign --verify --deep --strict` đạt, app và hai extension cùng 0.5.2.
+   - PR #2 (nhánh 023 → `main`) đã mở 2026-12-09, chờ người dùng merge.
