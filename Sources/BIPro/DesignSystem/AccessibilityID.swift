@@ -178,7 +178,7 @@ enum AXID {
          tmdlPreviewDiff, tmdlDiffApply, tmdlNewScript, upgradeLegacyPBIR, azureMapBaseStyle("vector"),
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
          daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
-         moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"),
+         moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"), cvHost("status"),
          pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, pbipOpenWarnings, pbipRewrittenFiles, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }

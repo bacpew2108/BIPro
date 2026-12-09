@@ -78,7 +78,7 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - Hai hộp mới có mã `bipro.pbip.saveConflict` và `bipro.pbip.openWarnings`, có trong sổ phủ.
      - Ba hành vi chưa quan sát được ghi `[SUY ĐOÁN]` ở QUAN-SAT §3b.
    - Số đo: `swift test --no-parallel` 3091/3091; build 0 cảnh báo; sổ phủ 502 mục, 0 pending. Chưa chạy UI test cho hai hộp mới (ca manual). Golden nặng (release) 120/120. Đã đóng gói lại `build/BI Pro.app` 0.5.1 (151): release 0 cảnh báo, `codesign --verify --deep --strict` đạt.
-   - Việc tiếp: người dùng bấm thử SC-001.
+   - SC-001 chốt 2026-12-09 bằng UI test `testSC001ImportAndRenderUnderOneMinute`: 9,6 s (< 60 s), KET-QUA.
 4. **Đợt 023: `.pbip` giữ trọn TMDL của Desktop khi sửa mô hình, theo dõi mô hình dùng chung** (`specs/023-pbip-giu-tmdl-desktop/`, nhánh cùng tên, commit f641642 đã push). Xong 27/27 task.
    - US1: `TMDLTextMerge` (PBIXKit) gộp ba chiều theo cây mục; lưu dự án dùng nó; hộp `bipro.pbip.rewrittenFiles` (sổ phủ: exempt, không dựng được từ UI).
    - US2: vân tay và FSEvents theo thêm thư mục mô hình dùng chung (`definition/`, `definition.pbism`).

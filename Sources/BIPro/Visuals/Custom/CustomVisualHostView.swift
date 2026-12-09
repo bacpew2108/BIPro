@@ -138,6 +138,8 @@ struct CustomVisualHostView: View {
     @State private var host: CustomVisualHost?
     @State private var failure: String?
     @State private var trusted = false
+    /// Số lần đã gửi dữ liệu vào visual (nhãn trợ năng `bipro.cv.host.status`; UI test SC-001 dùng để biết visual đã nhận dữ liệu).
+    @State private var updatesSent = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -149,6 +151,14 @@ struct CustomVisualHostView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AXID.cvHost())
+        // Trạng thái dữ liệu (số lần đã gửi DataView) cho VoiceOver và UI test SC-001: đặt sau mã khung để không bị mã khung phủ.
+        .overlay(alignment: .topLeading) {
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel(updatesSent == 0 ? bi("Chưa có dữ liệu", "No data yet")
+                                                     : bi("Đã nhận dữ liệu \(updatesSent) lần", "Data received \(updatesSent) times"))
+                .accessibilityIdentifier(AXID.cvHost("status"))
+        }
         // Gói đổi (nhập lại cùng guid, JS khác) thì hỏi tin cậy lại và khởi động lại host theo nội dung gói (review 2026-12-08 #3/#5).
         .onChange(of: PBIVizTrustStore.identity(of: package), initial: true) { _, _ in
             trusted = PBIVizTrustStore.shared.isTrusted(package)
@@ -228,6 +238,7 @@ struct CustomVisualHostView: View {
     private func send(size: CGSize) {
         guard let host, let json = dataViewJSON, size.width >= 1, size.height >= 1 else { return }
         host.update(dataViewJSON: json, width: size.width, height: size.height)
+        updatesSent += 1
     }
 }
 

@@ -15,6 +15,8 @@ Ba điểm `[SUY ĐOÁN]` đã kiểm trên Desktop (T067, 2026-12-08), chi ti�
 
 **SC-001 bấm tay (T069, 2026-12-08):** app release 0.5.1, bản chép `tuan6.2.pbix`. Các bước: More visuals ▸ From my files… ▸ Import ▸ chọn `biproProbe.pbiviz` ▸ OK ▸ bấm biểu tượng visual mới ▸ Trust and run ▸ tích "Sản phẩm" và "Ngân sách". Visual vẽ "Sản phẩm and Sum of Ngân sách", Update count 1 ([ảnh](sc001-bipro.png)). Tổng cộng 11 thao tác, app phản hồi mỗi bước dưới 2 s. Đồng hồ ghi 83 s khi agent tự bấm, nhưng con số này gồm cả thời gian chụp và đọc ảnh giữa các bước. Người bấm thẳng ước dưới 1 phút `[ƯỚC TÍNH]`; cần người dùng bấm thử một lần để chốt.
 
+**SC-001 chốt bằng UI test (2026-12-09):** `PhasePCompletionTests/testSC001ImportAndRenderUnderOneMinute` bấm thật trên app release, bản chép `tuan6.2.pbix`, đúng các bước trên, tự bấm giờ từ lúc bấm More visuals: **9,6 s** (Import 1,9 s; OK 2,4 s; Trust and run 3,8 s; tích Sản phẩm 7,6 s; tích Ngân sách 8,3 s; visual nhận dữ liệu 9,6 s). Đạt, dư hơn 50 s cho người chọn tệp trong hộp Open (test thay hộp đó bằng `BIPRO_UITEST_PBIVIZ`). Dấu "đã nhận dữ liệu" là nhãn trợ năng mới `bipro.cv.host.status` (chữ trong WKWebView cô lập XCUITest không đọc được); ảnh: [sc001-uitest.png](sc001-uitest.png).
+
 Build release: `zsh scripts/build-app.sh release` sạch, `codesign --verify --deep --strict` đạt. UI test nhóm `phasep` 5/5.
 
 # Kết quả cổng SC-003 đợt 023 (T024, 2026-12-09)
