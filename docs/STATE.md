@@ -79,7 +79,7 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - Ba hành vi chưa quan sát được ghi `[SUY ĐOÁN]` ở QUAN-SAT §3b.
    - Số đo: `swift test --no-parallel` 3091/3091; build 0 cảnh báo; sổ phủ 502 mục, 0 pending. Chưa chạy UI test cho hai hộp mới (ca manual). Golden nặng (release) 120/120. Đã đóng gói lại `build/BI Pro.app` 0.5.1 (151): release 0 cảnh báo, `codesign --verify --deep --strict` đạt.
    - Việc tiếp: người dùng bấm thử SC-001.
-4. **Đợt 023: `.pbip` giữ trọn TMDL của Desktop khi sửa mô hình, theo dõi mô hình dùng chung** (`specs/023-pbip-giu-tmdl-desktop/`, nhánh cùng tên, chưa commit). Xong 27/27 task.
+4. **Đợt 023: `.pbip` giữ trọn TMDL của Desktop khi sửa mô hình, theo dõi mô hình dùng chung** (`specs/023-pbip-giu-tmdl-desktop/`, nhánh cùng tên, commit f641642 đã push). Xong 27/27 task.
    - US1: `TMDLTextMerge` (PBIXKit) gộp ba chiều theo cây mục; lưu dự án dùng nó; hộp `bipro.pbip.rewrittenFiles` (sổ phủ: exempt, không dựng được từ UI).
    - US2: vân tay và FSEvents theo thêm thư mục mô hình dùng chung (`definition/`, `definition.pbism`).
    - Quyết định: ⌘S khi mô hình đổi bên ngoài vẫn hỏi (Desktop ghi đè lặng lẽ). Kiểm ngữ nghĩa: khác biệt N ↔ bản gộp phải là tập con của khác biệt B ↔ O. Mục mới đặt sau mục cùng loại cuối, khối mới cách một dòng trống. Tệp B không có (ví dụ `relationships.tmdl` của Desktop) thì gộp với mốc rỗng.
@@ -87,4 +87,4 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Giới hạn đã biết: `TMDLWriter` chưa ghi truy vấn/tham số (`expression`) và annotation mô hình vào TMDL (có từ 0.5.1), nên sửa chúng chỉ tới `cache.abf`.
    - Cổng SC-003 (2026-12-09) đạt: Desktop 2.160 mở không lỗi, cùng số, còn bảng ngày tự động; Desktop lưu lại thì mọi tệp TMDL trùng từng byte bản BI Pro (`phase-p-evidence/gate/KET-QUA.md`).
    - Review 2026-12-09: `/code-review` ra 6 lỗi, đã sửa cả 6 (có test): ghép tên sau khi bỏ nháy (Desktop không nháy tên có `-`); tệp giữ chữ dự án thì mốc giữ bản cũ để lần sau vẫn báo; Lưu thành/Lưu bản sao `.pbip` cũng báo; kiểm ngữ nghĩa không đạt khi chữ không đọc được; đổi tên bảng chỉ khác hoa thường không mất tệp; mô hình dùng chung giữ `.platform` và `definition.pbism`. `/speckit-converge`: đã hội tụ. 3138/3138 test, 0 cảnh báo.
-   - Tiếp: commit khi người dùng bảo.
+   - Tiếp: mở PR khi người dùng bảo.
