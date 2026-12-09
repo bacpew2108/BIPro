@@ -2,7 +2,7 @@
 .build-*/
 .swiftpm/
 *.sqlitedb
-build/
+/build/
 .DS_Store
 .claude/settings.local.json
 docs/phase-*-evidence/**/*.pbix
