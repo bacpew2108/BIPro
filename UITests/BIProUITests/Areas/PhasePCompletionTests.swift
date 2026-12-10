@@ -83,6 +83,68 @@ final class PhasePCompletionTests: BIProTestCase {
         require(IDs.cvImportSuccess, timeout: Timeouts.load).buttons["OK"].firstMatch.click()
     }
 
+    /// SC-001 (specs/022): từ lúc bấm More visuals ▸ From my files tới khi visual mẫu vẽ dữ liệu trên trang < 1 phút, trên bản chép
+    /// `tuan6.2.pbix`, chỉ thao tác trong BI Pro. Hộp Open của macOS được thay bằng `BIPRO_UITEST_PBIVIZ` (XCUITest không bấm được
+    /// hộp đó); người bấm thật cần thêm vài giây chọn tệp.
+    func testSC001ImportAndRenderUnderOneMinute() throws {
+        let source = AppLauncher.realHome.appendingPathComponent("Downloads/tuan6.2.pbix")
+        guard FileManager.default.fileExists(atPath: source.path) else { throw XCTSkip("Thiếu ~/Downloads/tuan6.2.pbix") }
+        let report = launcher.workDir.appendingPathComponent("tuan6.2-sc001.pbix")
+        try? FileManager.default.removeItem(at: report)
+        try FileManager.default.copyItem(at: source, to: report)
+        let pbiviz = try Fixtures.phaseP("pbiviz/biproProbe.pbiviz", in: launcher.workDir)
+        var options = LaunchOptions()
+        options.openFile = report
+        options.environment["BIPRO_UITEST_PBIVIZ"] = pbiviz.path
+        launchApp(options)
+        require(IDs.windowMain, timeout: Timeouts.load)
+
+        let start = Date()
+        var marks: [(String, TimeInterval)] = []
+        func mark(_ step: String) { marks.append((step, Date().timeIntervalSince(start))) }
+
+        openMoreVisualsFromFile()
+        require(IDs.cvCaution("import")).click()
+        mark("Import")
+        require(IDs.cvImportSuccess, timeout: Timeouts.load).buttons["OK"].firstMatch.click()
+        mark("OK")
+        require(IDs.visCustom(Self.probeGUID)).click()
+        let trust = element(IDs.cvHost("trust"))
+        if trust.waitUntilExists(Timeouts.load) { trust.click() }
+        mark("Trust and run")
+
+        let fields = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.datapane.field.'"))
+        func field(_ name: String) -> XCUIElement {
+            fields.matching(NSPredicate(format: "identifier ENDSWITH %@", ".\(name)")).firstMatch
+        }
+        if !field("Sản phẩm").waitUntilExists(Timeouts.quick) {
+            let tables = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bipro.datapane.table.'"))
+            for i in 0..<tables.count where !field("Sản phẩm").exists || !field("Ngân sách").exists {
+                tables.element(boundBy: i).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+            }
+        }
+        for name in ["Sản phẩm", "Ngân sách"] {
+            let f = field(name)
+            XCTAssertTrue(f.waitUntilExists(Timeouts.ui), "Thiếu trường \(name) trong Data pane")
+            f.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 44, dy: 0)).click()
+            mark("Tích \(name)")
+        }
+
+        // Visual nhận dữ liệu: khung custom visual báo số lần đã gửi DataView (chữ trong WKWebView cô lập XCUITest không đọc được;
+        // ảnh đính kèm cho thấy tiêu đề "Sản phẩm and Sum of Ngân sách").
+        let host = element(IDs.cvHost("status"))
+        let received = NSPredicate(format: "label BEGINSWITH 'Đã nhận dữ liệu' OR label BEGINSWITH 'Data received'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: received, object: host)], timeout: Timeouts.load),
+                       .completed, "Visual chưa nhận dữ liệu")
+        mark("Vẽ dữ liệu")
+        let total = Date().timeIntervalSince(start)
+        let log = marks.map { String(format: "%@ %.1f s", $0.0, $0.1) }.joined(separator: "; ")
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = "sc001"; shot.lifetime = .keepAlways; add(shot)
+        print("SC001-TIMING total=\(String(format: "%.1f", total)) s; \(log)")
+        XCTAssertLessThan(total, 60, "SC-001: quá 1 phút (\(log))")
+    }
+
     // MARK: Đợt 022 — dự án .pbip (T046)
 
     /// UI-P2-002: mở `.pbip` (bản chép) → sửa `page.json` từ ngoài → banner thay đổi ngoài → Áp dụng → tab trang có tên mới.

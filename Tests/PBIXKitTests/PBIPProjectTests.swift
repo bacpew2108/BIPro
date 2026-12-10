@@ -158,5 +158,38 @@ struct PBIPProjectTests {
         try PBIPWriter.write(project.asNewProject(), to: other)
         #expect(fm.fileExists(atPath: other.deletingLastPathComponent().appendingPathComponent("New.SemanticModel/definition/expressions.tmdl").path))
     }
-}
 
+    /// Review 2026-12-09 #5: đĩa macOS không phân biệt hoa thường; đổi tên bảng chỉ khác hoa thường không được xoá mất tệp vừa ghi.
+    @Test("Đổi tên bảng chỉ khác hoa thường: tệp mới còn trên đĩa")
+    func caseOnlyRenameKeepsFile() throws {
+        let original = try desktopProject()
+        var project = try PBIPReader.read(pbipFileURL: original)
+        project.tmdlFiles["tables/sales.tmdl"] = "table sales\n"
+        try PBIPWriter.write(project, to: original)
+        project.tmdlFiles["tables/sales.tmdl"] = nil
+        project.tmdlFiles["tables/Sales.tmdl"] = "table Sales\n"
+        try PBIPWriter.write(project, to: original)
+        let read = try PBIPReader.read(pbipFileURL: original).tmdlFiles
+        #expect(read.first { $0.key.lowercased() == "tables/sales.tmdl" }?.value == "table Sales\n")
+    }
+
+    /// Review 2026-12-09 #6: lưu vào mô hình dùng chung không ghi đè `.platform` và `definition.pbism` của nó.
+    @Test("Mô hình ngoài: .platform và definition.pbism giữ nguyên byte khi lưu")
+    func externalModelKeepsPlatformAndPbism() throws {
+        let original = try desktopProject()
+        let fm = FileManager.default
+        let root = original.deletingLastPathComponent()
+        let shared = root.deletingLastPathComponent().appendingPathComponent("shared-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: shared, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: shared) }
+        let model = shared.appendingPathComponent("Shared.SemanticModel")
+        try fm.moveItem(at: root.appendingPathComponent("cvproj.SemanticModel"), to: model)
+        try Data(#"{"version":"4.0","datasetReference":{"byPath":{"path":"../../\#(shared.lastPathComponent)/Shared.SemanticModel"}}}"#.utf8)
+            .write(to: root.appendingPathComponent("cvproj.Report/definition.pbir"))
+        let platform = try Data(contentsOf: model.appendingPathComponent(".platform"))
+        let pbism = try Data(contentsOf: model.appendingPathComponent("definition.pbism"))
+        try PBIPWriter.write(try PBIPReader.read(pbipFileURL: original), to: original)
+        #expect(try Data(contentsOf: model.appendingPathComponent(".platform")) == platform)
+        #expect(try Data(contentsOf: model.appendingPathComponent("definition.pbism")) == pbism)
+    }
+}

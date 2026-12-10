@@ -209,7 +209,7 @@ extension DocumentState {
         panel.nameFieldStringValue = "\(baseName.isEmpty ? "Report" : baseName).pbip"
         guard panel.runModal() == .OK, let destination = panel.url else { return nil }
         do {
-            try writePBIPCopy(to: destination)
+            Self.showPBIPRewrittenFiles(try writePBIPCopy(to: destination))
             return bi("Đã lưu dự án .pbip vào \(destination.lastPathComponent).",
                       "Saved .pbip project to \(destination.lastPathComponent).")
         } catch {

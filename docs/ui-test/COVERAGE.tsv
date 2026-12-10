@@ -501,3 +501,4 @@ dialog	pbitParameterPrompt	app	covered	manual	UI-P2-003	opens:hộp tham số .p
 area	pbipOpenError	report	covered	manual	UI-P2-004	state:dự án .pbip hỏng → lỗi trong cửa sổ (FR-010)	
 dialog	pbipSaveConflict	app	covered	manual	UI-P2-002	opens:⌘S khi thư mục dự án đổi ngoài → Ghi đè/Áp dụng/Huỷ (FR-011, review #6)	
 dialog	pbipOpenWarnings	app	covered	manual	UI-P2-004	opens:mở .pbip có TMDL chưa áp dụng được → hộp liệt kê, Đóng (FR-010, review #7)	
+dialog	pbipRewrittenFiles	app	exempt	manual			chỉ hiện khi gộp TMDL hỏng; dự án mở được thì luôn gộp được nên UI không dựng được ca này; nội dung hộp phủ bằng PBIPKeepTMDLTests/rewrittenFilesMessage, đường quay về bằng TMDLTextMergeTests (specs/023 FR-005)

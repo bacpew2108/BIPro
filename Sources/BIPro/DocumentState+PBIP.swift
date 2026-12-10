@@ -1,8 +1,9 @@
 // Đợt 022 (T042, FR-010/011, research R9): tài liệu gắn dự án `.pbip`.
 // Tài liệu sửa và lưu vào một `.pbix` làm việc (bản do `PBIPOpener` dựng trong thư mục tạm); ⌘S lưu bản đó rồi xuất về dự án:
 // - báo cáo: phần `Report/` của bản làm việc (báo cáo cũ dạng `Layout` thì đổi sang PBIR);
-// - TMDL: tệp nào BI Pro dựng ra không đổi so với lúc mở thì giữ nguyên chữ của dự án (không làm bẩn Git), tệp đổi thì ghi bản mới,
-//   tệp mất thì xoá; tệp chỉ dự án có (`database.tmdl`, …) giữ nguyên;
+// - TMDL (specs/023): thay đổi BI Pro dựng ra so với lúc mở được gộp vào chữ dự án theo cây mục (`TMDLTextMerge`), chỉ dòng của
+//   đối tượng bị sửa đổi; phần chỉ dự án có (annotation, `variation`, `ref table` bảng ngày, `database.tmdl`, CRLF…) giữ nguyên;
+//   gộp không được thì ghi lại cả tệp và báo (`lastRewritten`);
 // - `cache.abf` = phần `DataModel` của bản làm việc (cùng định dạng; không đổi byte thì không ghi lại) `[SUY ĐOÁN]`.
 // Sau mỗi lần ghi chụp vân tay thư mục: sự kiện FSEvents chỉ bật banner khi vân tay khác lần ghi gần nhất.
 import AppKit
@@ -14,8 +15,11 @@ struct PBIPAttachment {
     var project: PBIPProject?
     /// TMDL do BI Pro dựng từ bản làm việc lúc mở (hoặc lần lưu gần nhất) — mốc để biết tệp TMDL nào đã đổi.
     var baselineTMDL: [String: String] = [:]
-    /// Tệp TMDL có phần BI Pro chưa áp dụng được khi mở: lưu giữ nguyên chữ của dự án.
+    /// Tệp TMDL có phần BI Pro chưa áp dụng được khi mở: khi lưu, thay đổi của BI Pro được gộp vào chữ dự án; gộp không được thì
+    /// giữ nguyên chữ dự án.
     var protectedTMDL: Set<String> = []
+    /// Tệp TMDL lần lưu gần nhất không gộp được nên ghi lại cả tệp (hoặc giữ chữ dự án), để báo người dùng (specs/023 FR-005).
+    var lastRewritten: [TMDLMergeOutcome.RewrittenFile] = []
     var fingerprint: PBIPFingerprint?
     var watcher: PBIPFileWatcher?
     /// Dựng tài liệu mới từ dự án (đặt bởi cửa sổ dự án) để thay tài liệu này khi tải lại.
@@ -36,12 +40,12 @@ extension DocumentState {
         pbip.project = project
         pbip.protectedTMDL = protectedTMDL
         pbip.baselineTMDL = Dictionary(workspace.tmdlDocuments.map { ($0.path, $0.text) }, uniquingKeysWith: { a, _ in a })
-        let root = pbipURL.deletingLastPathComponent()
-        pbip.fingerprint = PBIPFingerprint.take(root: root, scope: PBIPFingerprint.scope(for: project, pbipURL: pbipURL))
+        let roots = PBIPFingerprint.scopes(for: project, pbipURL: pbipURL)
+        pbip.fingerprint = PBIPFingerprint.take(roots: roots)
         pbip.watcher?.stop()
         pbip.watcher = nil
         guard watch else { return }
-        let watcher = PBIPFileWatcher(rootURL: root) { [weak self] _ in self?.checkPBIPFolder() }
+        let watcher = PBIPFileWatcher(rootURLs: roots.map(\.url)) { [weak self] _ in self?.checkPBIPFolder() }
         watcher.start()
         pbip.watcher = watcher
     }
@@ -56,8 +60,8 @@ extension DocumentState {
     /// So vân tay thư mục với lần ghi gần nhất; khác thì bật banner.
     func checkPBIPFolder() {
         guard let url = pbipProjectURL else { return }
-        let scope = pbip.project.map { PBIPFingerprint.scope(for: $0, pbipURL: url) }
-        let now = PBIPFingerprint.take(root: url.deletingLastPathComponent(), previous: pbip.fingerprint, scope: scope)
+        let roots = pbip.project.map { PBIPFingerprint.scopes(for: $0, pbipURL: url) } ?? [(url.deletingLastPathComponent(), nil, "")]
+        let now = PBIPFingerprint.take(roots: roots, previous: pbip.fingerprint)
         if now != pbip.fingerprint { pbipHasExternalChanges = true }
     }
 
@@ -76,22 +80,26 @@ extension DocumentState {
         }
         let attached = pbipProjectURL != nil && PBIPOpener.isWorkingCopy(fileURL)
         let sameProject = target.standardizedFileURL == pbipProjectURL?.standardizedFileURL
-        let (project, generated) = try projectForWriting(pbixData: attached ? try saveWorkingCopy() : try currentPBIXBytes(), to: target,
-                                                         newProject: !sameProject)
+        let (project, generated, rewritten) = try projectForWriting(pbixData: attached ? try saveWorkingCopy() : try currentPBIXBytes(),
+                                                                    to: target, newProject: !sameProject)
 
         pbip.watcher?.stop()
         defer { pbip.watcher?.start() }
         try PBIPWriter.write(project, to: target)
+        // Tệp giữ chữ dự án vì gộp không được: mốc giữ bản cũ, để lần lưu sau vẫn thấy thay đổi chưa ghi vào TMDL mà gộp lại và báo
+        // (review 2026-12-09 #2).
+        var baseline = generated
+        for file in rewritten where file.keptProjectText { baseline[file.path] = pbip.baselineTMDL[file.path] }
+        pbip.lastRewritten = rewritten
         if sameProject {
             pbip.project = project
-            pbip.baselineTMDL = generated
-            pbip.fingerprint = PBIPFingerprint.take(root: target.deletingLastPathComponent(), previous: pbip.fingerprint,
-                                                    scope: PBIPFingerprint.scope(for: project, pbipURL: target))
+            pbip.baselineTMDL = baseline
+            pbip.fingerprint = PBIPFingerprint.take(roots: PBIPFingerprint.scopes(for: project, pbipURL: target), previous: pbip.fingerprint)
             pbipHasExternalChanges = false
         } else if attached {
             // Lưu dự án sang chỗ mới: tài liệu gắn sang dự án mới (bản làm việc giữ nguyên).
             attachPBIPProject(url: target, project: try PBIPReader.read(pbipFileURL: target), watch: pbip.watcher != nil)
-            pbip.baselineTMDL = generated
+            pbip.baselineTMDL = baseline
         }
         AccessibilityAnnouncer.announce(trf(.a11yAnnouncementSavedFormat, target.lastPathComponent))
     }
@@ -107,7 +115,9 @@ extension DocumentState {
     /// Lưu bản làm việc của dự án (khi có sửa đổi) rồi đọc lại bytes.
     /// Lưu bản sao (Backstage ▸ Lưu bản sao ▸ .pbip): ghi dự án mới từ nội dung đang sửa, không lưu bản làm việc, không gắn tài liệu
     /// sang bản sao, không đổi trạng thái chưa lưu (review 2026-12-08 #9).
-    func writePBIPCopy(to target: URL) throws {
+    /// Trả tệp TMDL không gộp được (để báo như ⌘S).
+    @discardableResult
+    func writePBIPCopy(to target: URL) throws -> [TMDLMergeOutcome.RewrittenFile] {
         if DocumentSaver.isReadOnlyOriginal(target, roots: DocumentSaver.defaultReadOnlyRoots()) { throw SaveError.readOnlyOriginal(target) }
         guard !Self.isWorkingFolder(target) else {
             throw WriteError.invalid(lt("không lưu vào thư mục tạm của dự án đang mở", "can't save into the temporary folder of the open project"))
@@ -115,23 +125,27 @@ extension DocumentState {
         guard target.standardizedFileURL != pbipProjectURL?.standardizedFileURL else {
             throw WriteError.invalid(lt("bản sao phải ở chỗ khác dự án đang mở", "the copy must go somewhere other than the open project"))
         }
-        try PBIPWriter.write(try projectForWriting(pbixData: try currentPBIXBytes(), to: target, newProject: true).project, to: target)
+        let written = try projectForWriting(pbixData: try currentPBIXBytes(), to: target, newProject: true)
+        try PBIPWriter.write(written.project, to: target)
         AccessibilityAnnouncer.announce(trf(.a11yAnnouncementSavedFormat, target.lastPathComponent))
+        return written.rewritten
     }
 
     /// Dự án để ghi từ gói `.pbix` của tài liệu: phần báo cáo và cache từ gói, TMDL gộp với dự án đang gắn. `newProject`: thư mục
-    /// theo tên tệp đích, `.platform` mới. Trả kèm TMDL BI Pro dựng (mốc cho lần lưu sau).
-    private func projectForWriting(pbixData: Data, to target: URL, newProject: Bool) throws -> (project: PBIPProject, generated: [String: String]) {
+    /// theo tên tệp đích, `.platform` mới. Trả kèm TMDL BI Pro dựng (mốc cho lần lưu sau) và tệp TMDL phải ghi lại cả tệp.
+    private func projectForWriting(pbixData: Data, to target: URL, newProject: Bool) throws
+        -> (project: PBIPProject, generated: [String: String], rewritten: [TMDLMergeOutcome.RewrittenFile]) {
         let archive = try ZipArchive(data: pbixData)
         let saved = try Workspace(data: pbixData)
         let generated = Dictionary(saved.tmdlDocuments.map { ($0.path, $0.text) }, uniquingKeysWith: { a, _ in a })
         var project = pbip.project ?? PBIPProject(name: target.deletingPathExtension().lastPathComponent, reportFiles: [:], tmdlFiles: [:])
         if newProject { project = project.asNewProject(); project.reportPlatform = nil; project.modelPlatform = nil }
         project.reportFiles = try Self.reportFiles(of: archive, format: saved.pbix.reportFormat)
-        project.tmdlFiles = Self.mergedTMDL(project: pbip.project?.tmdlFiles ?? [:], baseline: pbip.baselineTMDL, generated: generated,
-                                             protected: pbip.protectedTMDL)
+        let merged = TMDLTextMerge.mergeProject(project: pbip.project?.tmdlFiles ?? [:], base: pbip.baselineTMDL, new: generated,
+                                                protected: pbip.protectedTMDL)
+        project.tmdlFiles = merged.files
         if let entry = archive.entry("DataModel") { project.cacheABF = try archive.read(entry) }
-        return (project, generated)
+        return (project, generated, merged.rewritten)
     }
 
     private func saveWorkingCopy() throws -> Data {
@@ -163,20 +177,11 @@ extension DocumentState {
         return files
     }
 
-    /// TMDL ghi ra: tệp BI Pro dựng không đổi so với mốc → giữ chữ của dự án; đổi hoặc mới → bản BI Pro; mất → bỏ;
-    /// tệp chỉ dự án có (BI Pro không dựng) → giữ.
-    /// `protected`: tệp có phần BI Pro chưa áp dụng được, luôn giữ chữ của dự án.
+    /// TMDL ghi ra (specs/023): thay đổi của BI Pro so với mốc được gộp vào chữ dự án (`TMDLTextMerge`), phần chỉ dự án có giữ
+    /// nguyên. Giữ cho test đợt 022.
     static func mergedTMDL(project: [String: String], baseline: [String: String], generated: [String: String],
                            protected: Set<String> = []) -> [String: String] {
-        var out: [String: String] = [:]
-        for (path, text) in project where baseline[path] == nil || generated[path] != nil {
-            out[path] = text
-        }
-        for (path, text) in generated where baseline[path] != text || project[path] == nil {
-            out[path] = text
-        }
-        for path in protected { out[path] = project[path] }   // bảng xoá ngoài: không dựng lại tệp
-        return out
+        TMDLTextMerge.mergeProject(project: project, base: baseline, new: generated, protected: protected).files
     }
 
     /// Banner "Áp dụng thay đổi bên ngoài": hỏi khi còn thay đổi chưa lưu, rồi dựng lại tài liệu từ dự án (giữ trang đang xem nếu còn).
@@ -206,13 +211,36 @@ extension DocumentState {
     }
 
     /// Báo những phần của dự án BI Pro chưa áp dụng hay chưa nạp được khi mở (review 2026-12-08 #7). Tệp TMDL có phần chưa áp dụng
-    /// được thì khi lưu BI Pro giữ nguyên chữ của dự án.
+    /// được thì khi lưu BI Pro giữ các phần đó và chỉ gộp thay đổi của mình vào (specs/023).
     static func showPBIPOpenWarnings(_ warnings: [String]) {
         guard !warnings.isEmpty else { return }
         _ = Alerts.ask(bi("Một số phần của dự án chưa áp dụng được", "Some parts of the project couldn't be applied"),
                        warnings.map { "• \($0)" }.joined(separator: "\n") + "\n\n"
-                           + bi("Khi lưu, BI Pro giữ nguyên các tệp TMDL này như trong dự án.", "When saving, BI Pro keeps these TMDL files as they are in the project."),
+                           + bi("Khi lưu, BI Pro giữ nguyên các phần này trong tệp TMDL và chỉ gộp thay đổi của mình vào.",
+                                "When saving, BI Pro keeps these parts of the TMDL files and only merges its own changes into them."),
                        buttons: [tr(.close)], style: .warning, id: AXID.pbipOpenWarnings, buttonIDs: ["close"])
+    }
+
+    /// Báo tệp TMDL lần lưu vừa rồi không gộp được vào chữ dự án (specs/023 FR-005, FR-011).
+    static func showPBIPRewrittenFiles(_ files: [TMDLMergeOutcome.RewrittenFile]) {
+        guard !files.isEmpty else { return }
+        _ = Alerts.ask(bi("Một số tệp TMDL không gộp được", "Some TMDL files couldn't be merged"), rewrittenFilesMessage(files),
+                       buttons: [tr(.close)], style: .warning, id: AXID.pbipRewrittenFiles, buttonIDs: ["close"])
+    }
+
+    static func rewrittenFilesMessage(_ files: [TMDLMergeOutcome.RewrittenFile]) -> String {
+        files.map { file in
+            let reason = switch file.reason {
+            case .unlocatable: bi("không tìm được chỗ sửa trong chữ của dự án", "the edit couldn't be located in the project text")
+            case .semanticMismatch: bi("bản gộp không khớp mô hình", "the merged text didn't match the model")
+            }
+            let outcome = file.keptProjectText
+                ? bi("giữ nguyên chữ của dự án; thay đổi của BI Pro trong tệp này chưa được ghi vào TMDL",
+                     "the project text was kept; BI Pro's changes to this file weren't written to TMDL")
+                : bi("ghi lại cả tệp bằng bản BI Pro dựng; phần chỉ Power BI Desktop có trong tệp (annotation, variation…) có thể mất",
+                     "the whole file was rewritten from BI Pro's version; parts only Power BI Desktop writes (annotations, variations…) may be lost")
+            return "• \(file.path): \(reason). \(outcome)."
+        }.joined(separator: "\n")
     }
 
     static func confirmDiscardForPBIPReload() -> Bool {

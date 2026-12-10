@@ -85,8 +85,9 @@ Nguồn sự thật cho mã mà code app gắn và test tìm. Mã đổi ở đ�
 | `bipro.cv.reimport` / `bipro.cv.reimport.<update\|cancel>` | Hộp "Visual already exists" khi nhập lại gói cùng guid | PHASE-P2 |
 | `bipro.pbip.saveConflict` / `bipro.pbip.saveConflict.<overwrite\|apply\|cancel>` | Hộp ⌘S khi thư mục dự án đã đổi bên ngoài | PHASE-P2 |
 | `bipro.pbip.openWarnings` / `bipro.pbip.openWarnings.close` | Hộp báo phần dự án `.pbip` chưa áp dụng được khi mở | PHASE-P2 |
+| `bipro.pbip.rewrittenFiles` / `bipro.pbip.rewrittenFiles.close` | Hộp báo tệp TMDL không gộp được vào chữ dự án sau ⌘S | PHASE-P3 |
 | `bipro.vis.custom.<guid>` | Biểu tượng custom visual đã nhập, hàng dưới thư viện visual | PHASE-P2 |
-| `bipro.cv.host` / `bipro.cv.host.<trust\|error>` | Khung custom visual, nút tin cậy, thông báo lỗi | PHASE-P2 |
+| `bipro.cv.host` / `bipro.cv.host.<trust\|error\|status>` | Khung custom visual, nút tin cậy, thông báo lỗi, trạng thái dữ liệu (số lần đã gửi DataView) | PHASE-P2 |
 | `bipro.pbip.reloadBanner.<apply\|dismiss>` | Nút Áp dụng thay đổi bên ngoài / đóng banner `.pbip` | PHASE-P2 |
 | `bipro.pbip.openError` | Khung báo lỗi trong cửa sổ khi dự án `.pbip` không mở được (thiếu thư mục, tệp hỏng) | PHASE-P2 |
 | `bipro.pbit.parameterPrompt.<load\|cancel>` / `bipro.pbit.parameterPrompt.param.<tên>` | Nút Load/Cancel và ô từng tham số của hộp `.pbit` | PHASE-P2 |

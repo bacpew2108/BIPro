@@ -15,4 +15,20 @@ Ba điểm `[SUY ĐOÁN]` đã kiểm trên Desktop (T067, 2026-12-08), chi ti�
 
 **SC-001 bấm tay (T069, 2026-12-08):** app release 0.5.1, bản chép `tuan6.2.pbix`. Các bước: More visuals ▸ From my files… ▸ Import ▸ chọn `biproProbe.pbiviz` ▸ OK ▸ bấm biểu tượng visual mới ▸ Trust and run ▸ tích "Sản phẩm" và "Ngân sách". Visual vẽ "Sản phẩm and Sum of Ngân sách", Update count 1 ([ảnh](sc001-bipro.png)). Tổng cộng 11 thao tác, app phản hồi mỗi bước dưới 2 s. Đồng hồ ghi 83 s khi agent tự bấm, nhưng con số này gồm cả thời gian chụp và đọc ảnh giữa các bước. Người bấm thẳng ước dưới 1 phút `[ƯỚC TÍNH]`; cần người dùng bấm thử một lần để chốt.
 
+**SC-001 chốt bằng UI test (2026-12-09):** `PhasePCompletionTests/testSC001ImportAndRenderUnderOneMinute` bấm thật trên app release, bản chép `tuan6.2.pbix`, đúng các bước trên, tự bấm giờ từ lúc bấm More visuals: **9,6 s** (Import 1,9 s; OK 2,4 s; Trust and run 3,8 s; tích Sản phẩm 7,6 s; tích Ngân sách 8,3 s; visual nhận dữ liệu 9,6 s). Đạt, dư hơn 50 s cho người chọn tệp trong hộp Open (test thay hộp đó bằng `BIPRO_UITEST_PBIVIZ`). Dấu "đã nhận dữ liệu" là nhãn trợ năng mới `bipro.cv.host.status` (chữ trong WKWebView cô lập XCUITest không đọc được); ảnh: [sc001-uitest.png](sc001-uitest.png).
+
 Build release: `zsh scripts/build-app.sh release` sạch, `codesign --verify --deep --strict` đạt. UI test nhóm `phasep` 5/5.
+
+# Kết quả cổng SC-003 đợt 023 (T024, 2026-12-09)
+
+Bộ tệp sinh bằng `BIPRO_P3_GATE=1 swift test --filter PhaseP3GateTests` (`build/p3-out/gate/`): bản chép `pbip-desktop`, BI Pro thêm measure `Test Measure = [Total Sales] * 2` và đổi `formatString` của `Total Profit` thành `$#,0.00`, rồi lưu. So với bản Desktop gốc chỉ 3 dòng trong `Financials.tmdl` đổi. Desktop 2.160 trên VM Windows 11; agent lái VM bằng `prlctl` (không dùng chuột).
+
+| Mục kiểm | Kết quả |
+|---|---|
+| Mở `cvproj.pbip` | Đạt: không hộp lỗi, không dải "cần làm mới"; custom visual vẽ đủ 5 nước (`vm/pbip-023/04-cong-sc003-desktop-mo.png`) |
+| Financials có dữ liệu, cột Date còn phân cấp ngày | Đạt: Financials 480 dòng, `LocalDateTable_795b…` 731 dòng, cột Date còn 1 `variation` (TOM) |
+| Measure mới cùng số với BI Pro | Đạt: `Test Measure` = 217114744 ở cả hai (BI Pro: 217114744.0) |
+| `Total Profit` định dạng mới | Đạt: TOM `FormatString` = `$#,0.00`; `Test Measure` giữ `lineageTag` BI Pro cấp (`a80caaae-…`) |
+| Desktop lưu lại (Ctrl+S) | Đạt: Desktop ghi lại mọi tệp (giờ sửa mới) và mọi tệp TMDL, `cache.abf`, báo cáo trùng từng byte bản BI Pro; chỉ thêm `.pbi/localSettings.json` |
+
+Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p23g`, kiểm `if exist` → đã xoá.

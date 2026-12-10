@@ -2,7 +2,7 @@
 
 Cập nhật 2026-12-08.
 
-**Bản hiện tại: 0.5 Beta** (bundle `0.5.0`, build `150`; đợt 022 nâng lên `0.5.1` build `151` (nhánh `022-p-hoan-thien-phase-p` đã push 2026-12-08, chưa merge vào `main`), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`). Commit `2c40c77`, đã push.
+**Bản hiện tại: 0.5.1 Beta** (bundle `0.5.1`, build `151`; đợt 022 merge vào `main` qua PR #1, `b438209`, 2026-12-08), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`.
 
 Nhật ký chi tiết từng phase (A → P) ở [HISTORY.md](HISTORY.md).
 
@@ -22,6 +22,7 @@ Mục tiêu: ứng dụng macOS native (Apple Silicon) có tính năng tương t
 | — | M, N, catalog visual Desktop 2.160 | — | Xong, `06c784d`, `92b1f0d` (59 `VisualType`) |
 | 0.4 Beta | O (hoàn thiện 4 nhóm) | `specs/020` | Xong, `6a69d31` |
 | 0.5 Beta | P (folding, DirectQuery, Performance Analyzer, `.pbiviz`, `.pptx`, `.pbip`, `.pbit`, 1M–10M dòng) | `specs/021` | Xong 2026-12-01, `2c40c77` |
+| 0.5.1 Beta | Hoàn thiện P (`.pbiviz` vẽ JS thật, `.pbip` theo Desktop, `.pbit` tham số, `.pptx`) | `specs/022` | Xong 2026-12-08, PR #1 `b438209` |
 
 Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXScalePerformanceTests` 1M dòng 122 ms; sổ phủ UI 492 mục, 0 pending; XCUITest `phasep` 2/2; `codesign --verify --deep --strict` đạt.
 
@@ -72,9 +73,20 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
      - Mở `.pbip`: báo phần TMDL chưa áp dụng được (bảng, cột, quan hệ đổi ngoài) và giữ nguyên tệp đó khi lưu. Bỏ qua phần BI Pro không mang (`other`, model/vai trò/ngôn ngữ) vì nó luôn khác TMDL của Desktop.
      - Mô hình ngoài thư mục dự án: lưu tại chỗ ghi về mô hình đó, giữ `byPath`.
      - Backstage ▸ Lưu bản sao ▸ `.pbip` không lưu bản làm việc và không gắn tài liệu sang bản sao. `write(as: .pbix)` là bản sao, không đánh dấu đã lưu.
-   - Giới hạn biết: tệp TMDL mà BI Pro sửa được ghi bằng bản BI Pro dựng, nên mất `annotation`/`lineageTag` Desktop có trong tệp đó. Mô hình dùng chung ngoài dự án không được theo dõi thay đổi.
+   - Giới hạn của 0.5.1 (mất `annotation`/`lineageTag` khi BI Pro sửa tệp TMDL; mô hình dùng chung không được theo dõi): đợt 023 đã sửa cả hai.
    - `/speckit-converge` lần 2 → Phase 9 (T070, T071) xong:
      - Hai hộp mới có mã `bipro.pbip.saveConflict` và `bipro.pbip.openWarnings`, có trong sổ phủ.
      - Ba hành vi chưa quan sát được ghi `[SUY ĐOÁN]` ở QUAN-SAT §3b.
    - Số đo: `swift test --no-parallel` 3091/3091; build 0 cảnh báo; sổ phủ 502 mục, 0 pending. Chưa chạy UI test cho hai hộp mới (ca manual). Golden nặng (release) 120/120. Đã đóng gói lại `build/BI Pro.app` 0.5.1 (151): release 0 cảnh báo, `codesign --verify --deep --strict` đạt.
-   - Việc tiếp: người dùng bấm thử SC-001; mở PR hoặc merge vào `main` khi người dùng muốn.
+   - SC-001 chốt 2026-12-09 bằng UI test `testSC001ImportAndRenderUnderOneMinute`: 9,6 s (< 60 s), KET-QUA.
+4. **Đợt 023: `.pbip` giữ trọn TMDL của Desktop khi sửa mô hình, theo dõi mô hình dùng chung** (`specs/023-pbip-giu-tmdl-desktop/`, nhánh cùng tên, commit f641642 đã push). Xong 27/27 task.
+   - US1: `TMDLTextMerge` (PBIXKit) gộp ba chiều theo cây mục; lưu dự án dùng nó; hộp `bipro.pbip.rewrittenFiles` (sổ phủ: exempt, không dựng được từ UI).
+   - US2: vân tay và FSEvents theo thêm thư mục mô hình dùng chung (`definition/`, `definition.pbism`).
+   - Quyết định: ⌘S khi mô hình đổi bên ngoài vẫn hỏi (Desktop ghi đè lặng lẽ). Kiểm ngữ nghĩa: khác biệt N ↔ bản gộp phải là tập con của khác biệt B ↔ O. Mục mới đặt sau mục cùng loại cuối, khối mới cách một dòng trống. Tệp B không có (ví dụ `relationships.tmdl` của Desktop) thì gộp với mốc rỗng.
+   - Số đo (2026-12-09): 3132/3132 test, build 0 cảnh báo, golden nặng 106/106 (ca QuickLook < 1 s lần đầu chậm 3,4 s do cache lạnh, chạy lại xanh), sổ phủ 503 mục 0 pending. Cổng sinh ở `build/p3-out/gate/` (chỉ 3 dòng `Financials.tmdl` đổi).
+   - Giới hạn đã biết: `TMDLWriter` chưa ghi truy vấn/tham số (`expression`) và annotation mô hình vào TMDL (có từ 0.5.1), nên sửa chúng chỉ tới `cache.abf`.
+   - Cổng SC-003 (2026-12-09) đạt: Desktop 2.160 mở không lỗi, cùng số, còn bảng ngày tự động; Desktop lưu lại thì mọi tệp TMDL trùng từng byte bản BI Pro (`phase-p-evidence/gate/KET-QUA.md`).
+   - Review 2026-12-09: `/code-review` ra 6 lỗi, đã sửa cả 6 (có test): ghép tên sau khi bỏ nháy (Desktop không nháy tên có `-`); tệp giữ chữ dự án thì mốc giữ bản cũ để lần sau vẫn báo; Lưu thành/Lưu bản sao `.pbip` cũng báo; kiểm ngữ nghĩa không đạt khi chữ không đọc được; đổi tên bảng chỉ khác hoa thường không mất tệp; mô hình dùng chung giữ `.platform` và `definition.pbism`. `/speckit-converge`: đã hội tụ. 3138/3138 test, 0 cảnh báo.
+   - SC-001 chốt bằng UI test (commit `237b40f`): khung custom visual có nhãn trợ năng `bipro.cv.host.status`.
+   - Đóng gói `build/BI Pro.app` **0.5.2 (152)** (2026-12-09): `codesign --verify --deep --strict` đạt, app và hai extension cùng 0.5.2.
+   - PR #2 (nhánh 023 → `main`) đã mở 2026-12-09, chờ người dùng merge.

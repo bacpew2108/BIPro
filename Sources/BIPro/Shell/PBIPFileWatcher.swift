@@ -1,6 +1,7 @@
 // Đợt 022 (T041, research R9, SC-006): theo dõi thay đổi ngoài trong thư mục dự án `.pbip` bằng FSEvents (theo tệp, cả cây thư mục).
 // Bỏ `.pbi/`, `.git/`, tệp ẩn. Sự kiện chỉ là gợi ý: tài liệu so vân tay (kích thước + SHA-256 nội dung) với lần ghi gần nhất để
 // biết có thay đổi thật không, nên lần lưu của chính BI Pro không bật banner.
+// specs/023 (research R7): theo dõi thêm thư mục mô hình dùng chung khi `definition.pbir` trỏ ra ngoài thư mục dự án.
 import CoreServices
 import CryptoKit
 import Foundation
@@ -8,15 +9,20 @@ import PBIXKit
 
 @MainActor
 final class PBIPFileWatcher {
-    private let rootURL: URL
+    private let rootURLs: [URL]
     private let latency: TimeInterval
     private let onChange: @MainActor ([String]) -> Void
     private var stream: FSEventStreamRef?
 
-    init(rootURL: URL, latency: TimeInterval = 1, onChange: @escaping @MainActor ([String]) -> Void) {
-        self.rootURL = rootURL.standardizedFileURL.resolvingSymlinksInPath()
+    /// `rootURLs`: thư mục dự án, và thư mục mô hình dùng chung nếu có. Đường dẫn báo về là tương đối với thư mục chứa nó.
+    init(rootURLs: [URL], latency: TimeInterval = 1, onChange: @escaping @MainActor ([String]) -> Void) {
+        self.rootURLs = rootURLs.map { $0.standardizedFileURL.resolvingSymlinksInPath() }
         self.latency = latency
         self.onChange = onChange
+    }
+
+    convenience init(rootURL: URL, latency: TimeInterval = 1, onChange: @escaping @MainActor ([String]) -> Void) {
+        self.init(rootURLs: [rootURL], latency: latency, onChange: onChange)
     }
 
     func start() {
@@ -29,7 +35,7 @@ final class PBIPFileWatcher {
             MainActor.assumeIsolated { watcher.receive(Array(list.prefix(count))) }
         }
         let flags = UInt32(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagUseCFTypes)
-        guard let created = FSEventStreamCreate(kCFAllocatorDefault, callback, &context, [rootURL.path] as CFArray,
+        guard let created = FSEventStreamCreate(kCFAllocatorDefault, callback, &context, rootURLs.map(\.path) as CFArray,
                                                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags) else { return }
         FSEventStreamSetDispatchQueue(created, DispatchQueue.main)
         FSEventStreamStart(created)
@@ -47,10 +53,9 @@ final class PBIPFileWatcher {
     isolated deinit { stop() }
 
     private func receive(_ paths: [String]) {
-        let base = rootURL.path
         let relevant = paths.compactMap { raw -> String? in
             let path = URL(fileURLWithPath: raw).standardizedFileURL.resolvingSymlinksInPath().path
-            guard path.hasPrefix(base + "/") else { return nil }
+            guard let base = rootURLs.map(\.path).first(where: { path.hasPrefix($0 + "/") }) else { return nil }
             let rel = String(path.dropFirst(base.count + 1))
             return PBIPFingerprint.isTracked(rel) ? rel : nil
         }
@@ -83,6 +88,44 @@ struct PBIPFingerprint: Equatable, Sendable {
     /// (README, dự án khác, kho Git) không làm bật banner và không bị băm.
     static func scope(for project: PBIPProject, pbipURL: URL) -> [String] {
         [pbipURL.lastPathComponent, project.reportFolder + "/", project.modelFolder + "/"]
+    }
+
+    /// Một gốc cần chụp: thư mục, phạm vi (như `take(root:previous:scope:)`), nhãn gắn trước khoá để tệp của các gốc không trùng.
+    typealias Root = (url: URL, scope: [String]?, label: String)
+
+    /// Nhãn khoá của mô hình dùng chung ngoài thư mục dự án.
+    static let externalModelLabel = "<model>/"
+
+    /// Thư mục mô hình khi `definition.pbir` trỏ ra ngoài thư mục dự án (đọc như `PBIPWriter`), nếu có.
+    static func externalModelURL(for project: PBIPProject, pbipURL: URL) -> URL? {
+        guard project.modelPath == nil, let reference = project.externalModelReference else { return nil }
+        return pbipURL.deletingLastPathComponent().appendingPathComponent(project.reportFolder, isDirectory: true)
+            .appendingPathComponent(reference, isDirectory: true).standardizedFileURL
+    }
+
+    /// Các gốc của một dự án: thư mục dự án theo `scope(for:pbipURL:)`, cộng mô hình dùng chung (TMDL dưới `definition/` và
+    /// `definition.pbism`; tệp khác cạnh mô hình không tính, FR-010).
+    static func scopes(for project: PBIPProject, pbipURL: URL) -> [Root] {
+        var out: [Root] = [(pbipURL.deletingLastPathComponent(), scope(for: project, pbipURL: pbipURL), "")]
+        if let model = externalModelURL(for: project, pbipURL: pbipURL) {
+            out.append((model, ["definition/", "definition.pbism"], externalModelLabel))
+        }
+        return out
+    }
+
+    /// Chụp nhiều gốc; khoá của mỗi gốc mang nhãn của nó.
+    static func take(roots: [Root], previous: PBIPFingerprint? = nil) -> PBIPFingerprint {
+        var files: [String: Entry] = [:]
+        for root in roots {
+            let prior = previous.map { previous in
+                PBIPFingerprint(files: Dictionary(uniqueKeysWithValues: previous.files.compactMap { key, entry -> (String, Entry)? in
+                    if root.label.isEmpty { return key.hasPrefix(externalModelLabel) ? nil : (key, entry) }
+                    return key.hasPrefix(root.label) ? (String(key.dropFirst(root.label.count)), entry) : nil
+                }))
+            }
+            for (key, entry) in take(root: root.url, previous: prior, scope: root.scope).files { files[root.label + key] = entry }
+        }
+        return PBIPFingerprint(files: files)
     }
 
     /// `previous`: dùng lại SHA-256 của tệp cùng kích thước và thời điểm sửa. `scope`: chỉ tệp trùng một mục (tên tệp, hoặc tiền tố
