@@ -5,8 +5,8 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 CONFIG="${1:-release}"
 APP="$ROOT/build/BI Pro.app"
-APP_BUNDLE_VERSION="0.5.2"
-APP_BUILD_NUMBER="152"
+APP_BUNDLE_VERSION="0.5.3"
+APP_BUILD_NUMBER="153"
 APP_DISPLAY_VERSION="${APP_BUNDLE_VERSION%.0} Beta"
 
 cd "$ROOT"

@@ -1,8 +1,8 @@
 # BI Pro: trạng thái làm việc
 
-Cập nhật 2026-12-09.
+Cập nhật 2026-12-10.
 
-**Bản hiện tại: 0.5.1 Beta** (bundle `0.5.1`, build `151`; đợt 022 merge vào `main` qua PR #1, `b438209`, 2026-12-08), `build/BI Pro.app` kèm 2 extension Quick Look, 0 cảnh báo biên dịch, không đóng gói `.dmg`.
+**Bản hiện tại: 0.5.3 Beta** (bundle `0.5.3`, build `153`, 2026-12-10; có đợt 023 và 024, merge vào `main` qua PR #2 và PR #3). `build/BI Pro.app` kèm 2 extension Quick Look, `codesign --verify --deep --strict` đạt, 0 cảnh báo biên dịch, không đóng gói `.dmg`.
 
 Nhật ký chi tiết từng phase (A → P) ở [HISTORY.md](HISTORY.md).
 
@@ -89,8 +89,8 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - Review 2026-12-09: `/code-review` ra 6 lỗi, đã sửa cả 6 (có test): ghép tên sau khi bỏ nháy (Desktop không nháy tên có `-`); tệp giữ chữ dự án thì mốc giữ bản cũ để lần sau vẫn báo; Lưu thành/Lưu bản sao `.pbip` cũng báo; kiểm ngữ nghĩa không đạt khi chữ không đọc được; đổi tên bảng chỉ khác hoa thường không mất tệp; mô hình dùng chung giữ `.platform` và `definition.pbism`. `/speckit-converge`: đã hội tụ. 3138/3138 test, 0 cảnh báo.
    - SC-001 chốt bằng UI test (commit `237b40f`): khung custom visual có nhãn trợ năng `bipro.cv.host.status`.
    - Đóng gói `build/BI Pro.app` **0.5.2 (152)** (2026-12-09): `codesign --verify --deep --strict` đạt, app và hai extension cùng 0.5.2.
-   - PR #2 (nhánh 023 → `main`) đã mở 2026-12-09, chờ người dùng merge.
-5. **Đợt 024: `.pbip` ghi truy vấn, tham số, chú thích mô hình vào TMDL** (`specs/024-pbip-tmdl-truy-van/`, nhánh cùng tên, xếp chồng lên nhánh 023, đã push, PR #3 với đích là nhánh 023). Spec, plan, tasks duyệt 2026-12-09; implement xong 30/30.
+   - PR #2 (nhánh 023 → `main`) merge 2026-12-10.
+5. **Đợt 024: `.pbip` ghi truy vấn, tham số, chú thích mô hình vào TMDL** (`specs/024-pbip-tmdl-truy-van/`, merge vào `main` qua PR #3, 2026-12-10). Spec, plan, tasks duyệt 2026-12-09; implement xong 30/30.
    - Quan sát Desktop (T001, QUAN-SAT §6): 11 thao tác Power Query nối tiếp, golden `docs/phase-p-evidence/vm/pbip-params-steps/NN-…` (cặp liền nhau là một mẫu; `03-query-add` = `pbip-params`).
    - `TMDLWriter` ghi `expressions.tmdl` (khối theo thứ tự tạo, `///` mô tả, M nhiều dòng thêm hai tab, `lineageTag`, `queryGroup`, annotation), khối `queryGroup` và chú thích mô hình trong `model.tmdl` (bỏ `BIPro_…`). Không có truy vấn thì không có tệp.
    - Đổi tên truy vấn: `setQuery(previousName:)` sửa dòng `Expression` tại chỗ, giữ `lineageTag` (QueryApply dùng nó thay `dropQuery` + `setQuery`).
@@ -102,4 +102,5 @@ Số đo gần nhất (Phase P): `swift test --no-parallel` 3.018/3.018; `DAXSca
    - `/code-review` (2026-12-09) ra 8 lỗi, đã sửa cả 8 (có test): đổi tên tại chỗ va tên trong cùng lần Apply (đổi chéo, đổi nối, tạo mới lấy lại tên cũ) thì quay về xoá + thêm; `expressions.tmdl` vắng mà `PBI_QueryOrder` không còn tên là Desktop xoá hết, ra `dropQuery`; sửa mô tả/`PBI_QueryGroupOrder` của `queryGroup` có issue, mô tả thư mục dựng được khi không cache; chú thích giá trị nhiều dòng không ra TMDL; `dropQuery` trong bộ nhớ bỏ cả `lineageTag`/annotation/thư mục/`PBI_QueryOrder`; chỗ doc comment.
    - **Lỗi có từ đợt 022:** `.gitignore` dòng `build/` (git không phân biệt hoa thường) bỏ cả `Sources/BIPro/Model/Build/`, nên `ModelBuilder.swift`, `ModelDefinition.swift` chưa từng được commit: `main` và nhánh 023 clone sạch không build được. Đã đổi thành `/build/`. Bản 023 của hai tệp (dựng lại từ nhật ký phiên, khác bản 024 đúng phần sửa của 024) commit `b8ca229` lên nhánh 023, đã push vào PR #2: clone sạch build được, 3138/3138 test. Nhánh 024 rebase lên đó.
    - `/speckit-converge` → Phase 7 (T031, T032) xong: sửa thư mục truy vấn từ TMDL (thư mục của truy vấn, thêm/xoá/đổi tên/mô tả/thứ tự `queryGroup`) áp dụng bằng `syncQueryMetadata(expressionsOnly:)` giữ trạng thái bảng; chú thích mô hình mất khỏi `model.tmdl` ra `removeModelAnnotation` (thao tác mới). Dự án 0.5.x (không `PBI_QueryOrder`) vẫn chỉ báo.
-   - Việc tiếp: người dùng merge PR #2 rồi PR #3; GitHub tự đổi đích PR #3 sang `main`. Sau đó sửa dòng đầu STATE thành 0.5.2.
+   - Đóng gói 0.5.3 (153) từ `main` sau khi merge (2026-12-10). Nhánh 023, 024 đã xoá trên GitHub.
+   - Việc tiếp: đợt 025, nhóm tính toán thật (Spec Kit).
