@@ -214,7 +214,8 @@ struct PBIPKeepTMDLTests {
                     ModelMetadata.TablePermission(tableName: "Financials", filterExpression: "[Country] = \"Canada\"")]))) == nil)
             default:
                 #expect(state.upsertCalculationGroup(previousName: nil, group: ModelMetadata.CalculationGroupDefinition(
-                    tableName: "Time Calc", items: [ModelMetadata.CalculationItemDefinition(name: "Current", expression: "SELECTEDMEASURE()")])) == nil)
+                    tableName: "Time Calc", items: [ModelMetadata.CalculationItemDefinition(name: "Current", expression: "SELECTEDMEASURE()")]),
+                    discouragingImplicitMeasures: true) == nil)
             }
         }
         #expect(!r.changed.isEmpty)
@@ -224,8 +225,10 @@ struct PBIPKeepTMDLTests {
         let afterTMDL = r.after.filter { $0.key.hasSuffix(".tmdl") && !rewritten.contains($0.key) }.map { String(decoding: $0.value, as: UTF8.self) }.joined()
         for (path, data) in r.before where path.hasSuffix(".tmdl") && !rewritten.contains(path) {
             // `PBI_QueryOrder` do BI Pro sửa (bảng mới vào thứ tự truy vấn) và từ specs/024 ra TMDL: không phải phần chỉ Desktop có.
+            // `PBI_ProTooling`: nhóm tính toán thêm `CalcGroup` như Desktop (specs/025).
             for line in Self.lines(String(decoding: data, as: UTF8.self))
-            where markers.contains(where: { line.contains($0) }) && !line.hasPrefix("annotation PBI_QueryOrder") {
+            where markers.contains(where: { line.contains($0) }) && !line.hasPrefix("annotation PBI_QueryOrder")
+                && !(kind == "calculationGroup" && line.hasPrefix("annotation PBI_ProTooling")) {
                 let renamed = kind == "renameTable" ? line.replacingOccurrences(of: "Financials", with: "'Sales Data'") : line
                 #expect(afterTMDL.contains(line) || afterTMDL.contains(renamed), "\(kind): mất dòng \(line.debugDescription) của \(path)")
             }
@@ -271,14 +274,26 @@ struct PBIPKeepTMDLTests {
                                                              "annotation PBI_ProTooling = [\"DevMode\"]\r\n\r\nannotation BIProTest = 1\r\n\r\n"))
     }
 
-    @Test("Nhóm tính toán: chú thích riêng BIPro_CalculationGroups không ra model.tmdl")
-    func biproAnnotationStaysInCache() async throws {
+    /// specs/025 FR-011: nhóm tính toán thật tới TMDL như Desktop; không còn chú thích `BIPro_CalculationGroups`, không vào `PBI_QueryOrder`.
+    @Test("Nhóm tính toán thật tới TMDL: tệp bảng calculationGroup; model.tmdl thêm discourageImplicitMeasures, CalcGroup, ref table")
+    func calculationGroupReachesTMDL() async throws {
         let r = try await saveAfter { state in
             #expect(state.upsertCalculationGroup(previousName: nil, group: ModelMetadata.CalculationGroupDefinition(
-                tableName: "Time Calc", items: [ModelMetadata.CalculationItemDefinition(name: "Current", expression: "SELECTEDMEASURE()")])) == nil)
+                tableName: "Time Calc", items: [ModelMetadata.CalculationItemDefinition(name: "Current", expression: "SELECTEDMEASURE()")]),
+                discouragingImplicitMeasures: true) == nil)
         }
-        #expect(r.changed.contains(Self.model))
+        let table = Self.definition + "tables/Time Calc.tmdl"
+        #expect(r.changed == [Self.model, table], "\(r.changed.sorted())")
+        var expected = Self.replacing(text(r.before, Self.model), "\tdefaultPowerBIDataSourceVersion: powerBI_V3\r\n",
+                                      "\tdefaultPowerBIDataSourceVersion: powerBI_V3\r\n\tdiscourageImplicitMeasures\r\n")
+        expected = Self.replacing(expected, "annotation PBI_ProTooling = [\"DevMode\"]\r\n", "annotation PBI_ProTooling = [\"DevMode\",\"CalcGroup\"]\r\n")
+        expected = Self.replacing(expected, "ref table LocalDateTable_795b45b6-a3db-4f0c-bd8f-e6a07959c454\r\n",
+                                  "ref table LocalDateTable_795b45b6-a3db-4f0c-bd8f-e6a07959c454\r\nref table 'Time Calc'\r\n")
+        #expect(text(r.after, Self.model) == expected)
         #expect(!text(r.after, Self.model).contains("BIPro_"))
+        let file = text(r.after, table)
+        #expect(file.contains("\tcalculationGroup\r\n\r\n\t\tcalculationItem Current = SELECTEDMEASURE()\r\n\r\n"))
+        #expect(file.hasSuffix("\tpartition 'Time Calc' = calculationGroup\r\n\t\tmode: import\r\n\r\n"))
     }
 
     // MARK: T017 — hộp báo tệp không gộp được

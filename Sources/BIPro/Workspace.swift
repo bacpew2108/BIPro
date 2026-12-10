@@ -151,6 +151,9 @@ final class Workspace: @unchecked Sendable {
 
     var tmdlDocuments: [TMDLWriter.Document] { runtime?.tmdlDocuments ?? [] }
 
+    /// TMDL của mô hình đúng như file, chưa áp thao tác nào (khác `tmdlDocuments` khi tệp còn nhóm tính toán dạng cũ).
+    var fileTMDLDocuments: [TMDLWriter.Document] { runtime?.fileTMDLDocuments ?? [] }
+
     /// Engine DAX của mô hình này, tạo lần đầu khi cần rồi dùng chung cho mọi tab truy vấn.
     /// Chỉ đọc lược đồ và metadata; cột được nạp lười khi truy vấn cần. Gọi ngoài main thread.
     func daxEngine() throws -> DAXEngine {

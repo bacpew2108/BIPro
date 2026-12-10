@@ -45,3 +45,26 @@ Bộ tệp sinh bằng `BIPRO_P3_GATE=1 swift test --filter PhaseP3GateTests` (`
 | Desktop lưu lại (Ctrl+S) | Đạt: Desktop ghi lại dự án; mọi tệp (TMDL, `cache.abf`, báo cáo) trùng từng byte bản BI Pro, trừ `.pbi/localSettings.json` Desktop thêm (đã xoá khỏi bản chép) |
 
 Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p24g` và `C:\Users\bacpew\p24`, kiểm `if exist` → đã xoá. Ảnh chỉ khung cửa sổ Desktop, không có tài khoản; ảnh tạm đã xoá.
+
+# Kết quả cổng SC-002 đợt 025 (T030, 2026-12-10)
+
+Bộ tệp sinh bằng `BIPRO_P3_GATE=1 swift test --filter PhaseP3GateTests/generateCalcGroupGate` (`build/p3-out/gate/`, `CHECKLIST-025.md`):
+- `pbip-calcgroup/cvproj.pbip`: bản chép `vm/calcgroup-steps/02-items`; BI Pro đổi tên nhóm thành `Scenario`, sửa `Double` thành `* 3`, precedence 10, thêm nhóm `Scale` (precedence 11), rồi lưu. So với Desktop `07-group2` chỉ khác `lineageTag` ngẫu nhiên của bảng `Scale` mới và `diagramLayout.json` (giới hạn đã biết).
+- `calcgroup.pbix`: cùng nội dung, lưu thành `.pbix`.
+- `legacy-converted.pbix`: nhóm dạng cũ 0.5.3 (`Time Calc`, bảng nạp + `BIPro_CalculationGroups`) trên Financials của `pbip-desktop`, BI Pro mở rồi Lưu thành, không sửa gì.
+
+Desktop 2.160 trên VM Windows 11; agent lái VM chỉ bằng `prlctl` (mở tệp, DAX/DMV qua `daxq.ps1`, chụp `prlctl capture`), không chiếm chuột Mac.
+
+**Lần chạy đầu trượt:** Desktop cho `Double` = 3, `Share`/`Double` tráo nhau (lọc `"Double"` ra 1, `"Share"` ra 3). Desktop nối dòng thứ i của bảng nhóm với mục thứ i trong bộ mục (thứ tự ID), còn cột `Ordinal` mới là thứ tự hiển thị: Desktop `07-group2` lưu dòng `Current, Double, Share` với `Ordinal` 0, 2, 1; BI Pro lưu theo thứ tự hiển thị mà giữ ID mục cũ. Sửa: `MetadataWriter` ghi dòng theo ID mục (test `storedRowsFollowItemIDs` so dòng với Desktop 07). Lần chạy lại:
+
+| Mục kiểm | Kết quả |
+|---|---|
+| Mở `pbip-calcgroup/cvproj.pbip` | Đạt: không hộp lỗi, không dải "cần làm mới"; ô Data có `Scale`, `Scenario` biểu tượng nhóm tính toán ([ảnh](025-pbip-open.png)) |
+| Nhóm, mục, thứ tự, biểu thức (DMV `TMSCHEMA_CALCULATION_*`) | Đạt: `Scenario` precedence 10 (`Current` 0, `Share` 1, `Double` 2 = `SELECTEDMEASURE() * 3`), `Scale` precedence 11 (`Thousands`); `formatStringDefinition` `"0.00%"` của `Share`; `DiscourageImplicitMeasures` = True |
+| Số theo nhóm | Đạt, khớp BI Pro và golden `dax-golden.tsv`: `Current` 108557372, `Double` 325672116, `Share` 1; × `Thousands`: 108557.372, 325672.116, 0.001 |
+| Mở `calcgroup.pbix` | Đạt: như trên, cùng số ([ảnh](025-pbix-open.png)) |
+| Mở `legacy-converted.pbix` | Đạt: `Time Calc` là nhóm tính toán (precedence 5, `Current` 0, `Double` 1 `* 2`, định dạng `"#,##0"`), `DiscourageImplicitMeasures` = True; `Current` 108557372, `Double` 217114744 như BI Pro trước khi chuyển ([ảnh](025-legacy-open.png)) |
+
+**T033 (review, cùng ngày):** sinh lại bộ tệp sau các sửa review, mở lại `pbip-calcgroup` trong Desktop: số và DMV như bảng trên (thay cho Model view và matrix: `SUMMARIZECOLUMNS` theo cột nhóm cho đúng số một matrix dựng theo cột đó). Phím Ctrl+S gửi qua `prlctl` không làm Desktop lưu; agent báo trước rồi dùng chuột Mac bấm biểu tượng Lưu. Desktop ghi lại cả dự án: mọi tệp TMDL, báo cáo và `cache.abf` trùng từng byte bản BI Pro, trừ `diagramLayout.json` (Desktop thay nút `Calculation group` bằng `Scenario`, thêm `Scale`; giới hạn đã biết, BI Pro chưa sửa sơ đồ khi thêm, đổi tên, xoá bảng) và `.pbi/localSettings.json` Desktop thêm.
+
+Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\g025`, kiểm `if exist` → đã xoá; VM tắt như lúc đầu. Ảnh chỉ khung VM, Desktop chưa đăng nhập nên không có tài khoản; ảnh tạm đã xoá.

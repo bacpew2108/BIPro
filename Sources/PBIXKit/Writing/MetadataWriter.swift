@@ -698,43 +698,235 @@ public struct MetadataWriter {
         }
     }
 
-    /// Ghi hoặc cập nhật định nghĩa Calculation Group vào chú thích mô hình `BIPro_CalculationGroups` (Phase L4-03).
+    // MARK: Nhóm tính toán (specs/025, hợp đồng T3, T4)
+
+    /// Thêm hoặc sửa nhóm tính toán như Desktop 2.160: bảng hai cột (tên mục, `Ordinal`) có dữ liệu, rồi dòng TOM của nhóm
+    /// (`TableMetadataWriter.markCalculationGroup`). Không vào `PBI_QueryOrder`; `PBI_ProTooling` thêm `"CalcGroup"`. Sửa (`previousName`
+    /// hoặc cùng tên) thì thay bảng tại chỗ, giữ ID bảng và `LineageTag`. Nhóm dạng cũ (chú thích `BIPro_CalculationGroups`) được chuyển
+    /// sang dạng thật và bỏ khỏi chú thích. Lỗi thì cơ sở dữ liệu và danh sách tệp như trước.
     private mutating func upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition) throws {
-        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
-        var list = (try? currentCalculationGroups()) ?? []
-        let match = previousName ?? group.tableName
-        if let idx = list.firstIndex(where: { $0.tableName.caseInsensitiveCompare(match) == .orderedSame }) {
-            list[idx] = group
-        } else {
-            list.append(group)
+        let items = try Self.validatedItems(group)
+        let current = previousName ?? group.tableName
+        guard database.hasColumn("Model", "DiscourageImplicitMeasures"),
+              (try database.int("SELECT DiscourageImplicitMeasures FROM Model ORDER BY ID LIMIT 1") ?? 0) != 0 else {
+            throw WriteError.invalid(Self.discourageRequired)
         }
-        let data = try JSONEncoder().encode(list)
-        let json = String(data: data, encoding: .utf8) ?? "[]"
-        try setModelAnnotation(name: key, value: json)
+        let snapshot = try database.serialize()
+        let before = (addedFiles, removedFiles, replacedFiles)
+        do {
+            let existing = try database.int("SELECT ID FROM [Table] WHERE Name = ? COLLATE NOCASE AND SystemFlags IN (0, 2)", [.text(current)])
+            // Nhóm mới không được đè bảng sẵn có; sửa nhóm chỉ trên bảng đã là nhóm (thật hay dạng cũ), không biến bảng thường thành nhóm.
+            if let existing {
+                let real = database.tableExists("CalculationGroup")
+                    ? (try database.int("SELECT COUNT(*) FROM CalculationGroup WHERE TableID = ?", [.int(existing)]) ?? 0) > 0 : false
+                let legacy = try legacyCalculationGroups().contains { $0.tableName.caseInsensitiveCompare(current) == .orderedSame }
+                let isGroup = real || legacy
+                guard previousName != nil, isGroup else {
+                    throw WriteError.invalid(lt("Không lưu được nhóm tính toán «\(group.tableName)»: đã có bảng cùng tên", "Couldn't save calculation group «\(group.tableName)»: a table with that name already exists"))
+                }
+            }
+            if let other = try database.int("SELECT ID FROM [Table] WHERE Name = ? COLLATE NOCASE", [.text(group.tableName)]), other != existing {
+                throw WriteError.invalid(lt("Không lưu được nhóm tính toán «\(group.tableName)»: đã có bảng cùng tên", "Couldn't save calculation group «\(group.tableName)»: a table with that name already exists"))
+            }
+            if database.tableExists("CalculationGroup"),
+               (try database.int("SELECT COUNT(*) FROM CalculationGroup WHERE Precedence = ? AND TableID <> ?",
+                                 [.int(Int64(group.precedence)), .int(existing ?? -1)]) ?? 0) > 0 {
+                throw WriteError.invalid(lt("Không lưu được nhóm tính toán «\(group.tableName)»: đã có nhóm khác cùng precedence \(group.precedence)", "Couldn't save calculation group «\(group.tableName)»: another group already has precedence \(group.precedence)"))
+            }
+            var reusing: (groupID: Int64, itemIDs: [String: Int64])?
+            if let existing, database.tableExists("CalculationGroup"),
+               let groupID = try database.int("SELECT ID FROM CalculationGroup WHERE TableID = ?", [.int(existing)]) {
+                var itemIDs: [String: Int64] = [:]
+                for row in try database.strings("SELECT ID || '|' || Name FROM CalculationItem WHERE CalculationGroupID = ?", [.int(groupID)]) {
+                    let parts = row.split(separator: "|", maxSplits: 1)
+                    if parts.count == 2, let id = Int64(parts[0]) { itemIDs[String(parts[1]).lowercased()] = id }
+                }
+                reusing = (groupID, itemIDs)
+            }
+            // Dòng bảng theo thứ tự mục trong nhóm (ID: mục giữ lại theo ID cũ, mục mới nhận ID tăng dần theo thứ tự hiển thị nên đứng
+            // sau), cột `Ordinal` mang thứ tự hiển thị: Desktop nối dòng thứ i với mục thứ i (cổng SC-002, `07-group2`).
+            let rows = items.enumerated().sorted {
+                (reusing?.itemIDs[$0.element.name.lowercased()] ?? Int64.max, $0.offset) < (reusing?.itemIDs[$1.element.name.lowercased()] ?? Int64.max, $1.offset)
+            }
+            let table = NewTable(name: group.tableName, columns: [
+                NewTableColumn(name: group.columnName, values: .string(rows.map(\.element.name))),
+                NewTableColumn(name: "Ordinal", values: .int64(rows.map { Int64($0.offset) })),
+            ])
+            if let existing {
+                try transaction { db, _ in
+                    try Self.clearCalculationGroup(db, tableID: Int(existing))
+                    // Đổi tên cột tên mục tại chỗ để `replaceTable` giữ ID cột như Desktop.
+                    try db.run("""
+                        UPDATE [Column] SET ExplicitName = ? WHERE TableID = ? AND Type = 1
+                            AND ID = (SELECT ID FROM [Column] WHERE TableID = ?2 AND Type = 1 AND COALESCE(ExplicitName, '') <> 'Ordinal'
+                                      ORDER BY (SourceColumn = 'Name') DESC, ID LIMIT 1)
+                        """, [.text(group.columnName), .int(existing)])
+                }
+                try replaceTable(current, with: table, calculated: false)
+            } else {
+                try addTable(table, reusing: nil)
+            }
+            var writer = try TableMetadataWriter(sqlite: try database.serialize())
+            try writer.markCalculationGroup(group.tableName, columnName: group.columnName, precedence: group.precedence, items: items,
+                                            reusing: reusing)
+            database = try MetadataDatabase(bytes: try writer.serialize())
+            try transaction { db, now in
+                try Self.editQueryOrder(db, now: now) { order in
+                    order.removeAll { $0.caseInsensitiveCompare(current) == .orderedSame || $0.caseInsensitiveCompare(group.tableName) == .orderedSame }
+                }
+                try db.run("UPDATE Model SET ModifiedTime = ?, StructureModifiedTime = ?", [.int(now), .int(now)])
+                try Self.bumpProperties(db, now)
+            }
+            try addProTooling("CalcGroup")
+            try removeLegacyCalculationGroups([current, group.tableName])
+        } catch {
+            database = try MetadataDatabase(bytes: snapshot)
+            (addedFiles, removedFiles, replacedFiles) = before
+            throw error
+        }
     }
 
-    /// Xoá định nghĩa Calculation Group khỏi chú thích mô hình `BIPro_CalculationGroups` (Phase L4-03).
+    /// Xoá nhóm tính toán: dòng TOM của nhóm rồi cả bảng (`dropTable`). Desktop giữ `PBI_ProTooling` và `discourageImplicitMeasures`
+    /// khi xoá nhóm cuối (`calcgroup-steps/10-all-delete`). Nhóm dạng cũ thì bỏ cả khỏi chú thích `BIPro_CalculationGroups`.
     private mutating func deleteCalculationGroup(tableName: String) throws {
+        let snapshot = try database.serialize()
+        let before = (addedFiles, removedFiles, replacedFiles)
+        do {
+            if let id = try database.int("SELECT ID FROM [Table] WHERE Name = ? COLLATE NOCASE AND SystemFlags IN (0, 2)", [.text(tableName)]) {
+                try transaction { db, _ in try Self.clearCalculationGroup(db, tableID: Int(id)) }
+                try dropTable(tableName)
+            }
+            try removeLegacyCalculationGroups([tableName])
+        } catch {
+            database = try MetadataDatabase(bytes: snapshot)
+            (addedFiles, removedFiles, replacedFiles) = before
+            throw error
+        }
+    }
+
+    /// Chuyển nhóm dạng cũ (R8): với mỗi nhóm trong `BIPro_CalculationGroups` chưa có dòng `CalculationGroup` mà bảng còn, đánh dấu bảng
+    /// sẵn có thành nhóm (`markCalculationGroup`: giữ ID, `LineageTag`, dữ liệu), bỏ khỏi `PBI_QueryOrder`; bật `DiscourageImplicitMeasures`;
+    /// thêm `"CalcGroup"` vào `PBI_ProTooling`; xoá chú thích cũ. Precedence trùng nhóm khác (Desktop từ chối) thì lấy lớn nhất + 1.
+    private mutating func convertLegacyCalculationGroups() throws {
+        let list = try legacyCalculationGroups()
+        guard !list.isEmpty else { return }
+        let snapshot = try database.serialize()
+        let before = (addedFiles, removedFiles, replacedFiles)
+        do {
+            let hasGroups = database.tableExists("CalculationGroup")
+            var used = Set(hasGroups ? try database.strings("SELECT CAST(Precedence AS TEXT) FROM CalculationGroup").compactMap { Int($0) } : [])
+            var converted: [String] = []
+            for group in list {
+                guard let tableID = try database.int("SELECT ID FROM [Table] WHERE Name = ? COLLATE NOCASE AND SystemFlags IN (0, 2)", [.text(group.tableName)]) else { continue }
+                if hasGroups, (try database.int("SELECT COUNT(*) FROM CalculationGroup WHERE TableID = ?", [.int(tableID)]) ?? 0) > 0 { continue }
+                let items = try Self.validatedItems(group)
+                let precedence = used.contains(group.precedence) ? (used.max() ?? 0) + 1 : group.precedence
+                used.insert(precedence)
+                if converted.isEmpty {
+                    try transaction { db, now in
+                        guard db.hasColumn("Model", "DiscourageImplicitMeasures") else {
+                            throw WriteError.invalid(lt("file không có cột Model.DiscourageImplicitMeasures", "the file has no Model.DiscourageImplicitMeasures column"))
+                        }
+                        try db.run("UPDATE Model SET DiscourageImplicitMeasures = 1, ModifiedTime = ?", [.int(now)])
+                    }
+                }
+                var writer = try TableMetadataWriter(sqlite: try database.serialize())
+                try writer.markCalculationGroup(group.tableName, columnName: group.columnName, precedence: precedence, items: items)
+                database = try MetadataDatabase(bytes: try writer.serialize())
+                converted.append(group.tableName)
+            }
+            if !converted.isEmpty {
+                try transaction { db, now in
+                    try Self.editQueryOrder(db, now: now) { order in
+                        order.removeAll { name in converted.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+                    }
+                    try db.run("UPDATE Model SET ModifiedTime = ?, StructureModifiedTime = ?", [.int(now), .int(now)])
+                    try Self.bumpProperties(db, now)
+                }
+                try addProTooling("CalcGroup")
+            }
+            try removeLegacyCalculationGroups(list.map(\.tableName))
+        } catch {
+            database = try MetadataDatabase(bytes: snapshot)
+            (addedFiles, removedFiles, replacedFiles) = before
+            throw error
+        }
+    }
+
+    /// Desktop: "DiscourageImplicitMeasures cannot be changed from true to false until all calculation groups in the model are deleted".
+    static let discourageInUse = lt("Không tắt được «Discourage implicit measures» khi mô hình còn nhóm tính toán",
+                                    "Discourage implicit measures can't be turned off while the model has calculation groups")
+    static let discourageRequired = lt("Nhóm tính toán cần bật «Discourage implicit measures» cho mô hình trước",
+                                       "Calculation groups need Discourage implicit measures turned on for the model first")
+
+    /// Mục theo thứ tự hiển thị (`ordinal`, giữ thứ tự danh sách khi bằng nhau); lỗi khi nhóm thiếu tên, không có mục, mục trùng tên
+    /// hoặc trống tên, biểu thức trống (Desktop không xử lý được mô hình như vậy).
+    static func validatedItems(_ group: ModelMetadata.CalculationGroupDefinition) throws -> [ModelMetadata.CalculationItemDefinition] {
+        let name = group.tableName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !group.columnName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw WriteError.invalid(lt("nhóm tính toán cần tên bảng và tên cột", "a calculation group needs a table name and a column name"))
+        }
+        guard group.columnName.caseInsensitiveCompare("Ordinal") != .orderedSame else {
+            throw WriteError.invalid(lt("cột của nhóm tính toán «\(name)» không được tên Ordinal", "the column of calculation group «\(name)» can't be named Ordinal"))
+        }
+        guard !group.items.isEmpty else {
+            throw WriteError.invalid(lt("nhóm tính toán «\(name)» chưa có mục nào", "calculation group «\(name)» has no calculation items"))
+        }
+        var seen = Set<String>()
+        for item in group.items {
+            let trimmed = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else {
+                throw WriteError.invalid(lt("nhóm tính toán «\(name)» có mục trống tên hoặc trùng tên «\(item.name)»", "calculation group «\(name)» has an unnamed item or a duplicate item «\(item.name)»"))
+            }
+            guard !item.expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw WriteError.invalid(lt("mục «\(item.name)» của nhóm tính toán «\(name)» chưa có biểu thức", "calculation item «\(item.name)» of calculation group «\(name)» has no expression"))
+            }
+        }
+        return group.items.enumerated().sorted { ($0.element.ordinal, $0.offset) < ($1.element.ordinal, $1.offset) }.map(\.element)
+    }
+
+    /// Bỏ dòng `CalculationGroup`, `CalculationItem`, `FormatStringDefinition` của bảng; `Table.CalculationGroupID` về 0.
+    private static func clearCalculationGroup(_ db: MetadataDatabase, tableID: Int) throws {
+        guard db.tableExists("CalculationGroup"), db.tableExists("CalculationItem") else { return }
+        let groups = "SELECT ID FROM CalculationGroup WHERE TableID = \(tableID)"
+        if db.tableExists("FormatStringDefinition") {
+            try db.run("DELETE FROM FormatStringDefinition WHERE ObjectType = 47 AND ObjectID IN (SELECT ID FROM CalculationItem WHERE CalculationGroupID IN (\(groups)))")
+        }
+        try db.run("DELETE FROM CalculationItem WHERE CalculationGroupID IN (\(groups))")
+        try db.run("DELETE FROM CalculationGroup WHERE TableID = ?", [.int(Int64(tableID))])
+        try db.run("UPDATE [Table] SET CalculationGroupID = 0 WHERE ID = ?", [.int(Int64(tableID))])
+    }
+
+    /// Thêm `tool` vào mảng JSON `PBI_ProTooling` (chú thích mô hình) khi thiếu; chưa có chú thích thì tạo `["tool"]`.
+    private mutating func addProTooling(_ tool: String) throws {
+        let raw = try database.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = 'PBI_ProTooling' LIMIT 1").first
+        var tools = raw.flatMap { $0.data(using: .utf8) }.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String] } ?? []
+        guard !tools.contains(tool) else { return }
+        tools.append(tool)
+        try setModelAnnotation(name: "PBI_ProTooling", value: String(decoding: try JSONSerialization.data(withJSONObject: tools, options: [.withoutEscapingSlashes]), as: UTF8.self))
+    }
+
+    /// Bỏ các nhóm `names` khỏi chú thích dạng cũ `BIPro_CalculationGroups` (R8); danh sách rỗng thì xoá chú thích.
+    /// Nhóm dạng cũ trong chú thích `BIPro_CalculationGroups` (0.5.3 trở về trước).
+    private func legacyCalculationGroups() throws -> [ModelMetadata.CalculationGroupDefinition] {
         let key = ModelMetadata.CalculationGroupDefinition.annotationKey
-        var list = (try? currentCalculationGroups()) ?? []
-        list.removeAll { $0.tableName.caseInsensitiveCompare(tableName) == .orderedSame }
+        guard let raw = try database.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ? LIMIT 1", [.text(key)]).first else { return [] }
+        return raw.data(using: .utf8).flatMap { try? JSONDecoder().decode([ModelMetadata.CalculationGroupDefinition].self, from: $0) } ?? []
+    }
+
+    private mutating func removeLegacyCalculationGroups(_ names: [String]) throws {
+        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
+        guard let raw = try database.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ? LIMIT 1", [.text(key)]).first else { return }
+        var list = raw.data(using: .utf8).flatMap { try? JSONDecoder().decode([ModelMetadata.CalculationGroupDefinition].self, from: $0) } ?? []
+        list.removeAll { group in names.contains { $0.caseInsensitiveCompare(group.tableName) == .orderedSame } }
         if list.isEmpty {
             try transaction { db, now in
                 try db.run("DELETE FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ?", [.text(key)])
                 try Self.bumpProperties(db, now)
             }
         } else {
-            let data = try JSONEncoder().encode(list)
-            let json = String(data: data, encoding: .utf8) ?? "[]"
-            try setModelAnnotation(name: key, value: json)
+            try setModelAnnotation(name: key, value: String(decoding: try JSONEncoder().encode(list), as: UTF8.self))
         }
-    }
-
-    private func currentCalculationGroups() throws -> [ModelMetadata.CalculationGroupDefinition] {
-        let key = ModelMetadata.CalculationGroupDefinition.annotationKey
-        let values = try database.strings("SELECT Value FROM Annotation WHERE ObjectType = 1 AND ObjectID = 1 AND Name = ? LIMIT 1", [.text(key)])
-        guard let raw = values.first, let data = raw.data(using: .utf8) else { return [] }
-        return (try? JSONDecoder().decode([ModelMetadata.CalculationGroupDefinition].self, from: data)) ?? []
     }
 
     /// Sửa mảng JSON `PBI_QueryOrder` (chú thích của mô hình). Không có chú thích thì không tạo.
@@ -1051,6 +1243,19 @@ extension MetadataWriter {
             try upsertCalculationGroup(previousName: previousName, group: group)
         case .deleteCalculationGroup(let tableName):
             try deleteCalculationGroup(tableName: tableName)
+        case .convertLegacyCalculationGroups:
+            try convertLegacyCalculationGroups()
+        case .setDiscourageImplicitMeasures(let on):
+            try transaction { db, now in
+                guard db.hasColumn("Model", "DiscourageImplicitMeasures") else {
+                    throw WriteError.invalid(lt("file không có cột Model.DiscourageImplicitMeasures", "the file has no Model.DiscourageImplicitMeasures column"))
+                }
+                if !on, db.tableExists("CalculationGroup"), (try db.int("SELECT COUNT(*) FROM CalculationGroup") ?? 0) > 0 {
+                    throw WriteError.invalid(Self.discourageInUse)
+                }
+                try db.run("UPDATE Model SET DiscourageImplicitMeasures = ?, ModifiedTime = ?", [.int(on ? 1 : 0), .int(now)])
+                try Self.bumpProperties(db, now)
+            }
         case .deleteRelationship(let name):
             var removed: [String] = []
             try transaction { db, now in removed = try Self.deleteRelationship(db, name: name, now: now) }

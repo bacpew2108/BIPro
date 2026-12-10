@@ -1,0 +1,14 @@
+EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], "v", [Total Sales]) ORDER BY 'Scenario'[Scenario]
+-----
+EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], 'Scale'[Scale], "v", [Total Sales]) ORDER BY 'Scenario'[Scenario]
+-----
+EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], Financials[Country], "v", [Total Sales], "m", [Profit Margin %]) ORDER BY 'Scenario'[Scenario], Financials[Country]
+-----
+EVALUATE CALCULATETABLE(SUMMARIZECOLUMNS('Scenario'[Scenario], "v", [Total Profit]), Financials[Country] = "Canada") ORDER BY 'Scenario'[Scenario]
+-----
+EVALUATE SELECTCOLUMNS('Scenario', "name", 'Scenario'[Scenario], "ord", 'Scenario'[Ordinal]) ORDER BY [ord]
+-----
+EVALUATE ROW("none", [Total Sales], "share", CALCULATE([Total Sales], 'Scenario'[Scenario] = "Share"), "dbl_thou", CALCULATE([Total Sales], 'Scenario'[Scenario] = "Double", 'Scale'[Scale] = "Thousands"))
+-----
+-- MDX
+SELECT {[Measures].[Total Sales], [Measures].[Profit Margin %]} ON 0, [Scenario].[Scenario].[Scenario].MEMBERS ON 1 FROM [Model] CELL PROPERTIES VALUE, FORMAT_STRING, FORMATTED_VALUE

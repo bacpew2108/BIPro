@@ -306,6 +306,9 @@ public enum TMDLTextMerge {
             // Khối mới đứng đầu N (không dòng dẫn) mà đặt sau một khối của O: cách một dòng trống như Desktop.
             if e.leading.isEmpty, anchor >= 0, !e.children.isEmpty, !o[anchor].children.isEmpty { e.leading = [newline] }
             insertsAfter[anchor, default: []].append(e)
+            // Mục mới kế tiếp trong N neo theo chỗ mục này (cùng `insertsAfter[anchor]`, giữ thứ tự N): đổi tên một mục rồi thêm mục
+            // trong cùng lần lưu (specs/025, `ref table`) không để mục sau đứng trước mục vào chỗ cũ.
+            if anchor >= 0 { matched[ni] = anchor }
         }
 
         var out = insertsAfter[-1] ?? []
@@ -313,7 +316,20 @@ public enum TMDLTextMerge {
             if !deleted.contains(i) { out.append(replaced[i] ?? o[i]) }
             out += insertsAfter[i] ?? []
         }
-        return out
+        return orderedLikeNew(out, base: b, n, kind: "calculationItem")
+    }
+
+    /// Thứ tự mục tính toán là thứ tự hiển thị (specs/025 hợp đồng T1, không có `ordinal`): các ô đang chứa mục loại `kind` được điền
+    /// lại theo thứ tự của N. Chỉ làm khi BI Pro đổi thứ tự (B khác N; thứ tự chỉ đổi trong dự án thì giữ, luật 023) và hai bên có
+    /// cùng tập mục; các loại khác giữ vị trí như luật gộp của 023.
+    static func orderedLikeNew(_ out: [TMDLEntry], base b: [TMDLEntry], _ n: [TMDLEntry], kind: String) -> [TMDLEntry] {
+        let slots = out.indices.filter { out[$0].kind == kind }
+        let order = n.filter { $0.kind == kind }.map(\.matchKey)
+        guard b.filter({ $0.kind == kind }).map(\.matchKey) != order, slots.count > 1, slots.map({ out[$0].matchKey }) != order, Set(slots.map { out[$0].matchKey }) == Set(order) else { return out }
+        let byKey = Dictionary(slots.map { (out[$0].matchKey, out[$0]) }, uniquingKeysWith: { a, _ in a })
+        var result = out
+        for (slot, key) in zip(slots, order) { result[slot] = byKey[key]! }
+        return result
     }
 }
 

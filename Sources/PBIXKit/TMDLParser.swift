@@ -80,7 +80,41 @@ public struct TMDLModel: Sendable, Equatable {
         public var opaque: [String] = []
         /// Phân vùng đọc được (đợt 022: dựng mô hình từ TMDL khi dự án `.pbip` không có `cache.abf`). Vẫn nằm trong `opaque` để so sửa đổi.
         public var partitions: [Partition] = []
+        /// Khối `calculationGroup` (specs/025): bảng là nhóm tính toán. Không nằm trong `opaque`.
+        public var calculationGroup: CalculationGroup?
         public var line = 0
+    }
+
+    /// `calculationGroup` của một bảng (specs/025, hợp đồng T1).
+    public struct CalculationGroup: Sendable, Equatable {
+        /// `calculationItem <tên> = <DAX>`; thứ tự mục là thứ tự khối trong tệp.
+        public struct Item: Sendable, Equatable {
+            public var name: String
+            /// DAX nguyên văn; nhiều dòng thì bỏ thụt lề của khối, giữ thụt lề bên trong.
+            public var expression: String
+            /// Dòng `ordinal:` nếu có. Desktop không ghi (thứ tự khối là thứ tự mục).
+            public var ordinal: Int?
+            /// Biểu thức của `formatStringDefinition = …` (chuỗi định dạng động), nguyên văn.
+            public var formatStringDefinition: String?
+            /// Mô tả `///` ngay trên `calculationItem`.
+            public var description: String?
+            /// Thuộc tính con chưa hiểu, chuẩn hoá theo khoá: BI Pro chưa mang được.
+            public var other: [String: String] = [:]
+        }
+
+        public var precedence = 0
+        public var description: String?
+        public var items: [Item] = []
+        /// Thuộc tính con chưa hiểu của khối (như `multipleOrEmptySelectionExpression`), chuẩn hoá theo khoá.
+        public var other: [String: String] = [:]
+        public var line = 0
+
+        /// Cùng định nghĩa (bỏ qua số dòng).
+        static func sameDefinition(_ a: CalculationGroup?, _ b: CalculationGroup?) -> Bool {
+            guard var a, var b else { return a == nil && b == nil }
+            a.line = 0; b.line = 0
+            return a == b
+        }
     }
 
     /// `partition <tên> = <m|calculated|…>` với `source` một dòng hoặc nhiều dòng (khối thụt sâu hơn).
@@ -127,6 +161,10 @@ public struct TMDLModel: Sendable, Equatable {
     public var expressions: [Expression] = []
     /// Annotation cấp 0 của tài liệu `model`, theo thứ tự tệp (specs/024).
     public var modelAnnotations: [Annotation] = []
+    /// Thuộc tính mô hình `discourageImplicitMeasures` của tài liệu `model` (specs/025). Không còn trong `otherDocuments`.
+    public var discourageImplicitMeasures = false
+    /// Dòng `ref table <tên>` của tài liệu `model` theo thứ tự tệp (specs/025): bảng có hay không đã theo tệp bảng, nên không so chữ.
+    public var tableRefs: [String] = []
     /// Khối `queryGroup <tên>` của tài liệu `model`, theo thứ tự tệp (specs/024).
     public var queryGroups: [String] = []
     /// Mô tả (`///`) của khối `queryGroup` theo tên; thư mục không mô tả thì không có mục.
@@ -265,6 +303,8 @@ public enum TMDLParser {
                 table.measures.append(try parseMeasure(lines, at: i, body: body, path: path))
             case "column":
                 table.columns.append(try parseColumn(lines, at: i, body: body, path: path))
+            case "calculationGroup" where table.calculationGroup == nil:
+                table.calculationGroup = try parseCalculationGroup(lines, at: i, body: body, path: path)
             case "hierarchy", "partition", "annotation", "calculationGroup", "changedProperty", "extendedProperty", "refreshPolicy":
                 table.opaque.append(normalized(lines[i..<body.upperBound]))
                 if keyword == "partition" { table.partitions.append(try parsePartition(lines, at: i, body: body, path: path)) }
@@ -308,10 +348,31 @@ public enum TMDLParser {
                 }
                 model.queryGroupBlocks[name] = rest.joined(separator: "\n")
                 pendingComments = []
+            case "ref" where isModel && body.isEmpty && line.text.hasPrefix("ref table "):
+                model.tableRefs.append((try? readName(String(line.text.dropFirst("ref table ".count)), path: path, line: line.number).0) ?? "")
+                rest += pendingComments
+                pendingComments = []
             case "annotation" where isModel && body.isEmpty:
                 let (name, value) = try annotation(line, path: path)
                 model.modelAnnotations.append(TMDLModel.Annotation(name: name, value: value))
                 pendingComments = []
+            case "model" where isModel:
+                // `discourageImplicitMeasures` (specs/025) đọc thành trường riêng; các thuộc tính khác giữ để so như cũ.
+                rest += pendingComments
+                pendingComments = []
+                rest.append(line)
+                var k = body.lowerBound
+                while k < body.upperBound {
+                    let child = lines[k]
+                    let block = children(of: k, in: lines).clamped(to: body)
+                    let (key, value) = parseProperty(child.text)
+                    if child.depth == line.depth + 1, key == "discourageImplicitMeasures", block.isEmpty {
+                        model.discourageImplicitMeasures = value == nil || value == "true"
+                    } else {
+                        rest += lines[k..<max(block.upperBound, k + 1)]
+                    }
+                    k = max(block.upperBound, k + 1)
+                }
             default:
                 rest += pendingComments
                 pendingComments = []
@@ -364,6 +425,76 @@ public enum TMDLParser {
             }
         }
         return expression
+    }
+
+    /// Khối `calculationGroup` (hợp đồng T1): `precedence`, các `calculationItem`; khối con khác vào `other`.
+    private static func parseCalculationGroup(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.CalculationGroup {
+        let line = lines[index]
+        var group = TMDLModel.CalculationGroup(line: line.number)
+        group.description = docComment(before: index, in: lines)
+        var k = body.lowerBound
+        while k < body.upperBound {
+            let child = lines[k]
+            let block = children(of: k, in: lines).clamped(to: body)
+            defer { k = max(block.upperBound, k + 1) }
+            if child.text.hasPrefix("///") { continue }
+            if child.text.hasPrefix("calculationItem ") {
+                group.items.append(try parseCalculationItem(lines, at: k, body: block, path: path))
+                continue
+            }
+            let (key, value) = parseProperty(child.text)
+            if key == "precedence", block.isEmpty, let number = value.flatMap({ Int($0) }) {
+                group.precedence = number
+            } else if let eq = child.text.range(of: " = "), !child.text[..<eq.lowerBound].contains(" ") {
+                // `tên = biểu thức` (như `multipleOrEmptySelectionExpression = …`): giữ biểu thức, kể cả nhiều dòng.
+                let name = String(child.text[..<eq.lowerBound])
+                let inline = String(child.text[eq.upperBound...]).trimmingCharacters(in: .whitespaces)
+                group.other[name] = inline.isEmpty ? normalized(lines[block]) : inline
+            } else {
+                group.other[key] = block.isEmpty ? (value ?? "") : normalized(lines[k..<block.upperBound])
+            }
+        }
+        return group
+    }
+
+    /// `calculationItem <tên> = <DAX>`: biểu thức một dòng, hoặc nhiều dòng sâu hơn hai cấp ngay sau; rồi `ordinal`, `formatStringDefinition`.
+    private static func parseCalculationItem(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.CalculationGroup.Item {
+        let line = lines[index]
+        let (name, rest) = try readName(String(line.text.dropFirst("calculationItem".count)).trimmingCharacters(in: .whitespaces), path: path, line: line.number)
+        guard !name.isEmpty else { throw TMDLParseError(path: path, line: line.number, message: lt("calculationItem thiếu tên", "calculationItem has no name")) }
+        guard rest.hasPrefix("=") else {
+            throw TMDLParseError(path: path, line: line.number, message: lt("thiếu dấu '=' và biểu thức sau tên mục \(name)", "missing '=' and expression after calculation item name \(name)"))
+        }
+        var item = TMDLModel.CalculationGroup.Item(name: name, expression: String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
+        item.description = docComment(before: index, in: lines)
+        // Biểu thức nhiều dòng: các dòng sâu hơn hai cấp liền ngay sau tiêu đề (trước thuộc tính đầu tiên).
+        var k = body.lowerBound
+        var leading: [Int] = []
+        while k < body.upperBound, lines[k].depth >= line.depth + 2 { leading.append(k); k += 1 }
+        if item.expression.isEmpty {
+            item.expression = expressionText(lines, indices: leading, strip: line.depth + 2).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        while k < body.upperBound {
+            let prop = lines[k]
+            let block = children(of: k, in: lines).clamped(to: body)
+            defer { k = max(block.upperBound, k + 1) }
+            if prop.text.hasPrefix("///") { continue }
+            if prop.text.hasPrefix("formatStringDefinition"),
+               prop.text.dropFirst("formatStringDefinition".count).trimmingCharacters(in: .whitespaces).hasPrefix("=") {
+                let inline = String(prop.text.drop(while: { $0 != "=" }).dropFirst()).trimmingCharacters(in: .whitespaces)
+                item.formatStringDefinition = inline.isEmpty
+                    ? expressionText(lines, indices: Array(block), strip: prop.depth + 2).trimmingCharacters(in: .whitespacesAndNewlines)
+                    : inline
+                continue
+            }
+            let (key, value) = parseProperty(prop.text)
+            if key == "ordinal", block.isEmpty, let number = value.flatMap({ Int($0) }) {
+                item.ordinal = number
+            } else {
+                item.other[key] = block.isEmpty ? (value ?? "") : normalized(lines[k..<block.upperBound])
+            }
+        }
+        return item
     }
 
     private static func parsePartition(_ lines: [Line], at index: Int, body: Range<Int>, path: String) throws -> TMDLModel.Partition {
@@ -550,16 +681,52 @@ public enum TMDLParser {
         }
         diffExpressions(oldModel, newModel, newPaths: Set(newDocs.map(\.path)), edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
         diffModelAnnotations(oldModel, newModel, edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
+        // `discourageImplicitMeasures` (specs/025 hợp đồng T4): bật trước khi thêm nhóm; tắt khi còn nhóm thì Desktop từ chối mở dự án.
+        var turnOff = false
+        if !oldModel.discourageImplicitMeasures, newModel.discourageImplicitMeasures {
+            edits.append(.setDiscourageImplicitMeasures(true))
+        } else if oldModel.discourageImplicitMeasures, !newModel.discourageImplicitMeasures {
+            if newModel.tables.contains(where: { $0.calculationGroup != nil }) {
+                issue("model.tmdl", nil, lt("không bỏ được discourageImplicitMeasures khi mô hình còn nhóm tính toán (Power BI Desktop cũng không mở dự án như vậy)",
+                                            "discourageImplicitMeasures can't be removed while the model has calculation groups (Power BI Desktop won't open such a project either)"))
+            } else {
+                turnOff = true
+            }
+        }
         let oldTables = Dictionary(oldModel.tables.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         let newTableNames = Set(newModel.tables.map(\.name))
-        for t in oldModel.tables where !newTableNames.contains(t.name) { issue(t.path, nil, lt("xoá bảng \(t.name) chưa được hỗ trợ", "deleting table \(t.name) isn't supported yet")) }
+        // Nhóm tính toán đổi tên: bảng nhóm cũ mất, bảng nhóm mới cùng `lineageTag` (Desktop giữ thẻ khi đổi tên, QUAN-SAT §7 bước 05).
+        var renamedGroup: [String: String] = [:]
+        for t in newModel.tables where t.calculationGroup != nil && oldTables[t.name] == nil {
+            if let tag = t.other["lineageTag"], let before = oldModel.tables.first(where: {
+                $0.calculationGroup != nil && !newTableNames.contains($0.name) && $0.other["lineageTag"] == tag && !renamedGroup.values.contains($0.name)
+            }) { renamedGroup[t.name] = before.name }
+        }
+        for t in oldModel.tables where !newTableNames.contains(t.name) {
+            if t.calculationGroup != nil {
+                if !renamedGroup.values.contains(t.name) { edits.append(.deleteCalculationGroup(tableName: t.name)) }
+                continue
+            }
+            issue(t.path, nil, lt("xoá bảng \(t.name) chưa được hỗ trợ", "deleting table \(t.name) isn't supported yet"))
+        }
+        var groupEdits = ModelEdits()
         for table in newModel.tables {
-            guard let before = oldTables[table.name] else {
+            let before = oldTables[table.name] ?? renamedGroup[table.name].flatMap { oldTables[$0] }
+            if table.calculationGroup != nil || before?.calculationGroup != nil {
+                diffCalculationGroup(before, table, edits: &groupEdits) { issue($0, $1, $2, unrepresented: $3) }
+                continue
+            }
+            guard let before else {
                 issue(table.path, table.line, lt("bảng mới \(table.name) cần nguồn dữ liệu, hãy tạo qua Get Data hoặc Bảng mới", "the new table \(table.name) needs a data source; create it through Get Data or New table"))
                 continue
             }
             diffTable(before, table, edits: &edits) { issue($0, $1, $2, unrepresented: $3) }
         }
+        let kept = oldModel.tables.filter { $0.calculationGroup != nil && (newTableNames.contains($0.name) || renamedGroup.values.contains($0.name)) }
+        for edit in orderedGroupUpserts(groupEdits.items, oldPrecedences: kept.compactMap { t in t.calculationGroup.map { (t.name, $0.precedence) } }) {
+            edits.append(edit)
+        }
+        if turnOff { edits.append(.setDiscourageImplicitMeasures(false)) }
 
         // Quan hệ
         let oldRel = Dictionary(oldModel.relationships.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
@@ -669,6 +836,80 @@ public enum TMDLParser {
         for a in old.modelAnnotations where !newNames.contains(a.name) && !TMDLWriter.isBIProAnnotation(a.name) {
             if desktopWritten { edits.append(.removeModelAnnotation(name: a.name)); continue }
             report("model.tmdl", nil, lt("xoá chú thích mô hình \(a.name) chưa được hỗ trợ", "deleting model annotation \(a.name) isn't supported yet"), true)
+        }
+    }
+
+    /// Định nghĩa nhóm của bảng TMDL như `ModelMetadata` đọc (hợp đồng T1): cột nhóm là cột `sourceColumn: Name`; thứ tự mục là thứ tự
+    /// khối (dòng `ordinal:` nếu có thì xếp theo nó trước).
+    public static func calculationGroupDefinition(_ table: TMDLModel.Table) -> ModelMetadata.CalculationGroupDefinition? {
+        guard let group = table.calculationGroup else { return nil }
+        let column = table.columns.first { $0.sourceColumn?.caseInsensitiveCompare("Name") == .orderedSame }?.name
+            ?? table.columns.first { !$0.isCalculated && $0.name.caseInsensitiveCompare("Ordinal") != .orderedSame }?.name ?? "Name"
+        let items = group.items.enumerated().sorted { ($0.element.ordinal ?? $0.offset, $0.offset) < ($1.element.ordinal ?? $1.offset, $1.offset) }
+            .map(\.element).enumerated().map {
+                ModelMetadata.CalculationItemDefinition(name: $1.name, expression: $1.expression, ordinal: $0, formatStringExpression: $1.formatStringDefinition)
+            }
+        return ModelMetadata.CalculationGroupDefinition(tableName: table.name, columnName: column, precedence: group.precedence, items: items)
+    }
+
+    /// Thao tác nhóm áp lần lượt, mỗi upsert kiểm precedence với các nhóm lúc đó: đổi chéo (A 0 → 1, B 1 → 0) sẽ va nhau giữa chừng.
+    /// Khi có va thì qua hai lượt: mọi nhóm sang precedence tạm chưa ai dùng, rồi về giá trị mới.
+    private static func orderedGroupUpserts(_ edits: [ModelEdit], oldPrecedences: [(String, Int)]) -> [ModelEdit] {
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        var state = oldPrecedences
+        var clash = false
+        for case let .upsertCalculationGroup(previous, group) in edits {
+            let current = previous ?? group.tableName
+            state.removeAll { same($0.0, current) }
+            if state.contains(where: { $0.1 == group.precedence }) { clash = true }
+            state.append((group.tableName, group.precedence))
+        }
+        guard clash else { return edits }
+        let upserts = edits.compactMap { edit -> (String?, ModelMetadata.CalculationGroupDefinition)? in
+            if case let .upsertCalculationGroup(previous, group) = edit { return (previous, group) } else { return nil }
+        }
+        let start = (oldPrecedences.map(\.1) + upserts.map(\.1.precedence)).max().map { $0 + 1 } ?? 0
+        let others = edits.filter { if case .upsertCalculationGroup = $0 { false } else { true } }
+        let parked = upserts.enumerated().map { i, u -> ModelEdit in
+            .upsertCalculationGroup(previousName: u.0, group: ModelMetadata.CalculationGroupDefinition(
+                tableName: u.1.tableName, columnName: u.1.columnName, precedence: start + i, items: u.1.items))
+        }
+        return others + parked + upserts.map { .upsertCalculationGroup(previousName: $0.1.tableName, group: $0.1) }
+    }
+
+    /// Nhóm tính toán (specs/025 hợp đồng T4): định nghĩa khác (mục, biểu thức, thứ tự, precedence, tên bảng hay cột) thành một
+    /// `.upsertCalculationGroup`; phần BI Pro chưa mang được (mô tả, thuộc tính lạ) thành `unrepresented`.
+    private static func diffCalculationGroup(_ old: TMDLModel.Table?, _ new: TMDLModel.Table, edits: inout ModelEdits,
+                                             report: (String, Int?, String, Bool) -> Void) {
+        guard let group = new.calculationGroup, let definition = calculationGroupDefinition(new) else {
+            report(new.path, new.line, lt("đổi bảng \(new.name) giữa nhóm tính toán và bảng thường chưa được hỗ trợ", "turning table \(new.name) into or out of a calculation group isn't supported yet"), false)
+            return
+        }
+        if let old, old.calculationGroup == nil {
+            report(new.path, new.line, lt("đổi bảng \(new.name) giữa nhóm tính toán và bảng thường chưa được hỗ trợ", "turning table \(new.name) into or out of a calculation group isn't supported yet"), false)
+            return
+        }
+        let before = old.flatMap(calculationGroupDefinition)
+        if before != definition { edits.append(.upsertCalculationGroup(previousName: old?.name, group: definition)) }
+        let oldGroup = old?.calculationGroup
+        let unsupported = group.other != (oldGroup?.other ?? [:]) || group.description != oldGroup?.description
+            || zip(group.items, group.items.map { item in oldGroup?.items.first { $0.name == item.name } }).contains { item, previous in
+                item.other != (previous?.other ?? [:]) || item.description != previous?.description
+            }
+        if unsupported {
+            report(new.path, group.line, lt("mô tả hoặc thuộc tính khác của nhóm tính toán \(new.name) chưa áp dụng được", "the description or other properties of calculation group \(new.name) can't be applied yet"), true)
+        }
+        func plain(_ list: [TMDLModel.Measure]) -> [TMDLModel.Measure] { list.map { var m = $0; m.line = 0; return m } }
+        // Cột và khối khác (hierarchy…) của bảng nhóm: BI Pro chỉ mang tên cột nhóm (đã ở định nghĩa) và phân vùng theo tên bảng.
+        func plainColumns(_ t: TMDLModel.Table) -> [TMDLModel.Column] {
+            t.columns.map { var c = $0; c.line = 0; if c.sourceColumn?.caseInsensitiveCompare("Name") == .orderedSame { c.name = "" }; return c }
+        }
+        func plainOpaque(_ t: TMDLModel.Table) -> [String] { t.opaque.filter { !$0.drop(while: { $0 == "\t" }).hasPrefix("partition ") } }
+        if let old, plainColumns(old) != plainColumns(new) || plainOpaque(old) != plainOpaque(new) || old.other != new.other {
+            report(new.path, new.line, lt("cột hay hierarchy của bảng nhóm tính toán \(new.name) chưa áp dụng được", "columns or hierarchies of calculation group table \(new.name) can't be applied yet"), true)
+        }
+        if old.map({ plain($0.measures) != plain(new.measures) || $0.description != new.description || $0.isHidden != new.isHidden }) ?? !new.measures.isEmpty {
+            report(new.path, new.line, lt("measure, mô tả hay ẩn của bảng nhóm tính toán \(new.name) chưa áp dụng được", "measures, the description or hiding of calculation group table \(new.name) can't be applied yet"), true)
         }
     }
 

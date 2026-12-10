@@ -176,3 +176,91 @@ struct CalculationGroupDAXTests {
         #expect(row[1] == .string("'Sales'[Total Sales]"))
     }
 }
+
+// MARK: - specs/025 T023: golden DAX của nhóm tính toán so với Desktop 2.160 (SC-003)
+
+private let calcGroupHeavy = ProcessInfo.processInfo.environment["BIPRO_HEAVY"] == "1"
+
+/// `calcgroup-steps/dax-golden.tsv`: khối `### <truy vấn>` rồi bảng TSV copy từ DAX Query View của Desktop trên `07-group2`.
+/// Khối `### -- MDX` là kết quả MDX (giá trị, chuỗi định dạng của từng mục): so bằng `evaluate`/`evaluateFormatString`.
+enum CalcGroupGolden {
+    static let steps = GoldenPaths.repo.appendingPathComponent("docs/phase-p-evidence/vm/calcgroup-steps")
+
+    struct Block { let query: String; let table: GoldenTable }
+
+    static func blocks() throws -> (dax: [Block], mdx: [[String]]) {
+        let text = try String(contentsOf: steps.appendingPathComponent("dax-golden.tsv"), encoding: .utf8)
+            .replacingOccurrences(of: "\r\n", with: "\n")
+        var dax: [Block] = [], mdx: [[String]] = []
+        for chunk in text.components(separatedBy: "### ").dropFirst() {
+            let lines = chunk.components(separatedBy: "\n")
+            let body = lines.dropFirst().joined(separator: "\n")
+            if lines[0].hasPrefix("-- MDX") {
+                mdx = body.split(separator: "\n").map { $0.components(separatedBy: "\t") }
+            } else {
+                dax.append(Block(query: lines[0], table: GoldenTable(text: body)))
+            }
+        }
+        return (dax, mdx)
+    }
+
+    /// Engine trên `.pbix`: Desktop `07-group2`, hoặc `.pbix` BI Pro ghi từ Desktop `02-items` bằng cùng các thao tác (bước 05–07).
+    static func engine(biPro: Bool) throws -> DAXEngine {
+        let source = steps.appendingPathComponent(biPro ? "02-items/cvproj.pbix" : "07-group2/cvproj.pbix")
+        var data = try Data(contentsOf: source)
+        if biPro {
+            typealias Item = ModelMetadata.CalculationItemDefinition
+            let share = "DIVIDE(SELECTEDMEASURE(), CALCULATE(SELECTEDMEASURE(), ALL(Financials)))"
+            var changes = PBIXChanges()
+            changes.modelEdits.append(.upsertCalculationGroup(previousName: "Calculation group", group: ModelMetadata.CalculationGroupDefinition(
+                tableName: "Scenario", columnName: "Scenario", precedence: 10, items: [
+                    Item(name: "Current", expression: "SELECTEDMEASURE()", ordinal: 0),
+                    Item(name: "Share", expression: share, ordinal: 1, formatStringExpression: "\"0.00%\""),
+                    Item(name: "Double", expression: "SELECTEDMEASURE() * 3", ordinal: 2),
+                ])))
+            changes.modelEdits.append(.upsertCalculationGroup(previousName: nil, group: ModelMetadata.CalculationGroupDefinition(
+                tableName: "Scale", columnName: "Scale", precedence: 11,
+                items: [Item(name: "Thousands", expression: "SELECTEDMEASURE() / 1000", ordinal: 0)])))
+            data = try PBIXWriter.build(source: source, changes: changes).data
+        }
+        let (abf, _) = try PBIXFile(data: data).loadDataModel()
+        let metadata = try ModelMetadata(sqlite: try abf.contents(named: "metadata.sqlitedb"))
+        let store = ColumnStore(source: try PBIXColumnSource(abf: abf, metadata: metadata))
+        try store.prefetchAll()
+        return DAXEngine(store: store, catalog: Catalog(metadata: metadata))
+    }
+}
+
+@Suite("025 — golden DAX nhóm tính toán (Desktop 2.160)", .enabled(if: calcGroupHeavy))
+struct CalculationGroupGoldenTests {
+    @Test("Truy vấn DAX khớp golden theo §5.3", arguments: [false, true])
+    func daxMatchesDesktop(biPro: Bool) async throws {
+        let engine = try CalcGroupGolden.engine(biPro: biPro)
+        let blocks = try CalcGroupGolden.blocks().dax
+        #expect(blocks.count == 6 && blocks.allSatisfy { !$0.table.rows.isEmpty })
+        for block in blocks {
+            #expect(engine.validate(block.query).isEmpty, "\(block.query): \(engine.validate(block.query))")
+            let result = try await engine.execute(block.query)
+            try #require(result.tables.count == 1, "\(block.query)")
+            let mismatches = GoldenComparator.compare(golden: block.table, engine: result.tables[0])
+            #expect(mismatches.isEmpty, "biPro=\(biPro) \(block.query): \(mismatches.prefix(5).map(\.description))")
+        }
+    }
+
+    @Test("Giá trị và chuỗi định dạng theo mục (khối MDX): chuỗi định dạng động của Share", arguments: [false, true])
+    func formatStringsMatchDesktop(biPro: Bool) async throws {
+        let engine = try CalcGroupGolden.engine(biPro: biPro)
+        let schema = engine.catalog.schema
+        let table = try #require(schema.tables.first { $0.name == "Scenario" })
+        let column = try #require(table.columns.first { $0.name == "Scenario" })
+        let rows = try CalcGroupGolden.blocks().mdx
+        #expect(rows.count == 6)
+        for row in rows where row.count >= 4 {
+            let filter = [FilterItem(column: column.id, values: [.string(row[0])])]
+            let value = try await engine.evaluate(measure: row[1], table: "Financials", filters: filter)
+            #expect(GoldenComparator.compareCell(golden: row[2], engine: value, goldenIsBlank: nil) == nil, "biPro=\(biPro) \(row): \(value)")
+            let format = try await engine.evaluateFormatString(measure: row[1], table: "Financials", filters: filter)
+            #expect(format == row[3], "biPro=\(biPro) \(row[0]) \(row[1]): \(String(describing: format))")
+        }
+    }
+}

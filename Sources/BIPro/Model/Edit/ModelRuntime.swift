@@ -9,8 +9,11 @@ import PBIXKit
 /// của engine cũ (`MeasureCache`) không dính sang. Đổi quan hệ hoặc cột dựng `ColumnStore` mới từ mô hình hiệu lực
 /// (chi phí đo ở spike S2, `measurements.md`).
 final class ModelRuntime: @unchecked Sendable {
-    /// Mô hình gốc (đúng như file); phần lưu trữ cột (`storage`) luôn đọc theo mô hình này.
+    /// Mô hình gốc để áp thao tác; phần lưu trữ cột (`storage`) luôn đọc theo mô hình này. Tệp còn nhóm tính toán dạng cũ thì là bản
+    /// đã chuyển sang nhóm thật (specs/025 R8: lần lưu kế tiếp sẽ chuyển), để TMDL, hộp hỏi implicit measures và thao tác thấy như sau khi lưu.
     let base: ModelMetadata
+    /// Mô hình đúng như file: mốc của bản lưu (`LayoutEditor.modelBase`) và của TMDL dự án `.pbip` trên đĩa.
+    let fileBase: ModelMetadata
     private let abf: ABFBackup
     private let lock = NSLock()
     private var currentEdits = ModelEdits()
@@ -25,9 +28,18 @@ final class ModelRuntime: @unchecked Sendable {
     private var planValue = CalculationPlan.empty
 
     init(metadata: ModelMetadata, abf: ABFBackup) {
-        base = metadata
+        fileBase = metadata
+        let working = metadata.legacyCalculationGroupTables.isEmpty ? metadata
+            : (try? metadata.applying(ModelEdits([.convertLegacyCalculationGroups]))) ?? metadata
+        base = working
         self.abf = abf
-        effective = metadata
+        effective = working
+    }
+
+    /// TMDL làm mốc gộp `.pbip` và so thay đổi ngoài khi mở: như `tmdlDocuments`, trừ khi tệp còn nhóm dạng cũ thì sinh từ mô hình
+    /// đúng như file (TMDL bản 0.5.3 ghi), để lần lưu kế tiếp ghi phần chuyển dạng.
+    var fileTMDLDocuments: [TMDLWriter.Document] {
+        fileBase.legacyCalculationGroupTables.isEmpty ? tmdlDocuments : TMDLWriter.documents(for: fileBase)
     }
 
     /// Mô hình hiệu lực.
@@ -259,10 +271,10 @@ extension ModelEdits {
             case .updateRelationship, .updateColumn, .addRelationship, .deleteRelationship, .updateTable,
                  .addTable, .replaceTable, .dropTable, .addCalculatedColumn, .addCalculatedTable,
                  .updateCalculatedColumn, .deleteCalculatedColumn, .updateCalculatedTable,
-                 .addHierarchy, .dropHierarchy, .addVariation, .dropVariation: true
+                 .addHierarchy, .dropHierarchy, .addVariation, .dropVariation,
+                 .upsertCalculationGroup, .deleteCalculationGroup: true
             case .addMeasure, .updateMeasure, .deleteMeasure, .setQuery, .dropQuery, .setModelAnnotation, .removeModelAnnotation,
-                 .upsertRole, .deleteRole, .syncQueryMetadata,
-                 .upsertCalculationGroup, .deleteCalculationGroup: false
+                 .upsertRole, .deleteRole, .syncQueryMetadata, .setDiscourageImplicitMeasures, .convertLegacyCalculationGroups: false
             }
         }
     }
@@ -279,11 +291,11 @@ extension ModelEdits {
         }
     }
 
-    /// Có thao tác thêm, thay hoặc xoá bảng (nguồn cột phải chồng dữ liệu trong bộ nhớ).
+    /// Có thao tác thêm, thay hoặc xoá bảng (nguồn cột phải chồng dữ liệu trong bộ nhớ). Nhóm tính toán (specs/025) cũng dựng lại bảng.
     var hasTableEdits: Bool {
         items.contains {
             switch $0 {
-            case .addTable, .replaceTable, .dropTable: true
+            case .addTable, .replaceTable, .dropTable, .upsertCalculationGroup, .deleteCalculationGroup: true
             default: false
             }
         }
@@ -301,8 +313,16 @@ extension ModelEdits {
             case .replaceTable(let old, let table):
                 byName[key(old)] = nil
                 if table.enableLoad, let data = table.attachment as? TableData { byName[key(table.name)] = data }
-            case .dropTable(let name):
+            case .dropTable(let name), .deleteCalculationGroup(let name):
                 byName[key(name)] = nil
+            case .upsertCalculationGroup(let previous, let group):
+                // Bảng nhóm tính toán (specs/025): một dòng mỗi mục, cột tên mục và `Ordinal` (PBIXKit dựng cùng dữ liệu khi ghi).
+                if let previous { byName[key(previous)] = nil }
+                let items = group.items.enumerated().sorted { ($0.element.ordinal, $0.offset) < ($1.element.ordinal, $1.offset) }.map(\.element)
+                if let data = try? TableData(columns: [
+                    TableColumn(name: group.columnName, data: ColumnBuilder.strings(items.map { Optional($0.name) })),
+                    TableColumn(name: "Ordinal", data: ColumnBuilder.integers(items.indices.map { Optional(Int64($0)) })),
+                ]) { byName[key(group.tableName)] = data }
             case .updateTable(let old, let patch):
                 if let renamed = patch.name?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !renamed.isEmpty, renamed.lowercased() != old.lowercased(),

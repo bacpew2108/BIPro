@@ -485,69 +485,84 @@ extension DocumentState {
         }
     }
 
-    /// L4-03: Tạo hoặc cập nhật Calculation Group (tạo/cập nhật bảng vật lý lưu danh sách Calculation Items + siêu dữ liệu TOM/Annotation).
+    // MARK: Nhóm tính toán (specs/025)
+
+    /// Tạo nhóm cần người dùng đồng ý bỏ implicit measures (hộp hỏi Desktop, QUAN-SAT §7): chỉ khi mô hình chưa bật.
+    var calculationGroupNeedsImplicitMeasuresConsent: Bool {
+        !(workspace.metadata?.discourageImplicitMeasures ?? false)
+    }
+
+    /// Nhóm mới với tên mặc định như Desktop 2.160 (FR-010): bảng `Calculation group` (trùng thì `Calculation group 2`…), cột
+    /// `Calculation group column`, một mục `Calculation item = SELECTEDMEASURE()`, precedence lớn nhất hiện có + 1 (nhóm đầu là 0).
+    func defaultCalculationGroup() -> ModelMetadata.CalculationGroupDefinition {
+        let meta = workspace.metadata
+        let taken = Set((meta?.tables.map(\.name) ?? []).map { $0.lowercased() })
+        var name = "Calculation group", n = 2
+        while taken.contains(name.lowercased()) { name = "Calculation group \(n)"; n += 1 }
+        let precedence = (meta?.calculationGroupDefinitions.map(\.precedence).max()).map { $0 + 1 } ?? 0
+        return ModelMetadata.CalculationGroupDefinition(tableName: name, columnName: "Calculation group column", precedence: precedence,
+                                                        items: [.init(name: "Calculation item", expression: "SELECTEDMEASURE()", ordinal: 0)])
+    }
+
+    /// Tên mục mới trong nhóm như Desktop: `Calculation item`, trùng thì `Calculation item 2`, …
+    static func nextCalculationItemName(in names: [String]) -> String {
+        let taken = Set(names.map { $0.lowercased() })
+        var name = "Calculation item", n = 2
+        while taken.contains(name.lowercased()) { name = "Calculation item \(n)"; n += 1 }
+        return name
+    }
+
+    /// Tạo hoặc sửa nhóm tính toán: một thao tác `.upsertCalculationGroup` (bảng, cột và dòng TOM do PBIXKit dựng), cộng
+    /// `.setDiscourageImplicitMeasures(true)` khi mô hình chưa bật và người dùng đã bấm Yes (`discouragingImplicitMeasures`). Một bước ⌘Z.
+    /// Precedence trùng nhóm khác: Desktop lặng lẽ giữ giá trị cũ; nhóm mới nhận lớn nhất + 1.
     @discardableResult
-    func upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition) -> String? {
+    func upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition,
+                                discouragingImplicitMeasures: Bool = false) -> String? {
         if let blocker = modelEditingBlocker { return blocker }
         let tableName = group.tableName.trimmingCharacters(in: .whitespacesAndNewlines)
         let colName = group.columnName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tableName.isEmpty, !colName.isEmpty else {
             return biN("Tên Calculation Group và tên cột không được để trống.", "Calculation group name and column name can't be empty.")
         }
-        let sortedItems = group.items.enumerated().map { idx, item in
-            ModelMetadata.CalculationItemDefinition(
-                name: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                expression: item.expression.trimmingCharacters(in: .whitespacesAndNewlines),
-                ordinal: idx,
-                formatStringExpression: item.formatStringExpression?.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
-        }.filter { !$0.name.isEmpty && !$0.expression.isEmpty }
+        let sortedItems = group.items.enumerated()
+            .sorted { ($0.element.ordinal, $0.offset) < ($1.element.ordinal, $1.offset) }
+            .map(\.element).enumerated().map { idx, item in
+                ModelMetadata.CalculationItemDefinition(
+                    name: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    expression: item.expression.trimmingCharacters(in: .whitespacesAndNewlines),
+                    ordinal: idx,
+                    formatStringExpression: item.formatStringExpression.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .flatMap { $0.isEmpty ? nil : $0 }
+                )
+            }.filter { !$0.name.isEmpty && !$0.expression.isEmpty }
         guard !sortedItems.isEmpty else {
             return biN("Calculation Group cần ít nhất 1 Calculation Item hợp lệ.", "Calculation group requires at least 1 valid calculation item.")
         }
-        let normalized = ModelMetadata.CalculationGroupDefinition(
-            tableName: tableName,
-            columnName: colName,
-            precedence: group.precedence,
-            items: sortedItems
-        )
-
-        let nameCol = TableColumn(name: colName, data: ColumnBuilder.strings(sortedItems.map { Optional($0.name) }))
-        let ordCol = TableColumn(name: "Ordinal", data: ColumnBuilder.integers(sortedItems.map { Optional(Int64($0.ordinal)) }))
-        guard let tableData = try? TableData(columns: [nameCol, ordCol]) else {
-            return biN("Không tạo được bảng cho Calculation Group.", "Couldn't construct table data for calculation group.")
+        let groups = workspace.metadata?.calculationGroupDefinitions ?? []
+        let current = previousName ?? tableName
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        let existing = groups.first { same($0.tableName, current) }
+        var precedence = group.precedence
+        if groups.contains(where: { !same($0.tableName, current) && $0.precedence == precedence }) {
+            precedence = existing?.precedence ?? ((groups.map(\.precedence).max() ?? -1) + 1)
         }
-
-        let existsAlready = workspace.metadata?.tables.contains(where: {
-            $0.isUserTable && $0.name.caseInsensitiveCompare(previousName ?? tableName) == .orderedSame
-        }) ?? false
-        let loaded = LoadedTable(name: tableName, queryName: tableName, data: tableData, status: existsAlready ? .replaced : .new)
-        let tableObj = TableLoader.newTable(from: loaded, queryExpression: nil, enableLoad: true)
-
         var edits: [ModelEdit] = []
-        if existsAlready, let prev = previousName, prev.caseInsensitiveCompare(tableName) != .orderedSame {
-            edits.append(.dropTable(name: prev))
-            edits.append(.addTable(tableObj))
-        } else if existsAlready {
-            edits.append(.replaceTable(name: tableName, tableObj))
-        } else {
-            edits.append(.addTable(tableObj))
+        if calculationGroupNeedsImplicitMeasuresConsent {
+            guard discouragingImplicitMeasures else {
+                return biN("Cần đồng ý bỏ implicit measures trước khi tạo nhóm tính toán.", "Implicit measures must be discouraged before adding a calculation group.")
+            }
+            edits.append(.setDiscourageImplicitMeasures(true))
         }
-        edits.append(.updateColumn(table: tableName, name: colName, patch: ColumnPatch(sortBy: .set("Ordinal"))))
-        edits.append(.updateColumn(table: tableName, name: "Ordinal", patch: ColumnPatch(isHidden: true)))
-        edits.append(.upsertCalculationGroup(previousName: previousName, group: normalized))
+        edits.append(.upsertCalculationGroup(previousName: previousName, group: ModelMetadata.CalculationGroupDefinition(
+            tableName: tableName, columnName: colName, precedence: precedence, items: sortedItems)))
         return modelEditor.apply(edits)
     }
 
-    /// L4-03: Xoá Calculation Group cùng bảng đại diện của nó (hoàn tác 1 bước bằng ⌘Z).
+    /// Xoá nhóm tính toán cùng bảng của nó (một bước ⌘Z). Desktop giữ `discourageImplicitMeasures` và `PBI_ProTooling`.
     @discardableResult
     func deleteCalculationGroup(tableName: String) -> String? {
         if let blocker = modelEditingBlocker { return blocker }
-        var edits: [ModelEdit] = [.deleteCalculationGroup(tableName: tableName)]
-        if workspace.metadata?.tables.contains(where: { $0.isUserTable && $0.name.caseInsensitiveCompare(tableName) == .orderedSame }) == true {
-            edits.append(.dropTable(name: tableName))
-        }
-        return modelEditor.apply(edits)
+        return modelEditor.apply([.deleteCalculationGroup(tableName: tableName)])
     }
 
     private func insertParameterSlicer(table: String, column: String, family: FieldRef.Family) {

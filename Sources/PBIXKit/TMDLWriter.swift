@@ -36,7 +36,10 @@ public enum TMDLWriter {
     static func modelDocument(_ model: ModelMetadata) -> String {
         var out = "model Model\n"
         if let culture = model.cultures.first { out += "\tculture: \(culture)\n" }
-        out += "\tdefaultPowerBIDataSourceVersion: powerBI_V3\n\n"
+        out += "\tdefaultPowerBIDataSourceVersion: powerBI_V3\n"
+        // specs/025 T2: thuộc tính đứng ngay sau `defaultPowerBIDataSourceVersion`.
+        if model.discourageImplicitMeasures { out += "\tdiscourageImplicitMeasures\n" }
+        out += "\n"
         // Thư mục truy vấn (specs/024, QUAN-SAT §6): sau thuộc tính `model`, trước annotation mô hình; thư mục rỗng vẫn ghi.
         for group in model.queryGroups {
             out += docComment(group.description, depth: 0) + "queryGroup \(name(group.folder))\n\n"
@@ -88,14 +91,16 @@ public enum TMDLWriter {
         if table.isHidden { out += "\tisHidden\n" }
         if let tag = table.lineageTag { out += "\tlineageTag: \(tag)\n" }
 
-        if let calcGroup = model.calculationGroupDefinitions.first(where: { $0.tableName.caseInsensitiveCompare(table.name) == .orderedSame }) {
+        // Nhóm tính toán (specs/025 hợp đồng T1): không có `ordinal` (thứ tự khối là thứ tự mục); precedence 0 không ghi; mỗi mục và
+        // mỗi `formatStringDefinition` theo sau một dòng trống.
+        let calcGroup = model.calculationGroupDefinitions.first { $0.tableName.caseInsensitiveCompare(table.name) == .orderedSame }
+        if let calcGroup {
             out += "\n\tcalculationGroup\n"
-            out += "\t\tprecedence: \(calcGroup.precedence)\n"
-            for item in calcGroup.items.sorted(by: { $0.ordinal < $1.ordinal }) {
+            if calcGroup.precedence != 0 { out += "\t\tprecedence: \(calcGroup.precedence)\n" }
+            for item in calcGroup.items.enumerated().sorted(by: { ($0.element.ordinal, $0.offset) < ($1.element.ordinal, $1.offset) }).map(\.element) {
                 out += "\n" + expressionHeader("calculationItem", item.name, item.expression, depth: 2)
-                out += "\t\t\tordinal: \(item.ordinal)\n"
                 if let fmt = item.formatStringExpression, !fmt.isEmpty {
-                    out += "\t\t\tformatStringDefinition = \(fmt)\n"
+                    out += "\n" + expressionHeader("formatStringDefinition", nil, fmt, depth: 3)
                 }
             }
         }
@@ -124,6 +129,8 @@ public enum TMDLWriter {
             out += "\t\tsummarizeBy: \(c.summarizeByName)\n"
             if c.kind == .data, let source = c.sourceColumn { out += "\t\tsourceColumn: \(source)\n" }
             if let sortID = c.sortByColumnID, let sortBy = model.column(id: sortID) { out += "\t\tsortByColumn: \(name(sortBy.name))\n" }
+            // Cột của nhóm tính toán luôn có chú thích này (Desktop 2.160, hợp đồng T3).
+            if calcGroup != nil { out += "\n\t\tannotation SummarizationSetBy = Automatic\n" }
         }
 
         for h in model.hierarchies where h.tableName == table.name {
@@ -137,7 +144,9 @@ public enum TMDLWriter {
             }
         }
 
-        if let source = model.partitionQueries[table.name] {
+        if calcGroup != nil {
+            out += "\n\tpartition \(name(table.name)) = calculationGroup\n\t\tmode: import\n\n"
+        } else if let source = model.partitionQueries[table.name] {
             out += "\n\tpartition \(name(table.name)) = m\n\t\tmode: import\n\t\tsource =\n"
             out += indent(source, depth: 4) + "\n"
         }
@@ -164,13 +173,15 @@ public enum TMDLWriter {
     }
 
     /// `measure 'Name' = expr` on one line, or a multi-line expression indented two levels deeper.
-    static func expressionHeader(_ keyword: String, _ objectName: String, _ expression: String, depth: Int) -> String {
+    /// `objectName` nil: thuộc tính biểu thức không tên (`formatStringDefinition = …`).
+    static func expressionHeader(_ keyword: String, _ objectName: String?, _ expression: String, depth: Int) -> String {
         let tabs = String(repeating: "\t", count: depth)
+        let head = objectName.map { "\(keyword) \(name($0))" } ?? keyword
         let trimmed = expression.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.contains("\n") {
-            return "\(tabs)\(keyword) \(name(objectName)) = \(trimmed)\n"
+            return "\(tabs)\(head) = \(trimmed)\n"
         }
-        return "\(tabs)\(keyword) \(name(objectName)) =\n" + indent(trimmed, depth: depth + 2) + "\n"
+        return "\(tabs)\(head) =\n" + indent(trimmed, depth: depth + 2) + "\n"
     }
 
     static func indent(_ text: String, depth: Int) -> String {

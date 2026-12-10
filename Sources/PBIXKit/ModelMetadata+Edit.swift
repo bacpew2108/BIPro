@@ -10,6 +10,7 @@ extension ModelMetadata {
          dateTableRelationships: [Relationship]? = nil, variations: [Variation]? = nil,
          roleDefinitions: [RoleDefinition]? = nil,
          calculationGroupDefinitions: [CalculationGroupDefinition]? = nil,
+         legacyCalculationGroupTables: [String]? = nil, discourageImplicitMeasures: Bool? = nil,
          queryGroups: [QueryGroupDefinition]? = nil, queryGroupFolders: [String: String]? = nil,
          expressionDescriptions: [String: String]? = nil, excludedFromRefreshTables: Set<String>? = nil,
          expressionLineageTags: [String: String]? = nil, expressionAnnotations: [String: [Annotation]]? = nil) {
@@ -31,11 +32,12 @@ extension ModelMetadata {
         let effectiveCalcGroups = calculationGroupDefinitions ?? other.calculationGroupDefinitions
         self.calculationGroupDefinitions = effectiveCalcGroups
         calculationGroups = effectiveCalcGroups.map(\.tableName)
+        self.legacyCalculationGroupTables = legacyCalculationGroupTables ?? other.legacyCalculationGroupTables
         functions = other.functions
         culture = other.culture
         self.modelAnnotations = modelAnnotations ?? other.modelAnnotations
         modelAnnotationOrder = other.modelAnnotationOrder
-        discourageImplicitMeasures = other.discourageImplicitMeasures
+        self.discourageImplicitMeasures = discourageImplicitMeasures ?? other.discourageImplicitMeasures
         self.dateTableRelationships = dateTableRelationships ?? other.dateTableRelationships
         self.variations = variations ?? other.variations
         self.queryGroups = queryGroups ?? other.queryGroups
@@ -336,13 +338,13 @@ extension ModelMetadata {
         case .setModelAnnotation(let name, let value):
             var annotations = modelAnnotations
             annotations[name] = value
-            return ModelMetadata(copying: self, modelAnnotations: annotations)
+            return withLegacyGroups(annotations)
         case .removeModelAnnotation(let name):
             var annotations = modelAnnotations
             guard annotations.removeValue(forKey: name) != nil else {
                 throw ModelEditError(lt("Mô hình không có chú thích «\(name)»", "The model has no annotation «\(name)»"))
             }
-            return ModelMetadata(copying: self, modelAnnotations: annotations)
+            return withLegacyGroups(annotations)
 
         case .upsertRole(let previousName, let role):
             let trimmed = role.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -376,46 +378,14 @@ extension ModelMetadata {
             return ModelMetadata(copying: self, roleDefinitions: updated)
 
         case .upsertCalculationGroup(let previousName, let group):
-            let trimmedTable = group.tableName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let trimmedCol = group.columnName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmedTable.isEmpty, !trimmedCol.isEmpty else {
-                throw ModelEditError(lt("Tên bảng và cột của Calculation Group không được rỗng", "Calculation group table and column names can't be empty"))
-            }
-            let normalized = CalculationGroupDefinition(
-                tableName: trimmedTable,
-                columnName: trimmedCol,
-                precedence: group.precedence,
-                items: group.items.enumerated().map { idx, item in
-                    CalculationItemDefinition(
-                        name: item.name.trimmingCharacters(in: .whitespacesAndNewlines),
-                        expression: item.expression.trimmingCharacters(in: .whitespacesAndNewlines),
-                        ordinal: item.ordinal >= 0 ? item.ordinal : idx,
-                        formatStringExpression: item.formatStringExpression.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
-                    )
-                }.filter { !$0.name.isEmpty && !$0.expression.isEmpty }
-            )
-            var updated = calculationGroupDefinitions
-            let matchName = previousName ?? trimmedTable
-            if let existing = updated.firstIndex(where: { $0.tableName.caseInsensitiveCompare(matchName) == .orderedSame }) {
-                updated[existing] = normalized
-            } else {
-                updated.append(normalized)
-            }
-            var annotations = modelAnnotations
-            if let encoded = try? JSONEncoder().encode(updated), let json = String(data: encoded, encoding: .utf8) {
-                annotations[CalculationGroupDefinition.annotationKey] = json
-            }
-            return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: updated)
-
+            return try upsertingCalculationGroup(previousName: previousName, group: group)
         case .deleteCalculationGroup(let tableName):
-            let updated = calculationGroupDefinitions.filter { $0.tableName.caseInsensitiveCompare(tableName) != .orderedSame }
-            var annotations = modelAnnotations
-            if updated.isEmpty {
-                annotations.removeValue(forKey: CalculationGroupDefinition.annotationKey)
-            } else if let encoded = try? JSONEncoder().encode(updated), let json = String(data: encoded, encoding: .utf8) {
-                annotations[CalculationGroupDefinition.annotationKey] = json
-            }
-            return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: updated)
+            return try deletingCalculationGroup(tableName)
+        case .setDiscourageImplicitMeasures(let on):
+            if !on, !calculationGroupDefinitions.isEmpty { throw ModelEditError(MetadataWriter.discourageInUse) }
+            return ModelMetadata(copying: self, discourageImplicitMeasures: on)
+        case .convertLegacyCalculationGroups:
+            return try convertingLegacyCalculationGroups()
 
         case .syncQueryMetadata(let sync) where sync.expressionsOnly:
             let folders = Set(sync.groups.map(\.folder)), queries = Set(expressions)
@@ -707,3 +677,26 @@ extension ModelMetadata {
         return edits
     }
 }
+
+extension ModelMetadata {
+    /// Chú thích mô hình mới; chú thích dạng cũ `BIPro_CalculationGroups` đổi thì đọc lại nhóm như bộ đọc tệp (specs/025 R8): nhóm thật
+    /// giữ, nhóm trong chú thích mà chưa có dòng `CalculationGroup` là nhóm dạng cũ.
+    func withLegacyGroups(_ annotations: [String: String]) -> ModelMetadata {
+        let key = CalculationGroupDefinition.annotationKey
+        guard annotations[key] != modelAnnotations[key] else { return ModelMetadata(copying: self, modelAnnotations: annotations) }
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        var groups = calculationGroupDefinitions.filter { g in !legacyCalculationGroupTables.contains { same($0, g.tableName) } }
+        var legacy: [String] = []
+        let decoded = annotations[key].flatMap { try? JSONDecoder().decode([CalculationGroupDefinition].self, from: Data($0.utf8)) } ?? []
+        for group in decoded {
+            if let index = groups.firstIndex(where: { same($0.tableName, group.tableName) }) {
+                groups[index] = group
+            } else {
+                groups.append(group)
+                legacy.append(group.tableName)
+            }
+        }
+        return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: groups, legacyCalculationGroupTables: legacy)
+    }
+}
+

@@ -154,7 +154,7 @@ struct PhaseLRibbonZeroPendingTests {
         #expect(await state.createDataGroup(DataGroupSpec(name: "Region Grp", sourceTable: "Sales", sourceColumn: "Region", mode: .list(groups: [.init(name: "Top", values: ["North"])], includeOther: true, otherLabel: "Other"))) == nil)
         #expect(await state.createModelParameter(.numericRange(name: "WhatIf", dataType: .int64, min: 0, max: 10, increment: 2, defaultValue: 4, addSlicer: false)) == nil)
         #expect(await state.createModelParameter(.fields(name: "FieldParam", items: [.init(displayName: "Sales", table: "Sales", field: "Total Sales", isMeasure: true, ordinal: 0)], addSlicer: false)) == nil)
-        #expect(state.upsertCalculationGroup(previousName: nil, group: .init(tableName: "CalcGrp", columnName: "Calc", precedence: 10, items: [.init(name: "Current", expression: "SELECTEDMEASURE()", ordinal: 0)])) == nil)
+        #expect(state.upsertCalculationGroup(previousName: nil, group: .init(tableName: "CalcGrp", columnName: "Calc", precedence: 10, items: [.init(name: "Current", expression: "SELECTEDMEASURE()", ordinal: 0)]), discouragingImplicitMeasures: true) == nil)
 
         // Đợt 5: Sparkline, Visual Calc, 3 Analytical Visuals, Mobile Layout, Find Anomalies (lưu qua annotations chuẩn visualContainer_2.15.0 & page_2.1.0)
         let tableID = try #require(state.insertVisual("tableEx"))
