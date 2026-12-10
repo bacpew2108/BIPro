@@ -194,6 +194,104 @@ expression Countries =
 - **Cổng SC-004 (T029, 2026-12-09):** Desktop mở dự án BI Pro đã sửa tham số và truy vấn (đổi `Threshold`, thêm `Limit`, sửa `Countries`) không lỗi. Manage Parameters và Power Query Editor thấy đúng giá trị, thư mục, thứ tự; Desktop lưu lại thì mọi tệp trùng từng byte bản BI Pro. Không thấy gì mới so với các điểm trên. Chi tiết: `gate/KET-QUA.md`.
 - **Nhóm tính toán (2026-12-09, `vm/pbip-calcgroup/definition`):** Model view ▸ Calculation group trên `03-query-add`, Desktop hỏi bỏ implicit measures (Yes), lưu. Desktop **không** thêm bảng vào `PBI_QueryOrder`; `model.tmdl` thêm `\tdiscourageImplicitMeasures` (thuộc tính mô hình), `PBI_ProTooling = ["DevMode","CalcGroup"]` và `ref table 'Calculation group'`. Tệp bảng có khối `calculationGroup` với `calculationItem 'Calculation item' = SELECTEDMEASURE()`, cột `'Calculation group column'` (`sourceColumn: Name`, `sortByColumn: Ordinal`), cột `Ordinal` (int64, `formatString: 0`) và `partition 'Calculation group' = calculationGroup` (`mode: import`). BI Pro hiện dựng nhóm tính toán như bảng nạp thường kèm chú thích `BIPro_CalculationGroups`, nên lệch cả ba điểm trên (việc riêng, ngoài đợt 024).
 
+## 7. Đợt 025: nhóm tính toán (T001–T002, 2026-12-10)
+
+Desktop `2.160.1151.0` trên VM, agent lái chuột Mac (được phép, spec 025). Dự án thử chép từ `pbip-params-steps/03-query-add`, có sẵn measure `Total Sales`, `Total Profit`, `Profit Margin %` và visual "Sum of Sales by Country" dùng gộp ngầm, nên bỏ bước `00-implicit-visual`. Làm 10 thao tác **nối tiếp** ở Model view. Sau mỗi thao tác lưu (Ctrl+S) và chép cả dự án về `vm/calcgroup-steps/NN-<mã>/` (bỏ `localSettings.json`).
+
+| Bước | Thao tác Desktop | Tệp đổi |
+|---|---|---|
+| `01-group-new` ★ | Ribbon Calculation group, Yes ở hộp hỏi implicit measures | `model.tmdl` (3 dòng), tệp mới `tables/Calculation group.tmdl`, `diagramLayout.json` |
+| `02-items` ★ | Đổi `Calculation item` → `Current`; thêm `Double = SELECTEDMEASURE() * 2`, `Share = DIVIDE(…)` với chuỗi định dạng động `"0.00%"` | tệp bảng |
+| `03-item-reorder` | Kéo `Share` lên trên `Double` (Calculation item order) | tệp bảng: khối `Double` chuyển xuống cuối |
+| `04-item-edit` | `Double` `* 2` → `* 3` | một dòng |
+| `05-rename` | Đổi tên nhóm `Calculation group` → `Scenario` và cột → `Scenario` | tệp bảng đổi tên thành `Scenario.tmdl` (dòng `table`, `column`, `partition`); `ref table` trong `model.tmdl`; `diagramLayout.json`. `lineageTag` giữ nguyên |
+| `06-precedence` | Precedence 0 → 10 | thêm `\t\tprecedence: 10` ngay dưới `calculationGroup` |
+| `07-group2` ★ | Nhóm thứ hai, đổi tên nhóm và cột → `Scale`, mục `Thousands = SELECTEDMEASURE() / 1000` | tệp mới `Scale.tmdl` (`precedence: 11`); `ref table Scale` nối cuối; `diagramLayout.json`. Lần này **không** hỏi implicit measures |
+| `08-item-delete` | Xoá mục `Double` (Delete from model, không hỏi) | bỏ khối mục và dòng trống sau nó |
+| `09-group-delete` | Xoá nhóm `Scale` (hỏi "Delete table — Are you sure you want to delete 'Scale'?" Yes/Cancel) | xoá `Scale.tmdl`, bỏ `ref table Scale` |
+| `10-all-delete` | Xoá nhóm cuối `Scenario` | xoá `Scenario.tmdl`, bỏ `ref table`. **`discourageImplicitMeasures` và `PBI_ProTooling = ["DevMode","CalcGroup"]` vẫn còn** |
+
+★ có thêm bản *Save as* `cvproj.pbix` (mở bản chép `.pbip` của bước, Refresh now, File ▸ Save as ▸ Power BI file).
+
+**Hộp hỏi implicit measures** (ảnh `calcgroup-steps/implicit-prompt.png`): chỉ hiện khi mô hình chưa bật `discourageImplicitMeasures`. Mô hình trống (không bảng, không measure) cũng hiện và cũng tạo được nhóm.
+- Tiêu đề: "This change will discourage implicit measures".
+- Nội dung: "When you add a calculation group, implicit measures will be discouraged in this model. This means you'll need to create explicit measures to aggregate data columns."
+- Nút: **Yes** (mặc định) / **Cancel**. Không có No. Cancel thì không tạo gì, tệp không đổi (`11-no-implicit`).
+- Bật `discourageImplicitMeasures` không đổi report. Visual gộp ngầm sẵn có vẫn giữ nguyên trong tệp report.
+
+**Tên mặc định:**
+- Nhóm: `Calculation group`; đã có thì `Calculation group 2`. Cột: luôn `Calculation group column`, kể cả nhóm thứ hai.
+- Mục: `Calculation item = SELECTEDMEASURE()`; trùng tên trong nhóm thì `Calculation item 2`.
+- Precedence nhóm mới bằng precedence lớn nhất hiện có + 1 (nhóm đầu là 0, sau `Scenario = 10` thì `Scale = 11`).
+- Đặt precedence trùng nhóm khác (`Scale` 11 → 10): Desktop không báo lỗi, chỉ lặng lẽ giữ giá trị cũ (11).
+
+**Cú pháp tệp bảng** (CRLF, thụt tab; nguyên văn ở `04-item-edit`):
+
+```
+table 'Calculation group'
+	lineageTag: 8394e976-…
+
+	calculationGroup
+		precedence: 10                 ← chỉ khi khác 0 (bước 06)
+
+		calculationItem Current = SELECTEDMEASURE()
+
+		calculationItem Share = DIVIDE(SELECTEDMEASURE(), CALCULATE(SELECTEDMEASURE(), ALL(Financials)))
+
+			formatStringDefinition = "0.00%"
+
+		calculationItem Double = SELECTEDMEASURE() * 3
+
+	column 'Calculation group column'
+		dataType: string
+		lineageTag: …
+		summarizeBy: none
+		sourceColumn: Name
+		sortByColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+
+	column Ordinal
+		dataType: int64
+		formatString: 0
+		lineageTag: …
+		summarizeBy: sum
+		sourceColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Calculation group' = calculationGroup
+		mode: import
+
+```
+
+- TMDL **không bao giờ** ghi `ordinal` của mục. Thứ tự khối là thứ tự mục; sắp lại thì Desktop đổi thứ tự khối.
+- `precedence` 0 không ghi.
+- Mỗi mục là một dòng `calculationItem <tên> = <biểu thức>`, sau đó một dòng trống. Có chuỗi định dạng động thì thêm `\t\t\tformatStringDefinition = <biểu thức>` và một dòng trống.
+- `Ordinal` **không** ẩn. Tệp kết thúc bằng dòng trống sau `mode: import`.
+- Synonyms hiện ở Properties nhưng `cultures/` không đổi.
+
+**`model.tmdl`** (bước 01): `\tdiscourageImplicitMeasures` sau `defaultPowerBIDataSourceVersion`, trước `sourceQueryCulture`. `PBI_ProTooling` thêm `"CalcGroup"`. `ref table` nối cuối danh sách. Bảng nhóm **không** vào `PBI_QueryOrder`. Xoá hết nhóm thì giữ nguyên cả `discourageImplicitMeasures` và `PBI_ProTooling`.
+
+**Bỏ `discourageImplicitMeasures` khỏi `model.tmdl` khi còn nhóm** (sửa tay bản chép `07-group2`, mở lại): Desktop không mở dự án, báo "Issues were found — There's a problem with the definition content in your Power BI Project. The Model 'Model' property DiscourageImplicitMeasures cannot be changed from true to false until all calculation groups in the model are deleted." (ảnh `calcgroup-steps/nodisc-issue.png`), rồi mở báo cáo trống Untitled.
+
+**Mở `.pbip` có nhóm** mà cache chưa làm mới: dải đỏ "One or more calculation groups need to be manually refreshed." kèm nút Refresh now (ảnh `calcgroup-steps/open-refresh-banner.png`).
+
+**`.pbix` (T002, `sqlite3` trên `metadata.sqlitedb` của `01`, `02`, `07`):**
+- `Model.DiscourageImplicitMeasures = 1`. Chú thích mô hình `PBI_ProTooling = ["DevMode","CalcGroup"]` (ObjectType 1).
+- `CalculationGroup(ID, TableID, Description, ModifiedTime, Precedence)`: một dòng mỗi nhóm. `Table.CalculationGroupID` trỏ tới dòng này.
+- `CalculationItem(…, CalculationGroupID, FormatStringDefinitionID, Name, Description, State = 1, Expression, Ordinal)`. `.pbix` **có** lưu `Ordinal` (0…n−1 theo thứ tự hiển thị). `FormatStringDefinitionID = 0` khi không có chuỗi định dạng động.
+- `FormatStringDefinition(ObjectID = ID mục, ObjectType = 47, Expression = "\"0.00%\"", State = 1)`.
+- `CalculationExpression` rỗng (không có multipleOrEmptySelection/noSelection).
+- Cột: `RowNumber-2662979B-…` (Type 3, ẩn), cột tên (`ExplicitDataType 2`, `SummarizeBy 2` = none, `SourceColumn 'Name'`, `SortByColumnID` = Ordinal, không ẩn), `Ordinal` (`ExplicitDataType 6`, `SummarizeBy 3` = sum, `FormatString '0'`, `SourceColumn 'Ordinal'`, không ẩn). Hai cột có `SummarizationSetBy = Automatic`.
+- Partition: `Type 7`, `Mode 0`, `DataView 3`, `QueryDefinition` rỗng, `DataSourceID 0`, tên theo tên bảng.
+- Dữ liệu VertiPaq: bảng có một dòng mỗi mục, xếp theo thứ tự tạo (`Current 0`, `Double 2`, `Share 1`). Cột `Ordinal` mang thứ tự hiển thị. Thư mục lưu trữ và bảng `H$` giữ tên lúc tạo (`Calculation group (1137)`), không đổi khi đổi tên.
+- **Cổng T030 (2026-12-10):** thứ tự dòng là thứ tự mục theo ID (`CalculationItem` 1144 `Current`, 1247 `Double`, 1318 `Share`), và engine Desktop nối dòng thứ i với mục thứ i, không theo tên. Dòng lưu theo thứ tự hiển thị mà giữ ID mục cũ thì Desktop tráo biểu thức (lọc `"Double"` ra kết quả của `Share`). Lọc theo cột `Ordinal` không chọn mục nào. Desktop không ghi từ điển cho `Ordinal` (mã hoá theo giá trị); BI Pro ghi có từ điển mà Desktop vẫn đọc đúng.
+
+**DAX golden** (`calcgroup-steps/dax-golden.dax` → `dax-golden.tsv`, chạy qua ADOMD trên `07-group2`, chạy lại trên `.pbix` cho kết quả trùng): `SUMMARIZECOLUMNS` theo nhóm, hai nhóm cùng lúc (`Double` với `Thousands` = `325672.116`), theo Country, `CALCULATETABLE` lọc, thứ tự `Ordinal`, và MDX `FORMAT_STRING` (`Share` → `0.00%`, các mục khác giữ định dạng measure: `$#,0`, `0.0%`).
+
+**Dọn VM:** `taskkill`, `rmdir /S /Q C:\Users\bacpew\p25` (đã kiểm `if exist`), xoá `C:\Users\Public\pc.txt` và các tệp AutoRecovery do `taskkill` sinh ra. Unikey bật lại V. Ảnh điều khiển (đã che email) xoá sau buổi.
+
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.
 - **Lệch nguyên tắc IV (không tải từ mạng):** để có `.pbiviz` mẫu, agent đã `npm install powerbi-visuals-tools@7.2.2` (cùng phụ thuộc của mẫu `pbiviz new`) vào scratchpad tạm, ngoài dự án, chưa hỏi người dùng trước. Không có gì từ npm đi vào repo ngoài tệp `.pbiviz` kết quả (`pbiviz/biproProbe.pbiviz`, 5,4 KB, mã do công cụ sinh từ mẫu chính thức).

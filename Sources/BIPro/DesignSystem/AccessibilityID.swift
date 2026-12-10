@@ -145,6 +145,8 @@ enum AXID {
     static let pbipReloadBannerDismiss = "bipro.pbip.reloadBanner.dismiss"
     /// Hộp ⌘S khi thư mục dự án đã đổi bên ngoài (nút `.overwrite`, `.apply`, `.cancel`); review 2026-12-08 #6.
     static let pbipSaveConflict = "bipro.pbip.saveConflict"
+    /// Hộp hỏi bỏ implicit measures khi tạo nhóm tính toán đầu tiên (nút `.yes`, `.cancel`); specs/025 FR-004.
+    static let calcGroupImplicitPrompt = "bipro.calcgroup.implicitPrompt"
     /// Hộp báo phần dự án chưa áp dụng được khi mở (nút `.close`); review 2026-12-08 #7.
     static let pbipOpenWarnings = "bipro.pbip.openWarnings"
     /// Hộp báo tệp TMDL không gộp được vào chữ dự án sau ⌘S (nút `.close`); specs/023 FR-005.
@@ -179,7 +181,7 @@ enum AXID {
          pqStepFolding(0), pqViewNativeQuery, perfCopyQuery, perfRunInDax, perfExportJson,
          daxFormat, visImportPbiviz, pbipReloadBanner, pbitParameterPrompt,
          moreVisualsFromFile, cvCaution(), cvCaution("import"), cvImportSuccess, cvReimport(), visCustom("biproProbe0123"), cvHost(), cvHost("trust"), cvHost("status"),
-         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, pbipOpenWarnings, pbipRewrittenFiles, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
+         pbipReloadBannerApply, pbipReloadBannerDismiss, pbipOpenError, pbipSaveConflict, calcGroupImplicitPrompt, pbipOpenWarnings, pbipRewrittenFiles, pbitParameterLoad, pbitParameterCancel, pbitParameter("pRegion")]
     }
 }
 

@@ -143,8 +143,17 @@ struct PhaseLDot4ModelingTests {
 
     // MARK: L4-03 — Calculation Group PBIX Round-Trip & TMDL
 
+    /// specs/025 T014 (FR-004, FR-010, FR-011): nhóm tính toán thật như Desktop 2.160.
     @Test @MainActor func calculationGroupRoundTripsThroughPBIXAndTMDL() async throws {
         let (state, blank) = try await Self.makeSalesDocument()
+        // Tên mặc định như Desktop (QUAN-SAT §7).
+        let first = state.defaultCalculationGroup()
+        #expect(first.tableName == "Calculation group" && first.columnName == "Calculation group column" && first.precedence == 0)
+        #expect(first.items.map(\.name) == ["Calculation item"] && first.items.map(\.expression) == ["SELECTEDMEASURE()"])
+        #expect(DocumentState.nextCalculationItemName(in: ["Calculation item"]) == "Calculation item 2")
+
+        // Mô hình chưa bật implicit-measures: cần đồng ý (Cancel thì không tạo gì).
+        #expect(state.calculationGroupNeedsImplicitMeasuresConsent)
         let group = ModelMetadata.CalculationGroupDefinition(
             tableName: "Time Intel",
             columnName: "Calculation",
@@ -154,21 +163,37 @@ struct PhaseLDot4ModelingTests {
                 .init(name: "Double", expression: "SELECTEDMEASURE() * 2", ordinal: 1, formatStringExpression: "\"#,##0\""),
             ]
         )
-        #expect(state.upsertCalculationGroup(previousName: nil, group: group) == nil)
+        #expect(state.upsertCalculationGroup(previousName: nil, group: group) != nil)
+        #expect(state.workspace.metadata?.calculationGroupDefinitions.isEmpty == true)
+        #expect(state.upsertCalculationGroup(previousName: nil, group: group, discouragingImplicitMeasures: true) == nil)
+        #expect(state.workspace.metadata?.discourageImplicitMeasures == true)
+        #expect(!state.calculationGroupNeedsImplicitMeasuresConsent)
+
+        // Chỉ phát thao tác nhóm (không addTable/updateColumn riêng).
+        let sent = try state.layout.makeChanges(archive: state.workspace.pbix.archive).modelEdits.items
+        #expect(sent.contains(.setDiscourageImplicitMeasures(true)))
+        #expect(!sent.contains { if case .addTable(let t) = $0 { t.name == "Time Intel" } else { false } })
+        #expect(!sent.contains { if case .updateColumn(let t, _, _) = $0 { t == "Time Intel" } else { false } })
+
+        // Nhóm thứ hai: tên và precedence mặc định theo nhóm đã có.
+        let second = state.defaultCalculationGroup()
+        #expect(second.tableName == "Calculation group" && second.precedence == 11)
 
         // 1. Đánh giá trực tiếp qua DAXEngine của workspace
         let engine = try state.workspace.daxEngine()
         let res = try await engine.execute("EVALUATE ROW(\"V\", CALCULATE([Total Amount], 'Time Intel'[Calculation] = \"Double\"))")
         #expect(res.tables.first?.rows.first?.first == .double(2200.0) || res.tables.first?.rows.first?.first == .integer(2200))
 
-        // 2. TMDLWriter sinh chuẩn cú pháp calculationGroup / calculationItem
+        // 2. TMDLWriter ghi khối calculationGroup như Desktop
         let meta = try #require(state.workspace.metadata)
         let tmdlDocs = TMDLWriter.documents(for: meta)
         let cgDoc = try #require(tmdlDocs.first(where: { $0.path == "tables/Time Intel.tmdl" }))
-        #expect(cgDoc.text.contains("calculationGroup"))
-        #expect(cgDoc.text.contains("precedence: 10"))
+        #expect(cgDoc.text.contains("\tcalculationGroup\n\t\tprecedence: 10\n"))
         #expect(cgDoc.text.contains("calculationItem Double = SELECTEDMEASURE() * 2"))
         #expect(cgDoc.text.contains("formatStringDefinition = \"#,##0\""))
+        #expect(cgDoc.text.contains("partition 'Time Intel' = calculationGroup"))
+        #expect(!cgDoc.text.contains("ordinal:"))
+        #expect(meta.modelAnnotations[ModelMetadata.CalculationGroupDefinition.annotationKey] == nil)
 
         // 3. Round-trip lưu .pbix và mở lại bảo toàn đầy đủ CalculationGroupDefinition
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("bipro-dot4-\(UUID().uuidString)")
@@ -183,15 +208,40 @@ struct PhaseLDot4ModelingTests {
 
         let reopened = try Workspace(data: Data(contentsOf: outURL))
         let reopenedMeta = try #require(reopened.metadata)
-        #expect(reopenedMeta.calculationGroupDefinitions.count == 1)
-        #expect(reopenedMeta.calculationGroupDefinitions[0].tableName == "Time Intel")
-        #expect(reopenedMeta.calculationGroupDefinitions[0].precedence == 10)
-        #expect(reopenedMeta.calculationGroupDefinitions[0].items.count == 2)
-        #expect(reopenedMeta.calculationGroupDefinitions[0].items[1].formatStringExpression == "\"#,##0\"")
+        #expect(reopenedMeta.calculationGroupDefinitions == meta.calculationGroupDefinitions)
+        #expect(reopenedMeta.discourageImplicitMeasures)
+        #expect(reopenedMeta.legacyCalculationGroupTables.isEmpty)
 
-        // 4. Xoá Calculation Group
+        // 4. Xoá Calculation Group: giữ discourageImplicitMeasures như Desktop.
         #expect(state.deleteCalculationGroup(tableName: "Time Intel") == nil)
         #expect(state.workspace.metadata?.calculationGroupDefinitions.isEmpty == true)
+        #expect(state.workspace.metadata?.discourageImplicitMeasures == true)
+        #expect(state.workspace.metadata?.tables.contains { $0.name == "Time Intel" } == false)
+
+        // 5. ⌘Z: hoàn tác xoá rồi hoàn tác tạo, mỗi lần một bước.
+        state.layout.undo()
+        #expect(state.workspace.metadata?.calculationGroupDefinitions.map(\.tableName) == ["Time Intel"])
+        state.layout.undo()
+        #expect(state.workspace.metadata?.calculationGroupDefinitions.isEmpty == true)
+        #expect(state.workspace.metadata?.discourageImplicitMeasures == false)
+    }
+
+    /// specs/025 FR-010: precedence trùng nhóm khác thì Desktop lặng lẽ giữ giá trị cũ; nhóm mới nhận lớn nhất + 1.
+    @Test @MainActor func calculationGroupPrecedenceClashKeepsOldValue() async throws {
+        let (state, _) = try await Self.makeSalesDocument()
+        let a = ModelMetadata.CalculationGroupDefinition(tableName: "Scenario", columnName: "Scenario", precedence: 10,
+                                                         items: [.init(name: "Current", expression: "SELECTEDMEASURE()", ordinal: 0)])
+        let b = ModelMetadata.CalculationGroupDefinition(tableName: "Scale", columnName: "Scale", precedence: 11,
+                                                         items: [.init(name: "Thousands", expression: "SELECTEDMEASURE() / 1000", ordinal: 0)])
+        #expect(state.upsertCalculationGroup(previousName: nil, group: a, discouragingImplicitMeasures: true) == nil)
+        #expect(state.upsertCalculationGroup(previousName: nil, group: b) == nil)
+        let clash = ModelMetadata.CalculationGroupDefinition(tableName: b.tableName, columnName: b.columnName, precedence: 10, items: b.items)
+        #expect(state.upsertCalculationGroup(previousName: "Scale", group: clash) == nil)
+        #expect(state.workspace.metadata?.calculationGroupDefinitions.map(\.precedence) == [10, 11])
+        let base = state.defaultCalculationGroup()
+        let fresh = ModelMetadata.CalculationGroupDefinition(tableName: base.tableName, columnName: base.columnName, precedence: 10, items: base.items)
+        #expect(state.upsertCalculationGroup(previousName: nil, group: fresh) == nil)
+        #expect(state.workspace.metadata?.calculationGroupDefinitions.map(\.precedence) == [10, 11, 12])
     }
 
     // MARK: L4-04 — Refresh Scope (Schema / Data)

@@ -1,0 +1,29 @@
+table Scale
+	lineageTag: e1efcc85-d073-45b8-89e5-842b6639f4cc
+
+	calculationGroup
+		precedence: 11
+
+		calculationItem Thousands = SELECTEDMEASURE() / 1000
+
+	column Scale
+		dataType: string
+		lineageTag: 187debcb-187c-4431-9b27-2a3296648318
+		summarizeBy: none
+		sourceColumn: Name
+		sortByColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+
+	column Ordinal
+		dataType: int64
+		formatString: 0
+		lineageTag: 709b2ce6-5dc8-436f-ad36-1a78181f7e13
+		summarizeBy: sum
+		sourceColumn: Ordinal
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Scale = calculationGroup
+		mode: import
+

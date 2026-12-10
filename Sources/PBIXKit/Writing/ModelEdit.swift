@@ -294,6 +294,12 @@ public enum ModelEdit: Sendable, Hashable {
     case upsertCalculationGroup(previousName: String?, group: ModelMetadata.CalculationGroupDefinition)
     /// Xoá Calculation Group theo tên bảng (Phase L4-03).
     case deleteCalculationGroup(tableName: String)
+    /// Bật/tắt `Model.DiscourageImplicitMeasures` (specs/025 R7). Desktop bật khi tạo nhóm tính toán đầu tiên (người dùng bấm Yes) và không
+    /// cho tắt khi còn nhóm.
+    case setDiscourageImplicitMeasures(Bool)
+    /// Chuyển nhóm tính toán dạng cũ của BI Pro ≤ 0.5.3 (bảng nạp + chú thích `BIPro_CalculationGroups`) sang nhóm thật trên bảng sẵn
+    /// có, giữ ID, `LineageTag`, dữ liệu (specs/025 R8). Lưu tự chèn ở đầu khi tệp còn nhóm dạng cũ; không có thì không làm gì.
+    case convertLegacyCalculationGroups
 
     /// Gói đồng bộ metadata Power Query vào `metadata.sqlitedb`.
     public struct QueryMetadataSync: Sendable, Hashable {

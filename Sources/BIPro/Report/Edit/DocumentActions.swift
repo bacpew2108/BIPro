@@ -33,7 +33,7 @@ extension DocumentState {
         // Tài liệu mới (T077): lần lưu đầu luôn hỏi nơi lưu, kể cả khi chưa sửa gì; không ghi vào bản tạm.
         if isUntitled { return saveAs() }
         if pbipProjectURL != nil { return saveAttachedProject() }
-        guard layout.isDirty else { return true }
+        guard layout.needsSave else { return true }
         guard let url = fileURL else { return saveAs() }
         if DocumentSaver.isReadOnlyOriginal(url, roots: DocumentSaver.defaultReadOnlyRoots()) {
             let choice = Alerts.ask(bi("File trong Downloads là bản gốc, chỉ đọc", "The file in Downloads is the original and read-only"),

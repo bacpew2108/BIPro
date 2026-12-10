@@ -318,6 +318,87 @@ public struct TableMetadataWriter {
         }
     }
 
+    /// Đổi bảng vừa thêm (`addTable`, hai cột: `columnName` chứa tên mục, `Ordinal`) thành nhóm tính toán như Desktop 2.160
+    /// (specs/025, hợp đồng T3, golden `calcgroup-steps/*.pbix`): phân vùng `Type = 7` không truy vấn; cột tên `SourceColumn = 'Name'`
+    /// sắp theo `Ordinal`; `Ordinal` cộng gộp, định dạng `0`; cả hai không ẩn, chú thích `SummarizationSetBy = Automatic`; một dòng
+    /// `CalculationGroup`, mỗi mục một dòng `CalculationItem` (`Ordinal` theo thứ tự `items`), chuỗi định dạng động một dòng
+    /// `FormatStringDefinition` (`ObjectType = 47`). Dòng nhóm cũ của bảng (nếu có) được bỏ trước.
+    /// `reusing`: ID của nhóm cũ (sửa nhóm) để giữ như Desktop: `groupID` và ID mục theo tên (không phân biệt hoa thường).
+    public mutating func markCalculationGroup(_ table: String, columnName: String, precedence: Int,
+                                              items: [ModelMetadata.CalculationItemDefinition],
+                                              reusing: (groupID: Int64, itemIDs: [String: Int64])? = nil) throws {
+        let db = database
+        for name in ["CalculationGroup", "CalculationItem", "FormatStringDefinition", "Annotation"] where !db.tableExists(name) {
+            throw WriteError.invalid(lt("file không có bảng \(name), chưa lưu được nhóm tính toán", "the file has no \(name) table, so calculation groups can't be saved"))
+        }
+        guard let tableID = try db.int("SELECT ID FROM [Table] WHERE Name = ? COLLATE NOCASE", [.text(table)]) else {
+            throw WriteError.invalid(lt("không có bảng «\(table)»", "there is no table «\(table)»"))
+        }
+        func columnID(_ name: String) throws -> Int64 {
+            guard let id = try db.int("SELECT ID FROM [Column] WHERE TableID = ? AND Type = 1 AND ExplicitName = ? COLLATE NOCASE",
+                                      [.int(tableID), .text(name)]) else {
+                throw WriteError.invalid(lt("bảng «\(table)» không có cột «\(name)»", "table «\(table)» has no column «\(name)»"))
+            }
+            return id
+        }
+        let nameID = try columnID(columnName), ordinalID = try columnID("Ordinal")
+        let now = Self.fileTimeNow()
+        var next = Int64(maxID) + 1
+        func allocate() -> Int64 { defer { next += 1 }; return next }
+        try db.exec("BEGIN IMMEDIATE")
+        do {
+            try Self.clearCalculationGroup(db, tableID: tableID)
+            try db.run("UPDATE Partition SET Type = 7, QueryDefinition = NULL, DataSourceID = 0, Mode = 0, DataView = 3 WHERE TableID = ?",
+                       [.int(tableID)])
+            try db.run("UPDATE [Column] SET SourceColumn = 'Name', SummarizeBy = 2, SortByColumnID = ?, IsHidden = 0, FormatString = NULL WHERE ID = ?",
+                       [.int(ordinalID), .int(nameID)])
+            try db.run("UPDATE [Column] SET SourceColumn = 'Ordinal', SummarizeBy = 3, SortByColumnID = 0, IsHidden = 0, FormatString = '0' WHERE ID = ?",
+                       [.int(ordinalID)])
+            for id in [nameID, ordinalID] {
+                try db.run("DELETE FROM Annotation WHERE ObjectID = ? AND ObjectType = 4 AND Name = 'SummarizationSetBy'", [.int(id)])
+                try db.run("INSERT INTO Annotation (ID, ObjectID, ObjectType, Name, Value, ModifiedTime) VALUES (?, ?, 4, 'SummarizationSetBy', 'Automatic', ?)",
+                           [.int(allocate()), .int(id), .int(now)])
+            }
+            let groupID = reusing?.groupID ?? allocate()
+            try db.run("INSERT INTO CalculationGroup (ID, TableID, Description, ModifiedTime, Precedence) VALUES (?, ?, NULL, ?, ?)",
+                       [.int(groupID), .int(tableID), .int(now), .int(Int64(precedence))])
+            try db.run("UPDATE [Table] SET CalculationGroupID = ? WHERE ID = ?", [.int(groupID), .int(tableID)])
+            for (ordinal, item) in items.enumerated() {
+                let itemID = reusing?.itemIDs[item.name.lowercased()] ?? allocate()
+                let formatID = item.formatStringExpression == nil ? 0 : allocate()
+                try db.run("""
+                    INSERT INTO CalculationItem (ID, CalculationGroupID, FormatStringDefinitionID, Name, Description, ModifiedTime, State,
+                        ErrorMessage, Expression, Ordinal)
+                    VALUES (?, ?, ?, ?, NULL, ?, 1, NULL, ?, ?)
+                    """, [.int(itemID), .int(groupID), .int(formatID), .text(item.name), .int(now), .text(item.expression), .int(Int64(ordinal))])
+                if let format = item.formatStringExpression {
+                    try db.run("""
+                        INSERT INTO FormatStringDefinition (ID, ObjectID, ObjectType, Expression, ModifiedTime, State, ErrorMessage)
+                        VALUES (?, ?, 47, ?, ?, 1, NULL)
+                        """, [.int(formatID), .int(itemID), .text(format), .int(now)])
+                }
+            }
+            try db.run("UPDATE DBPROPERTIES SET VALUE = ? WHERE NAME = 'MAXID'", [.int(next - 1)])
+            try db.exec("COMMIT")
+        } catch {
+            db.rollbackIfOpen()
+            throw error
+        }
+        maxID = Int(next - 1)
+    }
+
+    /// Bỏ dòng `CalculationGroup`, `CalculationItem` và `FormatStringDefinition` của bảng; `Table.CalculationGroupID` về 0.
+    static func clearCalculationGroup(_ db: TableMetadataDatabase, tableID: Int64) throws {
+        guard db.tableExists("CalculationGroup"), db.tableExists("CalculationItem") else { return }
+        let groups = "SELECT ID FROM CalculationGroup WHERE TableID = \(tableID)"
+        if db.tableExists("FormatStringDefinition") {
+            try db.run("DELETE FROM FormatStringDefinition WHERE ObjectType = 47 AND ObjectID IN (SELECT ID FROM CalculationItem WHERE CalculationGroupID IN (\(groups)))")
+        }
+        try db.run("DELETE FROM CalculationItem WHERE CalculationGroupID IN (\(groups))")
+        try db.run("DELETE FROM CalculationGroup WHERE TableID = ?", [.int(tableID)])
+        try db.run("UPDATE [Table] SET CalculationGroupID = 0 WHERE ID = ?", [.int(tableID)])
+    }
+
     /// The edited database as a `metadata.sqlitedb` file.
     public func serialize() throws -> Data {
         try database.serialize()

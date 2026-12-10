@@ -49,7 +49,7 @@ struct TitleBar: View {
         titleIconButton(
             symbol: "square.and.arrow.down",
             tip: bi("Lưu (⌘S)", "Save (⌘S)"),
-            disabled: !state.layout.isDirty && !state.isUntitled
+            disabled: !state.layout.needsSave && !state.isUntitled
         ) {
             _ = state.save()
         }
@@ -83,7 +83,7 @@ struct TitleBar: View {
             truncates: true
         ) {
             Button(bi("Lưu", "Save")) { _ = state.save() }
-                .disabled(!state.layout.isDirty && !state.isUntitled)
+                .disabled(!state.layout.needsSave && !state.isUntitled)
             Button(bi("Lưu thành…", "Save as…")) { _ = state.saveAs() }
             Button(bi("Tuỳ chọn tệp…", "File options…")) { state.showFileOptions = true }
             Divider()

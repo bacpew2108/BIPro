@@ -76,6 +76,9 @@ struct ModelDefinition: Sendable, Equatable {
     var relationships: [Relationship] = []
     var expressions: [Expression] = []
     var annotations: [String: String] = [:]
+    /// Nhóm tính toán (specs/025): không nạp như bảng; `ModelBuilder` dựng bằng `.upsertCalculationGroup` sau khi bật `discourageImplicitMeasures`.
+    var calculationGroups: [ModelMetadata.CalculationGroupDefinition] = []
+    var discourageImplicitMeasures = false
     /// Thư mục truy vấn (`queryGroup` của `model.tmdl`) theo thứ tự tệp (specs/024).
     var queryGroups: [String] = []
     /// Mô tả thư mục truy vấn theo tên (`///` trước `queryGroup`).
@@ -192,6 +195,7 @@ extension ModelDefinition {
     init(tmdl model: TMDLModel) throws {
         self.init()
         for t in model.tables {
+            if let group = TMDLParser.calculationGroupDefinition(t) { calculationGroups.append(group); continue }
             var table = Table(name: t.name, isHidden: t.isHidden, description: t.description)
             table.isAutoDateTable = Self.isAutoDateTableName(t.name)
                 || t.opaque.contains { $0.hasPrefix("annotation __PBI_LocalDateTable") || $0.hasPrefix("annotation __PBI_TemplateDateTable") }
@@ -222,6 +226,12 @@ extension ModelDefinition {
             Expression(name: $0.name, expression: $0.expression, description: $0.description, isParameter: $0.isParameter,
                        queryGroup: $0.queryGroup)
         }
+        // Thứ tự nhóm theo `ref table` của model.tmdl (thứ tự tạo trong Desktop), không theo tên tệp.
+        let refOrder = Dictionary(model.tableRefs.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        calculationGroups = calculationGroups.enumerated().sorted {
+            (refOrder[$0.element.tableName] ?? Int.max, $0.offset) < (refOrder[$1.element.tableName] ?? Int.max, $1.offset)
+        }.map(\.element)
+        discourageImplicitMeasures = model.discourageImplicitMeasures
         queryGroups = model.queryGroups
         queryGroupDescriptions = model.queryGroupDescriptions
         queryGroupOrders = model.queryGroupOrders

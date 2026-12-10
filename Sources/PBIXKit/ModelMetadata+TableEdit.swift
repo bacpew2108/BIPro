@@ -315,6 +315,137 @@ extension ModelMetadata {
                              calculatedTableExpressions: expressions)
     }
 
+    // MARK: Nhóm tính toán (specs/025)
+
+    /// Như `MetadataWriter.upsertCalculationGroup`: bảng hai cột (tên mục, `Ordinal`), cột tên `SourceColumn = Name` sắp theo `Ordinal`,
+    /// `Ordinal` định dạng `0`; không vào `PBI_QueryOrder`; `PBI_ProTooling` có `CalcGroup`; nhóm dạng cũ bỏ khỏi chú thích JSON.
+    func upsertingCalculationGroup(previousName: String?, group: CalculationGroupDefinition) throws -> ModelMetadata {
+        let items: [CalculationItemDefinition]
+        do { items = try MetadataWriter.validatedItems(group) } catch { throw ModelEditError("\(error)") }
+        guard discourageImplicitMeasures else { throw ModelEditError(MetadataWriter.discourageRequired) }
+        let current = previousName ?? group.tableName
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        if calculationGroupDefinitions.contains(where: { !same($0.tableName, current) && $0.precedence == group.precedence }) {
+            throw ModelEditError(lt("Không lưu được nhóm tính toán «\(group.tableName)»: đã có nhóm khác cùng precedence \(group.precedence)", "Couldn't save calculation group «\(group.tableName)»: another group already has precedence \(group.precedence)"))
+        }
+        let table = NewTable(name: group.tableName, columns: [
+            NewTableColumn(name: group.columnName, values: .string(items.map(\.name))),
+            NewTableColumn(name: "Ordinal", values: .int64(items.indices.map { Int64($0) })),
+        ])
+        let taken = lt("Không lưu được nhóm tính toán «\(group.tableName)»: đã có bảng cùng tên", "Couldn't save calculation group «\(group.tableName)»: a table with that name already exists")
+        let existing = tables.first(where: { $0.isUserTable && same($0.name, current) })
+        if existing != nil, previousName == nil || !calculationGroupDefinitions.contains(where: { same($0.tableName, current) }) {
+            throw ModelEditError(taken)
+        }
+        if tables.contains(where: { same($0.name, group.tableName) && $0.id != existing?.id }) { throw ModelEditError(taken) }
+        var model: ModelMetadata
+        if let existing {
+            // Cột tên mục đổi tên tại chỗ để giữ ID như Desktop.
+            let renamed = columns.map { c -> Column in
+                guard c.tableID == existing.id, c.kind == .data, c.name != "Ordinal" else { return c }
+                return Column(id: c.id, tableID: c.tableID, tableName: c.tableName, name: group.columnName, kind: c.kind, dataType: c.dataType,
+                              isHidden: c.isHidden, expression: c.expression, formatString: c.formatString, sortByColumnID: c.sortByColumnID,
+                              summarizeBy: c.summarizeBy, dataCategory: c.dataCategory, displayFolder: c.displayFolder, isKey: c.isKey,
+                              sourceColumn: c.sourceColumn, description: c.description, lineageTag: c.lineageTag)
+            }
+            model = try ModelMetadata(copying: self, columns: renamed).replacingTable(existing.name, with: table)
+        } else {
+            model = try addingTable(table)
+        }
+        return model.markingCalculationGroup(group, items: items, previousName: current)
+    }
+
+    /// Phần chung của upsert và chuyển dạng cũ (như `TableMetadataWriter.markCalculationGroup`): cột tên mục và `Ordinal` theo Desktop,
+    /// không truy vấn phân vùng, định nghĩa nhóm, bỏ khỏi `PBI_QueryOrder`, thêm `"CalcGroup"` vào `PBI_ProTooling`, bỏ khỏi dạng cũ.
+    func markingCalculationGroup(_ group: CalculationGroupDefinition, items: [CalculationItemDefinition], previousName current: String) -> ModelMetadata {
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        guard let tableID = tables.first(where: { $0.isUserTable && same($0.name, group.tableName) })?.id else { return self }
+        let ordinalID = columns.first { $0.tableID == tableID && $0.kind == .data && same($0.name, "Ordinal") }?.id
+        let marked = columns.map { c -> Column in
+            guard c.tableID == tableID, c.kind == .data else { return c }
+            let isOrdinal = c.id == ordinalID
+            return Column(id: c.id, tableID: c.tableID, tableName: c.tableName, name: c.name, kind: c.kind, dataType: c.dataType,
+                          isHidden: false, expression: nil, formatString: isOrdinal ? "0" : nil, sortByColumnID: isOrdinal ? nil : ordinalID,
+                          summarizeBy: isOrdinal ? 3 : 2, dataCategory: c.dataCategory, displayFolder: c.displayFolder, isKey: c.isKey,
+                          sourceColumn: isOrdinal ? "Ordinal" : "Name", description: c.description, lineageTag: c.lineageTag)
+        }
+        let stored = CalculationGroupDefinition(tableName: group.tableName, columnName: group.columnName, precedence: group.precedence,
+                                                items: items.enumerated().map { i, item in
+                                                    CalculationItemDefinition(name: item.name, expression: item.expression, ordinal: i,
+                                                                              formatStringExpression: item.formatStringExpression)
+                                                })
+        var groups = calculationGroupDefinitions
+        if let i = groups.firstIndex(where: { same($0.tableName, current) }) { groups[i] = stored } else { groups.append(stored) }
+        var annotations = modelAnnotations
+        Self.editJSONList(&annotations, "PBI_QueryOrder") { $0.removeAll { same($0, current) || same($0, group.tableName) } }
+        if annotations["PBI_ProTooling"] == nil { annotations["PBI_ProTooling"] = "[]" }
+        Self.editJSONList(&annotations, "PBI_ProTooling") { if !$0.contains("CalcGroup") { $0.append("CalcGroup") } }
+        let legacy = Self.removingLegacy(&annotations, names: [current, group.tableName], from: legacyCalculationGroupTables)
+        var queries = partitionQueries
+        queries.removeValue(forKey: group.tableName)
+        return ModelMetadata(copying: self, columns: marked, partitionQueries: queries, modelAnnotations: annotations,
+                             calculationGroupDefinitions: groups, legacyCalculationGroupTables: legacy)
+    }
+
+    /// Như `MetadataWriter.convertLegacyCalculationGroups` (R8): mỗi nhóm dạng cũ thành nhóm thật trên bảng sẵn có; bật
+    /// `discourageImplicitMeasures` (Desktop bắt buộc khi có nhóm); precedence trùng nhóm khác thì lấy lớn nhất + 1.
+    func convertingLegacyCalculationGroups() throws -> ModelMetadata {
+        guard !legacyCalculationGroupTables.isEmpty else { return self }
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        var model = ModelMetadata(copying: self, discourageImplicitMeasures: true)
+        let legacy = calculationGroupDefinitions.filter { g in legacyCalculationGroupTables.contains { same($0, g.tableName) } }
+        var used = Set(calculationGroupDefinitions.filter { g in !legacy.contains { same($0.tableName, g.tableName) } }.map(\.precedence))
+        for group in legacy {
+            // Tên bảng thật (chú thích có thể khác hoa thường), như bộ ghi đọc lại từ TOM.
+            guard let table = tables.first(where: { $0.isUserTable && same($0.name, group.tableName) }) else { continue }
+            let items: [CalculationItemDefinition]
+            do { items = try MetadataWriter.validatedItems(group) } catch { throw ModelEditError("\(error)") }
+            let precedence = used.contains(group.precedence) ? (used.max() ?? 0) + 1 : group.precedence
+            used.insert(precedence)
+            let fixed = CalculationGroupDefinition(tableName: table.name, columnName: group.columnName, precedence: precedence, items: items)
+            model = model.markingCalculationGroup(fixed, items: items, previousName: group.tableName)
+        }
+        var annotations = model.modelAnnotations
+        let left = Self.removingLegacy(&annotations, names: legacy.map(\.tableName), from: model.legacyCalculationGroupTables)
+        // Nhóm dạng cũ mà bảng không còn: bỏ khỏi danh sách nhóm.
+        let groups = model.calculationGroupDefinitions.filter { g in
+            !legacy.contains { same($0.tableName, g.tableName) } || model.tables.contains { $0.isUserTable && same($0.name, g.tableName) }
+        }
+        return ModelMetadata(copying: model, modelAnnotations: annotations, calculationGroupDefinitions: groups, legacyCalculationGroupTables: left)
+    }
+
+    /// Như `MetadataWriter.deleteCalculationGroup`: bỏ nhóm và bảng; giữ `PBI_ProTooling` và `discourageImplicitMeasures`.
+    func deletingCalculationGroup(_ name: String) throws -> ModelMetadata {
+        let same: (String, String) -> Bool = { $0.caseInsensitiveCompare($1) == .orderedSame }
+        var model = self
+        if let table = tables.first(where: { $0.isUserTable && same($0.name, name) }) { model = try droppingTable(table.name) }
+        var annotations = model.modelAnnotations
+        let legacy = Self.removingLegacy(&annotations, names: [name], from: legacyCalculationGroupTables)
+        return ModelMetadata(copying: model, modelAnnotations: annotations,
+                             calculationGroupDefinitions: calculationGroupDefinitions.filter { !same($0.tableName, name) },
+                             legacyCalculationGroupTables: legacy)
+    }
+
+    /// Sửa mảng JSON chuỗi trong chú thích mô hình `key` (không có hoặc không đọc được thì bỏ qua).
+    private static func editJSONList(_ annotations: inout [String: String], _ key: String, _ change: (inout [String]) -> Void) {
+        guard let raw = annotations[key], var list = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String] else { return }
+        change(&list)
+        if let json = try? JSONSerialization.data(withJSONObject: list, options: [.withoutEscapingSlashes]) {
+            annotations[key] = String(decoding: json, as: UTF8.self)
+        }
+    }
+
+    /// Bỏ `names` khỏi chú thích dạng cũ `BIPro_CalculationGroups` (rỗng thì bỏ chú thích) và khỏi `legacy`.
+    private static func removingLegacy(_ annotations: inout [String: String], names: [String], from legacy: [String]) -> [String] {
+        let key = CalculationGroupDefinition.annotationKey
+        let gone: (String) -> Bool = { n in names.contains { $0.caseInsensitiveCompare(n) == .orderedSame } }
+        if let raw = annotations[key] {
+            let list = ((try? JSONDecoder().decode([CalculationGroupDefinition].self, from: Data(raw.utf8))) ?? []).filter { !gone($0.tableName) }
+            annotations[key] = list.isEmpty ? nil : (try? JSONEncoder().encode(list)).map { String(decoding: $0, as: UTF8.self) }
+        }
+        return legacy.filter { !gone($0) }
+    }
+
     // MARK: Kiểm tra
 
     /// Tên bảng đã cắt khoảng trắng: không rỗng, không NUL, không trùng bảng hay measure nào (không phân biệt hoa thường).

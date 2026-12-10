@@ -128,6 +128,7 @@ enum IDs {
     static let cvImportSuccess = "bipro.cv.importSuccess"
     static func cvReimport(_ part: String? = nil) -> String { part.map { "bipro.cv.reimport.\($0)" } ?? "bipro.cv.reimport" }
     static let pbipSaveConflict = "bipro.pbip.saveConflict"
+    static let calcGroupImplicitPrompt = "bipro.calcgroup.implicitPrompt"
     static let pbipOpenWarnings = "bipro.pbip.openWarnings"
     static let pbipRewrittenFiles = "bipro.pbip.rewrittenFiles"
     static func visCustom(_ guid: String) -> String { "bipro.vis.custom.\(guid)" }

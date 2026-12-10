@@ -263,6 +263,9 @@ public struct ModelMetadata: Sendable {
     public let calculationGroups: [String]
     /// Định nghĩa chi tiết Calculation Group (`CalculationGroup` + `CalculationItem` hoặc chú thích `BIPro_CalculationGroups`, Phase L4-03).
     public let calculationGroupDefinitions: [CalculationGroupDefinition]
+    /// Nhóm tính toán dạng cũ của BI Pro (specs/025 R8): chỉ có trong chú thích `BIPro_CalculationGroups`, không có dòng `CalculationGroup`.
+    /// Lần lưu kế tiếp chuyển các nhóm này sang dạng thật.
+    public let legacyCalculationGroupTables: [String]
     /// User-defined DAX functions (`Function`); empty when the file predates them.
     public let functions: [String]
     /// `Model.Culture`, e.g. `en-US`. Nil when the metadata has no model row.
@@ -510,17 +513,23 @@ public struct ModelMetadata: Sendable {
             let cgID = row.int(0)
             guard let tName = row.nonEmpty(1) else { continue }
             let prec = row.int(2)
-            let colName = columns.first(where: { $0.tableName == tName && !$0.isHidden && $0.kind != .rowNumber })?.name ?? "Name"
+            // Cột nhóm là cột có `SourceColumn = 'Name'` (Desktop không ẩn `Ordinal`, R6); tệp lạ thì lấy cột chuỗi đầu tiên không phải `Ordinal`.
+            let tableColumns = columns.filter { $0.tableName == tName && $0.kind != .rowNumber }
+            let colName = tableColumns.first(where: { $0.sourceColumn?.caseInsensitiveCompare("Name") == .orderedSame })?.name
+                ?? tableColumns.first(where: { $0.dataType == .string && $0.sourceColumn?.caseInsensitiveCompare("Ordinal") != .orderedSame })?.name
+                ?? "Name"
             let itemRows = (try? db.rows("""
                 SELECT ci.Name, ci.Expression, \(col("CalculationItem", "ci", "Ordinal")), \(fmtExprCol)
-                FROM CalculationItem ci WHERE ci.CalculationGroupID = \(cgID) ORDER BY COALESCE(\(col("CalculationItem", "ci", "Ordinal")), ci.ID)
+                FROM CalculationItem ci WHERE ci.CalculationGroupID = \(cgID) ORDER BY COALESCE(\(col("CalculationItem", "ci", "Ordinal")), ci.ID), ci.ID
                 """)) ?? []
-            let items = itemRows.enumerated().compactMap { offset, ir -> CalculationItemDefinition? in
+            // `ordinal` là vị trí trong thứ tự hiển thị: cache `.pbip` Desktop chưa làm mới ghi `Ordinal = -1` (TMDL không có `ordinal`).
+            let items = itemRows.compactMap { ir -> (String, String, String?)? in
                 guard let name = ir.nonEmpty(0), let expr = ir.nonEmpty(1) else { return nil }
-                return CalculationItemDefinition(name: name, expression: expr, ordinal: ir.optionalInt(2) ?? offset, formatStringExpression: ir.nonEmpty(3))
-            }
+                return (name, expr, ir.nonEmpty(3))
+            }.enumerated().map { CalculationItemDefinition(name: $1.0, expression: $1.1, ordinal: $0, formatStringExpression: $1.2) }
             parsedCalcGroups.append(CalculationGroupDefinition(tableName: tName, columnName: colName, precedence: prec, items: items))
         }
+        var legacyTables: [String] = []
         if let rawCG = modelAnnotations[CalculationGroupDefinition.annotationKey],
            let data = rawCG.data(using: .utf8),
            let decoded = try? JSONDecoder().decode([CalculationGroupDefinition].self, from: data) {
@@ -529,10 +538,12 @@ public struct ModelMetadata: Sendable {
                     parsedCalcGroups[idx] = cg
                 } else {
                     parsedCalcGroups.append(cg)
+                    legacyTables.append(cg.tableName)
                 }
             }
         }
         calculationGroupDefinitions = parsedCalcGroups
+        legacyCalculationGroupTables = legacyTables
         calculationGroups = parsedCalcGroups.map(\.tableName)
         culture = (try? db.rows("SELECT Culture FROM Model ORDER BY ID LIMIT 1"))?.first?.nonEmpty(0)
         discourageImplicitMeasures = db.hasColumn("Model", "DiscourageImplicitMeasures")

@@ -76,13 +76,13 @@ enum DocumentSaver {
                      readOnlyRoots: [URL] = defaultReadOnlyRoots(),
                      backupDirectory: URL = defaultBackupDirectory()) throws -> SaveOutcome {
         let sameFile = normalized(destination) == normalized(source)
-        guard editor.isDirty || !sameFile else { return SaveOutcome(didWrite: false, newStamp: expectedStamp) }
+        guard editor.needsSave || !sameFile else { return SaveOutcome(didWrite: false, newStamp: expectedStamp) }
 
         // 1. Chặn ghi vào bản gốc chỉ đọc.
         if isReadOnlyOriginal(destination, roots: readOnlyRoots) { throw SaveError.readOnlyOriginal(destination) }
 
         // Không có thay đổi mà lưu sang tệp khác (Lưu thành): chép nguyên tệp đang mở (review 2026-12-08 #1).
-        if !editor.isDirty {
+        if !editor.needsSave {
             do {
                 try PBIXWriter.write(try Data(contentsOf: source), to: destination, backup: .directory(backupDirectory))
             } catch {
@@ -122,7 +122,8 @@ enum DocumentSaver {
             throw SaveError.writeFailed(error.localizedDescription)
         }
 
-        // 5. Sau lưu.
+        // 5. Sau lưu. Nhóm dạng cũ đã chuyển trong tệp: mốc mô hình là bản đã chuyển, lần lưu sau không chuyển lại (R8).
+        if editor.hasLegacyCalculationGroups { editor.modelBase = try? editor.savingModelBase() }
         editor.markSaved()
         return SaveOutcome(didWrite: true, newStamp: try? FileStamp.of(destination))
     }
@@ -194,12 +195,15 @@ enum DocumentSaver {
 
     /// Mô hình đọc lại từ bytes đã dựng phải bằng mô hình hiệu lực của `editor` (Phase E): measure, quan hệ, cột.
     static func verifyModel(_ data: Data, editor: LayoutEditor, model: ABFBackup? = nil) throws {
-        guard let base = editor.modelBase, !editor.modelEdits.isEmpty || !editor.savedModelEdits.isEmpty else { return }
+        guard editor.modelBase != nil, !editor.modelEdits.isEmpty || !editor.savedModelEdits.isEmpty || editor.hasLegacyCalculationGroups else { return }
         let written: ModelMetadata
         let expected: ModelMetadata
+        let base: ModelMetadata
         do {
             let abf = try model ?? PBIXFile(data: data).loadDataModel().0
             written = try ModelMetadata(sqlite: try abf.contents(named: "metadata.sqlitedb"))
+            guard let saving = try editor.savingModelBase() else { return }
+            base = saving
             expected = try base.applying(editor.modelEdits)
         } catch {
             throw SaveError.verificationFailed(biN("không đọc lại được mô hình: \(error)", "couldn't read the model back: \(error)"))
@@ -221,6 +225,11 @@ enum DocumentSaver {
         for case .replaceTable(_, let table) in editor.modelEdits.items { replacedNames.insert(table.name) }
         // Bảng tính toán sửa công thức (T116): ghi lại như thay dữ liệu.
         for case .updateCalculatedTable(let name, _, _) in editor.modelEdits.items { replacedNames.insert(name) }
+        // Nhóm tính toán (specs/025): thêm hoặc sửa ghi lại cả bảng như thay dữ liệu.
+        for case .upsertCalculationGroup(_, let group) in editor.modelEdits.items { replacedNames.insert(group.tableName) }
+        guard written.calculationGroupDefinitions == expected.calculationGroupDefinitions else {
+            throw SaveError.verificationFailed(bi("nhóm tính toán đọc lại khác mô hình đang sửa", "calculation groups read back differ from the model being edited"))
+        }
         let newNames = Set(expected.tables.map(\.name)).subtracting(base.tables.map(\.name)).union(replacedNames)
         // Cột tính toán thêm vào bảng đã có (T084): ID do bộ ghi cấp, so theo tên, kiểu, loại và biểu thức.
         var calculatedKeys = Set<String>()

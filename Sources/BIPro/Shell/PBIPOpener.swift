@@ -59,7 +59,7 @@ enum PBIPOpener {
     private static func applyTMDL(_ tmdl: [(path: String, text: String)], to pbix: Data, warnings: inout [String],
                                   protected: inout Set<String>) throws -> Data {
         let workspace = try Workspace(data: pbix)
-        let old = workspace.tmdlDocuments.map { (path: $0.path, text: $0.text) }
+        let old = workspace.fileTMDLDocuments.map { (path: $0.path, text: $0.text) }
         let result = TMDLParser.edits(old: old, new: tmdl, lenient: true)
         // Báo phần dự án BI Pro chưa áp dụng được (bảng/cột/quan hệ đổi ngoài); bỏ phần TMDL của BI Pro không mang (luôn khác TMDL
         // của Desktop) và bảng ngày tự động (có trong cache, ẩn khỏi TMDL của BI Pro). Review 2026-12-08 #7.

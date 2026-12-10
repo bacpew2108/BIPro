@@ -26,7 +26,7 @@ struct CalculationGroupEditor: View {
     @State private var columnName: String = "Calculation group column"
     @State private var precedenceText: String = "0"
     @State private var items: [EditableItem] = [
-        EditableItem(name: "Current", expression: "SELECTEDMEASURE()")
+        EditableItem(name: "Calculation item", expression: "SELECTEDMEASURE()")
     ]
     @State private var selectedItemID: UUID?
     @State private var errorMessage: String?
@@ -148,7 +148,7 @@ struct CalculationGroupEditor: View {
                         .menuStyle(.borderlessButton).biHover()
                         .fixedSize()
                         Button(bi("+ Thêm mục", "+ Add item")) {
-                            appendItem(name: "Item \(items.count + 1)", expr: "SELECTEDMEASURE()")
+                            appendItem(name: DocumentState.nextCalculationItemName(in: items.map(\.name)), expr: "SELECTEDMEASURE()")
                         }
                         .controlSize(.small)
                         .accessibilityIdentifier("bipro.model.calcItem.add")
@@ -279,13 +279,14 @@ struct CalculationGroupEditor: View {
         }
     }
 
+    /// Tên mặc định như Desktop (specs/025 FR-010).
     private func startNewGroup() {
         editingPreviousName = nil
-        let existingNames = Set((state.workspace.metadata?.userTables ?? []).map(\.name))
-        tableName = TableNaming.uniqueName("Calculation group", taken: existingNames)
-        columnName = "Calculation group column"
-        precedenceText = String((existingGroups.map(\.precedence).max() ?? -10) + 10)
-        let starter = EditableItem(name: "Current", expression: "SELECTEDMEASURE()")
+        let defaults = state.defaultCalculationGroup()
+        tableName = defaults.tableName
+        columnName = defaults.columnName
+        precedenceText = String(defaults.precedence)
+        let starter = EditableItem(name: defaults.items[0].name, expression: defaults.items[0].expression)
         items = [starter]
         selectedItemID = starter.id
         errorMessage = nil
@@ -299,7 +300,7 @@ struct CalculationGroupEditor: View {
         let mapped = grp.items.sorted { $0.ordinal < $1.ordinal }.map {
             EditableItem(name: $0.name, expression: $0.expression, formatStringExpression: $0.formatStringExpression ?? "")
         }
-        items = mapped.isEmpty ? [EditableItem(name: "Current", expression: "SELECTEDMEASURE()")] : mapped
+        items = mapped.isEmpty ? [EditableItem(name: "Calculation item", expression: "SELECTEDMEASURE()")] : mapped
         selectedItemID = items.first?.id
         errorMessage = nil
     }
@@ -340,7 +341,24 @@ struct CalculationGroupEditor: View {
             precedence: prec,
             items: defs
         )
-        if let err = state.upsertCalculationGroup(previousName: editingPreviousName, group: group) {
+        // Đang bị chặn sửa mô hình thì báo ngay, không hỏi implicit measures rồi mới báo lỗi.
+        if let blocker = state.modelEditingBlocker {
+            errorMessage = blocker
+            return
+        }
+        // Mô hình chưa bỏ implicit measures: hỏi như Desktop (QUAN-SAT §7), Cancel thì không tạo gì.
+        var consent = false
+        if state.calculationGroupNeedsImplicitMeasuresConsent {
+            let choice = Alerts.ask(
+                bi("Thay đổi này sẽ hạn chế implicit measures", "This change will discourage implicit measures"),
+                bi("Khi thêm nhóm tính toán, mô hình sẽ hạn chế implicit measures. Bạn sẽ cần tạo measure tường minh để gộp dữ liệu của cột.",
+                   "When you add a calculation group, implicit measures will be discouraged in this model. This means you'll need to create explicit measures to aggregate data columns."),
+                buttons: [bi("Đồng ý", "Yes"), bi("Huỷ", "Cancel")], style: .informational,
+                id: AXID.calcGroupImplicitPrompt, buttonIDs: ["yes", "cancel"])
+            guard choice == 0 else { return }
+            consent = true
+        }
+        if let err = state.upsertCalculationGroup(previousName: editingPreviousName, group: group, discouragingImplicitMeasures: consent) {
             errorMessage = err
         } else {
             onDismiss()

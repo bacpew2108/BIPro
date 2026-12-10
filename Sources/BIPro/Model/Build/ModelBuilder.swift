@@ -126,9 +126,18 @@ enum ModelBuilder {
         for edit in edits {
             if let refusal = state.modelEditor.apply(edit) { warnings.append(refusal) }
         }
+        // 4. Nhóm tính toán (specs/025 R5): sau measure; bật `discourageImplicitMeasures` trước (Desktop bắt buộc khi có nhóm).
+        if def.discourageImplicitMeasures || !def.calculationGroups.isEmpty {
+            if let refusal = state.modelEditor.apply(.setDiscourageImplicitMeasures(true)) { warnings.append(refusal) }
+        }
+        for group in def.calculationGroups {
+            if let refusal = state.modelEditor.apply(.upsertCalculationGroup(previousName: nil, group: group)) {
+                warnings.append(biN("Nhóm tính toán \(group.tableName) bị bỏ: \(refusal)", "Calculation group \(group.tableName) was skipped: \(refusal)"))
+            }
+        }
         layout.setAutodetectRelationships(autodetect)
 
-        // 4. Lưu (đọc lại, kiểm) rồi trả bytes.
+        // 5. Lưu (đọc lại, kiểm) rồi trả bytes.
         let outURL = work.appendingPathComponent("built.pbix")
         try DocumentSaver.save(editor: layout, source: baseURL, to: outURL, expectedStamp: nil, readOnlyRoots: [], backupDirectory: work)
         return Result(data: try Data(contentsOf: outURL), tableErrors: evaluated.errors, warnings: warnings)

@@ -1970,7 +1970,21 @@ final class LayoutEditor {
     func writableModelDelta() throws -> ModelEdits {
         var edits = try modelDelta().collapsingTableEdits()
         for edit in recalculationEdits(edits) { edits.append(edit) }
+        // Nhóm tính toán dạng cũ (specs/025 R8): chuyển ở đầu lần lưu, trước mọi thao tác của người dùng.
+        if hasLegacyCalculationGroups { edits = ModelEdits([.convertLegacyCalculationGroups] + edits.items) }
         return edits
+    }
+
+    /// Tệp trên đĩa còn nhóm tính toán dạng cũ (`BIPro_CalculationGroups`): lần lưu kế tiếp tự chuyển (R8), không đánh dấu đã sửa.
+    var hasLegacyCalculationGroups: Bool { modelBase?.legacyCalculationGroupTables.isEmpty == false }
+
+    /// Lưu có gì để ghi: đã sửa, hoặc còn nhóm dạng cũ phải chuyển.
+    var needsSave: Bool { isDirty || hasLegacyCalculationGroups }
+
+    /// Mô hình trên đĩa sau lần lưu sắp tới, trước các sửa đổi: `modelBase` đã chuyển nhóm dạng cũ.
+    func savingModelBase() throws -> ModelMetadata? {
+        guard let base = modelBase else { return nil }
+        return hasLegacyCalculationGroups ? try base.applying(ModelEdits([.convertLegacyCalculationGroups])) : base
     }
 
     func modelDelta() throws -> ModelEdits {

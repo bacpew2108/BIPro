@@ -39,7 +39,7 @@ extension DocumentState {
         pbipHasExternalChanges = false
         pbip.project = project
         pbip.protectedTMDL = protectedTMDL
-        pbip.baselineTMDL = Dictionary(workspace.tmdlDocuments.map { ($0.path, $0.text) }, uniquingKeysWith: { a, _ in a })
+        pbip.baselineTMDL = Dictionary(workspace.fileTMDLDocuments.map { ($0.path, $0.text) }, uniquingKeysWith: { a, _ in a })
         let roots = PBIPFingerprint.scopes(for: project, pbipURL: pbipURL)
         pbip.fingerprint = PBIPFingerprint.take(roots: roots)
         pbip.watcher?.stop()
@@ -107,7 +107,7 @@ extension DocumentState {
     /// Bytes `.pbix` gồm cả sửa đổi chưa lưu, không ghi gì vào tệp nguồn và không đánh dấu đã lưu.
     func currentPBIXBytes() throws -> Data {
         guard let source = fileURL else { throw WriteError.invalid(lt("Tài liệu không có tệp nguồn", "The document has no source file")) }
-        guard layout.isDirty else { return try Data(contentsOf: source) }
+        guard layout.needsSave else { return try Data(contentsOf: source) }
         let changes = try layout.makeChanges(archive: try ZipArchive(url: source))
         return try PBIXWriter.build(source: source, changes: changes).data
     }
@@ -150,7 +150,7 @@ extension DocumentState {
 
     private func saveWorkingCopy() throws -> Data {
         guard let source = fileURL else { throw WriteError.invalid(lt("Tài liệu không có tệp nguồn", "The document has no source file")) }
-        if layout.isDirty {
+        if layout.needsSave {
             let backups = source.deletingLastPathComponent().appendingPathComponent("Backups", isDirectory: true)
             let outcome = try DocumentSaver.save(editor: layout, source: source, to: source, expectedStamp: nil, readOnlyRoots: [], backupDirectory: backups)
             openedStamp = outcome.newStamp

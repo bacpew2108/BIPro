@@ -1,0 +1,47 @@
+### EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], "v", [Total Sales]) ORDER BY 'Scenario'[Scenario]
+Scenario[Scenario]	[v]
+Current	108557372
+Double	325672116
+Share	1
+### EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], 'Scale'[Scale], "v", [Total Sales]) ORDER BY 'Scenario'[Scenario]
+Scenario[Scenario]	Scale[Scale]	[v]
+Current	Thousands	108557.372
+Double	Thousands	325672.116
+Share	Thousands	0.001
+### EVALUATE SUMMARIZECOLUMNS('Scenario'[Scenario], Financials[Country], "v", [Total Sales], "m", [Profit Margin %]) ORDER BY 'Scenario'[Scenario], Financials[Country]
+Scenario[Scenario]	Financials[Country]	[v]	[m]
+Current	Canada	19585687	0.31466820643054288
+Current	France	20882530	0.30316642667339638
+Current	Germany	21081581	0.32456560065395473
+Current	Mexico	25786532	0.30914184195067412
+Current	United States of America	21221042	0.31830482216660239
+Double	Canada	58757061	0.94400461929162871
+Double	France	62647590	0.90949928002018909
+Double	Germany	63244743	0.97369680196186414
+Double	Mexico	77359596	0.92742552585202231
+Double	United States of America	63663126	0.95491446649980716
+Share	Canada	0.1804178439397004	1.0028437727785022
+Share	France	0.1923639971682439	0.966187739631187
+Share	Germany	0.19419759903546671	1.0343866486103932
+Share	Mexico	0.23753828528568285	0.98523131593830338
+Share	United States of America	0.19548227457090617	1.0144336231998874
+### EVALUATE CALCULATETABLE(SUMMARIZECOLUMNS('Scenario'[Scenario], "v", [Total Profit]), Financials[Country] = "Canada") ORDER BY 'Scenario'[Scenario]
+Scenario[Scenario]	[v]
+Current	6162993
+Double	18488979
+Share	0.18093091129305214
+### EVALUATE SELECTCOLUMNS('Scenario', "name", 'Scenario'[Scenario], "ord", 'Scenario'[Ordinal]) ORDER BY [ord]
+[name]	[ord]
+Current	0
+Share	1
+Double	2
+### EVALUATE ROW("none", [Total Sales], "share", CALCULATE([Total Sales], 'Scenario'[Scenario] = "Share"), "dbl_thou", CALCULATE([Total Sales], 'Scenario'[Scenario] = "Double", 'Scale'[Scale] = "Thousands"))
+[none]	[share]	[dbl_thou]
+108557372	1	325672.116
+### -- MDX SELECT {[Measures].[Total Sales], [Measures].[Profit Margin %]} ON 0, [Scenario].[Scenario].[Scenario].MEMBERS ON 1 FROM [Model] CELL PROPERTIES VALUE, FORMAT_STRING, FORMATTED_VALUE
+Current	Total Sales	108557372	$#,0	$108,557,372
+Current	Profit Margin %	0.31377589907021697	0.0%	31.4%
+Share	Total Sales	1	0.00%	100.00%
+Share	Profit Margin %	1	0.00%	100.00%
+Double	Total Sales	325672116	$#,0	$325,672,116
+Double	Profit Margin %	0.9413276972106509	0.0%	94.1%

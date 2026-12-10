@@ -489,6 +489,19 @@ public enum PBIXWriter {
             for case .dropTable(let dropped) in changes.allModelEdits.items { goneNames.insert(dropped) }
             // Bảng tính toán sửa công thức (T116): ghi lại như thay dữ liệu.
             for case .updateCalculatedTable(let name, _, _) in changes.allModelEdits.items { replacedNames.insert(name); goneNames.insert(name) }
+            // Nhóm tính toán (specs/025): thêm hoặc sửa ghi lại cả bảng như thay dữ liệu; xoá bỏ cả bảng.
+            for edit in changes.allModelEdits.items {
+                switch edit {
+                case .upsertCalculationGroup(let previous, let group):
+                    replacedNames.insert(group.tableName); goneNames.insert(group.tableName)
+                    if let previous { goneNames.insert(previous) }
+                case .deleteCalculationGroup(let name): goneNames.insert(name)
+                default: break
+                }
+            }
+            guard model.calculationGroupDefinitions == expected.calculationGroupDefinitions else {
+                throw WriteError.verificationFailed("calculation groups read back differ from the edited model")
+            }
             let newTableNames = Set(expected.tables.map(\.name)).subtracting(sourceTables).union(replacedNames)
             // Cột tính toán thêm vào bảng đã có (T084): ID do bộ ghi cấp; so theo tên, kiểu, ẩn, cách tổng hợp và biểu thức.
             var calculatedKeys = Set<String>()
@@ -554,8 +567,15 @@ public enum PBIXWriter {
             // Tên tệp của bảng do Desktop ghi thay ký tự không phải chữ số bằng khoảng trắng ("Dim_Loan_Profile" thành "Dim Loan Profile (31).tbl").
             // Khớp cả mã bảng: tiền tố chỉ theo tên ("Sales (") còn trúng tệp của bảng "Sales (2)" và bỏ qua so byte của nó (lỗi T096/T104).
             let flat = Self.flatFileName
-            let newPrefixes = Self.tableFilePrefixes(model.tables.filter { newTableNames.contains($0.name) }.map { ($0.name, $0.id) })
-            let gonePrefixes = Self.tableFilePrefixes(oldModel.tables.filter { goneNames.contains($0.name) }.map { ($0.name, $0.id) })
+            // Thư mục ABF giữ tên lúc tạo bảng (`TableStorage.Name`, Desktop không đổi khi đổi tên bảng, specs/025 QUAN-SAT §7): dò cả hai.
+            let newStorage = Self.storageNames(try abf.contents(named: metadataPath))
+            let oldStorage = Self.storageNames(try oldABF.contents(named: metadataPath))
+            func prefixes(_ tables: [ModelMetadata.Table], _ storage: [Int: String]) -> [String] {
+                Self.tableFilePrefixes(tables.map { ($0.name, $0.id) })
+                    + tables.compactMap { storage[$0.id] }.flatMap { [flat($0), flat("H$\($0)$")] }
+            }
+            let newPrefixes = prefixes(model.tables.filter { newTableNames.contains($0.name) }, newStorage)
+            let gonePrefixes = prefixes(oldModel.tables.filter { goneNames.contains($0.name) }, oldStorage)
             // Cột tính toán thêm vào bảng đã có (T084): tệp mới của cột trong thư mục bảng, phân vùng và bảng `H$` của cột.
             // Cột tính toán sửa công thức hoặc xoá (T116): tệp cũ của cột bỏ, tệp mới (cùng hoặc khác tên) thêm.
             let calculatedFiles: [(table: [String], column: String)] = changes.allModelEdits.items.compactMap { edit in
@@ -617,6 +637,17 @@ extension PBIXWriter {
     /// Tên tệp ABF do Desktop ghi thay ký tự không phải chữ, số, `(`, `$`, `.`, `\\` bằng khoảng trắng ("Dim_Loan_Profile" → "Dim Loan Profile (31).tbl").
     static func flatFileName(_ text: String) -> String {
         String(text.map { $0.isLetter || $0.isNumber || $0 == "(" || $0 == "$" || $0 == "." || $0 == "\\" ? $0 : " " })
+    }
+
+    /// `TableStorage.Name` theo `TableID` ("Calculation group (1137)"); đọc không được thì rỗng.
+    static func storageNames(_ sqlite: Data) -> [Int: String] {
+        guard let db = try? TableMetadataDatabase(bytes: sqlite),
+              let rows = try? db.strings("SELECT TableID || '|' || Name FROM TableStorage") else { return [:] }
+        return Dictionary(rows.compactMap { row -> (Int, String)? in
+            let parts = row.split(separator: "|", maxSplits: 1)
+            guard parts.count == 2, let id = Int(parts[0]) else { return nil }
+            return (id, String(parts[1]))
+        }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Tiền tố tệp của bảng và bảng hệ thống `H$` của nó, kèm mã bảng: `<Tên> (<id>)` và `H$<Tên> (<id>)$`.

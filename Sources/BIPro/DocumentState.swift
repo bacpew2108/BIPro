@@ -313,7 +313,7 @@ final class DocumentState {
         self.interaction.pageJSONProvider = { layout.structure.created[$0]?.pageJSON }
         wireReportEditing()
         let runtime = workspace.runtime
-        layout.modelBase = runtime?.base
+        layout.modelBase = runtime?.fileBase
         modelEditor = ModelEditor(layout: layout) { [weak workspace] edits in
             guard let runtime else { throw ModelEditError(biN("File không có mô hình dữ liệu để sửa", "The file has no data model to edit")) }
             try runtime.validate(edits)
