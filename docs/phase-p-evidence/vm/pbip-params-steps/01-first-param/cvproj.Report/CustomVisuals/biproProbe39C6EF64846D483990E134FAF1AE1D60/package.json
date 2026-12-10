@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0.0",
+  "author": {
+    "name": "BI Pro Probe",
+    "email": "probe@example.invalid"
+  },
+  "resources": [
+    {
+      "resourceId": "rId0",
+      "sourceType": 5,
+      "file": "resources/biproProbe39C6EF64846D483990E134FAF1AE1D60.pbiviz.json"
+    }
+  ],
+  "visual": {
+    "guid": "biproProbe39C6EF64846D483990E134FAF1AE1D60",
+    "name": "biproProbe",
+    "displayName": "biproProbe",
+    "version": "1.0.0.0",
+    "description": "BI Pro observation probe",
+    "supportUrl": "https://example.invalid",
+    "gitHubUrl": "",
+    "visualClassName": "Visual"
+  },
+  "metadata": {
+    "pbivizjson": {
+      "resourceId": "rId0"
+    }
+  }
+}

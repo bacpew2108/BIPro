@@ -11,7 +11,8 @@ extension ModelMetadata {
          roleDefinitions: [RoleDefinition]? = nil,
          calculationGroupDefinitions: [CalculationGroupDefinition]? = nil,
          queryGroups: [QueryGroupDefinition]? = nil, queryGroupFolders: [String: String]? = nil,
-         expressionDescriptions: [String: String]? = nil, excludedFromRefreshTables: Set<String>? = nil) {
+         expressionDescriptions: [String: String]? = nil, excludedFromRefreshTables: Set<String>? = nil,
+         expressionLineageTags: [String: String]? = nil, expressionAnnotations: [String: [Annotation]]? = nil) {
         self.tables = tables ?? other.tables
         self.columns = columns ?? other.columns
         self.measures = measures ?? other.measures
@@ -33,6 +34,7 @@ extension ModelMetadata {
         functions = other.functions
         culture = other.culture
         self.modelAnnotations = modelAnnotations ?? other.modelAnnotations
+        modelAnnotationOrder = other.modelAnnotationOrder
         discourageImplicitMeasures = other.discourageImplicitMeasures
         self.dateTableRelationships = dateTableRelationships ?? other.dateTableRelationships
         self.variations = variations ?? other.variations
@@ -40,6 +42,35 @@ extension ModelMetadata {
         self.queryGroupFolders = queryGroupFolders ?? other.queryGroupFolders
         self.expressionDescriptions = expressionDescriptions ?? other.expressionDescriptions
         self.excludedFromRefreshTables = excludedFromRefreshTables ?? other.excludedFromRefreshTables
+        self.expressionLineageTags = expressionLineageTags ?? other.expressionLineageTags
+        self.expressionAnnotations = expressionAnnotations ?? other.expressionAnnotations
+    }
+
+    /// Đổi tên truy vấn `old` thành `new` tại chỗ (specs/024 R4), như `MetadataWriter.setQuery(previousName:)`.
+    private func renamingQuery(_ old: String, to new: String) throws -> ModelMetadata {
+        guard let current = expressions.first(where: { $0.caseInsensitiveCompare(old) == .orderedSame }) else {
+            throw ModelEditError(lt("Không còn truy vấn «\(old)» để đổi tên", "There is no query «\(old)» to rename"))
+        }
+        if expressions.contains(where: { $0 != current && $0.caseInsensitiveCompare(new) == .orderedSame }) {
+            throw ModelEditError(lt("Không đổi tên được: đã có truy vấn «\(new)»", "Can't rename: a query named «\(new)» already exists"))
+        }
+        func moved<V>(_ dict: [String: V]) -> [String: V] {
+            var out = dict
+            if let value = out.removeValue(forKey: current) { out[new] = value }
+            return out
+        }
+        var annotations = modelAnnotations
+        if let raw = annotations["PBI_QueryOrder"], let data = raw.data(using: .utf8),
+           let order = (try? JSONSerialization.jsonObject(with: data)) as? [String] {
+            let renamed = order.map { $0.caseInsensitiveCompare(current) == .orderedSame ? new : $0 }
+            if let json = try? JSONSerialization.data(withJSONObject: renamed, options: [.withoutEscapingSlashes]) {
+                annotations["PBI_QueryOrder"] = String(decoding: json, as: UTF8.self)
+            }
+        }
+        return ModelMetadata(copying: self, expressions: expressions.map { $0 == current ? new : $0 },
+                             expressionBodies: moved(expressionBodies), modelAnnotations: annotations,
+                             queryGroupFolders: moved(queryGroupFolders), expressionDescriptions: moved(expressionDescriptions),
+                             expressionLineageTags: moved(expressionLineageTags), expressionAnnotations: moved(expressionAnnotations))
     }
 
     /// Mô hình hiệu lực sau khi áp `edits` lên mô hình này. Không đụng ABF. Ném `ModelEditError` khi một thao tác không hợp lệ.
@@ -219,11 +250,14 @@ extension ModelMetadata {
         case .addTable(let new): return try addingTable(new)
         case .replaceTable(let name, let new): return try replacingTable(name, with: new)
         case .dropTable(let name): return try droppingTable(name)
-        case .setQuery(let name, let expression, let description):
+        case .setQuery(let name, let expression, let description, let previousName):
             let key = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty, !expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ModelEditError(lt("Truy vấn không nạp cần tên và biểu thức M", "A non-loaded query needs a name and an M expression")) }
             if tables.contains(where: { $0.isUserTable && $0.name.caseInsensitiveCompare(key) == .orderedSame }) {
                 throw ModelEditError(lt("Truy vấn không nạp «\(key)» trùng tên một bảng trong mô hình", "The non-loaded query «\(key)» has the same name as a table in the model"))
+            }
+            if let old = previousName?.trimmingCharacters(in: .whitespacesAndNewlines), old != key {
+                return try renamingQuery(old, to: key).applying(.setQuery(name: key, expression: expression, description: description))
             }
             var bodies = expressionBodies
             bodies[key] = expression
@@ -233,9 +267,20 @@ extension ModelMetadata {
                                  expressionDescriptions: descriptions)
         case .dropQuery(let name):
             let key = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            var bodies = expressionBodies
-            bodies[key] = nil
-            return ModelMetadata(copying: self, expressions: expressions.filter { $0 != key }, expressionBodies: bodies)
+            // Như `MetadataWriter.dropQuery` (review 024): bỏ cả lineageTag, annotation, mô tả, thư mục và tên trong `PBI_QueryOrder`,
+            // để truy vấn tạo lại cùng tên không mang thuộc tính cũ.
+            func removed<V>(_ dict: [String: V]) -> [String: V] { dict.filter { $0.key.caseInsensitiveCompare(key) != .orderedSame } }
+            var annotations = modelAnnotations
+            if let raw = annotations["PBI_QueryOrder"], let data = raw.data(using: .utf8),
+               let order = (try? JSONSerialization.jsonObject(with: data)) as? [String],
+               let json = try? JSONSerialization.data(withJSONObject: order.filter { $0.caseInsensitiveCompare(key) != .orderedSame },
+                                                      options: [.withoutEscapingSlashes]) {
+                annotations["PBI_QueryOrder"] = String(decoding: json, as: UTF8.self)
+            }
+            return ModelMetadata(copying: self, expressions: expressions.filter { $0 != key }, expressionBodies: removed(expressionBodies),
+                                 modelAnnotations: annotations, queryGroupFolders: removed(queryGroupFolders),
+                                 expressionDescriptions: removed(expressionDescriptions),
+                                 expressionLineageTags: removed(expressionLineageTags), expressionAnnotations: removed(expressionAnnotations))
 
         case .addCalculatedColumn(let table, let name, let expression, let dataType):
             return try addingCalculatedColumn(table: table, name: name, expression: expression, dataType: dataType)
@@ -291,6 +336,12 @@ extension ModelMetadata {
         case .setModelAnnotation(let name, let value):
             var annotations = modelAnnotations
             annotations[name] = value
+            return ModelMetadata(copying: self, modelAnnotations: annotations)
+        case .removeModelAnnotation(let name):
+            var annotations = modelAnnotations
+            guard annotations.removeValue(forKey: name) != nil else {
+                throw ModelEditError(lt("Mô hình không có chú thích «\(name)»", "The model has no annotation «\(name)»"))
+            }
             return ModelMetadata(copying: self, modelAnnotations: annotations)
 
         case .upsertRole(let previousName, let role):
@@ -365,6 +416,21 @@ extension ModelMetadata {
                 annotations[CalculationGroupDefinition.annotationKey] = json
             }
             return ModelMetadata(copying: self, modelAnnotations: annotations, calculationGroupDefinitions: updated)
+
+        case .syncQueryMetadata(let sync) where sync.expressionsOnly:
+            let folders = Set(sync.groups.map(\.folder)), queries = Set(expressions)
+            var updatedFolders = queryGroupFolders.filter { !queries.contains($0.key) && folders.contains($0.value) }
+            updatedFolders.merge(sync.queryGroupFolders.filter { queries.contains($0.key) }) { _, new in new }
+            var descriptions = expressionDescriptions
+            for (name, text) in sync.expressionDescriptions { descriptions[name] = text.isEmpty ? nil : text }
+            var updatedAnnotations = modelAnnotations
+            if let order = sync.queryOrder,
+               let data = try? JSONSerialization.data(withJSONObject: order, options: [.withoutEscapingSlashes]) {
+                updatedAnnotations["PBI_QueryOrder"] = String(decoding: data, as: UTF8.self)
+            }
+            return ModelMetadata(copying: self, modelAnnotations: updatedAnnotations, queryGroups: sync.groups,
+                                 queryGroupFolders: updatedFolders, expressionDescriptions: descriptions,
+                                 excludedFromRefreshTables: excludedFromRefreshTables)
 
         case .syncQueryMetadata(let sync):
             var updatedTables = tables

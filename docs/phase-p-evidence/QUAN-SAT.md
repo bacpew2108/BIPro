@@ -124,6 +124,76 @@ Desktop `2.160.1151.0` trên VM. Agent lái VM, không cần bấm chuột: mở
 - Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p23`, kiểm `if exist` → đã xoá.
 - **Cổng SC-003 (T024, 2026-12-09):** Desktop mở dự án BI Pro đã sửa (thêm measure, đổi `formatString`) không lỗi, cùng số, còn bảng ngày tự động và `variation`; Desktop lưu lại thì mọi tệp TMDL trùng từng byte bản BI Pro. Tức là bản BI Pro ghi ra đúng như Desktop sẽ ghi. Chi tiết: `gate/KET-QUA.md`.
 
+## 6. Đợt 024: truy vấn, tham số, chú thích mô hình trong TMDL (T001, 2026-12-09)
+
+Desktop `2.160.1151.0` trên VM. Agent lái VM bằng chuột Mac (được phép, spec 024), làm trong Power Query Editor như người dùng.
+- Dự án thử chép từ `pbip-desktop`. 11 thao tác làm **nối tiếp** trên cùng một dự án; sau mỗi thao tác lưu (Ctrl+S) và chép cả dự án về `vm/pbip-params-steps/NN-<thao-tác>/` (bỏ `.pbi/localSettings.json`: chữ ký DPAPI của máy VM).
+- Mỗi cặp liền nhau (trước, sau) là một mẫu golden. Bước `03-query-add` là dự án `pbip-params` của research R1.
+
+| Bước | Thao tác Desktop | Tệp TMDL đổi |
+|---|---|---|
+| `01-first-param` | Thêm tham số `Threshold` (Decimal Number, bắt buộc, 10, mô tả "Sales threshold") | tạo `expressions.tmdl`; `PBI_QueryOrder` thêm tên |
+| `02-param-add` | Thêm `Region` (Text, bắt buộc, danh sách North/South, mặc định North, hiện tại North) | khối mới nối cuối tệp; `PBI_QueryOrder` thêm tên |
+| `03-query-add` | Blank Query `Countries` (M `let … in` nhiều dòng), tắt Enable load, nhóm mới `Helpers` | khối mới nối cuối; `model.tmdl` thêm `queryGroup Helpers`; `PBI_QueryOrder` thêm tên |
+| `04-param-value` | `Threshold` 10 → 20 | một dòng (giá trị) |
+| `05-param-list-value` | `Region` North → South | một dòng (giá trị; `List`, `DefaultValue` giữ nguyên) |
+| `06-query-edit` | Thêm bước `Sorted` vào `Countries` | chỉ các dòng M |
+| `07-group-move` | Chuyển `Threshold` vào `Helpers` | thêm dòng `queryGroup: Helpers` sau `lineageTag`; `PBI_QueryOrder` **không** đổi |
+| `08-query-reorder` | Move Up `Countries` lên trên `Threshold` | chỉ `PBI_QueryOrder`; thứ tự khối trong `expressions.tmdl` **không** đổi |
+| `09-query-rename` | Đổi tên `Countries` → `CountryList` | dòng đầu khối và tên trong `PBI_QueryOrder`; `lineageTag` giữ nguyên |
+| `10-query-delete` | Xoá `CountryList` | bỏ cả khối (gồm dòng trống cuối khối); bỏ tên trong `PBI_QueryOrder`; `queryGroup Helpers` còn |
+| `11-all-delete` | Xoá `Threshold`, `Region` | **xoá tệp** `expressions.tmdl`; `PBI_QueryOrder = ["Financials"]`; `queryGroup Helpers` rỗng vẫn còn |
+
+**Cú pháp `expressions.tmdl`** (CRLF, thụt tab; nguyên văn ở `03-query-add`):
+
+```
+/// Sales threshold
+expression Threshold = 10 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]
+	lineageTag: 24d2f291-…
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Number
+
+/// Sales region
+expression Region = "North" meta [IsParameterQuery=true, List={"North", "South"}, DefaultValue="North", Type="Text", IsParameterQueryRequired=true]
+	…
+expression Countries =
+		let
+		    Source = Financials,
+		    …
+		in
+		    Countries
+	lineageTag: 093c5140-…
+	queryGroup: Helpers
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+```
+
+- Mô tả là các dòng `///` ngay trên `expression`. M một dòng ghi sau `= `; M nhiều dòng ghi `expression <tên> =`, rồi mỗi dòng M thêm hai tab (thụt lề của M giữ nguyên sau hai tab).
+- Mục con: `lineageTag`, `queryGroup` (nếu có), dòng trống, rồi mỗi annotation cách nhau một dòng trống. Khối kết thúc bằng một dòng trống. Tệp không có dòng trống thừa giữa các khối.
+- Thứ tự khối là thứ tự tạo (khối mới nối cuối tệp), không theo `PBI_QueryOrder`.
+- `PBI_ResultType`: `Number` (Decimal Number), `Text`, `Table` (truy vấn bảng).
+- `meta` của tham số theo thứ tự `IsParameterQuery`, `List`, `DefaultValue`, `Type`, `IsParameterQueryRequired`.
+
+**`model.tmdl`:**
+- Khối `queryGroup Helpers`, dòng trống, `	annotation PBI_QueryGroupOrder = 0`, dòng trống. Đặt sau thuộc tính `model` (sau khối `dataAccessOptions`), trước các `annotation` của mô hình.
+- `PBI_QueryOrder` là JSON không khoảng trắng: thêm truy vấn thì nối tên cuối; đổi tên thì sửa tại chỗ; xoá thì bỏ tên; Move Up/Down thì sắp lại.
+- Không thấy chú thích mô hình nào khác đổi theo các thao tác này.
+
+**Khác:**
+- Đổi giá trị tham số rồi Close & Apply: không có dải "cần làm mới" hay "pending changes"; Financials (không dùng tham số) vẫn có dữ liệu.
+- Lưu khi PQ Editor còn thay đổi chưa áp dụng: Desktop hỏi "There are pending changes in your queries that haven't been applied" (Apply / Apply later / Cancel). Chọn Apply thì áp dụng rồi lưu.
+- `cache.abf` đổi sau mỗi lần lưu.
+- Ngoại lệ R8 (Desktop tự đổi chỗ khác ngoài thao tác): không thấy. Mọi bước chỉ đổi đúng các dòng nêu trên, nên SC-002 so được không cần ngoại lệ.
+- VM bật bộ gõ tiếng Việt (Unikey, Telex): gõ phím bị đổi chữ (`North` → `Nỏth`). Agent chuyển sang E trong buổi và bật lại V sau buổi.
+- Dọn VM: `taskkill`, `rmdir /S /Q C:\Users\bacpew\p24`, kiểm `if exist` → đã xoá; xoá `C:\Users\Public\pc.txt`. Ảnh chụp chỉ dùng để điều khiển (đã che email), xoá sau buổi.
+- **Cổng SC-004 (T029, 2026-12-09):** Desktop mở dự án BI Pro đã sửa tham số và truy vấn (đổi `Threshold`, thêm `Limit`, sửa `Countries`) không lỗi. Manage Parameters và Power Query Editor thấy đúng giá trị, thư mục, thứ tự; Desktop lưu lại thì mọi tệp trùng từng byte bản BI Pro. Không thấy gì mới so với các điểm trên. Chi tiết: `gate/KET-QUA.md`.
+- **Nhóm tính toán (2026-12-09, `vm/pbip-calcgroup/definition`):** Model view ▸ Calculation group trên `03-query-add`, Desktop hỏi bỏ implicit measures (Yes), lưu. Desktop **không** thêm bảng vào `PBI_QueryOrder`; `model.tmdl` thêm `\tdiscourageImplicitMeasures` (thuộc tính mô hình), `PBI_ProTooling = ["DevMode","CalcGroup"]` và `ref table 'Calculation group'`. Tệp bảng có khối `calculationGroup` với `calculationItem 'Calculation item' = SELECTEDMEASURE()`, cột `'Calculation group column'` (`sourceColumn: Name`, `sortByColumn: Ordinal`), cột `Ordinal` (int64, `formatString: 0`) và `partition 'Calculation group' = calculationGroup` (`mode: import`). BI Pro hiện dựng nhóm tính toán như bảng nạp thường kèm chú thích `BIPro_CalculationGroups`, nên lệch cả ba điểm trên (việc riêng, ngoài đợt 024).
+
 ## 4. Dọn VM và ghi chú tuân thủ
 - Thư mục thử `C:\Users\bacpew\p0\` đã xoá sau buổi (2026-12-07). Ảnh chỉ cắt vùng hộp thoại/canvas; Desktop chưa đăng nhập nên không lộ tài khoản.
 - **Lệch nguyên tắc IV (không tải từ mạng):** để có `.pbiviz` mẫu, agent đã `npm install powerbi-visuals-tools@7.2.2` (cùng phụ thuộc của mẫu `pbiviz new`) vào scratchpad tạm, ngoài dự án, chưa hỏi người dùng trước. Không có gì từ npm đi vào repo ngoài tệp `.pbiviz` kết quả (`pbiviz/biproProbe.pbiviz`, 5,4 KB, mã do công cụ sinh từ mẫu chính thức).

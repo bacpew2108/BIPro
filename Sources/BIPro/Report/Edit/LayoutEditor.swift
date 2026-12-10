@@ -2014,9 +2014,14 @@ final class LayoutEditor {
         // Chú thích mô hình: giá trị cuối khác lần lưu trước (bật rồi tắt rồi bật lại vẫn đúng).
         let current = try base.applying(modelEdits).modelAnnotations
         var names: [String] = []
-        for case .setModelAnnotation(let name, _) in modelEdits.items where !names.contains(name) { names.append(name) }
+        for edit in modelEdits.items {
+            switch edit {
+            case .setModelAnnotation(let name, _), .removeModelAnnotation(let name): if !names.contains(name) { names.append(name) }
+            default: break
+            }
+        }
         for name in names where current[name] != savedModel.modelAnnotations[name] {
-            if let value = current[name] { delta.append(.setModelAnnotation(name: name, value: value)) }
+            if let value = current[name] { delta.append(.setModelAnnotation(name: name, value: value)) } else { delta.append(.removeModelAnnotation(name: name)) }
         }
         return try TableLoader.writable(delta)
     }

@@ -144,7 +144,9 @@ enum Fixture {
 
     @Test func tmdlDocuments() throws {
         let docs = TMDLWriter.documents(for: metadata)
-        #expect(docs.count == 15)
+        // 15 tệp của Phase E, cộng `expressions.tmdl` (specs/024: mô hình có truy vấn dùng chung).
+        #expect(docs.count == 16)
+        #expect(docs.contains { $0.path == "expressions.tmdl" } == !metadata.expressions.isEmpty)
         let relationships = try #require(docs.first { $0.path == "relationships.tmdl" })
         #expect(relationships.text.contains("isActive: false"))
         let loan = try #require(docs.first { $0.path == "tables/Fact_Loan.tmdl" })

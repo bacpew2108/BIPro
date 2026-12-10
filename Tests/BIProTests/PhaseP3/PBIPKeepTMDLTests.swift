@@ -223,7 +223,9 @@ struct PBIPKeepTMDLTests {
                        "legacyRedirects", "returnErrorValuesAsNull", "annotation", "ref table DateTableTemplate", "ref table LocalDateTable", "lineageTag"]
         let afterTMDL = r.after.filter { $0.key.hasSuffix(".tmdl") && !rewritten.contains($0.key) }.map { String(decoding: $0.value, as: UTF8.self) }.joined()
         for (path, data) in r.before where path.hasSuffix(".tmdl") && !rewritten.contains(path) {
-            for line in Self.lines(String(decoding: data, as: UTF8.self)) where markers.contains(where: { line.contains($0) }) {
+            // `PBI_QueryOrder` do BI Pro sửa (bảng mới vào thứ tự truy vấn) và từ specs/024 ra TMDL: không phải phần chỉ Desktop có.
+            for line in Self.lines(String(decoding: data, as: UTF8.self))
+            where markers.contains(where: { line.contains($0) }) && !line.hasPrefix("annotation PBI_QueryOrder") {
                 let renamed = kind == "renameTable" ? line.replacingOccurrences(of: "Financials", with: "'Sales Data'") : line
                 #expect(afterTMDL.contains(line) || afterTMDL.contains(renamed), "\(kind): mất dòng \(line.debugDescription) của \(path)")
             }
@@ -236,15 +238,47 @@ struct PBIPKeepTMDLTests {
         if !rewritten.isEmpty { print("[\(kind)] ghi lại cả tệp: \(r.state.pbip.lastRewritten)") }
     }
 
-    /// Truy vấn/tham số và annotation mô hình: `TMDLWriter` (0.5.1) chưa ghi hai loại này vào TMDL, nên sửa chúng chỉ tới `cache.abf`
-    /// và không tệp TMDL nào đổi; phần gộp không cần làm gì. Khi bộ dựng ghi chúng, test này đỏ để thêm ca vào `otherEdits`.
-    @Test("Truy vấn/tham số và annotation mô hình chưa tới TMDL: không tệp TMDL nào đổi", arguments: ["query", "modelAnnotation"])
-    func editsNotInTMDL(_ kind: String) async throws {
-        let edit: ModelEdit = kind == "query"
-            ? .setQuery(name: "Threshold", expression: "10 meta [IsParameterQuery=true, Type=\"Number\", IsParameterQueryRequired=true]")
-            : .setModelAnnotation(name: "BIProTest", value: "1")
-        let r = try await saveAfter([edit])
-        #expect(r.changed.filter { $0.hasSuffix(".tmdl") }.isEmpty, "\(r.changed.sorted())")
+    // MARK: specs/024 T018, T021 — truy vấn, tham số, chú thích mô hình tới TMDL (FR-010, US2)
+
+    static let model = definition + "model.tmdl"
+    static let expressions = definition + "expressions.tmdl"
+
+    @Test("setQuery tới expressions.tmdl (tệp mới, CRLF) và PBI_QueryOrder trong model.tmdl; tệp khác trùng byte")
+    func queryReachesTMDL() async throws {
+        let r = try await saveAfter([
+            .setQuery(name: "Threshold", expression: "10 meta [IsParameterQuery=true, Type=\"Number\", IsParameterQueryRequired=true]"),
+        ])
+        #expect(r.changed == [Self.expressions, Self.model], "\(r.changed.sorted())")
+        let added = text(r.after, Self.expressions)
+        #expect(added.hasPrefix("expression Threshold = 10 meta [IsParameterQuery=true, Type=\"Number\", IsParameterQueryRequired=true]\r\n\tlineageTag: "))
+        #expect(added.hasSuffix("\tannotation PBI_NavigationStepName = Navigation\r\n\r\n\tannotation PBI_ResultType = Number\r\n\r\n"))
+        #expect(Self.differingLines(text(r.before, Self.model), text(r.after, Self.model))
+                == ["annotation PBI_QueryOrder = [\"Financials\",\"Threshold\"]\r\n"])
+    }
+
+    @Test("Sửa giá trị chú thích mô hình có sẵn: đúng một dòng của model.tmdl đổi")
+    func modelAnnotationValueChange() async throws {
+        let r = try await saveAfter([.setModelAnnotation(name: "__PBI_TimeIntelligenceEnabled", value: "0")])
+        #expect(r.changed == [Self.model], "\(r.changed.sorted())")
+        #expect(Self.differingLines(text(r.before, Self.model), text(r.after, Self.model)) == ["annotation __PBI_TimeIntelligenceEnabled = 0\r\n"])
+    }
+
+    @Test("Thêm chú thích mô hình: khối mới sau chú thích cuối, cách một dòng trống, CRLF; mọi dòng khác giữ nguyên")
+    func modelAnnotationAdded() async throws {
+        let r = try await saveAfter([.setModelAnnotation(name: "BIProTest", value: "1")])
+        #expect(r.changed == [Self.model], "\(r.changed.sorted())")
+        #expect(text(r.after, Self.model) == Self.replacing(text(r.before, Self.model), "annotation PBI_ProTooling = [\"DevMode\"]\r\n\r\n",
+                                                             "annotation PBI_ProTooling = [\"DevMode\"]\r\n\r\nannotation BIProTest = 1\r\n\r\n"))
+    }
+
+    @Test("Nhóm tính toán: chú thích riêng BIPro_CalculationGroups không ra model.tmdl")
+    func biproAnnotationStaysInCache() async throws {
+        let r = try await saveAfter { state in
+            #expect(state.upsertCalculationGroup(previousName: nil, group: ModelMetadata.CalculationGroupDefinition(
+                tableName: "Time Calc", items: [ModelMetadata.CalculationItemDefinition(name: "Current", expression: "SELECTEDMEASURE()")])) == nil)
+        }
+        #expect(r.changed.contains(Self.model))
+        #expect(!text(r.after, Self.model).contains("BIPro_"))
     }
 
     // MARK: T017 — hộp báo tệp không gộp được

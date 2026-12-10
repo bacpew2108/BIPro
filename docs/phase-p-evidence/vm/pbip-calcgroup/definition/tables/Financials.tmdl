@@ -1,0 +1,127 @@
+table Financials
+	lineageTag: c0143ce3-f6af-4a08-8451-7e70cac41914
+
+	measure 'Total Sales' = SUM('Financials'[Sales])
+		formatString: $#,0
+		lineageTag: b84c5194-0332-42df-9d1b-e67d89e864e3
+
+	measure 'Total Profit' = SUM('Financials'[Profit])
+		formatString: $#,0
+		lineageTag: 14bd15d1-0b07-46aa-9eba-b0fefea0beba
+
+	measure 'Profit Margin %' = DIVIDE([Total Profit], [Total Sales], 0)
+		formatString: 0.0%
+		lineageTag: 90e0b49c-89be-4ce8-ad5a-1177c5ee4de1
+
+	column Segment
+		dataType: string
+		lineageTag: 6de8718f-9fc4-4ad8-ba6c-0224f31e2bcb
+		summarizeBy: none
+		sourceColumn: Segment
+
+	column Country
+		dataType: string
+		lineageTag: 996db12e-fcd6-4bc9-a611-9e32e98eb7e9
+		summarizeBy: none
+		sourceColumn: Country
+
+	column Product
+		dataType: string
+		lineageTag: e9e490b3-0d55-423a-8b12-83b1e1445531
+		summarizeBy: none
+		sourceColumn: Product
+
+	column 'Discount Band'
+		dataType: string
+		lineageTag: e42b20fc-bfb9-4c9f-97e7-ed551a2010b3
+		summarizeBy: none
+		sourceColumn: Discount Band
+
+	column 'Units Sold'
+		dataType: double
+		lineageTag: aa04a28d-0895-4996-a6ed-1e8b55511ba2
+		summarizeBy: sum
+		sourceColumn: Units Sold
+
+	column 'Manufacturing Price'
+		dataType: double
+		lineageTag: 94e44aa0-3602-42e7-ab64-ff98f1c5ac7b
+		summarizeBy: sum
+		sourceColumn: Manufacturing Price
+
+	column 'Sale Price'
+		dataType: double
+		lineageTag: d1a29ca1-3a63-46a4-bf2e-c421a6ea0640
+		summarizeBy: sum
+		sourceColumn: Sale Price
+
+	column 'Gross Sales'
+		dataType: double
+		lineageTag: 59a7a29c-b9a3-469b-b9c2-01d1df01186d
+		summarizeBy: sum
+		sourceColumn: Gross Sales
+
+	column Discounts
+		dataType: double
+		lineageTag: 8226386a-6d40-4670-af71-1263aa88ff9c
+		summarizeBy: sum
+		sourceColumn: Discounts
+
+	column Sales
+		dataType: double
+		lineageTag: b8a62a8c-2baf-44dd-87d4-8af838441925
+		summarizeBy: sum
+		sourceColumn: Sales
+
+	column COGS
+		dataType: double
+		lineageTag: e14d1e94-11a0-4abb-92cf-408c3d83aef3
+		summarizeBy: sum
+		sourceColumn: COGS
+
+	column Profit
+		dataType: double
+		lineageTag: 611f5640-a0e2-4810-8998-528f362e8a6d
+		summarizeBy: sum
+		sourceColumn: Profit
+
+	column Date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 45879029-d5a6-4491-aafa-4f88774bbf62
+		summarizeBy: none
+		sourceColumn: Date
+
+		variation Variation
+			isDefault
+			relationship: e8e99fc4-eb78-4dfc-a2f3-bbe19f94fe8f
+			defaultHierarchy: LocalDateTable_795b45b6-a3db-4f0c-bd8f-e6a07959c454.'Date Hierarchy'
+
+	column 'Month Number'
+		dataType: int64
+		formatString: 0
+		lineageTag: 721656b1-faf1-45d0-8804-be7705417fe9
+		summarizeBy: sum
+		sourceColumn: Month Number
+
+	column 'Month Name'
+		dataType: string
+		lineageTag: 980517ec-39b4-47e7-a49e-10f6e2f15bb5
+		summarizeBy: none
+		sourceColumn: Month Name
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 43880cad-9b6d-4ee6-a4ca-7f44c627aca3
+		summarizeBy: sum
+		sourceColumn: Year
+
+	partition Financials = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [#"Segment" = text, #"Country" = text, #"Product" = text, #"Discount Band" = text, #"Units Sold" = number, #"Manufacturing Price" = number, #"Sale Price" = number, #"Gross Sales" = number, #"Discounts" = number, #"Sales" = number, #"COGS" = number, #"Profit" = number, #"Date" = date, #"Month Number" = Int64.Type, #"Month Name" = text, #"Year" = Int64.Type], {})
+				in
+				    Source
+

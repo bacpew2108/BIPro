@@ -1,0 +1,16 @@
+/// Sales threshold
+expression Threshold = 10 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]
+	lineageTag: 24d2f291-672d-4552-871a-69fa166445ac
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Number
+
+/// Sales region
+expression Region = "North" meta [IsParameterQuery=true, List={"North", "South"}, DefaultValue="North", Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 1fdc3a6e-ee35-47d6-beb9-5bcd369a4458
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
